@@ -8,7 +8,6 @@
 
 /* 0 and $ outside a diff pane */
 #define LINE_SCROLL_MSG "0 and $ scroll the diff panes"
-struct dpane *active_dp(void);
 /* A move this far goes to the top or the bottom (gg, G), never further. */
 #define TO_END 1000000000L
 void move_cursor(long delta);
@@ -46,12 +45,6 @@ void move_file(int dir);
 /* h and l scroll the line text of the active diff pane sideways. */
 void hscroll(int dir);
 int page(void);
-/*
- * In layout one, the diff shown, 0 for unstaged (or a commit's) and 1 for
- * staged.
- */
-int one_side(void);
-int pane_after(int pane, int dir);
 /* $ scrolls the diff text until the cursor line ends in view. */
 void line_end(void);
 void sv_select(long row);

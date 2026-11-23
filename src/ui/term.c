@@ -15,6 +15,7 @@
 #include "ui/nav.h"
 #include "read/selection.h"
 #include "ui/input.h"
+#include "ui/focus.h"
 
 /* Read a line at the bottom of the screen. Returns false on Esc. */
 bool prompt(const char *question, char *buf, size_t sz)

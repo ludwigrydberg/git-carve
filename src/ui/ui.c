@@ -28,6 +28,7 @@
 #include "ui/dpload.h"
 #include "ui/scan.h"
 #include "ui/input.h"
+#include "ui/focus.h"
 
 static bool resize_key(int c);
 

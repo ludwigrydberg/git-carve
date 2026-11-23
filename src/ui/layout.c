@@ -6,6 +6,7 @@
 #include "ui/panes/seriespane.h"
 #include "ui/nav.h"
 #include "ui/sview.h"
+#include "ui/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>

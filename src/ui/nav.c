@@ -3,10 +3,10 @@
 #include "ui/nav.h"
 #include "ui/sview.h"
 #include "ui/ui_int.h"
-#include "ui/panes/seriespane.h"
 #include "ui/msg.h"
 #include "ui/dpload.h"
 #include "ui/items.h"
+#include "ui/focus.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -16,28 +16,6 @@
 #include <unistd.h>
 
 static bool cross_file(int dir);
-
-int one_side(void)
-{
-	if (ui.active == P_STAGED)
-		return 1;
-	if (ui.active == P_UNSTAGED)
-		return 0;
-	/*
-	 * the cursor's section decides, and a Staged file shows its staged
-	 * diff
-	 */
-	return ui.fcur < ui.nitems && ui.items[ui.fcur].sec == SEC_STAGED;
-}
-
-struct dpane *active_dp(void)
-{
-	if (ui.active == P_UNSTAGED)
-		return &ui.dp[0];
-	if (ui.active == P_STAGED)
-		return &ui.dp[1];
-	return NULL;
-}
 
 static void move_files(long delta)
 {
@@ -92,41 +70,6 @@ void move_cursor(long delta)
 	if (c >= (long)dp->nrows)
 		c = (long)dp->nrows - 1;
 	dp->cur = (size_t)c;
-}
-
-/*
- * The panes Tab goes through, in the order Series, Files, the message and
- * the diffs. Layout one has one diff pane, the one of the cursor's
- * section. Returns how many there are.
- */
-static int pane_order(int order[NPANES])
-{
-	int n = 0;
-
-	if (series_mode() && !ui.series_hidden)
-		order[n++] = P_SERIES;
-	order[n++] = P_FILES;
-	if (ui.lay.msg_on && ui.lay.msg_h)
-		order[n++] = P_MESSAGE;
-	if (ui.lay.one) {
-		order[n++] = one_side() ? P_STAGED : P_UNSTAGED;
-	} else {
-		order[n++] = P_UNSTAGED;
-		order[n++] = P_STAGED;
-	}
-	return n;
-}
-
-/* The pane dir steps away from pane, Tab's for 1 and Shift-Tab's for -1. */
-int pane_after(int pane, int dir)
-{
-	int order[NPANES], n = pane_order(order), i;
-
-	for (i = 0; i < n && order[i] != pane; i++)
-		;
-	if (i == n)
-		i = 0;
-	return order[(i + dir + n) % n];
 }
 
 void next_pane(int dir)

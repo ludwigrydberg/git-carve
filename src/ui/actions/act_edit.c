@@ -15,6 +15,7 @@
 #include "ui/nav.h"
 #include "ui/conflictview.h"
 #include "ui/scan.h"
+#include "ui/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>

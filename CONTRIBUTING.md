@@ -42,7 +42,7 @@ other. A new module goes into the folder of its layer:
 | frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`: the command table in `cli.c`, arguments in `args.c`, the commands in `cmds/`) |
 
 The TUI is `ui.c` (main loop), `input.c` (reading keys), `nav.c` (moving and
-scrolling), `msg.c` (the status line's message), `actions/` (what keys
+scrolling), `focus.c` (the active pane and the order of the panes), `msg.c` (the status line's message), `actions/` (what keys
 do, a file for each kind and the table in `act_table.c`),
 `state.c` (loading the status), `items.c` (the rows of Files),
 `dpload.c` (loading a diff pane), `conflictview.c`, `scan.c` (the

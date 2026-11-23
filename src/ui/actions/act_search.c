@@ -17,6 +17,7 @@
 #include "ui/dpload.h"
 #include "ui/items.h"
 #include "ui/paint.h"
+#include "ui/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>

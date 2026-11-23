@@ -20,6 +20,7 @@
 #include "ui/dpload.h"
 #include "ui/items.h"
 #include "ui/help.h"
+#include "ui/focus.h"
 
 #include <stdarg.h>
 #include <stdio.h>

@@ -11,6 +11,7 @@
 #include "ui/msg.h"
 #include "ui/nav.h"
 #include "ui/items.h"
+#include "ui/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>
