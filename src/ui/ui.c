@@ -28,6 +28,7 @@
 #include "ui/conflictview.h"
 #include "ui/dpload.h"
 #include "ui/scan.h"
+#include "ui/input.h"
 
 static bool resize_key(int c);
 
@@ -53,51 +54,6 @@ static long long now_ms(void)
  * to collect it and redraw only when something changed.
  */
 #define SETTLE_MS 150
-
-/* "idle" or "busy" to GIT_CARVE_IDLE, when that changes */
-static void note_idle(bool idle)
-{
-	FILE *f;
-
-	if (!ui.idle_file || ui.idle == idle)
-		return;
-	ui.idle = idle;
-	f = fopen(ui.idle_file, "a");
-	if (f) {
-		fputs(idle ? "idle\n" : "busy\n", f);
-		fclose(f);
-	}
-}
-
-/*
- * Before getch() blocks with nothing pending: idle, unless a key is already
- * waiting (keys sent in one write are one step). Then getch() waits again
- * as wait says.
- */
-static void note_wait(int wait)
-{
-	int c;
-
-	if (!ui.idle_file)
-		return;
-	timeout(0);
-	c = getch();
-	timeout(wait);
-	if (c != ERR)
-		ungetch(c);
-	else
-		note_idle(true);
-}
-
-int user_key(void)
-{
-	int c;
-
-	note_wait(-1);
-	c = getch();
-	note_idle(false);
-	return c;
-}
 
 static int next_key(void)
 {

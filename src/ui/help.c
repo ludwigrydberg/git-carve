@@ -5,6 +5,7 @@
 #include "ui/ui_int.h"
 #include "ui/draw.h"
 #include "ui/text.h"
+#include "ui/input.h"
 
 #include <stdio.h>
 #include <stdlib.h>

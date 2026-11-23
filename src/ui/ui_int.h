@@ -433,11 +433,6 @@ struct span {
 typedef size_t (*line_paint_fn)(char *const *lines, size_t n, size_t i,
 				struct span *sp, size_t max);
 
-/*
- * getch() for a key the user is asked for, with GIT_CARVE_IDLE told while
- * it waits
- */
-int user_key(void);
 void read_view_config(void);
 
 #endif
