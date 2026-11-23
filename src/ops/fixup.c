@@ -1,0 +1,655 @@
+// SPDX-License-Identifier: MIT
+/*
+ * fixup-to. The staged change is committed as "fixup! <subject>" and a
+ * rebase squashes it into its commit, checked against the tree the series
+ * must end in.
+ */
+#include "ops/fixup.h"
+#include "ops/series.h"
+#include "read/status.h"
+#include "read/diff.h"
+#include "change/rename.h"
+#include "ops/split.h"
+#include "shared/message.h"
+#include "shared/opstate.h"
+#include "shared/rebase.h"
+#include "base/spawn.h"
+#include "base/catfile.h"
+#include "base/revs.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+#define NOTHING_TO_MOVE_MSG "nothing staged to move into %.7s"
+
+#define NO_STAGED_CHANGE_MSG "cannot compute the staged change"
+
+/* Tree of `tree` with `patch` applied, through a temporary index. */
+static char *tree_plus_patch(struct repo *r, const char *commit,
+			     const char *patch, size_t plen, bool zero)
+{
+	struct strbuf envs = STRBUF_INIT, out = STRBUF_INIT, e = STRBUF_INIT;
+	struct run_opts o = { .in = patch, .inlen = plen };
+	char *idx = carve_path(r, "expect-index");
+	struct argv a = ARGV_INIT;
+	const char *env[2];
+	char *res = NULL;
+
+	/* our directory, where no operation has made it yet */
+	if (mkdir(r->carve_dir, 0777) && errno != EEXIST) {
+		free(idx);
+		repo_err(r, "cannot create %s", r->carve_dir);
+		return NULL;
+	}
+	unlink(idx);
+	sb_addf(&envs, "GIT_INDEX_FILE=%s", idx);
+	env[0] = envs.buf;
+	env[1] = NULL;
+	o.env = env;
+	if (git_env(r, env, NULL, "read-tree", commit, NULL))
+		goto out;
+	argv_pushl(&a, "apply", "--cached", "--whitespace=nowarn", NULL);
+	if (zero)
+		argv_push(&a, "--unidiff-zero");
+	argv_push(&a, "-");
+	if (run_git(&a, &o, NULL, &e))
+		goto out;
+	if (git_env(r, env, &out, "write-tree", NULL))
+		goto out;
+	sb_rtrim(&out);
+	res = sb_detach(&out);
+out:
+	unlink(idx);
+	free(idx);
+	argv_clear(&a);
+	sb_release(&envs);
+	sb_release(&out);
+	sb_release(&e);
+	return res;
+}
+
+/* A deletion (in commit -> HEAD) strictly inside HEAD lines [a, b]? */
+static bool gap_inside(const struct fdiff *m, int a, int b)
+{
+	size_t i;
+
+	for (i = 0; m && i < m->nhunks; i++) {
+		const struct hunk *h = &m->hunks[i];
+
+		if (!h->new_count && h->new_start >= a && h->new_start < b)
+			return true;
+	}
+	return false;
+}
+
+/*
+ * Apply the staged change (relative to HEAD) to commit's tree, moving
+ * its hunks from HEAD's line numbers to commit's. This is exact when the
+ * changed lines are the same in commit and HEAD, which is what makes
+ * "fixup into an older commit" meaningful. Returns the new tree or NULL.
+ */
+static char *staged_change_onto(struct repo *r, const char *commit)
+{
+	struct strbuf raw = STRBUF_INIT, out = STRBUF_INIT, mo = STRBUF_INIT;
+	struct argv a = ARGV_INIT, b = ARGV_INIT;
+	struct fdiff *files = NULL, *mf = NULL;
+	size_t nfiles = 0, f, h, mn = 0;
+	struct strbuf ren = STRBUF_INIT;
+	struct rename *rv = NULL;
+	char *tree = NULL;
+	size_t nr = 0, k;
+
+	push_diff_args(&a);
+	argv_pushl(&a, "-U0", "--cached", "--full-index", "HEAD", NULL);
+	if (run_git(&a, NULL, &raw, NULL) ||
+	    diff_parse(sb_str(&raw), raw.len, &files, &nfiles, NULL))
+		goto out;
+	/* a file renamed since commit has its old name there */
+	if (!git_out(r, &ren, GIT_PLAIN, "diff", "-M", "--name-status", "-z",
+		     "--no-color", commit, "HEAD", "--", NULL))
+		nr = parse_renames(sb_str(&ren), ren.len, false, &rv);
+	/*
+	 * what the commits from commit to HEAD did to those files, in one
+	 * -U0 diff for all
+	 */
+	argv_push(&b, "--literal-pathspecs");
+	push_diff_args(&b);
+	argv_pushl(&b, "-U0", "-M", commit, "HEAD", "--", NULL);
+	for (f = 0; f < nfiles; f++) {
+		const char *path = files[f].new_path;
+
+		if (!path)
+			continue;
+		argv_push(&b, path);
+		for (k = 0; k < nr; k++)
+			if (!strcmp(rv[k].to, path))
+				argv_push(&b, rv[k].from);
+	}
+	if (run_git(&b, NULL, &mo, NULL) ||
+	    diff_parse(sb_str(&mo), mo.len, &mf, &mn, NULL))
+		goto out;
+	for (f = 0; f < nfiles; f++) {
+		const struct fdiff *fd = &files[f];
+		const char *path = fd->new_path;
+		const char *opath = path;
+		struct fdiff *m = NULL;
+		bool ok = true;
+		size_t i;
+
+		if (!path || fd->binary || fd->is_new || fd->is_deleted ||
+		    fd->is_rename || fd->mode_change || !fd->nhunks)
+			goto out;
+		for (k = 0; path && k < nr; k++)
+			if (!strcmp(rv[k].to, path))
+				opath = rv[k].from;
+		/* the file's diff since commit, under its name in HEAD */
+		for (i = 0; i < mn && !m; i++)
+			if (mf[i].new_path && !strcmp(mf[i].new_path, path))
+				m = &mf[i];
+		if (m && (m->is_new || m->is_deleted || m->binary))
+			ok = false;
+		sb_addf(&out, "diff --git a/%s b/%s\n--- a/%s\n+++ b/%s\n",
+			opath, opath, opath, opath);
+		for (h = 0; ok && h < fd->nhunks; h++) {
+			const struct hunk *hk = &fd->hunks[h];
+			int s = hk->old_start, c = hk->old_count, s2, x, j;
+
+			if (c) {
+				s2 = fdiff_map_line(m, s);
+				for (x = s; x < s + c && ok; x++)
+					if (fdiff_map_line(m, x) !=
+					    s2 + (x - s))
+						ok = false;
+				if (gap_inside(m, s, s + c - 1))
+					ok = false;
+			} else {
+				s2 = s ? fdiff_map_line(m, s) : 0;
+			}
+			if (!ok || s2 < 0) {
+				ok = false;
+				break;
+			}
+			sb_addf(&out, "@@ -%d,%d +%d,%d @@\n", s2, c,
+				hk->new_start + (s2 - s), hk->new_count);
+			for (j = 0; j < (int)hk->nlines; j++) {
+				const struct dline *d = &hk->lines[j];
+
+				sb_addch(&out, d->op);
+				sb_add(&out, d->text, d->len);
+				sb_addch(&out, '\n');
+				if (d->no_eol)
+					sb_adds(&out, NO_EOL_MARKER);
+			}
+		}
+		if (!ok)
+			goto out;
+	}
+	tree = tree_plus_patch(r, commit, out.buf, out.len, true);
+out:
+	fdiff_free_array(mf, mn);
+	argv_clear(&b);
+	sb_release(&mo);
+	fdiff_free_array(files, nfiles);
+	free_renames(rv, nr);
+	sb_release(&ren);
+	argv_clear(&a);
+	sb_release(&raw);
+	sb_release(&out);
+	return tree;
+}
+
+int fixup_finish(struct repo *r)
+{
+	char *target = state_str(r, "target"), *fixup = state_str(r, "fixup");
+	char *expect = state_str(r, "expect-tree"), *cached;
+	char *conflicted = state_str(r, "conflicted");
+	char *now = repo_rev(r, "HEAD^{tree}");
+	char *tip = state_str(r, "tip");
+	int rc = 0;
+
+	cached = state_str(r, "cached");
+	if (expect && now && strcmp(expect, now)) {
+		if (!conflicted && tip) {
+			/*
+			 * Git merged cleanly, but the series does not end
+			 * in "old tip + change". Typically the change
+			 * touches lines the target does not have, which a
+			 * later commit added, and the merge dropped it.
+			 * Undo.
+			 */
+			char *op = state_str(r, "op");
+			bool squash;
+
+			squash = op && !strcmp(op, "squash");
+
+			free(op);
+			/* abort finishes a rollback that fails half way */
+			if (state_str_set(r, "rollback", "1")) {
+				rc = rollback_failed(r, tip, false);
+				goto out;
+			}
+			if (git_quiet(r, "reset", "-q", "--hard", tip, NULL) ||
+			    restore_worktree(r,
+					     cached && !strcmp(cached, "1"))) {
+				rc = rollback_failed(r, tip, true);
+				goto out;
+			}
+			state_remove(r);
+			if (squash) {
+				rc = repo_err(r, "the squash changed the "
+						 "content of the series; "
+						 "nothing was changed");
+				goto out;
+			}
+			rc = repo_err(r,
+				      "cannot move the change into %.7s: "
+				      "some of the selected lines are not "
+				      "in it as they are in HEAD (a later "
+				      "commit added or changed them); "
+				      "nothing was changed",
+				      target);
+			goto out;
+		}
+		repo_warn(r,
+			  "warning: after your conflict resolution the "
+			  "series ends in a different tree than the old "
+			  "tip plus the change (old tip: %.7s)",
+			  tip);
+	}
+	/*
+	 * After fixup-to the staged change is in the commit and the index
+	 * is HEAD. After squash the index is as it was, with the same
+	 * content below it.
+	 */
+	{
+		char *op = state_str(r, "op");
+		bool squash;
+
+		squash = op && !strcmp(op, "squash");
+
+		free(op);
+		/* the series is done, and abort would undo it */
+		if (restore_worktree(r, squash))
+			rc = repo_err(r, "the change is in the series, but "
+					 "your files could not be put back; "
+					 "they are saved in " WT_REF);
+	}
+	state_remove(r);
+out:
+	free(target);
+	free(fixup);
+	free(tip);
+	free(expect);
+	free(cached);
+	free(conflicted);
+	free(now);
+	return rc;
+}
+
+/*
+ * After the rebase of a fixup-to ran (run_rebase's rc): stopped on a
+ * conflict (1), not started (put back, -1), or done and checked.
+ */
+static int fixup_ran(struct repo *r, int rc)
+{
+	if (rc == 1)
+		return rebase_stopped(r, "moving the change");
+	if (rc < 0) {
+		series_abort(r);
+		return -1;
+	}
+	return fixup_finish(r);
+}
+
+int fixup_commit(struct repo *r, const char *commit, const struct fixup_opts *o)
+{
+	struct strbuf msg = STRBUF_INIT, body = STRBUF_INIT;
+	char *full = NULL, *subject = NULL, *path = NULL;
+	bool edit = o->amend && !o->message && !o->file;
+	struct run_opts ro = { .tty = true };
+	struct strbuf err = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
+	int rc = -1;
+
+	if (check_series_commit(r, commit, &full))
+		goto out;
+	if (!o->amend) {
+		/* "fixup! <subject>", as git commit makes it */
+		argv_push(&a, "commit");
+		if (o->quiet)
+			argv_push(&a, "-q");
+		argv_pushl(&a, "--fixup", full, NULL);
+		goto run;
+	}
+	/*
+	 * "amend! <subject>" and then the commit's new message, either
+	 * given or the commit's own in the editor. git 2.32's
+	 * --fixup=amend: makes the same, and it is written here for older
+	 * git. Its content is what is staged, which may be nothing.
+	 */
+	subject = series_subject(r, full);
+	if (o->message) {
+		sb_adds(&body, o->message);
+	} else if (o->file) {
+		if (read_file(o->file, &body)) {
+			repo_err(r, "cannot read %s", o->file);
+			goto out;
+		}
+	} else if (repo_commit_message(r, full, &body)) {
+		goto out;
+	}
+	sb_rtrim(&body);
+	sb_addf(&msg, "amend! %s\n\n%s\n", subject, sb_str(&body));
+	if (state_write(r, "COMMIT_MSG", msg.buf, msg.len))
+		goto out;
+	path = carve_path(r, "COMMIT_MSG");
+	if (edit) {
+		/* only git's notes go (below the scissors): #define stays */
+		char cc[32];
+
+		snprintf(cc, sizeof(cc), "core.commentChar=%c",
+			 commit_comment_char(r));
+		argv_pushl(&a, "-c", cc, "commit", "--cleanup=scissors", "-e",
+			   NULL);
+	} else {
+		argv_push(&a, "commit");
+	}
+	if (o->quiet)
+		argv_push(&a, "-q");
+	argv_pushl(&a, "--allow-empty", "-F", path, NULL);
+run:
+	if (run_git(&a, &ro, NULL, &err)) {
+		/*
+		 * git commit says why. Nothing staged is said plainly, and
+		 * only now, which saves a git when it works.
+		 */
+		if (!o->amend && !have_staged(r)) {
+			repo_err(r, "nothing staged for a fixup of %.7s", full);
+		} else {
+			repo_err(r, "git commit failed");
+			repo_err_detail(r, &err);
+		}
+		goto out;
+	}
+	rc = 0;
+out:
+	/* what the caller staged for it goes back */
+	if (rc && o->was_clean)
+		git_status_of(r, "reset", "-q", NULL);
+	if (path)
+		unlink(path);
+	argv_clear(&a);
+	sb_release(&err);
+	sb_release(&msg);
+	sb_release(&body);
+	free(full);
+	free(subject);
+	free(path);
+	return rc;
+}
+
+/*
+ * Record a fixup of the staged change into full about to start, with the
+ * tip to replay, the change and the tree it makes.
+ */
+static int fixup_record(struct repo *r, const char *full, const char *head,
+			bool was_clean, const struct strbuf *patch)
+{
+	char *expect = git_line(r, "write-tree", NULL);
+	int rc = -1;
+
+	if (!expect || state_str_set(r, "op", "fixup") ||
+	    state_str_set(r, "target", full) || state_str_set(r, "tip", head) ||
+	    state_str_set(r, "cached", was_clean ? "0" : "1") ||
+	    state_str_set(r, "expect-tree", expect) ||
+	    state_write(r, "patch", patch->buf, patch->len))
+		goto out;
+	rc = 0;
+out:
+	free(expect);
+	return rc;
+}
+
+/*
+ * A fixup that failed. Once the work tree is saved (begun) abort undoes
+ * it all, before that only its files and what the caller staged go.
+ */
+static void fixup_failed(struct repo *r, bool begun, bool was_clean)
+{
+	if (begun) {
+		series_abort(r);
+		return;
+	}
+	state_remove(r);
+	if (was_clean)
+		git_status_of(r, "reset", "-q", NULL);
+}
+
+int fixup_to(struct repo *r, const char *commit, bool was_clean)
+{
+	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT, msg = STRBUF_INIT;
+	char *full = NULL, *head = NULL, *fix = NULL, *tree = NULL,
+	     *subject = NULL;
+	struct argv a = ARGV_INIT;
+	bool begun = false;
+	int rc = -1;
+
+	/*
+	 * While splitting HEAD the only commit to move a change into is the
+	 * one below the split (HEAD): a part of the split commit that
+	 * belongs there. Older ones wait until the split is finished.
+	 */
+	if (!repo_rev_status(r, SPLIT_REF)) {
+		char *t = resolve_commit(r, commit);
+		char *h = repo_rev(r, "HEAD");
+		bool below;
+
+		below = t && h && !strcmp(t, h);
+
+		free(t);
+		free(h);
+		if (below && !split_amend_base(r))
+			return 0;
+		if (!below)
+			repo_err(r,
+				 "while splitting, a change can only go into "
+				 "the commit below the split (HEAD); finish "
+				 "the split first");
+		if (was_clean)
+			git_status_of(r, "reset", "-q", NULL);
+		return -1;
+	}
+	if (check_series_commit(r, commit, &full))
+		goto unstage;
+	head = repo_rev(r, "HEAD");
+	if (!head) {
+		repo_err(r, "cannot read HEAD");
+		goto unstage;
+	}
+	if (!strcmp(head, full)) {
+		/* the target is HEAD, a plain amend */
+		if (!have_staged(r)) {
+			repo_err(r, NOTHING_TO_MOVE_MSG, full);
+			goto unstage;
+		}
+		if (git_quiet(r, "commit", "-q", "--amend", "--no-edit", NULL))
+			goto unstage;
+		rc = 0;
+		goto out;
+	}
+
+	/* the change to move, as a patch against HEAD */
+	push_diff_args(&a);
+	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
+	if (run_git(&a, NULL, &patch, NULL)) {
+		repo_err(r, NO_STAGED_CHANGE_MSG);
+		goto unstage;
+	}
+	/* the diff tells, without a git diff-index before it */
+	if (!patch.len) {
+		repo_err(r, NOTHING_TO_MOVE_MSG, full);
+		goto unstage;
+	}
+	if (fixup_record(r, full, head, was_clean, &patch))
+		goto fail;
+
+	/*
+	 * Preferably build "target + change" directly and put it right
+	 * after the target. Then only later commits that really touch the
+	 * same lines can conflict. If the change does not apply to the
+	 * target's tree, fall back to "commit --fixup" and autosquash.
+	 */
+	tree = staged_change_onto(r, full);
+	subject = series_subject(r, full);
+	if (tree) {
+		sb_addf(&msg, "fixup! %s", subject);
+		fix = NULL;
+		{
+			struct strbuf out = STRBUF_INIT;
+
+			if (git_in(r, msg.buf, msg.len, &out, "commit-tree",
+				   tree, "-p", full, NULL)) {
+				sb_release(&out);
+				goto fail;
+			}
+			sb_rtrim(&out);
+			fix = sb_detach(&out);
+		}
+		if (state_str_set(r, "fixup", fix) ||
+		    state_str_set(r, "fixup-mode", "direct"))
+			goto fail;
+		/* the change now travels in the rebase */
+		if (save_worktree(r) < 0)
+			goto fail;
+		begun = true;
+		if (git_quiet(r, "reset", "-q", "--hard", NULL))
+			goto fail;
+		sb_addf(&seq,
+			"awk -v c=%s -v f=%s '{ print } "
+			"($1 == \"pick\" || $1 == \"p\") && index(c, $2) == 1 "
+			"{ print \"fixup \" f }' \"$1\" >\"$1.carve\" && "
+			"mv \"$1.carve\" \"$1\" #",
+			full, fix);
+		rc = rebase_from(r, full, seq.buf, false);
+	} else {
+		if (save_worktree(r) < 0)
+			goto fail;
+		begun = true;
+		if (git_quiet(r, "commit", "-q", "--fixup", full, NULL))
+			goto fail;
+		fix = repo_rev(r, "HEAD");
+		if (state_str_set(r, "fixup", fix) ||
+		    state_str_set(r, "fixup-mode", "autosquash") ||
+		    git_quiet(r, "reset", "-q", "--hard", NULL))
+			goto fail;
+		rc = rebase_from(r, full, NULL, true);
+	}
+	rc = fixup_ran(r, rc);
+	goto out;
+fail:
+	fixup_failed(r, begun, was_clean);
+	rc = -1;
+	goto out;
+unstage:
+	if (was_clean)
+		git_status_of(r, "reset", "-q", NULL);
+out:
+	free(full);
+	free(head);
+	free(fix);
+	free(tree);
+	free(subject);
+	argv_clear(&a);
+	sb_release(&patch);
+	sb_release(&seq);
+	sb_release(&msg);
+	return rc;
+}
+
+char *change_tree_onto(struct repo *r, const char *commit)
+{
+	return staged_change_onto(r, commit);
+}
+
+int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
+		size_t n, bool was_clean)
+{
+	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT,
+		      pairs = STRBUF_INIT;
+	char *full = NULL, *head = NULL;
+	struct argv a = ARGV_INIT;
+	bool begun = false;
+	int rc = -1;
+	size_t i;
+
+	/* targets[0], the oldest, is where the rebase starts */
+	if (!n || check_series_commit(r, targets[0], &full))
+		goto unstage;
+	head = repo_rev(r, "HEAD");
+	push_diff_args(&a);
+	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
+	if (!head || run_git(&a, NULL, &patch, NULL) || !patch.len) {
+		repo_err(r, NO_STAGED_CHANGE_MSG);
+		goto unstage;
+	}
+	if (fixup_record(r, full, head, was_clean, &patch) ||
+	    state_str_set(r, "fixup-mode", "direct"))
+		goto fail;
+	/* every target + its change, a commit to go right after it */
+	for (i = 0; i < n; i++) {
+		struct strbuf msg = STRBUF_INIT, id = STRBUF_INIT;
+		char *subject = series_subject(r, targets[i]);
+		int frc;
+
+		sb_addf(&msg, "fixup! %s", subject);
+		frc = git_in(r, msg.buf, msg.len, &id, "commit-tree", trees[i],
+			     "-p", targets[i], NULL);
+		sb_rtrim(&id);
+		if (!frc)
+			sb_addf(&pairs, "%s%s:%s", i ? " " : "", targets[i],
+				id.buf);
+		if (!frc && !i)
+			frc = state_str_set(r, "fixup", id.buf);
+		free(subject);
+		sb_release(&msg);
+		sb_release(&id);
+		if (frc)
+			goto fail;
+	}
+	if (save_worktree(r) < 0)
+		goto fail;
+	begun = true;
+	if (git_quiet(r, "reset", "-q", "--hard", NULL))
+		goto fail;
+	/* after the pick of each target its fixup, in one rebase for all */
+	sb_addf(&seq,
+		"awk -v p='%s' 'BEGIN { n = split(p, kv, \" \") } { print } "
+		"$1 == \"pick\" || $1 == \"p\" { for (i = 1; i <= n; i++) "
+		"{ split(kv[i], x, \":\"); if (index(x[1], $2) == 1) "
+		"print \"fixup \" x[2] } }' \"$1\" >\"$1.carve\" && "
+		"mv \"$1.carve\" \"$1\" #",
+		pairs.buf);
+	rc = rebase_from(r, full, seq.buf, false);
+	rc = fixup_ran(r, rc);
+	goto out;
+fail:
+	fixup_failed(r, begun, was_clean);
+	rc = -1;
+	goto out;
+unstage:
+	if (was_clean)
+		git_status_of(r, "reset", "-q", NULL);
+out:
+	free(full);
+	free(head);
+	argv_clear(&a);
+	sb_release(&patch);
+	sb_release(&seq);
+	sb_release(&pairs);
+	return rc;
+}

@@ -534,3 +534,33 @@ int rebase_abort(struct repo *r)
 {
 	return git_quiet(r, "rebase", "--abort", NULL) ? -1 : 0;
 }
+
+int rebase_stopped(struct repo *r, const char *what)
+{
+	int n = count_conflicts(r);
+
+	state_str_set(r, "conflicted", "1");
+	repo_err(r,
+		 "%s stopped with %d conflicted file%s: resolve, stage "
+		 "them, then {finish} to continue or {abort} to "
+		 "give up",
+		 what, n, n == 1 ? "" : "s");
+	return 1;
+}
+
+int rebase_from(struct repo *r, const char *target, const char *seq,
+		bool autosquash)
+{
+	char *parent = parent_of(r, target);
+	struct strbuf e = STRBUF_INIT;
+	int rc;
+
+	rc = rebase_start(r, parent, seq, autosquash, &e);
+	if (rebase_in_progress(r))
+		rc = 1;
+	else if (rc)
+		rc = git_fail(r, "git rebase", &e);
+	free(parent);
+	sb_release(&e);
+	return rc;
+}

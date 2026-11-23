@@ -33,6 +33,8 @@
 #include "ops/split.h"
 #include "read/status.h"
 #include "ops/undo.h"
+#include "ops/fixup.h"
+#include "ops/defer.h"
 
 static uint64_t rng_state;
 

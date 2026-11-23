@@ -95,4 +95,17 @@ long series_count(struct repo *r, const char *tip, const char *base);
 /* rev-list --reverse range into out. */
 int list_commits(struct repo *r, const char *range, struct strbuf *out);
 
+/*
+ * The operation in progress stopped at a conflict. It is noted in the
+ * state, and the error says what to do. Returns 1.
+ */
+int rebase_stopped(struct repo *r, const char *what);
+/*
+ * Run "git rebase -i" from the target's parent with the given sequence
+ * editor script, or keep the todo for NULL. Returns 0 when done, 1 when
+ * stopped, or -1.
+ */
+int rebase_from(struct repo *r, const char *target, const char *seq,
+		bool autosquash);
+
 #endif

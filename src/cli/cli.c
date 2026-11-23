@@ -29,6 +29,9 @@
 #include "shared/cdiff.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "ops/fixup.h"
+#include "ops/defer.h"
+#include "ops/squash.h"
 
 #define OUTSIDE_MSG "'%s' is outside the work tree"
 

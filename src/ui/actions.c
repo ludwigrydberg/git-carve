@@ -22,6 +22,8 @@
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "ops/fixup.h"
+#include "ops/squash.h"
 
 #define NOT_FOUND_MSG "not found in any %s diff: %s"
 

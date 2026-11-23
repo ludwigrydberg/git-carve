@@ -20,6 +20,7 @@
 #include "base/spawn.h"
 #include "base/config.h"
 #include "base/catfile.h"
+#include "ops/fixup.h"
 
 void absorb_plan_free(struct absorb_hunk *v, size_t n)
 {
