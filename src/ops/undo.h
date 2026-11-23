@@ -20,14 +20,10 @@
 #include <stdbool.h>
 
 #include "base/git.h"
+#include "shared/optable.h"
 #include "ops/undo_entry.h"
 
-/*
- * The operations undo knows, by the names of the CLI's commands, which the
- * TUI's actions share. An operation is not recorded, recorded, or, when it
- * changes the work tree, recorded with the files it changes saved first.
- */
-enum undo_kind { UNDO_NONE, UNDO_INDEX, UNDO_WORKTREE };
+/* How undo records the operation of that name (shared/optable.h). */
 enum undo_kind undo_kind(const char *op);
 
 #define UNDO_REFS "refs/worktree/carve/undo/"

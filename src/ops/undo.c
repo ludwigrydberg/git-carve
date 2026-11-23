@@ -181,15 +181,7 @@ static char *newest_ref(const struct strbuf *refs)
 /* Commands that change only the index, where HEAD stays where it was. */
 static bool index_only(const char *op)
 {
-	static const char *const ops[] = { "stage",	 "unstage",
-					   "stage-file", "unstage-file",
-					   "set-staged", NULL };
-	size_t i;
-
-	for (i = 0; op && ops[i]; i++)
-		if (!strcmp(op, ops[i]))
-			return true;
-	return false;
+	return op_table[op_by_name(op)].index_only;
 }
 
 /*
@@ -1468,31 +1460,7 @@ int undo_gc(struct repo *r, bool act, struct strbuf *out)
 	return rc;
 }
 
-static const struct {
-	const char *op;
-	enum undo_kind kind;
-} undo_ops[] = {
-	{ "abort", UNDO_INDEX },	{ "absorb", UNDO_INDEX },
-	{ "commit", UNDO_INDEX },	{ "commit --amend", UNDO_INDEX },
-	{ "continue", UNDO_INDEX },	{ "defer", UNDO_INDEX },
-	{ "discard", UNDO_WORKTREE },	{ "discard-file", UNDO_WORKTREE },
-	{ "drop", UNDO_WORKTREE },	{ "edit", UNDO_INDEX },
-	{ "fixup", UNDO_INDEX },	{ "fixup-to", UNDO_INDEX },
-	{ "move", UNDO_INDEX },		{ "remove", UNDO_WORKTREE },
-	{ "reword", UNDO_INDEX },	{ "set-staged", UNDO_INDEX },
-	{ "split", UNDO_INDEX },	{ "squash", UNDO_INDEX },
-	{ "stage", UNDO_INDEX },	{ "stage-file", UNDO_INDEX },
-	{ "stage-move", UNDO_INDEX },	{ "substitute", UNDO_WORKTREE },
-	{ "unstage", UNDO_INDEX },	{ "unstage-file", UNDO_INDEX },
-	{ "unstage-move", UNDO_INDEX },
-};
-
 enum undo_kind undo_kind(const char *op)
 {
-	size_t i;
-
-	for (i = 0; i < sizeof(undo_ops) / sizeof(undo_ops[0]); i++)
-		if (!strcmp(undo_ops[i].op, op))
-			return undo_ops[i].kind;
-	return UNDO_NONE;
+	return op_table[op_by_name(op)].undo;
 }
