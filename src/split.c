@@ -18,7 +18,7 @@
 #include <unistd.h>
 
 #include "read/diff.h"
-#include "patch.h"
+#include "change/patch.h"
 #include "opstate.h"
 #include "rebase.h"
 #include "cdiff.h"

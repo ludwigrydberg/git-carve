@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
-#include "index.h"
+#include "change/index.h"
 
 #include <stdlib.h>
 #include <string.h>
 
-#include "patch.h"
+#include "change/patch.h"
 
 /* Read the index entry of path (stage 0). *mode gets e.g. "100644". */
 static int index_read(struct repo *r, const char *path, struct strbuf *blob,

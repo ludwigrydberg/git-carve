@@ -10,10 +10,10 @@
 #include "ui/dcache.h"
 #include "ui/draw.h"
 #include "ui/sview.h"
-#include "conflict.h"
-#include "index.h"
+#include "change/conflict.h"
+#include "change/index.h"
 #include "rebase.h"
-#include "rename.h"
+#include "change/rename.h"
 #include "undo.h"
 
 static void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,

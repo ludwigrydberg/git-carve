@@ -10,7 +10,7 @@
 #include <string.h>
 
 #include "read/diff.h"
-#include "patch.h"
+#include "change/patch.h"
 #include "series.h"
 #include "split.h"
 #include "opstate.h"

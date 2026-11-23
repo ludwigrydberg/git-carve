@@ -11,7 +11,7 @@
 #include <unistd.h>
 
 #include "opstate.h"
-#include "patch.h"
+#include "change/patch.h"
 
 #define HEAD_MOVED_MSG \
 	"HEAD has moved since '%s' (use --force to undo it anyway)"

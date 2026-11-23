@@ -15,8 +15,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "patch.h"
-#include "rename.h"
+#include "change/patch.h"
+#include "change/rename.h"
 #include "split.h"
 #include "message.h"
 #include "opstate.h"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "conflict.h"
+#include "change/conflict.h"
 #include "unit.h"
 
 static const char merge[] = "a\n"

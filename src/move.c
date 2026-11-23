@@ -11,8 +11,8 @@
 #include <unistd.h>
 
 #include "read/diff.h"
-#include "index.h"
-#include "patch.h"
+#include "change/index.h"
+#include "change/patch.h"
 #include "series.h"
 #include "split.h"
 #include "message.h"

@@ -24,10 +24,10 @@
 
 #include "read/diff.h"
 #include "base/git.h"
-#include "index.h"
+#include "change/index.h"
 #include "cdiff.h"
 #include "opstate.h"
-#include "patch.h"
+#include "change/patch.h"
 #include "rebase.h"
 #include "series.h"
 #include "split.h"

@@ -35,7 +35,7 @@ below it, and no two modules use each other:
 |---|---|
 | base, `src/base/` | `util.c` (strbuf, memory), `git.c` (spawning git, `struct repo`, config, commit lookups) |
 | reading git, `src/read/` | `diff.c` (diff parser, selections, line mapping), `status.c` (git status) |
-| one change | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `conflict.c`, `subst.c` (`:s`) |
+| one change, `src/change/` | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `conflict.c`, `subst.c` (`:s`) |
 | shared by operations | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages) |
 | operations | `split.c`, `series.c` (fixup-to, defer, squash), `move.c` (any commit of the series), `undo.c`, `absorb.c`, `gc.c`, `ops.c` (continue, abort) |
 | frontends | `main.c` and `ui/` (the TUI), `cli/` (`git-carve-cli`) |

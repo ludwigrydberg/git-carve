@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "subst.h"
+#include "change/subst.h"
 #include "unit.h"
 
 /* expr on line, the result or "(error)" or "(none)". */

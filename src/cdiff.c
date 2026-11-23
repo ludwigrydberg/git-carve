@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The diff of a commit, its files, a file's diff and patches of its lines. */
 #include "cdiff.h"
-#include "rename.h"
+#include "change/rename.h"
 
 #include <stdio.h>
 #include <stdlib.h>

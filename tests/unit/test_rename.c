@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-#include "rename.h"
+#include "change/rename.h"
 #include "unit.h"
 
 static void test_parse(void)

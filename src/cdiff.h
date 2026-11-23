@@ -3,7 +3,7 @@
 #define CARVE_CDIFF_H
 
 #include "read/diff.h"
-#include "patch.h"
+#include "change/patch.h"
 
 /*
  * The diff of path in one commit, against its parent or the empty tree for

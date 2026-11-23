@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Search and replace on work-tree lines (subst.h). */
-#include "subst.h"
+#include "change/subst.h"
 
 #include <stdlib.h>
 #include <string.h>

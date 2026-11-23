@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Renames, finding them and staging only the move (rename.h). */
-#include "rename.h"
+#include "change/rename.h"
 
 #include <errno.h>
 #include <stdio.h>

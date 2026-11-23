@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
-#include "patch.h"
+#include "change/patch.h"
 
 #include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
-#include "rename.h"
+#include "change/rename.h"
 
 /* One output line before end-of-line fix-ups. */
 struct pline {

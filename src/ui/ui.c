@@ -11,7 +11,7 @@
 #include "gc.h"
 #include "message.h"
 #include "opstate.h"
-#include "rename.h"
+#include "change/rename.h"
 #include "undo.h"
 
 /* 0 and $ outside a diff pane */

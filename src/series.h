@@ -3,7 +3,7 @@
 #define CARVE_SERIES_H
 
 #include "read/diff.h"
-#include "patch.h"
+#include "change/patch.h"
 
 /*
  * Operations on older commits of a series. They all run a non-interactive

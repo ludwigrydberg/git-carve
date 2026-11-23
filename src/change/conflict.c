@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Conflict regions in work-tree files and taking one side (conflict.h). */
-#include "conflict.h"
+#include "change/conflict.h"
 
 #include <stdlib.h>
 #include <string.h>
