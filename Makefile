@@ -102,11 +102,14 @@ src/ui/%.o: OBJ_CFLAGS = $(NCURSES_CFLAGS)
 
 -include $(ALL_SRCS:.c=.d)
 
-# test_keys needs the TUI key map (curses headers, no curses calls)
-tests/unit/test_keys: tests/unit/test_keys.c tests/unit/unit.h src/ui/base/keys.o \
-		$(CORE_OBJS) $(HDRS)
-	$(CC) $(ALL_CFLAGS) $(NCURSES_CFLAGS) -Isrc -o $@ $< src/ui/base/keys.o \
-		$(CORE_OBJS) $(ALL_LDFLAGS)
+# The unit tests of the TUI link all of it but main.o, and curses. They
+# draw on a screen that newterm makes on /dev/null.
+TUI_UNIT_BINS := tests/unit/test_keys tests/unit/test_text
+TUI_TEST_OBJS := $(filter-out src/ui/main.o,$(UI_OBJS))
+$(TUI_UNIT_BINS): tests/unit/%: tests/unit/%.c tests/unit/unit.h \
+		$(TUI_TEST_OBJS) $(CORE_OBJS) $(HDRS)
+	$(CC) $(ALL_CFLAGS) $(NCURSES_CFLAGS) -Isrc -o $@ $< $(TUI_TEST_OBJS) \
+		$(CORE_OBJS) $(ALL_LDFLAGS) $(NCURSES_LIBS)
 
 tests/unit/test_%: tests/unit/test_%.c tests/unit/unit.h $(CORE_OBJS) $(HDRS)
 	$(CC) $(ALL_CFLAGS) -Isrc -o $@ $< $(CORE_OBJS) $(ALL_LDFLAGS)
