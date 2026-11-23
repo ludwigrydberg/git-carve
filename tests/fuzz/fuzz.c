@@ -22,7 +22,7 @@
 #include <string.h>
 #include <unistd.h>
 
-#include "diff.h"
+#include "read/diff.h"
 #include "base/git.h"
 #include "index.h"
 #include "cdiff.h"
@@ -31,7 +31,7 @@
 #include "rebase.h"
 #include "series.h"
 #include "split.h"
-#include "status.h"
+#include "read/status.h"
 #include "undo.h"
 
 static uint64_t rng_state;

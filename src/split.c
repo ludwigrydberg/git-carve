@@ -7,7 +7,7 @@
  */
 #include "split.h"
 #include "message.h"
-#include "status.h"
+#include "read/status.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -17,7 +17,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "diff.h"
+#include "read/diff.h"
 #include "patch.h"
 #include "opstate.h"
 #include "rebase.h"

@@ -2,7 +2,7 @@
 #ifndef CARVE_SERIES_H
 #define CARVE_SERIES_H
 
-#include "diff.h"
+#include "read/diff.h"
 #include "patch.h"
 
 /*

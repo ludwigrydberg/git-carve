@@ -11,8 +11,8 @@
 #include <stdbool.h>
 
 #include "base/git.h"
-#include "diff.h"
-#include "status.h"
+#include "read/diff.h"
+#include "read/status.h"
 
 struct rename {
 	char *from, *to;

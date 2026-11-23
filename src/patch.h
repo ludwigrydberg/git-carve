@@ -2,7 +2,7 @@
 #ifndef CARVE_PATCH_H
 #define CARVE_PATCH_H
 
-#include "diff.h"
+#include "read/diff.h"
 
 enum patch_dir {
 	PATCH_STAGE,   /* fd is an unstaged diff, applied forward */

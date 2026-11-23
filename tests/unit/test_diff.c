@@ -2,7 +2,7 @@
 #include <dirent.h>
 #include <stdlib.h>
 
-#include "diff.h"
+#include "read/diff.h"
 #include "unit.h"
 
 static const char *data_dir(void)

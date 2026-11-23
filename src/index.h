@@ -2,7 +2,7 @@
 #ifndef CARVE_INDEX_H
 #define CARVE_INDEX_H
 
-#include "diff.h"
+#include "read/diff.h"
 
 /*
  * A run of index lines and the text that is to replace it. Lines count

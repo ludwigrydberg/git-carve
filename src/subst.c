@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "diff.h"
+#include "read/diff.h"
 
 int subst_parse(const char *expr, struct subst *s, struct strbuf *err)
 {

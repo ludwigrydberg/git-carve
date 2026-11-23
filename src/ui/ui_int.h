@@ -21,11 +21,11 @@
 #include <unistd.h>
 #include <wchar.h>
 
-#include "diff.h"
+#include "read/diff.h"
 #include "base/git.h"
 #include "series.h"
 #include "split.h"
-#include "status.h"
+#include "read/status.h"
 #include "ui/keys.h"
 #include "cdiff.h"
 

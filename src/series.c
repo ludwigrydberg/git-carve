@@ -5,7 +5,7 @@
  * apply as usual. Message editors are suppressed with GIT_EDITOR=true.
  */
 #include "series.h"
-#include "status.h"
+#include "read/status.h"
 
 #include <errno.h>
 #include <stdio.h>

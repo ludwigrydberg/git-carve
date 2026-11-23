@@ -10,7 +10,7 @@
 
 #include "absorb.h"
 #include "conflict.h"
-#include "diff.h"
+#include "read/diff.h"
 #include "gc.h"
 #include "base/git.h"
 #include "index.h"
@@ -24,7 +24,7 @@
 #include "undo.h"
 #include "opstate.h"
 #include "ops.h"
-#include "status.h"
+#include "read/status.h"
 #include "rebase.h"
 #include "cdiff.h"
 

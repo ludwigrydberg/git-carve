@@ -3,7 +3,7 @@
 #define CARVE_SPLIT_H
 
 #include "base/git.h"
-#include "status.h"
+#include "read/status.h"
 
 struct commit_opts {
 	const char *message; /* -m */

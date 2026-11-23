@@ -2,7 +2,7 @@
 #ifndef CARVE_CDIFF_H
 #define CARVE_CDIFF_H
 
-#include "diff.h"
+#include "read/diff.h"
 #include "patch.h"
 
 /*

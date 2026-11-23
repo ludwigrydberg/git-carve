@@ -10,13 +10,13 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "diff.h"
+#include "read/diff.h"
 #include "index.h"
 #include "patch.h"
 #include "series.h"
 #include "split.h"
 #include "message.h"
-#include "status.h"
+#include "read/status.h"
 #include "opstate.h"
 #include "rebase.h"
 #include "cdiff.h"

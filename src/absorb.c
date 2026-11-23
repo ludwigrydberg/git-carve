@@ -9,12 +9,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "diff.h"
+#include "read/diff.h"
 #include "patch.h"
 #include "series.h"
 #include "split.h"
 #include "opstate.h"
-#include "status.h"
+#include "read/status.h"
 #include "rebase.h"
 #include "cdiff.h"
 
