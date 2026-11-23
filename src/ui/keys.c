@@ -2,6 +2,7 @@
 /* Key names, default bindings and user bindings from git config. */
 #include "ui/keys.h"
 #include "ui/ui_int.h"
+#include "ui/layout.h"
 
 #include <curses.h>
 #include <stdio.h>

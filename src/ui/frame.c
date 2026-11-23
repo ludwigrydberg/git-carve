@@ -1,0 +1,316 @@
+// SPDX-License-Identifier: MIT
+/* The header, the frames of the panes and the status line. */
+#include "ui/frame.h"
+#include "ui/ui_int.h"
+#include "ui/sview.h"
+#include "ui/text.h"
+#include "ui/panes/diffpane.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <wchar.h>
+
+/* The corners and lines of a frame, as frame_ch draws them. */
+enum { F_UL, F_UR, F_LL, F_LR, F_H, F_V };
+
+void draw_header(int w)
+{
+	const char *h = ui.head, *b = strstr(h, "  "), *id;
+	int x = 1;
+
+	if (w < 1)
+		return;
+	if (!b) {
+		attron(A_BOLD);
+		puts_at(0, x, w, h);
+		attroff(A_BOLD);
+		return;
+	}
+	attron(A_BOLD);
+	x += put_text(0, x, w, h, (size_t)(b - h));
+	attroff(A_BOLD);
+	b += 2;
+	id = strstr(b, "  ");
+	x += put_text(0, x, w - x + 1, "  ", 2);
+	attron(role_attr(C_ADD) | A_BOLD);
+	x += put_text(0, x, w - x + 1, b, id ? (size_t)(id - b) : strlen(b));
+	attroff(role_attr(C_ADD) | A_BOLD);
+	if (!id)
+		return;
+	id += 2;
+	x += put_text(0, x, w - x + 1, "  ", 2);
+	attron(role_attr(C_ID));
+	x += put_text(0, x, w - x + 1, id, strcspn(id, " "));
+	attroff(role_attr(C_ID));
+	id += strcspn(id, " ");
+	if (x <= w)
+		puts_at(0, x, w - x + 1, id);
+}
+
+const char *shown_label(void)
+{
+	static char buf[48];
+	char l[32];
+
+	if (!ui.ccommit)
+		return "work tree";
+	sv_label(ui.cpos, l, sizeof(l));
+	snprintf(buf, sizeof(buf), "%s%s", l,
+		 ui.cpos && ui.sv.own ? " below HEAD" : "");
+	return buf;
+}
+
+const char *commit_title(void)
+{
+	static char buf[48];
+	char l[32];
+
+	sv_label(ui.cpos, l, sizeof(l));
+	snprintf(buf, sizeof(buf), "Commit %s", l);
+	return buf;
+}
+
+/*
+ * One character of a frame. Heavy lines need a UTF-8 terminal, and
+ * elsewhere the active pane has thin lines in bold like the others.
+ */
+static void frame_ch(int y, int x, int part, bool heavy)
+{
+	static const char thin[] = "++++-|", thick[] = "####=#";
+	const cchar_t *wc;
+
+	if (ui.cfg.ascii_lines) {
+		mvaddch(y, x, (chtype)(heavy ? thick : thin)[part]);
+		return;
+	}
+	heavy = heavy && ui.cfg.utf8;
+	switch (part) {
+	case F_UL:
+		wc = heavy ? WACS_T_ULCORNER : WACS_ULCORNER;
+		break;
+	case F_UR:
+		wc = heavy ? WACS_T_URCORNER : WACS_URCORNER;
+		break;
+	case F_LL:
+		wc = heavy ? WACS_T_LLCORNER : WACS_LLCORNER;
+		break;
+	case F_LR:
+		wc = heavy ? WACS_T_LRCORNER : WACS_LRCORNER;
+		break;
+	case F_H:
+		wc = heavy ? WACS_T_HLINE : WACS_HLINE;
+		break;
+	default:
+		wc = heavy ? WACS_T_VLINE : WACS_VLINE;
+		break;
+	}
+	mvadd_wch(y, x, wc);
+}
+
+/* What a pane is called where Tab is about to go. */
+static const char *pane_name(int pane)
+{
+	switch (pane) {
+	case P_SERIES:
+		return "Series";
+	case P_FILES:
+		return "Files";
+	case P_MESSAGE:
+		return "Message";
+	case P_UNSTAGED:
+		return ui.dp[0].commit ? "Commit" :
+		       ui.lay.one      ? "Diff" :
+					 "Unstaged";
+	default:
+		return ui.lay.one ? "Diff" : "Staged";
+	}
+}
+
+void draw_pane_frame(int pane, const char *label, const char *path)
+{
+	const struct box *b = &ui.lay.box[pane];
+	bool active = ui.active == pane;
+	attr_t line = role_attr(active ? C_FRAME_ACT : C_FRAME) |
+		      (active ? A_BOLD : 0);
+	char title[1024], next[64] = "";
+	int i, room, tw, nw = 0, k;
+
+	if (b->h < 2 || b->w < 4)
+		return;
+	attron(line);
+	frame_ch(b->y, b->x, F_UL, active);
+	frame_ch(b->y, b->x + b->w - 1, F_UR, active);
+	frame_ch(b->y + b->h - 1, b->x, F_LL, active);
+	frame_ch(b->y + b->h - 1, b->x + b->w - 1, F_LR, active);
+	for (i = 1; i < b->w - 1; i++) {
+		frame_ch(b->y, b->x + i, F_H, active);
+		frame_ch(b->y + b->h - 1, b->x + i, F_H, active);
+	}
+	for (i = 1; i < b->h - 1; i++) {
+		frame_ch(b->y + i, b->x, F_V, active);
+		frame_ch(b->y + i, b->x + b->w - 1, F_V, active);
+	}
+	k = keymap_first(&ui.keys, ACT_NEXT_PANE);
+	if (active && k >= 0 && pane_after(pane, 1) != pane)
+		snprintf(next, sizeof(next), " %s %s %s ", key_label(k),
+			 ui.cfg.utf8 ? "\xe2\x86\x92" : "->",
+			 pane_name(pane_after(pane, 1)));
+	snprintf(title, sizeof(title), " %s%s%s ", label, path ? ": " : "",
+		 path ? path : "");
+	room = b->w - 4;
+	tw = (int)text_cols(title);
+	if (*next)
+		nw = (int)text_cols(next);
+	/* the title first, and where Tab goes only when both fit */
+	if (tw + nw + 1 > room)
+		nw = 0;
+	if (nw)
+		puts_at(b->y, b->x + b->w - 2 - nw, nw, next);
+	attroff(line);
+	attron(active ? role_attr(C_TITLE_ACT) | A_BOLD : role_attr(C_TITLE));
+	puts_at(b->y, b->x + 2, room - (nw ? nw + 1 : 0), title);
+	attroff(role_attr(C_TITLE_ACT) | role_attr(C_TITLE) | A_BOLD);
+}
+
+void draw_scroll_thumb(int pane, size_t top, size_t shown, size_t total)
+{
+	attr_t a = role_attr(ui.active == pane ? C_FRAME_ACT : C_FRAME) |
+		   A_REVERSE;
+	const struct box *b = &ui.lay.box[pane];
+	int track = b->h - 2, len, at, i;
+
+	if (track < 2 || total <= shown)
+		return;
+	len = (int)((size_t)track * shown / total);
+	if (len < 1)
+		len = 1;
+	if (top + shown >= total)
+		at = track - len;
+	else
+		at = (int)((size_t)(track - len) * top / (total - shown));
+	attron(a);
+	for (i = 0; i < len; i++)
+		mvaddch(b->y + 1 + at + i, b->x + b->w - 1, ' ');
+	attroff(a);
+}
+
+void status_text(int w, struct strbuf *out)
+{
+	const struct status_line *s = &ui.st;
+	size_t fixed, room, subj, k;
+	bool keys = true;
+	const char *p;
+
+	sb_adds(out, s->head);
+	/*
+	 * the keys as bound for {action}, left out when the whole subject
+	 * would not fit with them, since the subject is what the pane cuts
+	 */
+	if (*s->keys && *s->id && s->optional_keys) {
+		struct strbuf t = STRBUF_INIT;
+
+		keys_subst(&ui.keys, s->keys, &t, false);
+		if (*s->info)
+			keys_subst(&ui.keys, s->info, &t, false);
+		if (text_cols(s->head) + 2 + text_cols(sb_str(&t)) + 3 + 3 +
+			    strlen(s->id) + 3 + text_cols(s->subject) >
+		    (size_t)w)
+			keys = false;
+		sb_release(&t);
+	}
+	if (*s->keys && keys) {
+		sb_adds(out, "  ");
+		keys_subst(&ui.keys, s->keys, out, false);
+	}
+	if (*s->info) {
+		sb_adds(out, " \xe2\x80\x94 ");
+		keys_subst(&ui.keys, s->info, out, false);
+	}
+	if (!*s->id)
+		return;
+	/* the dash, the id and the quotes around the subject */
+	fixed = text_cols(sb_str(out)) + 3 + strlen(s->id) + 3;
+	room = w > 0 && (size_t)w > fixed ? (size_t)w - fixed : 0;
+	subj = text_cols(s->subject);
+	if (subj <= room) {
+		sb_addf(out, " \xe2\x80\x94 %s \"%s\"", s->id, s->subject);
+		return;
+	}
+	if (room < 8) {
+		/* no room for a useful part of the subject */
+		if (text_cols(sb_str(out)) + 3 + strlen(s->id) <= (size_t)w)
+			sb_addf(out, " \xe2\x80\x94 %s", s->id);
+		return;
+	}
+	/* room minus one columns of the subject, then an ellipsis */
+	for (p = s->subject, k = 0; *p; p++) {
+		if (((unsigned char)*p & 0xC0) != 0x80 && ++k > room - 1)
+			break;
+	}
+	sb_addf(out, " \xe2\x80\x94 %s \"%.*s\xe2\x80\xa6\"", s->id,
+		(int)(p - s->subject), s->subject);
+}
+
+void puts_keys(int y, int x, int w, const char *s)
+{
+	struct strbuf t = STRBUF_INIT;
+
+	keys_subst(&ui.keys, s, &t, false);
+	puts_at(y, x, w, sb_str(&t));
+	sb_release(&t);
+}
+
+bool split_hint(char *buf, size_t size)
+{
+	char l[32];
+
+	if (ui.split.active)
+		return false;
+	if (ui.series.op != OP_NONE && !ui.rebase_stop)
+		return false;
+	if (ui.rebase_stop || !ui.ccommit || ui.cpos >= ui.sv.n) {
+		snprintf(buf, size, "`{split}` to split HEAD");
+		return true;
+	}
+	if (!ui.sv.own)
+		return false;
+	/* browsing, the commit shown */
+	sv_label(ui.cpos, l, sizeof(l));
+	snprintf(buf, size, "`{split}` to split %s", l);
+	return true;
+}
+
+bool too_small(void)
+{
+	return COLS < MIN_COLS || LINES < MIN_LINES;
+}
+
+void status_hint(char *buf, size_t size)
+{
+	static const struct {
+		enum action a;
+		const char *what;
+	} items[] = {
+		{ ACT_NEXT_PANE, "pane" }, { ACT_STAGE, "stage/unstage" },
+		{ ACT_RANGE, "range" },	   { ACT_EDIT, "edit" },
+		{ ACT_COMMIT, "commit" },  { ACT_QUIT, "quit" },
+		{ ACT_HELP, "keys" },
+	};
+	size_t i, len = 0;
+	char key[32];
+
+	buf[0] = '\0';
+	if (cursor_has_pair() &&
+	    keymap_key(&ui.keys, ACT_MARK_PAIR, key, sizeof(key)))
+		len = (size_t)snprintf(buf, size, "%s: mark both lines", key);
+	for (i = 0; i < ARRAY_SIZE(items) && len < size; i++) {
+		int k = keymap_first(&ui.keys, items[i].a);
+
+		if (k < 0)
+			continue;
+		len += (size_t)snprintf(buf + len, size - len, "%s%s: %s",
+					len ? "  " : "", key_label(k),
+					items[i].what);
+	}
+}

@@ -42,10 +42,12 @@ other. A new module goes into the folder of its layer:
 | frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`: the command table in `cli.c`, arguments in `args.c`, the commands in `cmds/`) |
 
 The TUI is `ui.c` (main loop, keys), `actions.c` (what keys do),
-`state.c` (loading), `draw.c`, `term.c` (terminal, prompts, overlays),
-`keys.c` (bindings), `sview.c` (Series pane) and `dcache.c` (diff
-cache). Each has a header with what it offers the others. `ui_int.h`
-holds the shared types and `struct ui`.
+`state.c` (loading), `term.c` (terminal, prompts, overlays), `keys.c`
+(bindings), `sview.c` (Series pane) and `dcache.c` (diff cache). Drawing
+is `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames,
+status line), `text.c`, `msgbox.c` and one file per pane in `panes/`.
+Each has a header with what it offers the others. `ui_int.h` holds the
+shared types and `struct ui`.
 
 ```
 tests/          unit/ scenario/ fuzz/ ui/ perf/

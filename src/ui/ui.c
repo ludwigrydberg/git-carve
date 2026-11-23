@@ -17,6 +17,11 @@
 #include "base/config.h"
 #include "base/revs.h"
 #include "read/diffload.h"
+#include "ui/text.h"
+#include "ui/frame.h"
+#include "ui/layout.h"
+#include "ui/msgbox.h"
+#include "ui/panes/seriespane.h"
 
 /* 0 and $ outside a diff pane */
 #define LINE_SCROLL_MSG "0 and $ scroll the diff panes"
