@@ -31,5 +31,7 @@ bool head_shown(void);
 void sv_refresh(bool full);
 /* Until a row is chosen, the cursor is on the work tree if dirty, else HEAD. */
 void sv_follow(bool dirty);
+/* Whether the Series pane is there (a repository with commits). */
+bool series_mode(void);
 
 #endif

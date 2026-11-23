@@ -484,3 +484,8 @@ void sv_load_range(void)
 		sv_load(s->inrange - s->n > SV_CHUNK ? SV_CHUNK :
 						       s->inrange - s->n);
 }
+
+bool series_mode(void)
+{
+	return sv_rows() > 0;
+}

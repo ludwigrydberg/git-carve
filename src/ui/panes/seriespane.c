@@ -11,11 +11,6 @@
 #include <string.h>
 #include <wchar.h>
 
-bool series_mode(void)
-{
-	return sv_rows() > 0;
-}
-
 size_t series_len(void)
 {
 	return sv_rows();

@@ -13,8 +13,6 @@
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
-#include "ui/panes/seriespane.h"
-#include "ui/actions/act_stage.h"
 #include "ui/msg.h"
 #include "ui/dpload.h"
 #include "ui/items.h"
@@ -744,4 +742,74 @@ struct file_status *cur_fs(void)
 		if (!strcmp(ui.fs[i].path, ui.path))
 			return &ui.fs[i];
 	return NULL;
+}
+
+/*
+ * carve.skipDiff, patterns of files whose diff is not loaded. Unset, it is
+ * the tag files editors and code browsers generate. An empty value clears
+ * the list up to there, as for git's options with several values.
+ */
+static void load_skip(struct repo *r)
+{
+	static const char *const defaults[] = {
+		"tags",	 "TAGS",   "cscope.out", "cscope.*.out",
+		"GTAGS", "GRTAGS", "GPATH",
+	};
+	struct strbuf out = STRBUF_INIT;
+	const char *pos, *end, *l;
+	size_t len, alloc = 0, i;
+
+	for (i = 0; i < ui.cfg.nskip; i++)
+		free(ui.cfg.skip[i]);
+	free(ui.cfg.skip);
+	ui.cfg.skip = NULL;
+	ui.cfg.nskip = 0;
+	if (!repo_config_all(r, "carve.skipDiff", true, &out)) {
+		for (i = 0; i < ARRAY_SIZE(defaults); i++) {
+			ALLOC_GROW(ui.cfg.skip, ui.cfg.nskip + 1, alloc);
+			ui.cfg.skip[ui.cfg.nskip++] = xstrdup(defaults[i]);
+		}
+		return;
+	}
+	pos = sb_str(&out);
+	end = pos + out.len;
+	while ((l = next_line(&pos, end, &len))) {
+		if (!len) {
+			while (ui.cfg.nskip)
+				free(ui.cfg.skip[--ui.cfg.nskip]);
+			continue;
+		}
+		ALLOC_GROW(ui.cfg.skip, ui.cfg.nskip + 1, alloc);
+		ui.cfg.skip[ui.cfg.nskip++] = xstrndup(l, len);
+	}
+	sb_release(&out);
+}
+
+/* The configuration of what is shown, read at the start and again on F5. */
+void read_view_config(void)
+{
+	struct repo *r = ui.r;
+	const char *ws, *u;
+
+	ui.cfg.tabw = (int)repo_config_int(r, "carve.tabWidth", 8);
+	if (ui.cfg.tabw < 1 || ui.cfg.tabw > 16)
+		ui.cfg.tabw = 8;
+	ui.cfg.diff_limit = repo_config_int(r, "carve.diffLimit", 100000);
+	ui.cfg.max_file_size =
+		repo_config_int(r, "carve.maxFileSize", 5L << 20);
+	load_skip(r);
+	/* git's defaults, and "-name" turns one off, as in git */
+	ws = repo_config(r, "core.whitespace");
+	ui.cfg.ws_trailing = !(ws && (strstr(ws, "-trailing-space") ||
+				      strstr(ws, "-blank-at-eol")));
+	ui.cfg.ws_space_tab = !(ws && strstr(ws, "-space-before-tab"));
+	ui.cfg.ascii_lines = repo_config_bool(r, "carve.asciiLines", false);
+	u = repo_config(r, "carve.colors");
+	ui.cfg.colors256 = u && !strcmp(u, "256");
+	ui.lay.narrow_width = (int)repo_config_int(r, "carve.narrowWidth", 100);
+	u = repo_config(r, "carve.layout");
+	ui.lay.one = !u || strcmp(u, "two");
+	/* async, the default, scans in the background, and no never scans */
+	u = repo_config(r, "carve.untrackedFiles");
+	ui.untracked_async = !u || strcmp(u, "no");
 }

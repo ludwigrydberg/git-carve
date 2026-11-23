@@ -10,7 +10,5 @@ size_t series_len(void);
 /* The widest row of the Series pane, in columns. */
 int series_width(void);
 void draw_series(void);
-/* Whether the Series pane is there (a repository with commits). */
-bool series_mode(void);
 
 #endif

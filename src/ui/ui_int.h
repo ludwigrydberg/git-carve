@@ -433,6 +433,4 @@ struct span {
 typedef size_t (*line_paint_fn)(char *const *lines, size_t n, size_t i,
 				struct span *sp, size_t max);
 
-void read_view_config(void);
-
 #endif

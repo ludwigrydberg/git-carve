@@ -36,5 +36,6 @@ void load_draft(void);
 const struct strbuf *pane_message(void);
 /* The status entry of the selected path (either section), or NULL. */
 struct file_status *cur_fs(void);
+void read_view_config(void);
 
 #endif

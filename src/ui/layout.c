@@ -5,6 +5,7 @@
 #include "ui/state.h"
 #include "ui/panes/seriespane.h"
 #include "ui/nav.h"
+#include "ui/sview.h"
 
 #include <stdio.h>
 #include <stdlib.h>
