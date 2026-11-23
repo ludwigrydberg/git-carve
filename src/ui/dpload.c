@@ -8,9 +8,10 @@
 #include "base/catfile.h"
 #include "read/diffload.h"
 #include "ui/msg.h"
-#include "ui/state.h"
 #include "ui/conflictview.h"
 #include "change/copies.h"
+#include "ui/filestat.h"
+#include "ui/dprows.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,29 +19,6 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-
-void dp_clear(struct dpane *dp)
-{
-	size_t i;
-
-	fdiff_free(dp->fd);
-	free(dp->fd);
-	dp->fd = NULL;
-	dp->nrows = 0;
-	dp->nmarked = 0;
-	for (i = 0; i < dp->nctext; i++)
-		free(dp->ctext[i]);
-	free(dp->ctext);
-	dp->ctext = NULL;
-	dp->nctext = 0;
-}
-
-void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,
-	     const char *note)
-{
-	ALLOC_GROW(dp->rows, dp->nrows + 1, dp->arows);
-	dp->rows[dp->nrows++] = (struct row){ k, h, j, note, false };
-}
 
 /* The old path of a rename of the commit shown, else NULL. */
 const char *commit_from(const char *path)
@@ -209,11 +187,6 @@ static void dp_rows(struct dpane *dp, const char *path, bool cached,
 		for (j = 0; j < dp->fd->hunks[h].nlines; j++)
 			dp_push(dp, R_LINE, h, j, NULL);
 	}
-}
-
-void dp_push_note(struct dpane *dp, const char *note)
-{
-	dp_push(dp, R_NOTE, 0, 0, note);
 }
 
 bool dp_preview(struct dpane *dp, const char *path, bool cached)

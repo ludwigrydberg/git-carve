@@ -10,10 +10,6 @@ void load_head(void);
  * knows the abbreviation. NULL if rev is no commit.
  */
 char *commit_line(const char *rev, bool quote);
-/* ui.tracked holds for the index file as it is now (or cannot tell). */
-bool status_still(void);
-/* The index file was written by us without changing what status said. */
-void status_restamp(void);
 /* undo_flush, which writes only the index's tree cache */
 int flush_undo(void);
 /* Anything staged (no git while the status read holds). */
@@ -34,8 +30,6 @@ int tracked_clean_now(void);
 void load_draft(void);
 /* What the message pane shows, the message of the commit shown or the draft. */
 const struct strbuf *pane_message(void);
-/* The status entry of the selected path (either section), or NULL. */
-struct file_status *cur_fs(void);
 void read_view_config(void);
 
 #endif

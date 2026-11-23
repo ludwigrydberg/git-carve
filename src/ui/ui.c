@@ -22,13 +22,13 @@
 #include "ui/msgbox.h"
 #include "ui/actions/act_search.h"
 #include "ui/msg.h"
-#include "ui/nav.h"
 #include "ui/actions/act_table.h"
 #include "ui/conflictview.h"
 #include "ui/dpload.h"
 #include "ui/scan.h"
 #include "ui/input.h"
 #include "ui/focus.h"
+#include "ui/dprows.h"
 
 static bool resize_key(int c);
 

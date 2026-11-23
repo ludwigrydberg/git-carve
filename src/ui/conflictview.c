@@ -3,7 +3,7 @@
 #include "ui/conflictview.h"
 #include "ui/ui_int.h"
 #include "change/conflict.h"
-#include "ui/dpload.h"
+#include "ui/dprows.h"
 
 #include <stdio.h>
 #include <stdlib.h>

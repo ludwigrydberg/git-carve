@@ -12,6 +12,7 @@
 #include "ui/nav.h"
 #include "ui/items.h"
 #include "ui/focus.h"
+#include "ui/filestat.h"
 
 #include <stdio.h>
 #include <stdlib.h>

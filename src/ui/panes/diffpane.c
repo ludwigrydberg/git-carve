@@ -10,6 +10,7 @@
 #include "ui/dpload.h"
 #include "ui/items.h"
 #include "ui/focus.h"
+#include "ui/dprows.h"
 
 #include <stdio.h>
 #include <stdlib.h>

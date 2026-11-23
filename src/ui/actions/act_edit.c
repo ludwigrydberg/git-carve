@@ -16,6 +16,7 @@
 #include "ui/conflictview.h"
 #include "ui/scan.h"
 #include "ui/focus.h"
+#include "ui/filestat.h"
 
 #include <stdio.h>
 #include <stdlib.h>

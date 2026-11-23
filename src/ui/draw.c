@@ -11,7 +11,7 @@
 #include "ui/panes/diffpane.h"
 #include "ui/panes/msgpane.h"
 #include "ui/panes/seriespane.h"
-#include "ui/state.h"
+#include "ui/filestat.h"
 
 /* draw_under(): the screen drawn but not sent, an overlay goes on top */
 static bool draw_held;

@@ -21,6 +21,7 @@
 #include "ui/items.h"
 #include "ui/help.h"
 #include "ui/focus.h"
+#include "ui/filestat.h"
 
 #include <stdarg.h>
 #include <stdio.h>

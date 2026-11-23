@@ -17,6 +17,7 @@
 #include "ui/dpload.h"
 #include "ui/items.h"
 #include "ui/scan.h"
+#include "ui/filestat.h"
 
 /*
  * rev as "abc1234 subject", the subject in quotes with quote, or NULL when
@@ -304,26 +305,6 @@ static bool rename_letters(const struct file_status *f)
 {
 	return f->x == 'A' || f->x == 'D' || f->y == 'A' || f->y == 'D' ||
 	       f->y == '?';
-}
-
-/* ui.tracked holds for the index file as it is now (or cannot tell). */
-bool status_still(void)
-{
-	char *now;
-	bool ok;
-
-	if (!ui.status_stamp)
-		return true;
-	now = repo_index_stamp(ui.r);
-	ok = now && !strcmp(now, ui.status_stamp);
-	free(now);
-	return ok;
-}
-
-void status_restamp(void)
-{
-	free(ui.status_stamp);
-	ui.status_stamp = repo_index_stamp(ui.r);
 }
 
 /*
@@ -730,18 +711,6 @@ void sv_show(void)
 	ui.sv.stale = false;
 	ui.diff_stale = false;
 	reload_from(RL_VIEW);
-}
-
-struct file_status *cur_fs(void)
-{
-	size_t i;
-
-	if (ui.path_commit)
-		return NULL; /* a file of the commit shown */
-	for (i = 0; ui.path && i < ui.nfs; i++)
-		if (!strcmp(ui.fs[i].path, ui.path))
-			return &ui.fs[i];
-	return NULL;
 }
 
 /*
