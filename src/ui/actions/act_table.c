@@ -14,6 +14,8 @@
 #include "ui/actions/act_series.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
+#include "ui/dpload.h"
+#include "ui/items.h"
 
 #include <stdarg.h>
 #include <stdio.h>

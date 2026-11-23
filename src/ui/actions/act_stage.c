@@ -10,6 +10,7 @@
 #include "read/linemap.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
+#include "ui/items.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -25,6 +25,9 @@
 #include "ui/msg.h"
 #include "ui/nav.h"
 #include "ui/actions/act_table.h"
+#include "ui/conflictview.h"
+#include "ui/dpload.h"
+#include "ui/scan.h"
 
 static bool resize_key(int c);
 

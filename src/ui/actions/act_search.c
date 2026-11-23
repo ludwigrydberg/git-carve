@@ -13,6 +13,9 @@
 #include "ui/actions/act_edit.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
+#include "ui/conflictview.h"
+#include "ui/dpload.h"
+#include "ui/items.h"
 
 #include <stdio.h>
 #include <stdlib.h>

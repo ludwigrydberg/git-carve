@@ -7,6 +7,7 @@
 #include "ui/text.h"
 #include "ui/frame.h"
 #include "ui/panes/diffpane.h"
+#include "ui/items.h"
 
 #include <stdio.h>
 #include <stdlib.h>

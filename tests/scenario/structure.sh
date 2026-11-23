@@ -84,7 +84,7 @@ grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|sys
 # background runs, the untracked scan and the diff cache, which start git
 # with arguments the core builds and read it while keys come.
 allowed_git='src/ui/dcache.c 1
-src/ui/state.c 1'
+src/ui/scan.c 1'
 for f in $(find src/ui src/cli -name '*.c' | sort); do
 	n=$(grep -cE '(^|[^a-z_])(git_out|git_quiet|git_line|git_status_of|git_env|git_in|run_git|bg_start)\(' "$f")
 	max=$(echo "$allowed_git" | awk -v f="$f" '$1 == f { print $2 }')

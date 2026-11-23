@@ -13,6 +13,7 @@
 #include "ui/actions/act_edit.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
+#include "ui/dpload.h"
 
 #include <stdio.h>
 #include <stdlib.h>

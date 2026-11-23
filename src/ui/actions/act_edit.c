@@ -13,6 +13,8 @@
 #include "ui/actions/act_stage.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
+#include "ui/conflictview.h"
+#include "ui/scan.h"
 
 #include <stdio.h>
 #include <stdlib.h>
