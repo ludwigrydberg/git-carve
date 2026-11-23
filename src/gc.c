@@ -14,9 +14,9 @@
 #include "series.h"
 #include "split.h"
 #include "undo.h"
-#include "opstate.h"
-#include "rebase.h"
-#include "cdiff.h"
+#include "shared/opstate.h"
+#include "shared/rebase.h"
+#include "shared/cdiff.h"
 
 static bool have_ref(struct repo *r, const char *ref)
 {

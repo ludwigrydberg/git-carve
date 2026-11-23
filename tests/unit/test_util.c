@@ -5,7 +5,7 @@
 #include <unistd.h>
 
 #include "base/git.h"
-#include "opstate.h"
+#include "shared/opstate.h"
 #include "unit.h"
 #include "base/util.h"
 

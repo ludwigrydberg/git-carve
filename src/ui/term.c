@@ -7,7 +7,7 @@
 #include "ui/draw.h"
 #include "ui/state.h"
 #include "absorb.h"
-#include "rebase.h"
+#include "shared/rebase.h"
 
 static void draw_painted(int y, int x, int maxw, char *const *lines, size_t n,
 			 size_t k, line_paint_fn paint);

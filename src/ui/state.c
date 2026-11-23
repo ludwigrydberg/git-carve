@@ -5,14 +5,14 @@
  */
 #include "ui/state.h"
 #include "ui/ui_int.h"
-#include "message.h"
+#include "shared/message.h"
 #include "ui/actions.h"
 #include "ui/dcache.h"
 #include "ui/draw.h"
 #include "ui/sview.h"
 #include "change/conflict.h"
 #include "change/index.h"
-#include "rebase.h"
+#include "shared/rebase.h"
 #include "change/rename.h"
 #include "undo.h"
 

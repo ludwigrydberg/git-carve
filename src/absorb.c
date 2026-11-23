@@ -13,10 +13,10 @@
 #include "change/patch.h"
 #include "series.h"
 #include "split.h"
-#include "opstate.h"
+#include "shared/opstate.h"
 #include "read/status.h"
-#include "rebase.h"
-#include "cdiff.h"
+#include "shared/rebase.h"
+#include "shared/cdiff.h"
 
 void absorb_plan_free(struct absorb_hunk *v, size_t n)
 {

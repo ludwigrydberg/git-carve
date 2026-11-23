@@ -3,7 +3,7 @@
 #include <string.h>
 
 #include "split.h"
-#include "message.h"
+#include "shared/message.h"
 #include "unit.h"
 
 static const char msg[] = "drv: do things\n"

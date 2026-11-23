@@ -6,7 +6,7 @@
  * the resulting tree to equal the original one.
  */
 #include "split.h"
-#include "message.h"
+#include "shared/message.h"
 #include "read/status.h"
 
 #include <errno.h>
@@ -19,9 +19,9 @@
 
 #include "read/diff.h"
 #include "change/patch.h"
-#include "opstate.h"
-#include "rebase.h"
-#include "cdiff.h"
+#include "shared/opstate.h"
+#include "shared/rebase.h"
+#include "shared/cdiff.h"
 
 /* ---- state files ------------------------------------------------------ */
 

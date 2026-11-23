@@ -9,8 +9,8 @@
 #include "ui/sview.h"
 #include "ui/term.h"
 #include "gc.h"
-#include "message.h"
-#include "opstate.h"
+#include "shared/message.h"
+#include "shared/opstate.h"
 #include "change/rename.h"
 #include "undo.h"
 

@@ -4,7 +4,7 @@
  * editor templates of a split, and the subsystem prefix the history of the
  * staged files suggests.
  */
-#include "message.h"
+#include "shared/message.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -5,8 +5,8 @@
  * replayed. Rebases are "git rebase -i" with a scripted sequence editor,
  * and user configuration and hooks apply as usual.
  */
-#include "rebase.h"
-#include "opstate.h"
+#include "shared/rebase.h"
+#include "shared/opstate.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -2,7 +2,7 @@
 /* Drawing, layout and colours. */
 #include "ui/draw.h"
 #include "ui/ui_int.h"
-#include "message.h"
+#include "shared/message.h"
 #include "ui/actions.h"
 #include "ui/dcache.h"
 #include "ui/state.h"

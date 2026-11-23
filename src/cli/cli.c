@@ -19,14 +19,14 @@
 #include "move.h"
 #include "series.h"
 #include "split.h"
-#include "message.h"
+#include "shared/message.h"
 #include "change/subst.h"
 #include "undo.h"
-#include "opstate.h"
+#include "shared/opstate.h"
 #include "ops.h"
 #include "read/status.h"
-#include "rebase.h"
-#include "cdiff.h"
+#include "shared/rebase.h"
+#include "shared/cdiff.h"
 
 #define OUTSIDE_MSG "'%s' is outside the work tree"
 

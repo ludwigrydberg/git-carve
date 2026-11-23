@@ -3,7 +3,7 @@
  * The state of an operation in progress, as files in $GIT_DIR/carve, the
  * per-worktree refs, and the work tree saved while a rebase runs.
  */
-#include "opstate.h"
+#include "shared/opstate.h"
 
 #include <errno.h>
 #include <stdio.h>

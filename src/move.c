@@ -15,11 +15,11 @@
 #include "change/patch.h"
 #include "series.h"
 #include "split.h"
-#include "message.h"
+#include "shared/message.h"
 #include "read/status.h"
-#include "opstate.h"
-#include "rebase.h"
-#include "cdiff.h"
+#include "shared/opstate.h"
+#include "shared/rebase.h"
+#include "shared/cdiff.h"
 
 #define WT_KEPT_MSG "the lines stay in your work tree (your edits touch them)"
 #define WHOLE_COMMIT_MSG \

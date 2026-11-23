@@ -10,7 +10,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#include "opstate.h"
+#include "shared/opstate.h"
 #include "change/patch.h"
 
 #define HEAD_MOVED_MSG \

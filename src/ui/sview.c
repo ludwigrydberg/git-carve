@@ -2,7 +2,7 @@
 /* The Series pane (struct sview). */
 #include "ui/sview.h"
 #include "ui/ui_int.h"
-#include "rebase.h"
+#include "shared/rebase.h"
 
 #include <stdlib.h>
 #include <string.h>
