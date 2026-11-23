@@ -7,6 +7,9 @@
  */
 #include "shared/rebase.h"
 #include "shared/opstate.h"
+#include "base/spawn.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 #include <stdio.h>
 #include <stdlib.h>

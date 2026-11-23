@@ -18,6 +18,10 @@
 #include "change/rename.h"
 #include "change/subst.h"
 #include "ops/undo.h"
+#include "base/spawn.h"
+#include "base/config.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 #define NOT_FOUND_MSG "not found in any %s diff: %s"
 

@@ -17,6 +17,7 @@
 #include "shared/opstate.h"
 #include "shared/rebase.h"
 #include "shared/cdiff.h"
+#include "base/catfile.h"
 
 static bool have_ref(struct repo *r, const char *ref)
 {

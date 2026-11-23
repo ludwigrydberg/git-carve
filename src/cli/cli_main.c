@@ -9,6 +9,7 @@
 
 #include "cli/cli.h"
 #include "base/git.h"
+#include "base/gitver.h"
 
 /*
  * Messages of the core name the keys that continue or give up an operation

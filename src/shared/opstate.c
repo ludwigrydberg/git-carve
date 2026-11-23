@@ -4,6 +4,7 @@
  * per-worktree refs, and the work tree saved while a rebase runs.
  */
 #include "shared/opstate.h"
+#include "base/catfile.h"
 
 #include <errno.h>
 #include <stdio.h>

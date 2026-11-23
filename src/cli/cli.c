@@ -27,6 +27,8 @@
 #include "read/status.h"
 #include "shared/rebase.h"
 #include "shared/cdiff.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 #define OUTSIDE_MSG "'%s' is outside the work tree"
 

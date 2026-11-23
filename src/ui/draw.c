@@ -8,6 +8,7 @@
 #include "ui/state.h"
 #include "ui/sview.h"
 #include "ui/term.h"
+#include "base/spawn.h"
 
 /* draw_under(): the screen drawn but not sent, an overlay goes on top */
 static bool draw_held;

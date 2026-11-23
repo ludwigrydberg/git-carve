@@ -5,6 +5,9 @@
  * staged files suggests.
  */
 #include "shared/message.h"
+#include "base/spawn.h"
+#include "base/config.h"
+#include "base/catfile.h"
 
 #include <stdio.h>
 #include <stdlib.h>

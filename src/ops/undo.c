@@ -12,6 +12,10 @@
 
 #include "shared/opstate.h"
 #include "change/patch.h"
+#include "base/spawn.h"
+#include "base/config.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 #define HEAD_MOVED_MSG \
 	"HEAD has moved since '%s' (use --force to undo it anyway)"

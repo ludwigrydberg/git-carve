@@ -3,6 +3,9 @@
 #include "ui/sview.h"
 #include "ui/ui_int.h"
 #include "shared/rebase.h"
+#include "base/config.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 #include <stdlib.h>
 #include <string.h>

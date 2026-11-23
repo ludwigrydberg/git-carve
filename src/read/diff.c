@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "read/diff.h"
+#include "base/spawn.h"
+#include "base/catfile.h"
 
 #include <fnmatch.h>
 #include <poll.h>

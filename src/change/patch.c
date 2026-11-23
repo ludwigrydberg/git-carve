@@ -7,6 +7,9 @@
 #include <unistd.h>
 
 #include "change/rename.h"
+#include "base/spawn.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 /* One output line before end-of-line fix-ups. */
 struct pline {

@@ -75,10 +75,10 @@ grep -v '^ui/\|^cli\|^main' "$tmp/edges" |
 	grep -vxF "$allowed_edges" | tsort >/dev/null 2>"$tmp/tsort"
 [ -s "$tmp/tsort" ] && problem "a cycle between core modules: $(cat "$tmp/tsort")"
 
-# --- only git.c starts processes
+# --- only spawn.c starts processes
 grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|system) *\(' \
-	$c_files | grep -v '^src/base/git\.c:' >"$tmp/spawn" &&
-	problem "a process started outside git.c: $(cat "$tmp/spawn")"
+	$c_files | grep -v '^src/base/spawn\.c:' >"$tmp/spawn" &&
+	problem "a process started outside spawn.c: $(cat "$tmp/spawn")"
 
 # --- the frontends ask the core, not git. The exceptions are the two
 # background runs, the untracked scan and the diff cache, which start git

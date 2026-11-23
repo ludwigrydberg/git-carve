@@ -34,7 +34,7 @@ other. A new module goes into the folder of its layer:
 
 | Layer | Modules |
 |---|---|
-| base, `src/base/` | `util.c` (strbuf, memory), `git.c` (spawning git, `struct repo`, config, commit lookups) |
+| base, `src/base/` | `util.c` (strbuf, memory), `spawn.c` (running processes), `git.c` (`struct repo`, asking git), `gitver.c` (the git version), `config.c` (the configuration), `catfile.c` (objects through `cat-file --batch`), `revs.c` (commits, HEAD, the upstream) |
 | reading git, `src/read/` | `diff.c` (diff parser, selections, line mapping), `status.c` (git status) |
 | one change, `src/change/` | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `conflict.c`, `subst.c` (`:s`) |
 | shared by operations, `src/shared/` | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages) |
@@ -73,7 +73,7 @@ docs/           git-carve.1 (man page), git-carve-cli.1, KPI.md, images/
   gcc and clang, `-Wall -Wextra -Werror`.
 - The only runtime dependency is ncursesw.
 - git is always run as the `git` binary, never through a library. The
-  user's configuration, hooks, filters and fsmonitor then apply. `src/base/git.c`
+  user's configuration, hooks, filters and fsmonitor then apply. `src/base/spawn.c`
   owns all process spawning. Any git output that is parsed is made
   immune to user configuration (`push_diff_args()` in `src/base/git.c`),
   and `git apply` always gets `--whitespace=nowarn`.
@@ -104,7 +104,7 @@ Where code goes:
    *checked*
 3. A whole operation (check, change, roll back on failure) lives in the
    core, once. The frontends collect input and show results.
-4. Only `git.c` starts processes. *checked*
+4. Only `spawn.c` starts processes. *checked*
 
 Sharing instead of copying:
 

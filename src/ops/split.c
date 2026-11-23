@@ -22,6 +22,10 @@
 #include "shared/opstate.h"
 #include "shared/rebase.h"
 #include "shared/cdiff.h"
+#include "base/spawn.h"
+#include "base/config.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 /* ---- state files ------------------------------------------------------ */
 

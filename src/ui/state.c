@@ -15,6 +15,10 @@
 #include "shared/rebase.h"
 #include "change/rename.h"
 #include "ops/undo.h"
+#include "base/spawn.h"
+#include "base/config.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 static void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,
 		    const char *note);

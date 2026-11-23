@@ -17,6 +17,8 @@
  */
 #include "ui/dcache.h"
 #include "ui/ui_int.h"
+#include "base/spawn.h"
+#include "base/catfile.h"
 
 #include <sys/stat.h>
 #include <time.h>

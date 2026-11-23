@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: MIT
+#include "base/gitver.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+int parse_git_version(const char *s, int *major, int *minor)
+{
+	const char *p;
+
+	if (!starts_with(s, "git version "))
+		return -1;
+	p = s + strlen("git version ");
+	if (parse_int(p, &p, major) || *p != '.' ||
+	    parse_int(p + 1, NULL, minor))
+		return -1;
+	return 0;
+}
+
+static int check_git_version(struct repo *r)
+{
+	char *v = git_line(r, "version", NULL);
+	int major, minor;
+
+	if (!v)
+		return repo_err(r, "cannot run git; is it installed?");
+	if (parse_git_version(v, &major, &minor)) {
+		repo_err(r, "cannot parse '%s'", v);
+		free(v);
+		return -1;
+	}
+	if (major < GIT_MIN_MAJOR ||
+	    (major == GIT_MIN_MAJOR && minor < GIT_MIN_MINOR)) {
+		repo_err(r, "git %d.%d or newer is required (found %s)",
+			 GIT_MIN_MAJOR, GIT_MIN_MINOR,
+			 v + strlen("git version "));
+		free(v);
+		return -1;
+	}
+	free(v);
+	return 0;
+}
+
+/* The git that posix_spawnp runs, the first executable "git" in PATH. */
+static bool which_git(struct strbuf *path, struct stat *st)
+{
+	const char *p = getenv("PATH"), *colon;
+
+	for (; p && *p; p = colon ? colon + 1 : NULL) {
+		size_t n;
+
+		colon = strchr(p, ':');
+		n = colon ? (size_t)(colon - p) : strlen(p);
+		sb_reset(path);
+		if (n)
+			sb_addf(path, "%.*s/git", (int)n, p);
+		else
+			sb_adds(path, "git");
+		if (!stat(path->buf, st) && S_ISREG(st->st_mode) &&
+		    !access(path->buf, X_OK))
+			return true;
+		if (!colon)
+			break;
+	}
+	return false;
+}
+
+/*
+ * The file remembering the git that passed the check, in the user's cache
+ * directory ($XDG_CACHE_HOME or ~/.cache), which is made if needed. NULL
+ * without either.
+ */
+static char *version_file(bool make)
+{
+	const char *xdg = getenv("XDG_CACHE_HOME"), *home = getenv("HOME");
+	struct strbuf p = STRBUF_INIT;
+
+	if (xdg && *xdg == '/')
+		sb_adds(&p, xdg);
+	else if (home && *home)
+		sb_addf(&p, "%s/.cache", home);
+	else
+		return NULL;
+	if (make)
+		mkdir(p.buf, 0777);
+	sb_adds(&p, "/git-carve");
+	if (make)
+		mkdir(p.buf, 0777);
+	sb_adds(&p, "/git-version");
+	return sb_detach(&p);
+}
+
+int check_git_version_cached(struct repo *r)
+{
+	struct strbuf git = STRBUF_INIT, want = STRBUF_INIT;
+	struct strbuf have = STRBUF_INIT;
+	char *file = version_file(false);
+	struct stat st;
+	int rc = 0;
+
+	/*
+	 * the same git binary as when it was last checked needs no git
+	 * version
+	 */
+	if (file && which_git(&git, &st)) {
+		sb_addf(&want, "%s %lld %lld\n", git.buf,
+			(long long)st.st_mtime, (long long)st.st_size);
+		if (!read_file(file, &have) && have.len == want.len &&
+		    !memcmp(have.buf, want.buf, want.len))
+			goto out;
+	}
+	rc = check_git_version(r);
+	if (!rc && want.len) {
+		free(file);
+		file = version_file(true);
+		if (file)
+			write_file(file, want.buf, want.len);
+	}
+out:
+	free(file);
+	sb_release(&git);
+	sb_release(&want);
+	sb_release(&have);
+	return rc;
+}

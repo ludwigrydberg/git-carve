@@ -3,6 +3,7 @@
 #define CARVE_DIFF_H
 
 #include "base/git.h"
+#include "base/spawn.h"
 
 struct dline {
 	char op;	  /* ' ', '+', '-' */

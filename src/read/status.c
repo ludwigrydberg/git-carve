@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "read/status.h"
+#include "base/spawn.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,0 +1,269 @@
+// SPDX-License-Identifier: MIT
+#include "base/config.h"
+#include "base/spawn.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+/*
+ * git config -z --list, read when a value is first asked, and the git var
+ * answers kept with the configuration they come from
+ */
+struct config_cache {
+	bool loaded;
+	char **key, **val; /* a NULL value is a key without "=" */
+	size_t n;
+	char *editor, *committer;
+};
+
+static void config_release(struct repo *r);
+
+static struct config_cache *cache(struct repo *r)
+{
+	if (!r->cfg) {
+		r->cfg = xcalloc(1, sizeof(*r->cfg));
+		repo_on_release(r, config_release);
+	}
+	return r->cfg;
+}
+
+/* The editor git would use, from git var GIT_EDITOR asked once. */
+static char *git_editor(struct repo *r)
+{
+	struct config_cache *c = cache(r);
+
+	if (!c->editor) {
+		char *e = git_line(r, "var", "GIT_EDITOR", NULL);
+
+		c->editor = e ? e : xstrdup("vi");
+	}
+	return xstrdup(c->editor);
+}
+
+char *repo_committer(struct repo *r)
+{
+	struct config_cache *c = cache(r);
+
+	if (!c->committer) {
+		/* "Name <email> <time> <tz>": the time is not kept */
+		char *id = git_line(r, "var", "GIT_COMMITTER_IDENT", NULL);
+		char *gt = id ? strrchr(id, '>') : NULL;
+
+		if (!gt) {
+			free(id);
+			return NULL;
+		}
+		gt[1] = '\0';
+		c->committer = id;
+	}
+	return xstrdup(c->committer);
+}
+
+int run_editor(struct repo *r, const char *file, int line)
+{
+	struct run_opts o = { .tty = true };
+	struct strbuf script = STRBUF_INIT;
+	char *ed = git_editor(r);
+	const char *argv[] = { "sh", "-c", NULL, ed, file, NULL };
+	int rc;
+
+	/* as for git, the editor string is a shell snippet */
+	if (line > 0)
+		sb_addf(&script, "%s +%d \"$@\"", ed, line);
+	else
+		sb_addf(&script, "%s \"$@\"", ed);
+	argv[2] = script.buf;
+	rc = run_cmd(argv, &o, NULL, NULL);
+	if (rc)
+		repo_err(r, "editor '%s' failed (exit %d)", ed, rc);
+	free(ed);
+	sb_release(&script);
+	return rc ? -1 : 0;
+}
+
+void repo_config_drop(struct repo *r)
+{
+	struct config_cache *c = r->cfg;
+	size_t i;
+
+	if (!c)
+		return;
+	free(c->editor);
+	free(c->committer);
+	for (i = 0; i < c->n; i++) {
+		free(c->key[i]);
+		free(c->val[i]);
+	}
+	free(c->key);
+	free(c->val);
+	memset(c, 0, sizeof(*c));
+}
+
+static void config_release(struct repo *r)
+{
+	repo_config_drop(r);
+	free(r->cfg);
+	r->cfg = NULL;
+}
+
+/* The configuration of r, read now if it was not. */
+static struct config_cache *config_load(struct repo *r)
+{
+	struct config_cache *c = cache(r);
+	struct strbuf out = STRBUF_INIT;
+	size_t alloc = 0, alloc2 = 0;
+	const char *p, *end;
+
+	if (c->loaded)
+		return c;
+	c->loaded = true;
+	/* Nothing set at all is exit 0 too. A failure leaves it empty. */
+	if (git_out(r, &out, CONFIG_ARGS, NULL)) {
+		sb_reset(&r->err);
+		sb_release(&out);
+		return c;
+	}
+	/* "key\nvalue\0", or "key\0" for a key without a value */
+	for (p = sb_str(&out), end = p + out.len; p < end; p += strlen(p) + 1) {
+		const char *nl = strchr(p, '\n');
+
+		ALLOC_GROW(c->key, c->n + 1, alloc);
+		ALLOC_GROW(c->val, c->n + 1, alloc2);
+		c->key[c->n] = nl ? xstrndup(p, (size_t)(nl - p)) : xstrdup(p);
+		c->val[c->n++] = nl ? xstrdup(nl + 1) : NULL;
+	}
+	sb_release(&out);
+	return c;
+}
+
+/* The index + 1 of key's last value in c, 0 if unset. */
+static size_t config_find(const struct config_cache *c, const char *key)
+{
+	size_t i;
+
+	for (i = c->n; i > 0; i--)
+		if (!strcasecmp(c->key[i - 1], key))
+			return i;
+	return 0;
+}
+
+const char *repo_config(struct repo *r, const char *key)
+{
+	struct config_cache *c = config_load(r);
+	size_t i = config_find(c, key);
+
+	if (!i)
+		return NULL;
+	return c->val[i - 1] ? c->val[i - 1] : "";
+}
+
+int parse_config_bool(const char *v)
+{
+	static const char *const no[] = { "false", "no", "off", "", NULL };
+	static const char *const yes[] = { "true", "yes", "on", NULL };
+	size_t i;
+	char *e;
+	long n;
+
+	/* a key without "=" is true, and an empty "key =" is false */
+	if (!v)
+		return 1;
+	for (i = 0; yes[i]; i++)
+		if (!strcasecmp(v, yes[i]))
+			return 1;
+	for (i = 0; no[i]; i++)
+		if (!strcasecmp(v, no[i]))
+			return 0;
+	n = strtol(v, &e, 10);
+	if (e != v && !*e)
+		return n != 0;
+	return -1;
+}
+
+int parse_config_int(const char *v, long *out)
+{
+	char *e;
+	long n;
+
+	if (!v || !*v)
+		return -1;
+	n = strtol(v, &e, 10);
+	if (e == v)
+		return -1;
+	/* git's unit suffixes */
+	switch (*e) {
+	case 'k':
+	case 'K':
+		n *= 1024;
+		e++;
+		break;
+	case 'm':
+	case 'M':
+		n *= 1024L * 1024;
+		e++;
+		break;
+	case 'g':
+	case 'G':
+		n *= 1024L * 1024 * 1024;
+		e++;
+		break;
+	default:
+		break;
+	}
+	if (*e)
+		return -1;
+	*out = n;
+	return 0;
+}
+
+char *repo_config_dup(struct repo *r, const char *key)
+{
+	const char *v = repo_config(r, key);
+
+	return v ? xstrdup(v) : NULL;
+}
+
+bool repo_config_bool(struct repo *r, const char *key, bool def)
+{
+	struct config_cache *c = config_load(r);
+	size_t k = config_find(c, key);
+	int b;
+
+	b = k ? parse_config_bool(c->val[k - 1]) : -1;
+
+	return b < 0 ? def : b;
+}
+
+long repo_config_int(struct repo *r, const char *key, long def)
+{
+	long n;
+
+	return parse_config_int(repo_config(r, key), &n) ? def : n;
+}
+
+size_t repo_config_all(struct repo *r, const char *key, bool values_only,
+		       struct strbuf *out)
+{
+	struct config_cache *c = config_load(r);
+	size_t kl = strlen(key);
+	size_t n = 0;
+	bool prefix;
+	size_t i;
+
+	prefix = kl && key[kl - 1] == '.';
+
+	for (i = 0; i < c->n; i++) {
+		if (prefix ? strncasecmp(c->key[i], key, kl) :
+			     strcasecmp(c->key[i], key))
+			continue;
+		if (values_only)
+			sb_addf(out, "%s\n", c->val[i] ? c->val[i] : "");
+		else if (c->val[i])
+			sb_addf(out, "%s %s\n", c->key[i], c->val[i]);
+		else
+			sb_addf(out, "%s\n", c->key[i]);
+		n++;
+	}
+	return n;
+}

@@ -17,6 +17,9 @@
 #include "read/status.h"
 #include "shared/rebase.h"
 #include "shared/cdiff.h"
+#include "base/spawn.h"
+#include "base/config.h"
+#include "base/catfile.h"
 
 void absorb_plan_free(struct absorb_hunk *v, size_t n)
 {

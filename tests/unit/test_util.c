@@ -8,6 +8,11 @@
 #include "shared/opstate.h"
 #include "unit.h"
 #include "base/util.h"
+#include "base/spawn.h"
+#include "base/gitver.h"
+#include "base/config.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 static void test_strbuf(void)
 {
@@ -251,7 +256,14 @@ static void test_cat_worker(void)
 	CHECK_STR(v, head);
 	free(v);
 	/* a worker that died is started again */
-	kill(r.cf_check.pid, SIGKILL);
+	{
+		struct strbuf k = STRBUF_INIT;
+
+		sb_addf(&k, "pkill -KILL -P %d -f 'cat-file --batch-check'",
+			(int)getpid());
+		CHECK_INT(sh(k.buf), 0);
+		sb_release(&k);
+	}
 	v = repo_rev(&r, "HEAD");
 	CHECK_STR(v, head);
 	free(v);
@@ -291,6 +303,11 @@ static void test_config_values(void)
 
 int main(void)
 {
+	/*
+	 * As in both programs, a write to a cat-file that died fails with
+	 * EPIPE, and the worker is started again.
+	 */
+	signal(SIGPIPE, SIG_IGN);
 	RUN(test_strbuf);
 	RUN(test_config_values);
 	RUN(test_state_write);

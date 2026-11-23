@@ -28,6 +28,7 @@
 #include "read/status.h"
 #include "ui/keys.h"
 #include "shared/cdiff.h"
+#include "base/spawn.h"
 
 /* P_SERIES is the Series pane, above the Files pane */
 enum { P_FILES, P_UNSTAGED, P_STAGED, P_SERIES, P_MESSAGE, NPANES };

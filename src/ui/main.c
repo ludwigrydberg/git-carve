@@ -7,6 +7,7 @@
 
 #include "base/git.h"
 #include "ui/ui.h"
+#include "base/gitver.h"
 
 static const char usage[] =
 	"usage: git carve [<base>..]\n"

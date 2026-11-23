@@ -22,6 +22,9 @@
 #include "shared/opstate.h"
 #include "shared/rebase.h"
 #include "shared/cdiff.h"
+#include "base/spawn.h"
+#include "base/catfile.h"
+#include "base/revs.h"
 
 #define NOTHING_TO_MOVE_MSG "nothing staged to move into %.7s"
 #define NO_STAGED_CHANGE_MSG "cannot compute the staged change"
