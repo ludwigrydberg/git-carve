@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /*
  * absorb, moving unstaged change blocks into the commits that own their
- * lines.
+ * lines. Planning and applying share the blame of each block and stay
+ * together.
  */
 #include "ops/absorb.h"
 

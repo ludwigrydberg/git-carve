@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
-/* Undo entries and reverting them (see undo.h). */
+/*
+ * Undo entries and reverting them (see undo.h). Recording and reverting
+ * share how a state is captured and how the entries are listed, and they
+ * stay one module for it.
+ */
 #include "ops/undo.h"
 
 #include <errno.h>

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
-/* Changes to any commit of the series, through one rebase (move.h). */
+/*
+ * Changes to any commit of the series, through one rebase (move.h).
+ * Moving, dropping, editing and rewording share the steps of that rebase
+ * and its rollback, which keeps them in one module.
+ */
 #include "ops/move.h"
 
 #include <stdio.h>

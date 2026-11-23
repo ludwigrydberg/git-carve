@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
-/* Key names, default bindings and user bindings from git config. */
+/*
+ * Key names, default bindings and user bindings from git config. A third
+ * of it is the table of every action with its name, keys and help, and the
+ * rest reads the bindings and applies them.
+ */
 #include "ui/keys.h"
 #include "ui/ui_int.h"
 #include "ui/layout.h"

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
-/* What each action does, the table handle_key runs them from. */
+/*
+ * What each action does, the table handle_key runs them from. Most actions
+ * are a few lines that call the others, and the file stays one table.
+ */
 #include "ui/actions/act_table.h"
 #include "ui/ui_int.h"
 #include "ui/dcache.h"

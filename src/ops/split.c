@@ -3,7 +3,9 @@
  * Commit splitting. The commit being split is kept in SPLIT_REF, and its
  * message and parent live in $GIT_DIR/carve/. After "git reset --mixed
  * HEAD~1" the user stages and commits piece by piece. Finishing requires
- * the resulting tree to equal the original one.
+ * the resulting tree to equal the original one. Starting, finishing,
+ * aborting and taking lines out all work on that saved state, and they
+ * stay together.
  */
 #include "ops/split.h"
 #include "shared/message.h"
