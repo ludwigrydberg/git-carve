@@ -19,7 +19,6 @@
 
 #include "diff.h"
 #include "patch.h"
-#include "series.h"
 #include "opstate.h"
 #include "rebase.h"
 #include "cdiff.h"
