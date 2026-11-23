@@ -316,10 +316,6 @@ void repo_release(struct repo *r)
 	free(r->prefix);
 	free(r->carve_dir);
 	free(r->empty_tree);
-	free(r->undo_stamp);
-	free(r->undo_index);
-	r->undo_stamp = r->undo_index = NULL;
-	sb_release(&r->undo_refs);
 	sb_release(&r->last_patch);
 	free(r->last_patch_from);
 	r->last_patch_from = NULL;

@@ -19,17 +19,13 @@ struct repo {
 	/* absolute git rev-parse --git-path answers, fixed for the run */
 	char **gpath_name, **gpath;
 	size_t ngpath;
-	/* the index file's stamp and its tree, as undo last saw them */
-	char *undo_stamp, *undo_index;
 	/*
 	 * In the TUI the undo entries of commands that change only the index
-	 * wait here and undo_flush writes them together. undo_quiet says no
-	 * operation was in progress when the history was last read.
+	 * wait and undo_flush writes them together.
 	 */
-	bool undo_defer, undo_quiet;
-	/* the undo refs as listed by undo_begin, for its undo_end */
-	struct strbuf undo_refs;
-	bool undo_refs_valid;
+	bool undo_defer;
+	/* what undo.c keeps between commands */
+	struct undo_cache *undo;
 	/*
 	 * The last patch apply_selection applied to the index, whether it was
 	 * reversed (an unstage) or -U0, and the stamp of the index it applied
@@ -38,8 +34,6 @@ struct repo {
 	struct strbuf last_patch;
 	bool last_patch_reverse, last_patch_zero;
 	char *last_patch_from;
-	struct undo_queued *undo_q;
-	size_t undo_nq, undo_aq;
 	/* the last index entry asked for (ls-files -s), while the index stays */
 	char *ie_stamp, *ie_path;
 	struct strbuf ie_line;
@@ -76,7 +70,7 @@ struct repo {
 	struct strbuf err_detail;
 	struct strbuf warn; /* accumulated warnings, one per line */
 	/* how modules that keep caches here free them (repo_on_release) */
-	void (*release[8])(struct repo *r);
+	void (*release[16])(struct repo *r);
 	size_t nrelease;
 	/* gits started early for the first screen (repo_prefetch) */
 	struct prefetch *pre;

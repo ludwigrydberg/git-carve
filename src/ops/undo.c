@@ -10,6 +10,46 @@
 #include <time.h>
 #include <unistd.h>
 
+static void undo_queue_free(struct repo *r);
+
+/*
+ * What undo keeps between commands. The index file's stamp and its tree
+ * as undo last saw them. quiet says no operation was in progress when the
+ * history was last read. The undo refs as undo_begin listed them, for its
+ * undo_end. The queued entries undo_flush writes together.
+ */
+struct undo_cache {
+	char *stamp, *index;
+	bool quiet;
+	struct strbuf refs;
+	bool refs_valid;
+	struct undo_queued *q;
+	size_t nq, aq;
+};
+
+static void uc_release(struct repo *r)
+{
+	struct undo_cache *c = r->undo;
+
+	if (!c)
+		return;
+	undo_queue_free(r);
+	free(c->stamp);
+	free(c->index);
+	sb_release(&c->refs);
+	free(c);
+	r->undo = NULL;
+}
+
+static struct undo_cache *uc(struct repo *r)
+{
+	if (!r->undo) {
+		r->undo = xcalloc(1, sizeof(*r->undo));
+		repo_on_release(r, uc_release);
+	}
+	return r->undo;
+}
+
 #include "shared/opstate.h"
 #include "change/patch.h"
 #include "base/spawn.h"
@@ -106,15 +146,15 @@ static int undo_capture(struct repo *r, struct undo_state *st)
  */
 static int list_refs(struct repo *r, struct strbuf *out)
 {
-	if (!r->undo_refs_valid) {
-		sb_reset(&r->undo_refs);
-		if (git_out(r, &r->undo_refs, "for-each-ref",
+	if (!uc(r)->refs_valid) {
+		sb_reset(&uc(r)->refs);
+		if (git_out(r, &uc(r)->refs, "for-each-ref",
 			    "--format=%(refname)", UNDO_REFS, UNDO_PENDING,
 			    NULL))
 			return -1;
-		r->undo_refs_valid = true;
+		uc(r)->refs_valid = true;
 	}
-	sb_add(out, sb_str(&r->undo_refs), r->undo_refs.len);
+	sb_add(out, sb_str(&uc(r)->refs), uc(r)->refs.len);
 	return 0;
 }
 
@@ -166,10 +206,10 @@ static int capture_before(struct repo *r, struct undo_state *st, const char *op)
 	 * tree. HEAD comes from the cat-file worker, since it may have
 	 * moved meanwhile.
 	 */
-	if (stamp && r->undo_stamp && !strcmp(stamp, r->undo_stamp)) {
+	if (stamp && uc(r)->stamp && !strcmp(stamp, uc(r)->stamp)) {
 		head = repo_rev(r, "HEAD");
 		st->head = head ? head : xstrdup("-");
-		st->index = xstrdup(r->undo_index);
+		st->index = xstrdup(uc(r)->index);
 		st->stamp = stamp;
 		return 0;
 	}
@@ -295,7 +335,7 @@ static int load_all(struct repo *r, struct undo_entry **out, size_t *n,
 		return -1;
 	}
 	/* used once, as in load_refs */
-	r->undo_refs_valid = false;
+	uc(r)->refs_valid = false;
 	/* the commits through the running cat-file */
 	pos = sb_str(&refs);
 	end = sb_str(&refs) + refs.len;
@@ -391,7 +431,7 @@ static int load_refs(struct repo *r, struct undo_entry **out, size_t *n,
 		return -1;
 	}
 	/* used once, since what follows may write refs (undo_flush, record) */
-	r->undo_refs_valid = false;
+	uc(r)->refs_valid = false;
 	/*
 	 * a split the command began or ended is asked for now, not listed
 	 * before
@@ -546,12 +586,12 @@ static int write_entry(struct repo *r, const char *op, const char *what,
 /* The state after the last command, for the next one's before state. */
 static void remember(struct repo *r, const struct undo_state *after)
 {
-	free(r->undo_stamp);
-	free(r->undo_index);
-	r->undo_stamp = r->undo_index = NULL;
+	free(uc(r)->stamp);
+	free(uc(r)->index);
+	uc(r)->stamp = uc(r)->index = NULL;
 	if (after && after->index && after->stamp) {
-		r->undo_stamp = xstrdup(after->stamp);
-		r->undo_index = xstrdup(after->index);
+		uc(r)->stamp = xstrdup(after->stamp);
+		uc(r)->index = xstrdup(after->index);
 	}
 }
 
@@ -568,16 +608,16 @@ static void undo_queue_free(struct repo *r)
 {
 	size_t i;
 
-	for (i = 0; i < r->undo_nq; i++) {
-		free(r->undo_q[i].op);
-		free(r->undo_q[i].what);
-		free(r->undo_q[i].patch);
-		undo_state_release(&r->undo_q[i].before);
-		undo_state_release(&r->undo_q[i].after);
+	for (i = 0; i < uc(r)->nq; i++) {
+		free(uc(r)->q[i].op);
+		free(uc(r)->q[i].what);
+		free(uc(r)->q[i].patch);
+		undo_state_release(&uc(r)->q[i].before);
+		undo_state_release(&uc(r)->q[i].after);
 	}
-	free(r->undo_q);
-	r->undo_q = NULL;
-	r->undo_nq = r->undo_aq = 0;
+	free(uc(r)->q);
+	uc(r)->q = NULL;
+	uc(r)->nq = uc(r)->aq = 0;
 }
 
 /* A new queued entry of op on what, from the state before (taken over). */
@@ -587,9 +627,8 @@ static struct undo_queued *queue_push(struct repo *r, const char *op,
 {
 	struct undo_queued *q;
 
-	ALLOC_GROW(r->undo_q, r->undo_nq + 1, r->undo_aq);
-	repo_on_release(r, undo_queue_free);
-	q = &r->undo_q[r->undo_nq++];
+	ALLOC_GROW(uc(r)->q, uc(r)->nq + 1, uc(r)->aq);
+	q = &uc(r)->q[uc(r)->nq++];
 	memset(q, 0, sizeof(*q));
 	q->op = xstrdup(op);
 	q->what = xstrdup(what);
@@ -599,7 +638,7 @@ static struct undo_queued *queue_push(struct repo *r, const char *op,
 
 bool undo_queued(const struct repo *r)
 {
-	return r->undo_nq > 0;
+	return r->undo && r->undo->nq > 0;
 }
 
 /*
@@ -655,7 +694,7 @@ static bool defer(struct repo *r, struct undo_state *before, const char *op,
 		return true;
 	}
 
-	if (!r->undo_defer || !r->undo_quiet || !index_only(op) ||
+	if (!r->undo_defer || !uc(r)->quiet || !index_only(op) ||
 	    !before->index || before->nfiles || undo_limit(r) <= 0 ||
 	    op_file(r))
 		return false;
@@ -701,12 +740,12 @@ static void queued_commit(struct repo *r, const struct undo_queued *q,
 static void refs_after(struct repo *r, const struct strbuf *tx)
 {
 	struct strbuf fresh = STRBUF_INIT, del = STRBUF_INIT;
-	const char *pos = sb_str(&r->undo_refs);
+	const char *pos = sb_str(&uc(r)->refs);
 	const char *end;
 	const char *l;
 	size_t len;
 
-	end = pos + r->undo_refs.len;
+	end = pos + uc(r)->refs.len;
 
 	while ((l = next_line(&pos, end, &len))) {
 		sb_reset(&del);
@@ -720,9 +759,9 @@ static void refs_after(struct repo *r, const struct strbuf *tx)
 		if (len > 7 && !strncmp(l, "update ", 7))
 			sb_addf(&fresh, "%.*s\n", (int)strcspn(l + 7, " \n"),
 				l + 7);
-	sb_release(&r->undo_refs);
-	r->undo_refs = fresh;
-	r->undo_refs_valid = true;
+	sb_release(&uc(r)->refs);
+	uc(r)->refs = fresh;
+	uc(r)->refs_valid = true;
 	sb_release(&del);
 }
 
@@ -740,27 +779,27 @@ static int flush(struct repo *r, bool keep_list)
 	int rc = 0;
 	int seq;
 
-	if (!r->undo_nq)
+	if (!uc(r)->nq)
 		return 0;
 	if (load_refs(r, &v, &n, &pending, &have_pending, &orig)) {
 		undo_queue_free(r);
 		return -1;
 	}
-	tmp = xcalloc(r->undo_nq, sizeof(*tmp));
+	tmp = xcalloc(uc(r)->nq, sizeof(*tmp));
 	if (mkdir(r->carve_dir, 0777) && errno != EEXIST) {
 		rc = repo_err(r, "cannot create %s: %s", r->carve_dir,
 			      strerror(errno));
 		goto out;
 	}
 	/* beyond the limit already, not written at all */
-	skip = r->undo_nq > (size_t)limit ? r->undo_nq - (size_t)limit : 0;
+	skip = uc(r)->nq > (size_t)limit ? uc(r)->nq - (size_t)limit : 0;
 	/* the commits, all in one git hash-object */
-	for (i = skip; i < r->undo_nq; i++) {
+	for (i = skip; i < uc(r)->nq; i++) {
 		char name[64];
 
 		snprintf(name, sizeof(name), "undo-%ld-%zu", (long)getpid(), i);
 		sb_reset(&obj);
-		queued_commit(r, &r->undo_q[i], &obj);
+		queued_commit(r, &uc(r)->q[i], &obj);
 		tmp[i] = carve_path(r, name);
 		if (write_file(tmp[i], obj.buf, obj.len)) {
 			rc = repo_err(r, "cannot write %s", tmp[i]);
@@ -777,10 +816,10 @@ static int flush(struct repo *r, bool keep_list)
 	seq = n ? v[n - 1].seq : 0;
 	pos = sb_str(&ids);
 	end = pos + ids.len;
-	for (i = skip; i < r->undo_nq && (l = next_line(&pos, end, &len)); i++)
+	for (i = skip; i < uc(r)->nq && (l = next_line(&pos, end, &len)); i++)
 		sb_addf(&tx, "update %s%08d %.*s\n", UNDO_REFS, ++seq, (int)len,
 			l);
-	keep = r->undo_nq - skip;
+	keep = uc(r)->nq - skip;
 	for (i = n; i > 0; i--)
 		if (++keep > (size_t)limit)
 			sb_addf(&tx, "delete %s\n", v[i - 1].ref);
@@ -788,7 +827,7 @@ static int flush(struct repo *r, bool keep_list)
 	if (!rc && keep_list)
 		refs_after(r, &tx);
 out:
-	for (i = 0; i < r->undo_nq; i++) {
+	for (i = 0; i < uc(r)->nq; i++) {
 		if (tmp[i])
 			unlink(tmp[i]);
 		free(tmp[i]);
@@ -889,7 +928,7 @@ static int record(struct repo *r, const struct undo_state *before,
 	}
 	/* the next command's before state, while the index file stays */
 	remember(r, rc ? NULL : &after);
-	r->undo_quiet = !rc && !active;
+	uc(r)->quiet = !rc && !active;
 	sb_release(&tx);
 	undo_state_release(&after);
 	undo_list_free(v, n);
@@ -909,7 +948,7 @@ int undo_begin(struct repo *r, struct undo_state *before, const char *op)
 	 * HEAD and the index file's stamp now are all it needs, without a
 	 * tree.
 	 */
-	if (before->as_patch && r->undo_defer && r->undo_quiet &&
+	if (before->as_patch && r->undo_defer && uc(r)->quiet &&
 	    index_only(op) && undo_limit(r) > 0 && !op_file(r)) {
 		char *head = repo_rev(r, "HEAD");
 
@@ -998,7 +1037,7 @@ void undo_conflict_end(struct repo *r, struct undo_state *before,
 out:
 	sb_reset(&r->err);
 	sb_add(&r->err, sb_str(&keep), keep.len);
-	r->undo_refs_valid = false;
+	uc(r)->refs_valid = false;
 	remember(r, NULL);
 	sb_release(&tx);
 	sb_release(&keep);
@@ -1015,7 +1054,7 @@ void undo_end(struct repo *r, struct undo_state *before, const char *op,
 	if (!deferred && record(r, before, op, what))
 		repo_warn(r, "could not record '%s' for undo: %s", op,
 			  sb_str(&r->err));
-	r->undo_refs_valid = false;
+	uc(r)->refs_valid = false;
 	undo_state_release(before);
 }
 
