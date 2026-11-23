@@ -104,7 +104,7 @@ src/ui/%.o: OBJ_CFLAGS = $(NCURSES_CFLAGS)
 
 # The unit tests of the TUI link all of it but main.o, and curses. They
 # draw on a screen that newterm makes on /dev/null.
-TUI_UNIT_BINS := tests/unit/test_keys tests/unit/test_text
+TUI_UNIT_BINS := tests/unit/test_keys tests/unit/test_text tests/unit/test_layout
 TUI_TEST_OBJS := $(filter-out src/ui/main.o,$(UI_OBJS))
 $(TUI_UNIT_BINS): tests/unit/%: tests/unit/%.c tests/unit/unit.h \
 		$(TUI_TEST_OBJS) $(CORE_OBJS) $(HDRS)
