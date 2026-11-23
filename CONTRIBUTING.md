@@ -37,7 +37,7 @@ other. A new module goes into the folder of its layer:
 | base, `src/base/` | `util.c` (strbuf, memory), `spawn.c` (running processes), `git.c` (`struct repo`, asking git), `gitver.c` (the git version), `config.c` (the configuration), `catfile.c` (objects through `cat-file --batch`), `revs.c` (commits, HEAD, the upstream) |
 | reading git, `src/read/` | `diff.c` (diff parser, selections, line mapping), `status.c` (git status) |
 | one change, `src/change/` | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `conflict.c`, `subst.c` (`:s`) |
-| shared by operations, `src/shared/` | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages) |
+| shared by operations, `src/shared/` | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages), `commit.c` (running `git commit`) |
 | operations, `src/ops/` | `split.c`, `series.c` (fixup-to, defer, squash), `move.c` (any commit of the series), `undo.c`, `absorb.c`, `gc.c`, `ops.c` (continue, abort) |
 | frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`) |
 

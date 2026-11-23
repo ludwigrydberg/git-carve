@@ -4,26 +4,7 @@
 
 #include "base/git.h"
 #include "read/status.h"
-
-struct commit_opts {
-	const char *message; /* -m */
-	const char *file;    /* -F */
-	bool amend;
-	bool quiet;   /* pass -q to git commit */
-	bool signoff; /* add Signed-off-by unless already there */
-	/*
-	 * With the editor, why this commit, as comment lines below the
-	 * message instead of git's status. In a rebase or a carve git's
-	 * status describes git's steps, not yours.
-	 */
-	const char *note;
-	/*
-	 * Leave git's status out of the editor. With thousands of changed
-	 * files it is a huge buffer and seconds of git, and the TUI shows
-	 * the state anyway.
-	 */
-	bool no_status;
-};
+#include "shared/commit.h"
 
 /*
  * Commit what is staged. Without a message the editor opens, and the
