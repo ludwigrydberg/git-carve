@@ -1459,8 +1459,3 @@ int undo_gc(struct repo *r, bool act, struct strbuf *out)
 		undo_entry_release(&pending);
 	return rc;
 }
-
-enum undo_kind undo_kind(const char *op)
-{
-	return op_table[op_by_name(op)].undo;
-}

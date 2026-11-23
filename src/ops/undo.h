@@ -23,9 +23,6 @@
 #include "shared/optable.h"
 #include "ops/undo_entry.h"
 
-/* How undo records the operation of that name (shared/optable.h). */
-enum undo_kind undo_kind(const char *op);
-
 #define UNDO_REFS "refs/worktree/carve/undo/"
 #define UNDO_PENDING "refs/worktree/carve/undo-pending"
 

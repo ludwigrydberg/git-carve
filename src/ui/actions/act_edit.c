@@ -192,7 +192,7 @@ void act_substitute(const char *expr)
 			goto out;
 		}
 	}
-	undo_begin(ui.r, &ub, "substitute");
+	undo_begin(ui.r, &ub, op_table[OPER_SUBSTITUTE].name);
 	p = ui.path;
 	if (undo_capture_files(ui.r, &ub, &p, 1, true)) {
 		msg_repo_err();
@@ -212,7 +212,7 @@ void act_substitute(const char *expr)
 							"lines");
 		goto out;
 	}
-	undo_end(ui.r, &ub, "substitute", ui.path);
+	undo_end(ui.r, &ub, op_table[OPER_SUBSTITUTE].name, ui.path);
 	set_msg(false, "replaced in %d line%s of %s ({undo} undoes it)",
 		changed, changed == 1 ? "" : "s", ui.path);
 	if (dp)

@@ -111,54 +111,54 @@ static bool commit_lines(void)
 }
 
 /*
- * The name an action gets in the undo list (the CLI's command names), or
- * NULL for actions that do not change the index or HEAD.
+ * The operation an action is where the cursor is (one of the CLI's
+ * commands), or OPER_NONE for actions that change nothing.
  */
-static const char *undo_op(enum action act)
+static enum op_id undo_op(enum action act)
 {
 	/* the Series pane only moves */
 	if (ui.active == P_SERIES)
-		return NULL;
+		return OPER_NONE;
 	switch (act) {
 	case ACT_REMOVE:
-		return "remove";
+		return OPER_REMOVE;
 	case ACT_STAGE:
 	case ACT_STAGE_FILE:
 		if (browse_commit())
-			return "move";
+			return OPER_MOVE;
 		if (ui.active == P_FILES)
 			return ui.fcur < ui.nitems && ui.items[ui.fcur].sec ==
 							      SEC_STAGED ?
-				       "unstage-file" :
-				       "stage-file";
-		return ui.active == P_STAGED ? "unstage" : "stage";
+				       OPER_UNSTAGE_FILE :
+				       OPER_STAGE_FILE;
+		return ui.active == P_STAGED ? OPER_UNSTAGE : OPER_STAGE;
 	case ACT_DISCARD:
 		if (browse_commit())
-			return "drop";
-		return ui.active == P_FILES ? "discard-file" : "discard";
+			return OPER_DROP;
+		return ui.active == P_FILES ? OPER_DISCARD_FILE : OPER_DISCARD;
 	case ACT_EDIT:
-		return commit_lines() ? "edit" : NULL;
+		return commit_lines() ? OPER_EDIT : OPER_NONE;
 	case ACT_COMMIT:
-		return "commit";
+		return OPER_COMMIT;
 	case ACT_AMEND:
-		return "commit --amend";
+		return OPER_AMEND;
 	case ACT_SPLIT:
-		return ui.series.op != OP_NONE ? "continue" : "split";
+		return ui.series.op != OP_NONE ? OPER_CONTINUE : OPER_SPLIT;
 	case ACT_ABSORB:
-		return "absorb";
+		return OPER_ABSORB;
 	case ACT_FIXUP:
-		return browse_commit() ? "move" : "fixup-to";
+		return browse_commit() ? OPER_MOVE : OPER_FIXUP_TO;
 	case ACT_FIXUP_COMMIT:
 	case ACT_AMEND_COMMIT:
-		return "fixup";
+		return OPER_FIXUP;
 	case ACT_SQUASH:
-		return "squash";
+		return OPER_SQUASH;
 	case ACT_REWORD:
-		return "reword";
+		return OPER_REWORD;
 	case ACT_ABORT:
-		return "abort";
+		return OPER_ABORT;
 	default:
-		return NULL;
+		return OPER_NONE;
 	}
 }
 
@@ -759,15 +759,16 @@ bool handle_action(enum action act, int c)
 {
 	struct dpane *dp = active_dp();
 	struct undo_state ub = { 0 };
+	const char *op = NULL;
 	bool quit = false;
 	char *what = NULL;
-	const char *op;
+	enum op_id id;
 
 	if (action_intercepted(act, dp))
 		return true;
-	op = undo_op(act);
-	if (op && undo_kind(op) == UNDO_NONE)
-		op = NULL;
+	id = undo_op(act);
+	if (op_table[id].undo != UNDO_NONE)
+		op = op_table[id].name;
 	if (op) {
 		/*
 		 * a line stage or unstage and nothing else is kept as its
@@ -777,7 +778,7 @@ bool handle_action(enum action act, int c)
 		undo_begin(ui.r, &ub, op);
 		what = xstrdup(ui.path ? ui.path : "");
 		/* it changes the work tree, save the file first */
-		if (undo_kind(op) == UNDO_WORKTREE && ui.path) {
+		if (op_table[id].undo == UNDO_WORKTREE && ui.path) {
 			const struct file_status *f = cur_fs();
 			const char *p[2] = { ui.path, f ? f->from_y : NULL };
 
