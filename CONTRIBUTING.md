@@ -28,8 +28,9 @@ installs two of them. `make sizes` needs `cloc`.
 
 ## Layout
 
-The modules form layers. A module uses its own layer and the ones
-below it, and no two modules use each other:
+The modules form layers, and each layer is a folder of `src/`. A module
+uses its own layer and the ones below it, and no two modules use each
+other. A new module goes into the folder of its layer:
 
 | Layer | Modules |
 |---|---|

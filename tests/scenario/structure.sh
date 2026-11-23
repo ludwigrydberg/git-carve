@@ -10,33 +10,41 @@ top=$(cd "$TESTS_DIR/.." && pwd)
 new_repo	# $tmp
 cd "$top" || fail "cd $top"
 ls src/base/git.o src/ui/ui.o >/dev/null 2>&1 || fail "build first: no objects"
-# the sources and objects of every folder of src, the core's apart
+# the sources and objects of every folder of src, the core's apart. An
+# object whose source is gone (moved or removed) is left from an older build.
 c_files=$(find src -name '*.c' | sort)
 h_files=$(find src -name '*.h' | sort)
-objs=$(find src -name '*.o' | sort)
-core_objs=$(find src -name '*.o' ! -path 'src/ui/*' ! -path 'src/cli/*' |
-	sort)
+objs=$(for o in $(find src -name '*.o' | sort); do
+	[ -f "${o%.o}.c" ] && echo "$o"
+done)
+core_objs=$(echo "$objs" | grep -v -e '^src/ui/' -e '^src/cli/')
 bad=0
 problem() {
 	echo "structure: $*" >&2
 	bad=1
 }
 
-# --- the layers, util < git < diff, status < patch, index, rename,
-# conflict, subst < opstate, rebase, cdiff, message (what operations share)
-# < the operations < the frontends. A module uses its own layer or lower
-# ones, and the modules do not use each other in a cycle.
+# --- the layers are the folders of src. base (util below the rest) <
+# read < change < shared (what operations share) < ops < the frontends in
+# ui and cli. A module uses its own layer or lower ones, and the modules do
+# not use each other in a cycle.
 rank() {
-	case ${1##*/} in
-	util) echo 0 ;;
-	git) echo 1 ;;
-	diff | status) echo 2 ;;
-	patch | index | rename | conflict | subst) echo 3 ;;
-	opstate | rebase | cdiff | message) echo 4 ;;
-	split | series | move | undo | absorb | gc | ops) echo 5 ;;
-	*) echo 9 ;;
+	case $1 in
+	base/util) echo 0 ;;
+	base/*) echo 1 ;;
+	read/*) echo 2 ;;
+	change/*) echo 3 ;;
+	shared/*) echo 4 ;;
+	ops/*) echo 5 ;;
+	ui/* | cli/*) echo 9 ;;
+	*) echo none ;;
 	esac
 }
+for o in $objs; do
+	m=$(echo "$o" | sed 's,^src/,,; s,\.o$,,')
+	[ "$(rank "$m")" = none ] &&
+		problem "src/$m.c is in no layer (a folder of CONTRIBUTING.md)"
+done
 # edges still to remove, none now, and an entry needs a reason
 allowed_edges=''
 for o in $objs; do
