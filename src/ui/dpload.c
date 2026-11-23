@@ -3,7 +3,6 @@
 #include "ui/dpload.h"
 #include "ui/ui_int.h"
 #include "ui/dcache.h"
-#include "ui/draw.h"
 #include "change/rename.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
@@ -70,7 +69,8 @@ static void load_progress(void *ctx, size_t bytes)
 		set_msg(false, "loading the diff of %s (any key stops it)",
 			path);
 	load_said = true;
-	draw();
+	if (ui.redraw)
+		ui.redraw();
 }
 
 /* "48.2 MB" */

@@ -448,6 +448,8 @@ int ui_main(struct repo *r, const char *range)
 
 	memset(&ui, 0, sizeof(ui));
 	ui.r = r;
+	ui.redraw = draw;
+	ui.before_child = flush_undo;
 	ui.idle_file = getenv("GIT_CARVE_IDLE");
 	if (ui.idle_file && !*ui.idle_file)
 		ui.idle_file = NULL;

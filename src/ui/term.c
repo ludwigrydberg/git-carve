@@ -2,7 +2,6 @@
 /* Terminal handling, prompts and the list overlay. */
 #include "ui/term.h"
 #include "ops/undo.h"
-#include "ui/state.h"
 #include "ui/text.h"
 #include "ui/msg.h"
 #include "ui/input.h"
@@ -78,7 +77,7 @@ void set_tstp(bool ours)
 void suspend_curses(void)
 {
 	/* the shell or the child may look at the undo history */
-	if (flush_undo())
+	if (ui.before_child && ui.before_child())
 		repo_warn(ui.r, UNDO_FAILED_MSG, sb_str(&ui.r->err));
 	set_tstp(false); /* Ctrl-Z in the child stops us all */
 	def_prog_mode();

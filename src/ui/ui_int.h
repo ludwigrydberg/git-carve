@@ -360,6 +360,14 @@ struct ui {
 	 */
 	const char *idle_file;
 	bool idle;
+	/*
+	 * What the main loop gives the lower layers to call back. redraw
+	 * draws the screen while a slow load runs. before_child writes what
+	 * must be on disk before a child gets the terminal (the undo entries
+	 * waiting), and returns nonzero on failure.
+	 */
+	void (*redraw)(void);
+	int (*before_child)(void);
 	struct series_state series;
 	struct ui_layout lay;
 	/*
