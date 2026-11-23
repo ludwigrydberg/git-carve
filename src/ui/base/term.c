@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /* Terminal handling, prompts and the list overlay. */
-#include "ui/term.h"
+#include "ui/base/term.h"
 #include "ops/undo.h"
-#include "ui/text.h"
-#include "ui/msg.h"
-#include "ui/input.h"
+#include "ui/base/text.h"
+#include "ui/base/msg.h"
+#include "ui/base/input.h"
 
 bool confirm(const char *question)
 {

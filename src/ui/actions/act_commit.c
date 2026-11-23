@@ -2,9 +2,9 @@
 /* Commits, splits, fixups, squash, absorb and undo, and the message. */
 #include "ui/actions/act_commit.h"
 #include "ui/ui_int.h"
-#include "ui/state.h"
-#include "ui/sview.h"
-#include "ui/term.h"
+#include "ui/view/state.h"
+#include "ui/view/sview.h"
+#include "ui/base/term.h"
 #include "ops/absorb.h"
 #include "shared/message.h"
 #include "ops/ops.h"
@@ -17,11 +17,11 @@
 #include "ops/fixup.h"
 #include "ops/squash.h"
 #include "ui/actions/act_stage.h"
-#include "ui/msg.h"
-#include "ui/nav.h"
-#include "ui/paint.h"
-#include "ui/focus.h"
-#include "ui/overlay.h"
+#include "ui/base/msg.h"
+#include "ui/actions/nav.h"
+#include "ui/base/paint.h"
+#include "ui/view/focus.h"
+#include "ui/actions/overlay.h"
 
 #include <stdio.h>
 #include <stdlib.h>

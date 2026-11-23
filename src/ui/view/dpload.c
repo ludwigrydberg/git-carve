@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 /* Loading a diff pane, with notes for what it leaves out. */
-#include "ui/dpload.h"
+#include "ui/view/dpload.h"
 #include "ui/ui_int.h"
-#include "ui/dcache.h"
+#include "ui/view/dcache.h"
 #include "change/rename.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "read/diffload.h"
-#include "ui/msg.h"
-#include "ui/conflictview.h"
+#include "ui/base/msg.h"
+#include "ui/view/conflictview.h"
 #include "change/copies.h"
-#include "ui/filestat.h"
-#include "ui/dprows.h"
+#include "ui/view/filestat.h"
+#include "ui/view/dprows.h"
 
 #include <stdio.h>
 #include <stdlib.h>

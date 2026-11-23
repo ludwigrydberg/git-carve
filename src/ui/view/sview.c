@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /* The Series pane (struct sview). */
-#include "ui/sview.h"
+#include "ui/view/sview.h"
 #include "ui/ui_int.h"
 #include "shared/rebase.h"
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
-#include "ui/msg.h"
+#include "ui/base/msg.h"
 
 #include <stdlib.h>
 #include <string.h>

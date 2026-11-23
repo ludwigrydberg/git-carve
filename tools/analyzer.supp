@@ -11,4 +11,4 @@ src/base/spawn.c: 'write' on possibly invalid file descriptor '-1'
 src/ops/defer.c: use of NULL where non-null expected
 # sv_step: base is freed once, at out; gcc 13 counts the two
 # assignments of the if and else branches as two allocations.
-src/ui/sview.c: double-'free' of 'base'
+src/ui/view/sview.c: double-'free' of 'base'

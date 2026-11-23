@@ -2,8 +2,8 @@
 /* Changing the work tree, in the editor or by discarding, resolving, removing. */
 #include "ui/actions/act_edit.h"
 #include "ui/ui_int.h"
-#include "ui/state.h"
-#include "ui/term.h"
+#include "ui/view/state.h"
+#include "ui/base/term.h"
 #include "change/conflict.h"
 #include "change/subst.h"
 #include "ops/undo.h"
@@ -11,12 +11,12 @@
 #include "read/diffload.h"
 #include "read/linemap.h"
 #include "ui/actions/act_stage.h"
-#include "ui/msg.h"
-#include "ui/nav.h"
-#include "ui/conflictview.h"
-#include "ui/scan.h"
-#include "ui/focus.h"
-#include "ui/filestat.h"
+#include "ui/base/msg.h"
+#include "ui/actions/nav.h"
+#include "ui/view/conflictview.h"
+#include "ui/view/scan.h"
+#include "ui/view/focus.h"
+#include "ui/view/filestat.h"
 
 #include <stdio.h>
 #include <stdlib.h>

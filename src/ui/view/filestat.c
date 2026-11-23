@@ -3,7 +3,7 @@
  * The status of the files as it was loaded: the current file's, and whether
  * it still holds for the index file now.
  */
-#include "ui/filestat.h"
+#include "ui/view/filestat.h"
 #include "base/git.h"
 
 #include <stdlib.h>

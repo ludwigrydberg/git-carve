@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 /* The diff panes, one file or all of them, with their gutter. */
-#include "ui/panes/diffpane.h"
+#include "ui/draw/diffpane.h"
 #include "ui/ui_int.h"
-#include "ui/dcache.h"
-#include "ui/state.h"
+#include "ui/view/dcache.h"
+#include "ui/view/state.h"
 #include "read/linemap.h"
-#include "ui/text.h"
-#include "ui/nav.h"
-#include "ui/dpload.h"
-#include "ui/items.h"
-#include "ui/focus.h"
-#include "ui/dprows.h"
+#include "ui/base/text.h"
+#include "ui/actions/nav.h"
+#include "ui/view/dpload.h"
+#include "ui/view/items.h"
+#include "ui/view/focus.h"
+#include "ui/view/dprows.h"
 
 #include <stdio.h>
 #include <stdlib.h>

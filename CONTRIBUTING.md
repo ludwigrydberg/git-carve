@@ -41,19 +41,20 @@ other. A new module goes into the folder of its layer:
 | operations, `src/ops/` | `split.c`, `series.c` (the state of fixup-to, defer and squash), `fixup.c` (fixup-to), `defer.c`, `squash.c`, `move.c` (any commit of the series), `undo.c`, `undo_entry.c` (an undo entry's message), `absorb.c`, `gc.c`, `ops.c` (continue, abort) |
 | frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`: the command table in `cli.c`, arguments in `args.c`, the commands in `cmds/`) |
 
-The TUI is `ui.c` (main loop), `input.c` (reading keys), `nav.c` (moving and
-scrolling), `focus.c` (the active pane and the order of the panes), `msg.c` (the status line's message), `actions/` (what keys
-do, a file for each kind and the table in `act_table.c`),
-`state.c` (loading the status), `items.c` (the rows of Files),
-`dpload.c` (loading a diff pane), `dprows.c` (its rows), `filestat.c`
-(the loaded status of the files), `conflictview.c`, `scan.c` (the
-untracked scan), `term.c` (the terminal), `overlay.c` (prompts and the list overlay), `help.c` (the help
-overlay), `paint.c` (colours of text windows), `keys.c`
-(bindings), `sview.c` (Series pane) and `dcache.c` (diff cache). Drawing
-is `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames,
-status line), `text.c`, `msgbox.c` and one file per pane in `panes/`.
+The TUI has layers of its own, a folder each, lowest first. A module
+uses its own layer and the ones below it, as in the core.
+
+| Layer | Modules |
+|---|---|
+| `src/ui/base/` | `text.c` (text on the screen, colours), `paint.c` (colours of text windows), `keys.c` (bindings), `msg.c` (the status line's message), `input.c` (reading keys), `term.c` (the terminal) |
+| `src/ui/view/` | `state.c` (loading the status), `filestat.c` (the loaded status of the files), `items.c` (the rows of Files), `focus.c` (the active pane and the order of the panes), `dpload.c` (loading a diff pane), `dprows.c` (its rows), `conflictview.c`, `scan.c` (the untracked scan), `dcache.c` (diff cache), `sview.c` (the Series pane's commits) |
+| `src/ui/draw/` | `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames, status line), `msgbox.c`, one file per pane |
+| `src/ui/actions/` | what keys do, a file for each kind, `nav.c` (moving and scrolling), `overlay.c` (prompts and the list overlay), `help.c` |
+| `src/ui/` | `ui.c` (the main loop), `act_table.c` (the action table), `main.c` |
+
 Each has a header with what it offers the others. `ui_int.h` holds the
-shared types and `struct ui`.
+shared types and `struct ui`. The loop gives the layers below it what
+they call back as hooks in `struct ui` (`redraw`, `before_child`).
 
 ```
 tests/          unit/ scenario/ fuzz/ ui/ perf/

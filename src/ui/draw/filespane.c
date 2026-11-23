@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /* The Files pane, its sections and rows. */
-#include "ui/panes/filespane.h"
+#include "ui/draw/filespane.h"
 #include "ui/ui_int.h"
-#include "ui/state.h"
-#include "ui/sview.h"
-#include "ui/text.h"
-#include "ui/frame.h"
-#include "ui/panes/diffpane.h"
-#include "ui/items.h"
+#include "ui/view/state.h"
+#include "ui/view/sview.h"
+#include "ui/base/text.h"
+#include "ui/draw/frame.h"
+#include "ui/draw/diffpane.h"
+#include "ui/view/items.h"
 
 #include <stdio.h>
 #include <stdlib.h>

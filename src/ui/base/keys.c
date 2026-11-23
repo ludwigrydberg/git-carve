@@ -4,10 +4,10 @@
  * of it is the table of every action with its name, keys and help, and the
  * rest reads the bindings and applies them.
  */
-#include "ui/keys.h"
+#include "ui/base/keys.h"
 #include "ui/ui_int.h"
-#include "ui/layout.h"
-#include "ui/nav.h"
+#include "ui/draw/layout.h"
+#include "ui/actions/nav.h"
 
 #include <curses.h>
 #include <stdio.h>

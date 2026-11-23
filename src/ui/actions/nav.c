@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /* Moving the cursor and scrolling, in a pane and between panes and files. */
-#include "ui/nav.h"
-#include "ui/sview.h"
+#include "ui/actions/nav.h"
+#include "ui/view/sview.h"
 #include "ui/ui_int.h"
-#include "ui/msg.h"
-#include "ui/dpload.h"
-#include "ui/items.h"
-#include "ui/focus.h"
+#include "ui/base/msg.h"
+#include "ui/view/dpload.h"
+#include "ui/view/items.h"
+#include "ui/view/focus.h"
 
 #include <stdarg.h>
 #include <stdio.h>

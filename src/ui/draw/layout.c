@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MIT
 /* Where the panes go, side by side or stacked, for the terminal's size. */
-#include "ui/layout.h"
+#include "ui/draw/layout.h"
 #include "ui/ui_int.h"
-#include "ui/state.h"
-#include "ui/panes/seriespane.h"
-#include "ui/nav.h"
-#include "ui/sview.h"
-#include "ui/focus.h"
+#include "ui/view/state.h"
+#include "ui/draw/seriespane.h"
+#include "ui/actions/nav.h"
+#include "ui/view/sview.h"
+#include "ui/view/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>

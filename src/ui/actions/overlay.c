@@ -3,20 +3,20 @@
  * What asks the user on top of the screen: the prompt line, and the list
  * overlay with its pickers and views.
  */
-#include "ui/overlay.h"
-#include "ui/paint.h"
+#include "ui/actions/overlay.h"
+#include "ui/base/paint.h"
 #include "ui/ui_int.h"
-#include "ui/draw.h"
-#include "ui/state.h"
+#include "ui/draw/draw.h"
+#include "ui/view/state.h"
 #include "ops/absorb.h"
 #include "shared/rebase.h"
 #include "base/revs.h"
-#include "ui/text.h"
-#include "ui/frame.h"
-#include "ui/msg.h"
+#include "ui/base/text.h"
+#include "ui/draw/frame.h"
+#include "ui/base/msg.h"
 #include "read/selection.h"
-#include "ui/input.h"
-#include "ui/focus.h"
+#include "ui/base/input.h"
+#include "ui/view/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Text on the screen, cut and scrolled to fit, and the colours. */
-#include "ui/text.h"
+#include "ui/base/text.h"
 #include "ui/ui_int.h"
 #include "read/linemap.h"
 

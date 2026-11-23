@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MIT
 /* The Series pane, the commits of the series and their branches. */
-#include "ui/panes/seriespane.h"
+#include "ui/draw/seriespane.h"
 #include "ui/ui_int.h"
-#include "ui/sview.h"
-#include "ui/text.h"
-#include "ui/frame.h"
+#include "ui/view/sview.h"
+#include "ui/base/text.h"
+#include "ui/draw/frame.h"
 
 #include <stdio.h>
 #include <stdlib.h>

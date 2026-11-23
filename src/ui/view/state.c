@@ -3,21 +3,21 @@
  * Loading the status and reloading what a change touched, the files, the
  * split and the Series pane.
  */
-#include "ui/state.h"
+#include "ui/view/state.h"
 #include "ui/ui_int.h"
 #include "shared/message.h"
-#include "ui/dcache.h"
-#include "ui/sview.h"
+#include "ui/view/dcache.h"
+#include "ui/view/sview.h"
 #include "shared/rebase.h"
 #include "ops/undo.h"
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
-#include "ui/msg.h"
-#include "ui/dpload.h"
-#include "ui/items.h"
-#include "ui/scan.h"
-#include "ui/filestat.h"
+#include "ui/base/msg.h"
+#include "ui/view/dpload.h"
+#include "ui/view/items.h"
+#include "ui/view/scan.h"
+#include "ui/view/filestat.h"
 
 /*
  * rev as "abc1234 subject", the subject in quotes with quote, or NULL when

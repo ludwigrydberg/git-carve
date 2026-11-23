@@ -83,8 +83,8 @@ grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|sys
 # --- the frontends ask the core, not git. The exceptions are the two
 # background runs, the untracked scan and the diff cache, which start git
 # with arguments the core builds and read it while keys come.
-allowed_git='src/ui/dcache.c 1
-src/ui/scan.c 1'
+allowed_git='src/ui/view/dcache.c 1
+src/ui/view/scan.c 1'
 for f in $(find src/ui src/cli -name '*.c' | sort); do
 	n=$(grep -cE '(^|[^a-z_])(git_out|git_quiet|git_line|git_status_of|git_env|git_in|run_git|bg_start)\(' "$f")
 	max=$(echo "$allowed_git" | awk -v f="$f" '$1 == f { print $2 }')
@@ -163,9 +163,9 @@ while read -r name lines file; do
 done <"$tmp/long"
 
 # --- every key action does something, through a function in action_fn
-# (src/ui/actions/act_table.c), except quit, which handle_key answers itself
-grep -o 'ACT_[A-Z_]*' src/ui/keys.h | sort -u >"$tmp/acts"
-awk '/action_fn\[NACTIONS\]/,/^};/' src/ui/actions/act_table.c | grep -o 'ACT_[A-Z_]*' |
+# (src/ui/act_table.c), except quit, which handle_key answers itself
+grep -o 'ACT_[A-Z_]*' src/ui/base/keys.h | sort -u >"$tmp/acts"
+awk '/action_fn\[NACTIONS\]/,/^};/' src/ui/act_table.c | grep -o 'ACT_[A-Z_]*' |
 	sort -u >"$tmp/tbl"
 comm -23 "$tmp/acts" "$tmp/tbl" | grep -vx 'ACT_NONE\|ACT_PREFIX\|ACT_QUIT' \
 	>"$tmp/noact" && problem "actions without a function in action_fn:" \

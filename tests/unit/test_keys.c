@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include <curses.h>
 
-#include "ui/keys.h"
+#include "ui/base/keys.h"
 #include "unit.h"
 
 static void test_names(void)

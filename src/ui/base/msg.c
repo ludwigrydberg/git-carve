@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* The message of the status line, information, a miss, a refusal or a warning. */
-#include "ui/msg.h"
+#include "ui/base/msg.h"
 
 #include <stdarg.h>
 #include <stdio.h>

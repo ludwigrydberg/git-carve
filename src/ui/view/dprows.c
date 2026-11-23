@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* The rows of a diff pane, emptied and added to. */
-#include "ui/dprows.h"
+#include "ui/view/dprows.h"
 #include "ui/ui_int.h"
 #include "read/diff.h"
 

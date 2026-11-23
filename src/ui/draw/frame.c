@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /* The header, the frames of the panes and the status line. */
-#include "ui/frame.h"
+#include "ui/draw/frame.h"
 #include "ui/ui_int.h"
-#include "ui/sview.h"
-#include "ui/text.h"
-#include "ui/panes/diffpane.h"
-#include "ui/focus.h"
+#include "ui/view/sview.h"
+#include "ui/base/text.h"
+#include "ui/draw/diffpane.h"
+#include "ui/view/focus.h"
 
 #include <stdio.h>
 #include <stdlib.h>

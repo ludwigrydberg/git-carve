@@ -26,7 +26,7 @@
 #include "ops/series.h"
 #include "ops/split.h"
 #include "read/status.h"
-#include "ui/keys.h"
+#include "ui/base/keys.h"
 #include "shared/cdiff.h"
 #include "base/spawn.h"
 #include "read/diffload.h"

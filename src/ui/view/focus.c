@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* Which pane is active, its diff side, and the order Tab goes through. */
-#include "ui/focus.h"
+#include "ui/view/focus.h"
 #include "ui/ui_int.h"
-#include "ui/sview.h"
+#include "ui/view/sview.h"
 
 int one_side(void)
 {

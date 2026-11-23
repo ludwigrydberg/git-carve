@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /* A conflicted file as its regions, ours and theirs, for the diff pane. */
-#include "ui/conflictview.h"
+#include "ui/view/conflictview.h"
 #include "ui/ui_int.h"
 #include "change/conflict.h"
-#include "ui/dprows.h"
+#include "ui/view/dprows.h"
 
 #include <stdio.h>
 #include <stdlib.h>

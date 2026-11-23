@@ -3,7 +3,7 @@
  * Reading a key, and telling GIT_CARVE_IDLE when the TUI waits for one, for
  * the tests that count what keys cause.
  */
-#include "ui/input.h"
+#include "ui/base/input.h"
 #include "ui/ui_int.h"
 
 #include <stdio.h>

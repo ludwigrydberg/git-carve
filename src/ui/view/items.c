@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /* The rows of the Files pane, its sections, directories and files, and the filter. */
-#include "ui/items.h"
+#include "ui/view/items.h"
 #include "ui/ui_int.h"
-#include "ui/nav.h"
-#include "ui/dpload.h"
+#include "ui/actions/nav.h"
+#include "ui/view/dpload.h"
 
 #include <stdio.h>
 #include <stdlib.h>

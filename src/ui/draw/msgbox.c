@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 /* The message box, a refusal or a warning in the middle of the screen. */
-#include "ui/msgbox.h"
+#include "ui/draw/msgbox.h"
 #include "ui/ui_int.h"
-#include "ui/text.h"
-#include "ui/frame.h"
+#include "ui/base/text.h"
+#include "ui/draw/frame.h"
 
 #include <stdio.h>
 #include <stdlib.h>

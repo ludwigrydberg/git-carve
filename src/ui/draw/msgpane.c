@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /* The Message pane, the commit message being written. */
-#include "ui/panes/msgpane.h"
+#include "ui/draw/msgpane.h"
 #include "shared/message.h"
-#include "ui/state.h"
-#include "ui/sview.h"
-#include "ui/text.h"
-#include "ui/frame.h"
+#include "ui/view/state.h"
+#include "ui/view/sview.h"
+#include "ui/base/text.h"
+#include "ui/draw/frame.h"
 
 #include <stdio.h>
 #include <stdlib.h>

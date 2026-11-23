@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* Colours of the lines of text windows, a commit shown, search hits, absorb. */
-#include "ui/paint.h"
+#include "ui/base/paint.h"
 #include "ui/ui_int.h"
-#include "ui/text.h"
+#include "ui/base/text.h"
 
 #include <stdio.h>
 #include <stdlib.h>

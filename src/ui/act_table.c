@@ -3,11 +3,11 @@
  * What each action does, the table handle_key runs them from. Most actions
  * are a few lines that call the others, and the file stays one table.
  */
-#include "ui/actions/act_table.h"
+#include "ui/act_table.h"
 #include "ui/ui_int.h"
-#include "ui/dcache.h"
-#include "ui/state.h"
-#include "ui/term.h"
+#include "ui/view/dcache.h"
+#include "ui/view/state.h"
+#include "ui/base/term.h"
 #include "shared/opstate.h"
 #include "ops/undo.h"
 #include "ui/actions/act_stage.h"
@@ -15,13 +15,13 @@
 #include "ui/actions/act_commit.h"
 #include "ui/actions/act_search.h"
 #include "ui/actions/act_series.h"
-#include "ui/msg.h"
-#include "ui/nav.h"
-#include "ui/dpload.h"
-#include "ui/items.h"
-#include "ui/help.h"
-#include "ui/focus.h"
-#include "ui/filestat.h"
+#include "ui/base/msg.h"
+#include "ui/actions/nav.h"
+#include "ui/view/dpload.h"
+#include "ui/view/items.h"
+#include "ui/actions/help.h"
+#include "ui/view/focus.h"
+#include "ui/view/filestat.h"
 
 #include <stdarg.h>
 #include <stdio.h>

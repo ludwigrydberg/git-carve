@@ -103,9 +103,9 @@ src/ui/%.o: OBJ_CFLAGS = $(NCURSES_CFLAGS)
 -include $(ALL_SRCS:.c=.d)
 
 # test_keys needs the TUI key map (curses headers, no curses calls)
-tests/unit/test_keys: tests/unit/test_keys.c tests/unit/unit.h src/ui/keys.o \
+tests/unit/test_keys: tests/unit/test_keys.c tests/unit/unit.h src/ui/base/keys.o \
 		$(CORE_OBJS) $(HDRS)
-	$(CC) $(ALL_CFLAGS) $(NCURSES_CFLAGS) -Isrc -o $@ $< src/ui/keys.o \
+	$(CC) $(ALL_CFLAGS) $(NCURSES_CFLAGS) -Isrc -o $@ $< src/ui/base/keys.o \
 		$(CORE_OBJS) $(ALL_LDFLAGS)
 
 tests/unit/test_%: tests/unit/test_%.c tests/unit/unit.h $(CORE_OBJS) $(HDRS)

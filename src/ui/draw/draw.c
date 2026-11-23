@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: MIT
 /* Drawing the screen, from the panes and what surrounds them. */
-#include "ui/draw.h"
+#include "ui/draw/draw.h"
 #include "ui/ui_int.h"
 #include "base/spawn.h"
-#include "ui/text.h"
-#include "ui/frame.h"
-#include "ui/layout.h"
-#include "ui/msgbox.h"
-#include "ui/panes/filespane.h"
-#include "ui/panes/diffpane.h"
-#include "ui/panes/msgpane.h"
-#include "ui/panes/seriespane.h"
-#include "ui/filestat.h"
+#include "ui/base/text.h"
+#include "ui/draw/frame.h"
+#include "ui/draw/layout.h"
+#include "ui/draw/msgbox.h"
+#include "ui/draw/filespane.h"
+#include "ui/draw/diffpane.h"
+#include "ui/draw/msgpane.h"
+#include "ui/draw/seriespane.h"
+#include "ui/view/filestat.h"
 
 /* draw_under(): the screen drawn but not sent, an overlay goes on top */
 static bool draw_held;

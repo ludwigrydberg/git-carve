@@ -2,17 +2,17 @@
 /* Staging and unstaging what the cursor or the marks select. */
 #include "ui/actions/act_stage.h"
 #include "ui/ui_int.h"
-#include "ui/draw.h"
-#include "ui/state.h"
-#include "ui/term.h"
+#include "ui/draw/draw.h"
+#include "ui/view/state.h"
+#include "ui/base/term.h"
 #include "change/rename.h"
 #include "read/selection.h"
 #include "read/linemap.h"
-#include "ui/msg.h"
-#include "ui/nav.h"
-#include "ui/items.h"
-#include "ui/focus.h"
-#include "ui/filestat.h"
+#include "ui/base/msg.h"
+#include "ui/actions/nav.h"
+#include "ui/view/items.h"
+#include "ui/view/focus.h"
+#include "ui/view/filestat.h"
 
 #include <stdio.h>
 #include <stdlib.h>
