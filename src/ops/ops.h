@@ -10,5 +10,10 @@
  */
 int op_continue(struct repo *r);
 int op_abort(struct repo *r);
+/*
+ * The status line of what is in progress, a split or an operation a
+ * rebase drives, or nothing when there is none.
+ */
+void op_status_line(struct repo *r, struct strbuf *out);
 
 #endif

@@ -10,13 +10,12 @@
 
 #include "ops/gc.h"
 #include "base/git.h"
-#include "ops/series.h"
-#include "ops/split.h"
 #include "ops/undo.h"
 #include "cli/args.h"
 #include "cli/cmds/changes.h"
 #include "cli/cmds/commits.h"
 #include "cli/cmds/history.h"
+#include "ops/ops.h"
 
 static const char usage_text[] =
 	"usage: git-carve-cli <command> [<args>]\n"
@@ -104,20 +103,11 @@ static int cmd_gc(struct repo *r, int argc, char **argv)
 static int cmd_status(struct repo *r, int argc, char **argv)
 {
 	struct strbuf sb = STRBUF_INIT;
-	struct series_state st;
-	struct split_state sp;
 
 	if (parse_args(r, argc, argv, NULL, NULL, 0, "status") < 0)
 		return -1;
-	split_state_load(r, &sp);
-	series_state_load(r, &st);
-	if (sp.active)
-		split_status_line(&sp, &sb);
-	else
-		series_status_line(&st, &sb);
+	op_status_line(r, &sb);
 	printf("%s\n", sb.len ? sb.buf : "nothing in progress");
-	split_state_release(&sp);
-	series_state_release(&st);
 	sb_release(&sb);
 	return 0;
 }

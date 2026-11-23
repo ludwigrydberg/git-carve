@@ -10,6 +10,7 @@
 #include "ops/series.h"
 #include "ops/fixup.h"
 #include "ops/defer.h"
+#include "ops/split.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
 
@@ -93,6 +94,22 @@ static const struct op_kind *op_current(struct repo *r)
 			k = &op_kinds[i];
 	free(op);
 	return k;
+}
+
+void op_status_line(struct repo *r, struct strbuf *out)
+{
+	struct series_state st;
+	struct split_state sp;
+
+	split_state_load(r, &sp);
+	if (sp.active) {
+		split_status_line(&sp, out);
+	} else {
+		series_state_load(r, &st);
+		series_status_line(&st, out);
+		series_state_release(&st);
+	}
+	split_state_release(&sp);
 }
 
 int op_continue(struct repo *r)
