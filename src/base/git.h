@@ -45,19 +45,8 @@ struct repo {
 	struct strbuf ie_line;
 	/* the cat-file processes of catfile.c, started when first asked */
 	struct cat_workers *cf;
-	/* HEAD's blobs sorted by id, for copy_source, while HEAD is hb_tree */
-	struct head_blob {
-		char *oid, *path;
-	} *hb;
-	size_t nhb;
-	char *hb_tree;
-	/*
-	 * Blobs that git did not have while HEAD's tree was nc_tree. They are
-	 * no copy, even after git add has written them.
-	 */
-	char **nc;
-	size_t nnc;
-	char *nc_tree;
+	/* the copy sources copies.c found, while HEAD stays */
+	struct copy_cache *copies;
 	/* the commits absorb listed for ab_key, "<range> <HEAD>" */
 	char *ab_key;
 	struct strbuf ab_list;

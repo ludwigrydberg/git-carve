@@ -12,6 +12,7 @@
 #include "ui/msg.h"
 #include "ui/state.h"
 #include "ui/conflictview.h"
+#include "change/copies.h"
 
 #include <stdio.h>
 #include <stdlib.h>

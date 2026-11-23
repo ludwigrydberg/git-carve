@@ -15,6 +15,7 @@
 #include "base/catfile.h"
 #include "read/diffload.h"
 #include "cli/args.h"
+#include "change/copies.h"
 
 #include <limits.h>
 #include <stdio.h>
