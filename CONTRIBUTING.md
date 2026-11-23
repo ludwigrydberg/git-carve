@@ -7,7 +7,7 @@ test needs `perl` for its timing. `make check`
 runs the lint and analysis tools that are installed and skips the
 others. They are `clang-format` 22, `shellcheck`, `codespell`, `lizard`,
 `clang-tidy` and `cppcheck`. `pip install --user lizard clang-tidy`
-installs two of them.
+installs two of them. `make sizes` needs `cloc`.
 
 | Target | What it does |
 |---|---|
@@ -21,6 +21,7 @@ installs two of them.
 | `make format` | format the sources with `clang-format` |
 | `make lint` | the formatting, the comments and declaration order (`tools/style.pl`), `shellcheck`, `codespell`, and a complexity limit per function (`lizard`, at most 40, the exceptions in `tools/complexity.allow`) |
 | `make analyze` | `clang-tidy` with `.clang-tidy` (else `clang --analyze`), `cppcheck` and `gcc -fanalyzer`, whichever are installed (checked false positives of gcc in `tools/analyzer.supp`) |
+| `make sizes` | the lines of code of every module, biggest first (`cloc`) |
 | `make coverage` | line coverage of all test stages with gcov or llvm-cov, a total, annotated sources in `coverage/` (`COVERAGE_MIN=<percent>` fails under it) |
 | `make kpi` | the KPI suite on a huge change set, with the time and git processes of each step against `tests/perf/kpi-full.txt` (see [`docs/KPI.md`](docs/KPI.md)) |
 | `make kpi-save` | the same, saving the results as the baseline |
@@ -121,7 +122,11 @@ Size and visibility:
 9. Functions stay under 60 lines where they can, never over 150. A
    switch over actions or commands is a table of small functions.
    *checked* (150)
-10. Files over about 1500 lines are split by what they do.
+10. A module does one job. From about 400 to 600 lines of code (`make
+    sizes`) look at whether it does more than one, and split it by what
+    it does. A module that stays bigger says in its header comment why
+    it is one job. There is no hard limit, since cutting one job apart
+    only moves its parts behind a header.
 11. A header declares what other files use. Everything else is
     `static`. *checked*
 

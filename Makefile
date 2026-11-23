@@ -178,7 +178,7 @@ dist:
 		-o git-carve-$(VERSION).tar.gz HEAD
 
 # Local quality checks (tools/quality.sh): SKIP when a tool is missing.
-lint analyze coverage fuzz-long:
+lint analyze coverage fuzz-long sizes:
 	@sh tools/quality.sh $@
 
 format:
@@ -191,4 +191,4 @@ clean:
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
 .PHONY: all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
-	coverage fuzz-long
+	coverage fuzz-long sizes

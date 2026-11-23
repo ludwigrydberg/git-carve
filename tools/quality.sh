@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Code quality checks, run by make lint, analyze, coverage and fuzz-long,
-# where make check runs lint and analyze. Each part needs its tool, and one
+# Code quality checks, run by make lint, analyze, coverage, fuzz-long and
+# sizes, where make check runs lint and analyze. Each part needs its tool, and one
 # that is missing prints SKIP while the others still run. POSIX sh.
 set -u
 top=$(cd "$(dirname "$0")/.." && pwd)
@@ -267,11 +267,20 @@ fuzz_long() {
 	done
 }
 
+# The lines of code of every module, biggest first, without blank lines and
+# comments as cloc counts them.
+sizes() {
+	have cloc || { skip_part sizes "cloc is not installed"; return 0; }
+	cloc --quiet --by-file --csv --include-ext=c src |
+		awk -F, '$2 ~ /^src\// { printf "%6d  %s\n", $5, $2 }' | sort -rn
+}
+
 case ${1:-} in
 lint) lint ;;
 analyze) analyze ;;
 coverage) coverage ;;
 fuzz-long) fuzz_long ;;
-*) echo "usage: tools/quality.sh lint|analyze|coverage|fuzz-long" >&2
+sizes) sizes ;;
+*) echo "usage: tools/quality.sh lint|analyze|coverage|fuzz-long|sizes" >&2
    exit 2 ;;
 esac
