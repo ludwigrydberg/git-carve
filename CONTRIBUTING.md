@@ -155,10 +155,11 @@ A new operation:
     operation table (`src/shared/optable.c`) that the CLI, the TUI and
     undo share. One that changes the work tree saves its files first.
 16. Every TUI action has a function in `action_fn` (*checked*), a CLI
-    command, a scenario test through the CLI, a tmux test of its key,
-    a budget line in `tests/perf/spawns.sh` if it runs git, and its
-    documentation in the README, the man page and the `?`
-    help (*checked* for every key and option in the man page).
+    command, a scenario test through the CLI (*checked* for every
+    operation in `src/shared/optable.c`), a tmux test of its key, a
+    budget line in `tests/perf/spawns.sh` if it runs git, and its
+    documentation in the README, the man page and the `?` help
+    (*checked* for every key and option in the man page).
 17. A refusal says "reason; what to do" in the user's terms, one "; "
     at most, lower case, no full stop, with keys as `{action}`. The TUI
     shows it in a box with the second part on its own lines. A failure

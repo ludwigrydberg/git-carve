@@ -178,6 +178,30 @@ comm -23 "$tmp/acts" "$tmp/tbl" | grep -vx 'ACT_NONE\|ACT_PREFIX\|ACT_QUIT' \
 	>"$tmp/noact" && problem "actions without a function in action_fn:" \
 	"$(cat "$tmp/noact")"
 
+# --- every operation of src/shared/optable.c has a CLI command of its name
+# (commit --amend is commit with an option), a scenario test that runs it,
+# and the paths undo saves when it changes the work tree. A command that
+# names an operation has its name.
+sed -n 's/^.*\[\(OPER_[A-Z_]*\)\] = { "\([^"]*\)", \(UNDO_[A-Z]*\),.*/\1 \3 \2/p' \
+	src/shared/optable.c | grep -v '^OPER_NONE ' >"$tmp/ops"
+[ "$(wc -l <"$tmp/ops")" -gt 20 ] || fail "too few operations: $(cat "$tmp/ops")"
+sed -n 's/^[[:space:]]*{ "\([a-z-]*\)", cmd_[a-z_]*, \([^,]*\), \(OPER_[A-Z_]*\) },$/\1 \2 \3/p' \
+	src/cli/cli.c >"$tmp/cmds"
+while read -r id undo name; do
+	cmd=${name%% *}
+	grep -q "^$cmd " "$tmp/cmds" ||
+		problem "operation $name has no CLI command"
+	grep -qE "(^|[^a-z_])carve $cmd( |\$)" tests/scenario/*.sh ||
+		problem "no scenario test runs the operation $name"
+	[ "$cmd" = "$name" ] || continue
+	files=$(awk -v c="$cmd" '$1 == c { print $2 }' "$tmp/cmds")
+	if [ "$undo" = UNDO_WORKTREE ] && [ "$files" = 0 ]; then
+		problem "$name changes the work tree but its CLI entry names no paths"
+	fi
+	awk -v c="$cmd" -v i="$id" '$1 == c && $3 != i { exit 1 }' "$tmp/cmds" ||
+		problem "the CLI command $cmd names another operation than $id"
+done <"$tmp/ops"
+
 # --- refusals read "reason; what to do", with one "; " at most, no full
 # stop, and lower case, though a name such as HEAD may start it
 perl -e 'undef $/;
