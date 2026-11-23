@@ -2,7 +2,6 @@
 /* Drawing the screen, from the panes and what surrounds them. */
 #include "ui/draw.h"
 #include "ui/ui_int.h"
-#include "ui/actions.h"
 #include "base/spawn.h"
 #include "ui/text.h"
 #include "ui/frame.h"
@@ -12,6 +11,7 @@
 #include "ui/panes/diffpane.h"
 #include "ui/panes/msgpane.h"
 #include "ui/panes/seriespane.h"
+#include "ui/actions/act_stage.h"
 
 /* draw_under(): the screen drawn but not sent, an overlay goes on top */
 static bool draw_held;

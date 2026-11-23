@@ -2,7 +2,6 @@
 /* The main loop, movement and key dispatch. */
 #include "ui/ui.h"
 #include "ui/ui_int.h"
-#include "ui/actions.h"
 #include "ui/dcache.h"
 #include "ui/draw.h"
 #include "ui/state.h"
@@ -22,6 +21,11 @@
 #include "ui/layout.h"
 #include "ui/msgbox.h"
 #include "ui/panes/seriespane.h"
+#include "ui/actions/act_stage.h"
+#include "ui/actions/act_edit.h"
+#include "ui/actions/act_commit.h"
+#include "ui/actions/act_search.h"
+#include "ui/actions/act_series.h"
 
 /* 0 and $ outside a diff pane */
 #define LINE_SCROLL_MSG "0 and $ scroll the diff panes"

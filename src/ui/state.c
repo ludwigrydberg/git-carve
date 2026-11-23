@@ -6,7 +6,6 @@
 #include "ui/state.h"
 #include "ui/ui_int.h"
 #include "shared/message.h"
-#include "ui/actions.h"
 #include "ui/dcache.h"
 #include "ui/draw.h"
 #include "ui/sview.h"
@@ -21,6 +20,7 @@
 #include "base/revs.h"
 #include "read/diffload.h"
 #include "ui/panes/seriespane.h"
+#include "ui/actions/act_stage.h"
 
 static void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,
 		    const char *note);

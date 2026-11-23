@@ -41,7 +41,8 @@ other. A new module goes into the folder of its layer:
 | operations, `src/ops/` | `split.c`, `series.c` (the state of fixup-to, defer and squash), `fixup.c` (fixup-to), `defer.c`, `squash.c`, `move.c` (any commit of the series), `undo.c`, `undo_entry.c` (an undo entry's message), `absorb.c`, `gc.c`, `ops.c` (continue, abort) |
 | frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`: the command table in `cli.c`, arguments in `args.c`, the commands in `cmds/`) |
 
-The TUI is `ui.c` (main loop, keys), `actions.c` (what keys do),
+The TUI is `ui.c` (main loop, keys), `actions/` (what keys do, a file
+for each kind of action),
 `state.c` (loading), `term.c` (terminal, prompts, overlays), `keys.c`
 (bindings), `sview.c` (Series pane) and `dcache.c` (diff cache). Drawing
 is `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames,

@@ -3,7 +3,6 @@
 #include "ui/term.h"
 #include "ui/ui_int.h"
 #include "ops/undo.h"
-#include "ui/actions.h"
 #include "ui/draw.h"
 #include "ui/state.h"
 #include "ops/absorb.h"
@@ -11,6 +10,7 @@
 #include "base/revs.h"
 #include "ui/text.h"
 #include "ui/frame.h"
+#include "ui/actions/act_commit.h"
 
 static void draw_painted(int y, int x, int maxw, char *const *lines, size_t n,
 			 size_t k, line_paint_fn paint);
