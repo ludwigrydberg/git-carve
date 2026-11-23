@@ -12,7 +12,7 @@
 #include "conflict.h"
 #include "diff.h"
 #include "gc.h"
-#include "git.h"
+#include "base/git.h"
 #include "index.h"
 #include "patch.h"
 #include "rename.h"

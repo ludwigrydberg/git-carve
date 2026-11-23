@@ -2,7 +2,7 @@
 #ifndef CARVE_REBASE_H
 #define CARVE_REBASE_H
 
-#include "git.h"
+#include "base/git.h"
 
 /*
  * Check that commit is a non-merge ancestor of HEAD with no merges above

@@ -2,7 +2,7 @@
 #ifndef CARVE_MESSAGE_H
 #define CARVE_MESSAGE_H
 
-#include "git.h"
+#include "base/git.h"
 
 /* git's scissors line (after the comment character and a space) */
 #define SCISSORS_LINE "------------------------ >8 ------------------------"

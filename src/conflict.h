@@ -9,7 +9,7 @@
 
 #include <stdbool.h>
 
-#include "git.h"
+#include "base/git.h"
 
 /*
  * Byte ranges in the file. base is empty unless the style is diff3 or

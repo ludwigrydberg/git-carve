@@ -2,7 +2,7 @@
 #ifndef CARVE_SPLIT_H
 #define CARVE_SPLIT_H
 
-#include "git.h"
+#include "base/git.h"
 #include "status.h"
 
 struct commit_opts {

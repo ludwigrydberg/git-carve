@@ -33,7 +33,7 @@ below it, and no two modules use each other:
 
 | Layer | Modules |
 |---|---|
-| base | `util.c` (strbuf, memory), `git.c` (spawning git, `struct repo`, config, commit lookups) |
+| base, `src/base/` | `util.c` (strbuf, memory), `git.c` (spawning git, `struct repo`, config, commit lookups) |
 | reading git | `diff.c` (diff parser, selections, line mapping), `status.c` (git status) |
 | one change | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `conflict.c`, `subst.c` (`:s`) |
 | shared by operations | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages) |
@@ -72,9 +72,9 @@ docs/           git-carve.1 (man page), git-carve-cli.1, KPI.md, images/
   gcc and clang, `-Wall -Wextra -Werror`.
 - The only runtime dependency is ncursesw.
 - git is always run as the `git` binary, never through a library. The
-  user's configuration, hooks, filters and fsmonitor then apply. `src/git.c`
+  user's configuration, hooks, filters and fsmonitor then apply. `src/base/git.c`
   owns all process spawning. Any git output that is parsed is made
-  immune to user configuration (`push_diff_args()` in `src/git.c`),
+  immune to user configuration (`push_diff_args()` in `src/base/git.c`),
   and `git apply` always gets `--whitespace=nowarn`.
 - Core modules are plain functions over explicit structs, without global
   state. Only `src/ui/` keeps state.

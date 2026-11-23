@@ -19,7 +19,7 @@
 
 #include <stdbool.h>
 
-#include "git.h"
+#include "base/git.h"
 
 /*
  * The operations undo knows, by the names of the CLI's commands, which the

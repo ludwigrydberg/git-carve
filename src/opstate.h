@@ -2,7 +2,7 @@
 #ifndef CARVE_OPSTATE_H
 #define CARVE_OPSTATE_H
 
-#include "git.h"
+#include "base/git.h"
 
 /*
  * Per worktree (refs/worktree/), since a split in one worktree is nothing

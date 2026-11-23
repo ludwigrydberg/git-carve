@@ -4,10 +4,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "git.h"
+#include "base/git.h"
 #include "opstate.h"
 #include "unit.h"
-#include "util.h"
+#include "base/util.h"
 
 static void test_strbuf(void)
 {

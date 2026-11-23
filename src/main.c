@@ -5,7 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "git.h"
+#include "base/git.h"
 #include "ui/ui.h"
 
 static const char usage[] =

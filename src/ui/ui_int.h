@@ -22,7 +22,7 @@
 #include <wchar.h>
 
 #include "diff.h"
-#include "git.h"
+#include "base/git.h"
 #include "series.h"
 #include "split.h"
 #include "status.h"

@@ -2,7 +2,7 @@
 #ifndef CARVE_STATUS_H
 #define CARVE_STATUS_H
 
-#include "git.h"
+#include "base/git.h"
 
 struct file_status {
 	char *path;

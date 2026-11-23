@@ -13,7 +13,7 @@
 #include <regex.h>
 #include <stdbool.h>
 
-#include "git.h"
+#include "base/git.h"
 
 struct subst {
 	regex_t re;

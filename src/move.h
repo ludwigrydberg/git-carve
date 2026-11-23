@@ -2,7 +2,7 @@
 #ifndef CARVE_MOVE_H
 #define CARVE_MOVE_H
 
-#include "git.h"
+#include "base/git.h"
 
 /*
  * Changes to any commit of HEAD's history (the Series pane's commits),

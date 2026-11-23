@@ -13,7 +13,7 @@
 
 #include <stdbool.h>
 
-#include "git.h"
+#include "base/git.h"
 
 int carve_gc(struct repo *r, bool act, struct strbuf *out);
 /*

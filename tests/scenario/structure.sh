@@ -9,7 +9,7 @@
 top=$(cd "$TESTS_DIR/.." && pwd)
 new_repo	# $tmp
 cd "$top" || fail "cd $top"
-ls src/git.o src/ui/ui.o >/dev/null 2>&1 || fail "build first: no objects"
+ls src/base/git.o src/ui/ui.o >/dev/null 2>&1 || fail "build first: no objects"
 # the sources and objects of every folder of src, the core's apart
 c_files=$(find src -name '*.c' | sort)
 h_files=$(find src -name '*.h' | sort)
@@ -69,7 +69,7 @@ grep -v '^ui/\|^cli\|^main' "$tmp/edges" |
 
 # --- only git.c starts processes
 grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|system) *\(' \
-	$c_files | grep -v '^src/git\.c:' >"$tmp/spawn" &&
+	$c_files | grep -v '^src/base/git\.c:' >"$tmp/spawn" &&
 	problem "a process started outside git.c: $(cat "$tmp/spawn")"
 
 # --- the frontends ask the core, not git. The exceptions are the two
@@ -97,7 +97,7 @@ done
 
 # --- options that make git's output parseable are in git.h only
 grep -n 'core\.quotePath' $c_files $h_files |
-	grep -v '^src/git\.h:' >"$tmp/plain" &&
+	grep -v '^src/base/git\.h:' >"$tmp/plain" &&
 	problem "use GIT_PLAIN: $(cat "$tmp/plain")"
 
 # --- one name, one helper, no static function name in two files

@@ -8,7 +8,7 @@
 #include <string.h>
 
 #include "cli/cli.h"
-#include "git.h"
+#include "base/git.h"
 
 /*
  * Messages of the core name the keys that continue or give up an operation

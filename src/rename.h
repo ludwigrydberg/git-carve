@@ -10,7 +10,7 @@
 
 #include <stdbool.h>
 
-#include "git.h"
+#include "base/git.h"
 #include "diff.h"
 #include "status.h"
 

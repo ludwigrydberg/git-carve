@@ -23,7 +23,7 @@
 #include <unistd.h>
 
 #include "diff.h"
-#include "git.h"
+#include "base/git.h"
 #include "index.h"
 #include "cdiff.h"
 #include "opstate.h"

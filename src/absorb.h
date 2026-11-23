@@ -8,7 +8,7 @@
 #ifndef CARVE_ABSORB_H
 #define CARVE_ABSORB_H
 
-#include "git.h"
+#include "base/git.h"
 
 struct fdiff;
 

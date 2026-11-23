@@ -2,7 +2,7 @@
 #ifndef CARVE_OPS_H
 #define CARVE_OPS_H
 
-#include "git.h"
+#include "base/git.h"
 
 /*
  * Continue or abort the operation in progress that a rebase drives, a

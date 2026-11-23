@@ -2,7 +2,7 @@
 #ifndef CARVE_DIFF_H
 #define CARVE_DIFF_H
 
-#include "git.h"
+#include "base/git.h"
 
 struct dline {
 	char op;	  /* ' ', '+', '-' */
