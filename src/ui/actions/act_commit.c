@@ -16,7 +16,6 @@
 #include "base/revs.h"
 #include "ops/fixup.h"
 #include "ops/squash.h"
-#include "read/selection.h"
 #include "ui/actions/act_stage.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
@@ -270,27 +269,6 @@ err:
 	free(c);
 	free(subj);
 	reload();
-}
-
-/*
- * b in the f and t pickers blames the lines of the change in the diff of
- * the file shown. With something staged that is all of the file's staged
- * change, since it all goes. Else it is the lines selected in the Unstaged
- * pane, which f and t marked, or the whole file's change from the Files
- * pane.
- */
-int blame_suggest(struct blame_count **v, size_t *n, int *total)
-{
-	struct dpane *dp = staged_any() ? &ui.dp[1] : &ui.dp[0];
-
-	if (ui.path_commit || dp->commit)
-		return repo_err(ui.r, "the lines of a commit: not blamed");
-	if (!dp->fd || dp->too_big)
-		return repo_err(ui.r, "the diff of %s is not loaded",
-				ui.path ? ui.path : "the file");
-	if (dp != active_dp() || dp == &ui.dp[1])
-		sel_clear(dp->fd);
-	return blame_change(ui.r, dp->fd, v, n, total);
 }
 
 /*

@@ -54,5 +54,6 @@ int one_side(void);
 int pane_after(int pane, int dir);
 /* $ scrolls the diff text until the cursor line ends in view. */
 void line_end(void);
+void sv_select(long row);
 
 #endif

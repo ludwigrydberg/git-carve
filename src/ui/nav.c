@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: MIT
 /* Moving the cursor and scrolling, in a pane and between panes and files. */
 #include "ui/nav.h"
+#include "ui/sview.h"
 #include "ui/ui_int.h"
-#include "ui/state.h"
 #include "ui/panes/seriespane.h"
-#include "ui/actions/act_series.h"
 #include "ui/msg.h"
 #include "ui/dpload.h"
 #include "ui/items.h"
@@ -486,4 +485,29 @@ int page(void)
 	h = dp ? dp->h : ui.lay.files_h;
 
 	return h > 2 ? h - 1 : 1;
+}
+
+/*
+ * Show row of the Series pane (the work tree, or a commit): once the
+ * cursor settles, as a file of the Files pane is (holding J does not load
+ * every commit passed).
+ */
+void sv_select(long row)
+{
+	size_t n;
+
+	if (row < 0)
+		row = 0;
+	sv_grow((size_t)row);
+	n = sv_rows();
+	if (!n)
+		return;
+	if ((size_t)row >= n)
+		row = (long)n - 1;
+	if ((size_t)row == ui.sv.sel)
+		return;
+	ui.sv.sel = (size_t)row;
+	ui.sv.follow = false; /* chosen */
+	ui.sv.stale = true;
+	diffs_stale();
 }

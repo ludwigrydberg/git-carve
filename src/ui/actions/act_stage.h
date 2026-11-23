@@ -13,8 +13,6 @@ void row_range(const struct dpane *dp, size_t *a, size_t *b);
  * change lines marked.
  */
 size_t mark_rows(struct dpane *dp, size_t a, size_t b);
-/* The status entry of the selected path (either section), or NULL. */
-struct file_status *cur_fs(void);
 /*
  * Before a line operation in the Unstaged pane a new file becomes
  * intent-to-add and a work-tree rename gets its move staged. The lines are

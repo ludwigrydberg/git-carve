@@ -11,12 +11,6 @@
 void act_commit(bool amend);
 void act_split(void);
 void act_abort(void);
-/*
- * The commits that last touched the lines of the change f or t is about to
- * move, from blame_change on the diff it takes them from. Returns -1 with
- * a message in ui.r->err.
- */
-int blame_suggest(struct blame_count **v, size_t *n, int *total);
 void act_fixup(void);
 void act_fixup_commit(bool amend);
 void act_squash(void);

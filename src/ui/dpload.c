@@ -8,7 +8,6 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "read/diffload.h"
-#include "ui/actions/act_stage.h"
 #include "ui/msg.h"
 #include "ui/state.h"
 #include "ui/conflictview.h"

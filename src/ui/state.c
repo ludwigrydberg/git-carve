@@ -733,3 +733,15 @@ void sv_show(void)
 	ui.diff_stale = false;
 	reload_from(RL_VIEW);
 }
+
+struct file_status *cur_fs(void)
+{
+	size_t i;
+
+	if (ui.path_commit)
+		return NULL; /* a file of the commit shown */
+	for (i = 0; ui.path && i < ui.nfs; i++)
+		if (!strcmp(ui.fs[i].path, ui.path))
+			return &ui.fs[i];
+	return NULL;
+}

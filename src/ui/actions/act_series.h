@@ -6,7 +6,6 @@
 
 /* Keys of the Series pane. */
 
-void sv_select(long row);
 void series_goto(void);
 void act_load_diff(void);
 void act_commit_out(void);

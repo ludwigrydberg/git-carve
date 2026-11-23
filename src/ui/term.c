@@ -11,8 +11,9 @@
 #include "base/revs.h"
 #include "ui/text.h"
 #include "ui/frame.h"
-#include "ui/actions/act_commit.h"
 #include "ui/msg.h"
+#include "ui/nav.h"
+#include "read/selection.h"
 
 /* Read a line at the bottom of the screen. Returns false on Esc. */
 bool prompt(const char *question, char *buf, size_t sz)
@@ -388,6 +389,27 @@ struct blame_pick {
 };
 
 /*
+ * b in the f and t pickers blames the lines of the change in the diff of
+ * the file shown. With something staged that is all of the file's staged
+ * change, since it all goes. Else it is the lines selected in the Unstaged
+ * pane, which f and t marked, or the whole file's change from the Files
+ * pane. Returns -1 with a message in ui.r->err.
+ */
+static int blame_suggest(struct blame_count **v, size_t *n, int *total)
+{
+	struct dpane *dp = staged_any() ? &ui.dp[1] : &ui.dp[0];
+
+	if (ui.path_commit || dp->commit)
+		return repo_err(ui.r, "the lines of a commit: not blamed");
+	if (!dp->fd || dp->too_big)
+		return repo_err(ui.r, "the diff of %s is not loaded",
+				ui.path ? ui.path : "the file");
+	if (dp != active_dp() || dp == &ui.dp[1])
+		sel_clear(dp->fd);
+	return blame_change(ui.r, dp->fd, v, n, total);
+}
+
+/*
  * b moves the cursor to the commit of the list that last touched most of
  * the lines of the change (blame_suggest), and puts what it found in the
  * footer.
@@ -395,10 +417,10 @@ struct blame_pick {
 static long blame_key(void *ctx, size_t cur, char *note, size_t sz)
 {
 	const struct blame_pick *bp = ctx;
-	struct blame_count *v;
-	size_t n, i, k;
+	struct blame_count *v = NULL;
+	size_t n = 0, i, k;
 	long res = -1;
-	int total;
+	int total = 0;
 
 	if (blame_suggest(&v, &n, &total)) {
 		struct strbuf t = STRBUF_INIT;

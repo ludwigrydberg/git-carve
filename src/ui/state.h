@@ -34,5 +34,7 @@ int tracked_clean_now(void);
 void load_draft(void);
 /* What the message pane shows, the message of the commit shown or the draft. */
 const struct strbuf *pane_message(void);
+/* The status entry of the selected path (either section), or NULL. */
+struct file_status *cur_fs(void);
 
 #endif
