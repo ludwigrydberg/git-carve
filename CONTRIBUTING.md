@@ -244,16 +244,18 @@ test is wrong, fix the test in its own commit and say why.
 ## Commits
 
 One logical change per commit, with a kernel-style message of
-`subsystem: short imperative summary` and a body explaining why. The
-subsystems are `diff`, `patch`, `index`, `split`, `series`, `cli`, `ui`,
+`subsystem: short imperative summary` and a body. The subsystems are
+`base`, `diff`, `patch`, `index`, `split`, `series`, `cli`, `ui`,
 `undo`, `absorb`, `rename`, `tests`, `build`, `docs`. `make check` passes
 for every commit.
 
 The summary describes what the change does, in the imperative mood, as
 in `ui: frame every pane`. It is not an order to the code. The body
-then adds short context, such as what the change fixes. Keep both
-short, in plain sentences without `,` `'` `;` or `:` (the colon after
-the subsystem aside).
+starts with the change itself, in the imperative mood and active voice,
+as in `Move user_key and the idle notes from ui.c to input.c.` Then it
+adds short context where that helps, such as what the change fixes.
+Keep both short, in plain sentences without `,` `'` `;` or `:` (the
+colon after the subsystem aside).
 
 Documentation moves with the code. A change updates `README.md`, the
 man page (`docs/git-carve.1`) where they describe it.
