@@ -181,8 +181,15 @@ void newly_untracked(const struct file_status *before, size_t n)
 void scan_done(void)
 {
 	char *keep = ui.path ? xstrdup(ui.path) : NULL;
+	bool on_sec = item_is_section(ui.fcur);
 	enum sec keep_sec = path_sec();
+	bool sec_untracked;
+	enum sec sec_was;
 	size_t k;
+
+	/* a cursor on a section row stays on that section's row */
+	sec_was = on_sec ? ui.items[ui.fcur].sec : SEC_STAGED;
+	sec_untracked = on_sec && ui.items[ui.fcur].untracked;
 
 	if (ui.bg.status != 0) {
 		/* the scan failed or was cut short, keep the old list */
@@ -218,7 +225,10 @@ void scan_done(void)
 			break;
 		}
 	}
-	fcur_on_file();
+	if (on_sec && section_row(sec_was, sec_untracked) != (size_t)-1)
+		ui.fcur = section_row(sec_was, sec_untracked);
+	else
+		fcur_on_file();
 	select_item();
 	if (!keep || !ui.path || strcmp(keep, ui.path)) {
 		ui.dp[0].cur = ui.dp[0].top = 0;

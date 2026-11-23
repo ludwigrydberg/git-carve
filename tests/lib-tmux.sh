@@ -203,6 +203,12 @@ step_keys() {
 	idle_after "$_ic"
 }
 
+# fcur prints the Files pane's cursor row (inside its frame, the columns 2
+# to 30).
+fcur() {
+	screen | cut -c2-30 | grep '^>'
+}
+
 # wait_fcur <regex> waits until the Files pane's cursor row (inside its
 # frame, the columns 2 to 30) matches, and fails the test if it never does.
 wait_fcur() {

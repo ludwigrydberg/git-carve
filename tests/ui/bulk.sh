@@ -21,11 +21,6 @@ printf 'b\n' >net/two.c
 printf 'n\n' >new1.c
 printf 'n\n' >new2.c
 
-# the Files pane's cursor row
-fcur() {
-	screen | cut -c2-30 | grep '^>'
-}
-
 tui_start
 wait_screen "Unstaged (122)"
 wait_gone "scanning untracked"
