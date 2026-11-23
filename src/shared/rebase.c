@@ -15,6 +15,37 @@
 #include <stdlib.h>
 #include <string.h>
 
+/*
+ * The commits above id up to head that check_series_commit listed (git
+ * rev-list --parents --boundary), for list_commits.
+ */
+struct series_list {
+	char *id, *head;
+	struct strbuf list;
+};
+
+static void sl_cache_release(struct repo *r)
+{
+	struct series_list *c = r->series;
+
+	if (!c)
+		return;
+	free(c->id);
+	free(c->head);
+	sb_release(&c->list);
+	free(c);
+	r->series = NULL;
+}
+
+static struct series_list *sl_cache(struct repo *r)
+{
+	if (!r->series) {
+		r->series = xcalloc(1, sizeof(*r->series));
+		repo_on_release(r, sl_cache_release);
+	}
+	return r->series;
+}
+
 #define AUTOSTASH_CONFLICT "Applying autostash resulted in conflicts"
 
 bool rebase_in_progress(struct repo *r)
@@ -224,12 +255,12 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 		goto out;
 	}
 	/* the commits above it are kept for list_commits while HEAD stays */
-	free(r->sl_id);
-	free(r->sl_head);
-	r->sl_id = xstrdup(id);
-	r->sl_head = repo_rev(r, "HEAD");
-	sb_release(&r->sl);
-	sb_add(&r->sl, sb_str(&out), out.len);
+	free(sl_cache(r)->id);
+	free(sl_cache(r)->head);
+	sl_cache(r)->id = xstrdup(id);
+	sl_cache(r)->head = repo_rev(r, "HEAD");
+	sb_release(&sl_cache(r)->list);
+	sb_add(&sl_cache(r)->list, sb_str(&out), out.len);
 	*full = id;
 	id = NULL;
 	rc = 0;
@@ -255,18 +286,19 @@ static bool listed(struct repo *r, const char *lo, const char *tip, bool incl,
 	size_t len, n = 0, i;
 	bool ok;
 
-	if (!r->sl_id || !r->sl_head || strcmp(lo, r->sl_id))
+	if (!sl_cache(r)->id || !sl_cache(r)->head ||
+	    strcmp(lo, sl_cache(r)->id))
 		return false;
 	head = repo_rev(r, "HEAD");
 	t = !strcmp(tip, "HEAD") ? NULL : repo_rev(r, tip);
-	ok = head && !strcmp(head, r->sl_head) &&
-	     (!t || !strcmp(t, r->sl_head));
+	ok = head && !strcmp(head, sl_cache(r)->head) &&
+	     (!t || !strcmp(t, sl_cache(r)->head));
 	free(head);
 	free(t);
 	if (!ok)
 		return false;
-	pos = sb_str(&r->sl);
-	end = pos + r->sl.len;
+	pos = sb_str(&sl_cache(r)->list);
+	end = pos + sl_cache(r)->list.len;
 	while ((l = next_line(&pos, end, &len))) {
 		if (*l == '-')
 			continue; /* the boundary is lo */
@@ -287,17 +319,17 @@ int list_commits(struct repo *r, const char *range, struct strbuf *out)
 {
 	const char *dots = strstr(range, "..");
 
-	if (dots && dots[2] != '.' && r->sl_id) {
+	if (dots && dots[2] != '.' && sl_cache(r)->id) {
 		char *lo = xstrndup(range, (size_t)(dots - range));
 		const char *tip = dots[2] ? dots + 2 : "HEAD";
 		bool done = listed(r, lo, tip, false, out);
 
 		if (!done) {
 			/* from its parent, the commit itself first */
-			char *p = parent_of(r, r->sl_id);
+			char *p = parent_of(r, sl_cache(r)->id);
 
 			done = p && !strcmp(p, lo) &&
-			       listed(r, r->sl_id, tip, true, out);
+			       listed(r, sl_cache(r)->id, tip, true, out);
 			free(p);
 		}
 		free(lo);

@@ -327,15 +327,8 @@ void repo_release(struct repo *r)
 	free(r->ie_path);
 	r->ie_stamp = r->ie_path = NULL;
 	sb_release(&r->ie_line);
-	free(r->split_key);
-	r->split_key = NULL;
 	free(r->ix_tree);
 	free(r->ix_tree_stamp);
-	free(r->ab_key);
-	sb_release(&r->ab_list);
-	free(r->sl_id);
-	free(r->sl_head);
-	sb_release(&r->sl);
 	for (i = 0; i < r->ngpath; i++) {
 		free(r->gpath_name[i]);
 		free(r->gpath[i]);

@@ -47,27 +47,19 @@ struct repo {
 	struct cat_workers *cf;
 	/* the copy sources copies.c found, while HEAD stays */
 	struct copy_cache *copies;
-	/* the commits absorb listed for ab_key, "<range> <HEAD>" */
-	char *ab_key;
-	struct strbuf ab_list;
-	/*
-	 * The commits above sl_id up to sl_head that check_series_commit
-	 * listed (git rev-list --parents --boundary), for list_commits
-	 */
-	char *sl_id, *sl_head;
-	struct strbuf sl;
+	/* the commits absorb.c listed, while the range and HEAD stay */
+	struct absorb_cache *absorb;
+	/* the commits of the series rebase.c listed, while HEAD stays */
+	struct series_list *series;
 	/*
 	 * The index's tree while the index file is ix_tree_stamp. A status
 	 * that saw nothing staged knows it, which spares undo a write-tree.
 	 */
 	char *ix_tree, *ix_tree_stamp;
-	/* the last answer of find_renames and the key it was for */
-	char *rn_key;
-	struct rename *rn;
-	size_t nrn;
-	/* the counts split_state_load found, and the key they hold for */
-	char *split_key;
-	int split_made, split_added, split_removed;
+	/* the renames rename.c found last, while they hold */
+	struct rename_cache *renames;
+	/* the counts of the split split.c found, while they hold */
+	struct split_counts *split;
 	/*
 	 * Set by the TUI for a split of a huge commit. Its status then counts
 	 * the files left instead of the lines, because --numstat reads every

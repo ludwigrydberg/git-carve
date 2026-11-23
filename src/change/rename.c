@@ -262,13 +262,38 @@ static struct rename *copy_renames(const struct rename *v, size_t n)
 }
 
 /* Forget the renames find_renames keeps in r. */
+/* The last answer of find_renames and the key it was for. */
+struct rename_cache {
+	char *key;
+	struct rename *rn;
+	size_t n;
+};
+
 static void free_renames_cache(struct repo *r)
 {
-	free_renames(r->rn, r->nrn);
-	free(r->rn_key);
-	r->rn = NULL;
-	r->rn_key = NULL;
-	r->nrn = 0;
+	struct rename_cache *c = r->renames;
+
+	if (!c)
+		return;
+	free_renames(c->rn, c->n);
+	free(c->key);
+	memset(c, 0, sizeof(*c));
+}
+
+static void renames_release(struct repo *r)
+{
+	free_renames_cache(r);
+	free(r->renames);
+	r->renames = NULL;
+}
+
+static struct rename_cache *rn_cache(struct repo *r)
+{
+	if (!r->renames) {
+		r->renames = xcalloc(1, sizeof(*r->renames));
+		repo_on_release(r, renames_release);
+	}
+	return r->renames;
 }
 
 static int find_renames_now(struct repo *r, const struct file_status *fs,
@@ -284,19 +309,18 @@ int find_renames(struct repo *r, const struct file_status *fs, size_t n,
 	char *key = renames_key(r, fs, n);
 	int rc;
 
-	if (key && r->rn_key && !strcmp(key, r->rn_key)) {
+	if (key && rn_cache(r)->key && !strcmp(key, rn_cache(r)->key)) {
 		free(key);
-		*out = copy_renames(r->rn, r->nrn);
-		*nout = r->nrn;
+		*out = copy_renames(rn_cache(r)->rn, rn_cache(r)->n);
+		*nout = rn_cache(r)->n;
 		return 0;
 	}
 	rc = find_renames_now(r, fs, n, out, nout);
 	free_renames_cache(r);
 	if (!rc && key) {
-		r->rn_key = key;
-		repo_on_release(r, free_renames_cache);
-		r->rn = copy_renames(*out, *nout);
-		r->nrn = *nout;
+		rn_cache(r)->key = key;
+		rn_cache(r)->rn = copy_renames(*out, *nout);
+		rn_cache(r)->n = *nout;
 	} else {
 		free(key);
 	}

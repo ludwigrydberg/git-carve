@@ -9,6 +9,33 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* The commits absorb listed for key, "<range> <HEAD>". */
+struct absorb_cache {
+	char *key;
+	struct strbuf list;
+};
+
+static void ab_cache_release(struct repo *r)
+{
+	struct absorb_cache *c = r->absorb;
+
+	if (!c)
+		return;
+	free(c->key);
+	sb_release(&c->list);
+	free(c);
+	r->absorb = NULL;
+}
+
+static struct absorb_cache *ab_cache(struct repo *r)
+{
+	if (!r->absorb) {
+		r->absorb = xcalloc(1, sizeof(*r->absorb));
+		repo_on_release(r, ab_cache_release);
+	}
+	return r->absorb;
+}
+
 #include "read/diff.h"
 #include "change/patch.h"
 #include "ops/series.h"
@@ -61,8 +88,8 @@ static int range_commits(struct repo *r, const char *range, struct strbuf *out)
 	for (i = 0; i < a.n; i++)
 		sb_addf(&key, "%s ", a.v[i]);
 	sb_adds(&key, head ? head : "-");
-	if (r->ab_key && !strcmp(r->ab_key, key.buf)) {
-		sb_add(out, sb_str(&r->ab_list), r->ab_list.len);
+	if (ab_cache(r)->key && !strcmp(ab_cache(r)->key, key.buf)) {
+		sb_add(out, sb_str(&ab_cache(r)->list), ab_cache(r)->list.len);
 		goto out;
 	}
 	if (run_git(&a, NULL, out, NULL)) {
@@ -78,10 +105,10 @@ static int range_commits(struct repo *r, const char *range, struct strbuf *out)
 					      "the remote branches");
 		goto out;
 	}
-	free(r->ab_key);
-	r->ab_key = sb_detach(&key);
-	sb_reset(&r->ab_list);
-	sb_add(&r->ab_list, out->buf, out->len);
+	free(ab_cache(r)->key);
+	ab_cache(r)->key = sb_detach(&key);
+	sb_reset(&ab_cache(r)->list);
+	sb_add(&ab_cache(r)->list, out->buf, out->len);
 out:
 	free(head);
 	free(name);

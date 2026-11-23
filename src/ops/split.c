@@ -17,6 +17,32 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* The counts split_state_load found, and the key they hold for. */
+struct split_counts {
+	char *key;
+	int made, added, removed;
+};
+
+static void counts_release(struct repo *r)
+{
+	struct split_counts *c = r->split;
+
+	if (!c)
+		return;
+	free(c->key);
+	free(c);
+	r->split = NULL;
+}
+
+static struct split_counts *counts(struct repo *r)
+{
+	if (!r->split) {
+		r->split = xcalloc(1, sizeof(*r->split));
+		repo_on_release(r, counts_release);
+	}
+	return r->split;
+}
+
 #include "read/diff.h"
 #include "change/patch.h"
 #include "shared/opstate.h"
@@ -389,19 +415,19 @@ int split_state_load_clean(struct repo *r, struct split_state *st, int clean)
 	ttree = target_tree(r, st->orig);
 	head = repo_rev(r, "HEAD");
 	counts_key(r, head, st->orig, ttree, &key);
-	if (r->split_key && !strcmp(r->split_key, key.buf)) {
-		st->commits_made = r->split_made;
-		st->added = r->split_added;
-		st->removed = r->split_removed;
+	if (counts(r)->key && !strcmp(counts(r)->key, key.buf)) {
+		st->commits_made = counts(r)->made;
+		st->added = counts(r)->added;
+		st->removed = counts(r)->removed;
 	} else {
 		st->commits_made = commits_made(r);
 		remaining_diff(r, ttree ? ttree : st->orig, &st->added,
 			       &st->removed);
-		free(r->split_key);
-		r->split_key = sb_detach(&key);
-		r->split_made = st->commits_made;
-		r->split_added = st->added;
-		r->split_removed = st->removed;
+		free(counts(r)->key);
+		counts(r)->key = sb_detach(&key);
+		counts(r)->made = st->commits_made;
+		counts(r)->added = st->added;
+		counts(r)->removed = st->removed;
 	}
 	htree = head ? tree_of(r, "HEAD") : NULL;
 	otree = tree_of(r, st->orig);
@@ -632,11 +658,11 @@ static void seed_counts(struct repo *r, size_t files)
 	r->split_big = true;
 	counts_key(r, head, orig, NULL, &key);
 	r->split_big = big;
-	free(r->split_key);
-	r->split_key = sb_detach(&key);
-	r->split_made = 0;
-	r->split_added = (int)files;
-	r->split_removed = -1;
+	free(counts(r)->key);
+	counts(r)->key = sb_detach(&key);
+	counts(r)->made = 0;
+	counts(r)->added = (int)files;
+	counts(r)->removed = -1;
 out:
 	free(head);
 	free(orig);

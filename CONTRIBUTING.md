@@ -141,9 +141,9 @@ Size and visibility:
 State:
 
 12. No mutable global state outside `src/ui/`. *checked*
-13. A module's cache in `struct repo` is freed by the module. It
-    registers the cache with `repo_on_release()`, and `git.c` does not
-    call up.
+13. A module keeps its cache in a struct of its own, declared in its
+    `.c`, behind a pointer in `struct repo`. The module frees it through
+    `repo_on_release()`, and `git.c` does not call up.
 14. New TUI state goes into a group of `struct ui` (`ui.msg`,
     `ui.lay`, `ui.cfg`, `ui.sv`), or stays `static` in its file.
 
