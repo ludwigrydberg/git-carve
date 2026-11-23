@@ -3,18 +3,18 @@
  * Loading the status and the diffs, and the background scan for untracked
  * files.
  */
-#include "state.h"
-#include "ui_int.h"
-#include "../message.h"
-#include "actions.h"
-#include "dcache.h"
-#include "draw.h"
-#include "sview.h"
-#include "../conflict.h"
-#include "../index.h"
-#include "../rebase.h"
-#include "../rename.h"
-#include "../undo.h"
+#include "ui/state.h"
+#include "ui/ui_int.h"
+#include "message.h"
+#include "ui/actions.h"
+#include "ui/dcache.h"
+#include "ui/draw.h"
+#include "ui/sview.h"
+#include "conflict.h"
+#include "index.h"
+#include "rebase.h"
+#include "rename.h"
+#include "undo.h"
 
 static void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,
 		    const char *note);

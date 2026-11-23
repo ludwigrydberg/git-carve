@@ -2,8 +2,8 @@
 #ifndef CARVE_UI_ACTIONS_H
 #define CARVE_UI_ACTIONS_H
 
-#include "ui_int.h"
-#include "../absorb.h"
+#include "ui/ui_int.h"
+#include "absorb.h"
 
 /*
  * Each act_ function is what a key does. keys.c binds them by name, and

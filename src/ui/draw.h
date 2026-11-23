@@ -2,7 +2,7 @@
 #ifndef CARVE_UI_DRAW_H
 #define CARVE_UI_DRAW_H
 
-#include "ui_int.h"
+#include "ui/ui_int.h"
 
 attr_t role_attr(int role);
 chtype line_ch(chtype acs, char ascii);

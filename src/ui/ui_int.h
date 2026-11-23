@@ -21,13 +21,13 @@
 #include <unistd.h>
 #include <wchar.h>
 
-#include "../diff.h"
-#include "../git.h"
-#include "../series.h"
-#include "../split.h"
-#include "../status.h"
-#include "keys.h"
-#include "../cdiff.h"
+#include "diff.h"
+#include "git.h"
+#include "series.h"
+#include "split.h"
+#include "status.h"
+#include "ui/keys.h"
+#include "cdiff.h"
 
 /* P_SERIES is the Series pane, above the Files pane */
 enum { P_FILES, P_UNSTAGED, P_STAGED, P_SERIES, P_MESSAGE, NPANES };

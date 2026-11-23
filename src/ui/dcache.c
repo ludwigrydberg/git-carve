@@ -15,8 +15,8 @@
  * after the diff read it. Only the default view, with -U, -W and -w
  * unchanged, is cached, and nothing above the cap.
  */
-#include "dcache.h"
-#include "ui_int.h"
+#include "ui/dcache.h"
+#include "ui/ui_int.h"
 
 #include <sys/stat.h>
 #include <time.h>

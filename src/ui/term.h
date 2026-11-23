@@ -2,7 +2,7 @@
 #ifndef CARVE_UI_TERM_H
 #define CARVE_UI_TERM_H
 
-#include "ui_int.h"
+#include "ui/ui_int.h"
 
 void draw_frame(int y0, int x0, int h, int w);
 bool prompt(const char *label, char *buf, size_t sz);

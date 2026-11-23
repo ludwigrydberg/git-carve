@@ -10,7 +10,7 @@
 
 #include <stdbool.h>
 
-#include "../util.h"
+#include "util.h"
 
 enum action {
 	ACT_NONE = 0,

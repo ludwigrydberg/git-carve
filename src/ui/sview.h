@@ -2,7 +2,7 @@
 #ifndef CARVE_UI_SVIEW_H
 #define CARVE_UI_SVIEW_H
 
-#include "ui_int.h"
+#include "ui/ui_int.h"
 
 /* sview.c, the Series pane */
 

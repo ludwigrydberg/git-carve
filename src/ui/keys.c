@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Key names, default bindings and user bindings from git config. */
-#include "keys.h"
-#include "ui_int.h"
+#include "ui/keys.h"
+#include "ui/ui_int.h"
 
 #include <curses.h>
 #include <stdio.h>

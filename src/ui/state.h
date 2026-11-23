@@ -2,7 +2,7 @@
 #ifndef CARVE_UI_STATE_H
 #define CARVE_UI_STATE_H
 
-#include "ui_int.h"
+#include "ui/ui_int.h"
 
 void dp_clear(struct dpane *dp);
 /* The unstaged (or cached) diff of path into the pane, up to the limit. */

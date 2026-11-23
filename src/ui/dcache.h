@@ -2,7 +2,7 @@
 #ifndef CARVE_UI_DCACHE_H
 #define CARVE_UI_DCACHE_H
 
-#include "ui_int.h"
+#include "ui/ui_int.h"
 
 /* The diff cache (dcache.c): a file's diffs without git, while valid. */
 bool dcache_get(const char *path, bool cached, struct fdiff **out);

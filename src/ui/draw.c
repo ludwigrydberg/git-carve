@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MIT
 /* Drawing, layout and colours. */
-#include "draw.h"
-#include "ui_int.h"
-#include "../message.h"
-#include "actions.h"
-#include "dcache.h"
-#include "state.h"
-#include "sview.h"
-#include "term.h"
+#include "ui/draw.h"
+#include "ui/ui_int.h"
+#include "message.h"
+#include "ui/actions.h"
+#include "ui/dcache.h"
+#include "ui/state.h"
+#include "ui/sview.h"
+#include "ui/term.h"
 
 /* draw_under(): the screen drawn but not sent, an overlay goes on top */
 static bool draw_held;
