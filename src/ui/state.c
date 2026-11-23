@@ -21,6 +21,8 @@
 #include "read/diffload.h"
 #include "ui/panes/seriespane.h"
 #include "ui/actions/act_stage.h"
+#include "ui/msg.h"
+#include "ui/nav.h"
 
 static void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,
 		    const char *note);

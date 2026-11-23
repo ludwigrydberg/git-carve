@@ -18,6 +18,8 @@
 #include "ops/squash.h"
 #include "read/selection.h"
 #include "ui/actions/act_stage.h"
+#include "ui/msg.h"
+#include "ui/nav.h"
 
 #include <stdio.h>
 #include <stdlib.h>

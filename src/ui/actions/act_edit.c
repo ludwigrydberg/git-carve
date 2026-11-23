@@ -11,6 +11,8 @@
 #include "read/diffload.h"
 #include "read/linemap.h"
 #include "ui/actions/act_stage.h"
+#include "ui/msg.h"
+#include "ui/nav.h"
 
 #include <stdio.h>
 #include <stdlib.h>

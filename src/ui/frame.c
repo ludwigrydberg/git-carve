@@ -5,6 +5,7 @@
 #include "ui/sview.h"
 #include "ui/text.h"
 #include "ui/panes/diffpane.h"
+#include "ui/nav.h"
 
 #include <stdio.h>
 #include <stdlib.h>

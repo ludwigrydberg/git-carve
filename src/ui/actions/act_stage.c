@@ -8,6 +8,8 @@
 #include "change/rename.h"
 #include "read/selection.h"
 #include "read/linemap.h"
+#include "ui/msg.h"
+#include "ui/nav.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -3,6 +3,7 @@
 #include "ui/keys.h"
 #include "ui/ui_int.h"
 #include "ui/layout.h"
+#include "ui/nav.h"
 
 #include <curses.h>
 #include <stdio.h>

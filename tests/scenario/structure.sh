@@ -163,9 +163,9 @@ while read -r name lines file; do
 done <"$tmp/long"
 
 # --- every key action does something, through a function in action_fn
-# (src/ui/ui.c), except quit, which handle_key answers itself
+# (src/ui/actions/act_table.c), except quit, which handle_key answers itself
 grep -o 'ACT_[A-Z_]*' src/ui/keys.h | sort -u >"$tmp/acts"
-awk '/action_fn\[NACTIONS\]/,/^};/' src/ui/ui.c | grep -o 'ACT_[A-Z_]*' |
+awk '/action_fn\[NACTIONS\]/,/^};/' src/ui/actions/act_table.c | grep -o 'ACT_[A-Z_]*' |
 	sort -u >"$tmp/tbl"
 comm -23 "$tmp/acts" "$tmp/tbl" | grep -vx 'ACT_NONE\|ACT_PREFIX\|ACT_QUIT' \
 	>"$tmp/noact" && problem "actions without a function in action_fn:" \

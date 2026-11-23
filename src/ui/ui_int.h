@@ -433,24 +433,11 @@ struct span {
 typedef size_t (*line_paint_fn)(char *const *lines, size_t n, size_t i,
 				struct span *sp, size_t max);
 
-/* ui.c, messages (a refusal in a box with set_msg(true)) and the active pane */
-void set_msg(bool err, const char *fmt, ...) PRINTF_LIKE(2, 3);
-void set_miss(const char *fmt, ...) PRINTF_LIKE(1, 2);
-void set_warn(const char *fmt, ...) PRINTF_LIKE(1, 2);
-void msg_clear(void);
-void msg_repo_err(void);
-struct dpane *active_dp(void);
 /*
  * getch() for a key the user is asked for, with GIT_CARVE_IDLE told while
  * it waits
  */
 int user_key(void);
-/*
- * In layout one, the diff shown, 0 for unstaged (or a commit's) and 1 for
- * staged.
- */
-int one_side(void);
-int pane_after(int pane, int dir);
 void read_view_config(void);
 
 #endif

@@ -6,6 +6,7 @@
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "ui/msg.h"
 
 #include <stdlib.h>
 #include <string.h>

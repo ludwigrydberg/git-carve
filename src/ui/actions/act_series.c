@@ -11,6 +11,8 @@
 #include "base/catfile.h"
 #include "ui/actions/act_stage.h"
 #include "ui/actions/act_edit.h"
+#include "ui/msg.h"
+#include "ui/nav.h"
 
 #include <stdio.h>
 #include <stdlib.h>
