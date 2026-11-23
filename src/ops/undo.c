@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Undo entries and reverting them (see undo.h). */
-#include "undo.h"
+#include "ops/undo.h"
 
 #include <errno.h>
 #include <stdio.h>

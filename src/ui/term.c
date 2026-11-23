@@ -2,11 +2,11 @@
 /* Terminal handling, prompts and overlays. */
 #include "ui/term.h"
 #include "ui/ui_int.h"
-#include "undo.h"
+#include "ops/undo.h"
 #include "ui/actions.h"
 #include "ui/draw.h"
 #include "ui/state.h"
-#include "absorb.h"
+#include "ops/absorb.h"
 #include "shared/rebase.h"
 
 static void draw_painted(int y, int x, int maxw, char *const *lines, size_t n,

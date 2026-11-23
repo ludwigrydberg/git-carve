@@ -5,7 +5,7 @@
  * HEAD~1" the user stages and commits piece by piece. Finishing requires
  * the resulting tree to equal the original one.
  */
-#include "split.h"
+#include "ops/split.h"
 #include "shared/message.h"
 #include "read/status.h"
 

@@ -184,7 +184,7 @@ for my $f (@ARGV) {
 grep -rnI -iE 'carve review|carve check|checkCmd|checkDir|REVIEW [0-9]' \
 	src tests README.md CONTRIBUTING.md docs/*.1 \
 	docs/KPI.md 2>/dev/null |
-	grep -v -e '^src/gc\.c:' -e '^tests/scenario/gc' \
+	grep -v -e '^src/ops/gc\.c:' -e '^tests/scenario/gc' \
 		-e '^tests/scenario/cleanup\.sh:' \
 		-e '^tests/scenario/structure\.sh:' >"$tmp/dropped" &&
 	problem "a dropped feature is still named: $(cat "$tmp/dropped")"

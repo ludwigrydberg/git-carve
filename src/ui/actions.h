@@ -3,7 +3,7 @@
 #define CARVE_UI_ACTIONS_H
 
 #include "ui/ui_int.h"
-#include "absorb.h"
+#include "ops/absorb.h"
 
 /*
  * Each act_ function is what a key does. keys.c binds them by name, and

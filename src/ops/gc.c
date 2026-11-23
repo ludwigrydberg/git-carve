@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* git carve gc, removing only what is provably dead (gc.h). */
-#include "gc.h"
+#include "ops/gc.h"
 
 #include <dirent.h>
 #include <errno.h>
@@ -11,9 +11,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-#include "series.h"
-#include "split.h"
-#include "undo.h"
+#include "ops/series.h"
+#include "ops/split.h"
+#include "ops/undo.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
 #include "shared/cdiff.h"

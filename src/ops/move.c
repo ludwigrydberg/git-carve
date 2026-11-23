@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Changes to any commit of the series, through one rebase (move.h). */
-#include "move.h"
+#include "ops/move.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -13,8 +13,8 @@
 #include "read/diff.h"
 #include "change/index.h"
 #include "change/patch.h"
-#include "series.h"
-#include "split.h"
+#include "ops/series.h"
+#include "ops/split.h"
 #include "shared/message.h"
 #include "read/status.h"
 #include "shared/opstate.h"

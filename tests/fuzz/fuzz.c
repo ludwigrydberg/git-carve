@@ -29,10 +29,10 @@
 #include "shared/opstate.h"
 #include "change/patch.h"
 #include "shared/rebase.h"
-#include "series.h"
-#include "split.h"
+#include "ops/series.h"
+#include "ops/split.h"
 #include "read/status.h"
-#include "undo.h"
+#include "ops/undo.h"
 
 static uint64_t rng_state;
 

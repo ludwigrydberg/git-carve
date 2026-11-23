@@ -14,7 +14,7 @@
 #include "change/index.h"
 #include "shared/rebase.h"
 #include "change/rename.h"
-#include "undo.h"
+#include "ops/undo.h"
 
 static void dp_push(struct dpane *dp, enum row_kind k, size_t h, size_t j,
 		    const char *note);

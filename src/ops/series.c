@@ -4,7 +4,7 @@
  * scripted sequence editor (rebase.c), and user configuration and hooks
  * apply as usual. Message editors are suppressed with GIT_EDITOR=true.
  */
-#include "series.h"
+#include "ops/series.h"
 #include "read/status.h"
 
 #include <errno.h>
@@ -17,7 +17,7 @@
 
 #include "change/patch.h"
 #include "change/rename.h"
-#include "split.h"
+#include "ops/split.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"

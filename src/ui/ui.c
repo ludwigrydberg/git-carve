@@ -8,11 +8,11 @@
 #include "ui/state.h"
 #include "ui/sview.h"
 #include "ui/term.h"
-#include "gc.h"
+#include "ops/gc.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
 #include "change/rename.h"
-#include "undo.h"
+#include "ops/undo.h"
 
 /* 0 and $ outside a diff pane */
 #define LINE_SCROLL_MSG "0 and $ scroll the diff panes"

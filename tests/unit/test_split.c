@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "split.h"
+#include "ops/split.h"
 #include "shared/message.h"
 #include "unit.h"
 

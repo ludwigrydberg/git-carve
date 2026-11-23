@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* Continue and abort, as the operation in progress does them. */
-#include "ops.h"
-#include "move.h"
-#include "series.h"
+#include "ops/ops.h"
+#include "ops/move.h"
+#include "ops/series.h"
 
 int op_continue(struct repo *r)
 {

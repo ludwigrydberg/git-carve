@@ -3,7 +3,7 @@
  * absorb, moving unstaged change blocks into the commits that own their
  * lines.
  */
-#include "absorb.h"
+#include "ops/absorb.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,8 +11,8 @@
 
 #include "read/diff.h"
 #include "change/patch.h"
-#include "series.h"
-#include "split.h"
+#include "ops/series.h"
+#include "ops/split.h"
 #include "shared/opstate.h"
 #include "read/status.h"
 #include "shared/rebase.h"

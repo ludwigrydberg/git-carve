@@ -23,8 +23,8 @@
 
 #include "read/diff.h"
 #include "base/git.h"
-#include "series.h"
-#include "split.h"
+#include "ops/series.h"
+#include "ops/split.h"
 #include "read/status.h"
 #include "ui/keys.h"
 #include "shared/cdiff.h"
