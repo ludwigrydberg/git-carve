@@ -20,6 +20,7 @@
 #include "ui/actions/act_stage.h"
 #include "ui/msg.h"
 #include "ui/nav.h"
+#include "ui/paint.h"
 
 #include <stdio.h>
 #include <stdlib.h>

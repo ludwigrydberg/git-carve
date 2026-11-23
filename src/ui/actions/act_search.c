@@ -16,6 +16,7 @@
 #include "ui/conflictview.h"
 #include "ui/dpload.h"
 #include "ui/items.h"
+#include "ui/paint.h"
 
 #include <stdio.h>
 #include <stdlib.h>

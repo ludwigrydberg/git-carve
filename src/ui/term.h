@@ -26,14 +26,9 @@ void view_lines_paint(const char *title, char *const *lines, size_t n,
  */
 long pick_list(const char *title, char *const *lines, size_t n, size_t cur,
 	       line_paint_fn paint);
-size_t paint_show(char *const *lines, size_t n, size_t i, struct span *sp,
-		  size_t max);
-size_t paint_hit(char *const *lines, size_t n, size_t i, struct span *sp,
-		 size_t max);
-size_t paint_absorb(char *const *lines, size_t n, size_t i, struct span *sp,
-		    size_t max);
 bool confirm_list(const char *title, char *const *lines, size_t n,
 		  const char *verb, line_paint_fn paint);
-enum action help_pick(void);
+/* The action of key c in an overlay. A prefix (g of gg) reads its sequence. */
+enum action overlay_action(int c);
 
 #endif

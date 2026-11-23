@@ -16,6 +16,7 @@
 #include "ui/nav.h"
 #include "ui/dpload.h"
 #include "ui/items.h"
+#include "ui/help.h"
 
 #include <stdarg.h>
 #include <stdio.h>
