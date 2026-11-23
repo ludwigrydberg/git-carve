@@ -46,7 +46,7 @@ uses its own layer and the ones below it, as in the core.
 
 | Layer | Modules |
 |---|---|
-| `src/ui/base/` | `text.c` (text on the screen, colours), `paint.c` (colours of text windows), `keys.c` (bindings), `msg.c` (the status line's message), `input.c` (reading keys), `term.c` (the terminal) |
+| `src/ui/base/` | `text.c` (text on the screen, colours), `paint.c` (colours of text windows), `keys.c` (bindings), `msg.c` (the status line's message), `input.c` (reading keys), `term.c` (the terminal), `global.c` (the one global, `struct ui`) |
 | `src/ui/view/` | `state.c` (loading the status), `filestat.c` (the loaded status of the files), `items.c` (the rows of Files), `focus.c` (the active pane and the order of the panes), `dpload.c` (loading a diff pane), `dprows.c` (its rows), `conflictview.c`, `scan.c` (the untracked scan), `dcache.c` (diff cache), `sview.c` (the Series pane's commits) |
 | `src/ui/draw/` | `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames, status line), `msgbox.c`, one file per pane |
 | `src/ui/actions/` | what keys do, a file for each kind, `nav.c` (moving and scrolling), `overlay.c` (prompts and the list overlay), `help.c` |

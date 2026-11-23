@@ -32,8 +32,6 @@
 
 static bool resize_key(int c);
 
-struct ui ui;
-
 /*
  * The undo entries of line keys are written once the keys pause this long.
  * At typing speed that is one write for several keys, not one per key. Any
