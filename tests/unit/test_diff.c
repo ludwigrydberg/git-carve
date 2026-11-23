@@ -357,6 +357,32 @@ static void test_follow(void)
 }
 
 /* carve.skipDiff patterns, a name anywhere or a path from the top. */
+/*
+ * The old-side line of a new-side line, through a removal, an insertion
+ * and a line changed into two, and -1 for a line that is itself new.
+ */
+static void test_map_line(void)
+{
+	struct fdiff *fd = parse1(follow_diff);
+
+	CHECK(fd != NULL);
+	if (!fd)
+		return;
+	CHECK_INT(fdiff_map_line(fd, 1), 1);
+	CHECK_INT(fdiff_map_line(fd, 2), 3); /* old 2 was removed */
+	CHECK_INT(fdiff_map_line(fd, 4), 5);
+	CHECK_INT(fdiff_map_line(fd, 5), -1); /* inserted */
+	CHECK_INT(fdiff_map_line(fd, 6), -1);
+	CHECK_INT(fdiff_map_line(fd, 7), 6);
+	CHECK_INT(fdiff_map_line(fd, 8), 7);
+	CHECK_INT(fdiff_map_line(fd, 9), -1); /* old 8 changed into two */
+	CHECK_INT(fdiff_map_line(fd, 10), -1);
+	CHECK_INT(fdiff_map_line(fd, 11), 9);
+	CHECK_INT(fdiff_map_line(NULL, 5), 5);
+	fdiff_free(fd);
+	free(fd);
+}
+
 static void test_skip_patterns(void)
 {
 	char *pats[] = { "tags", "cscope.*.out", "/gen/*.h", "build/out" };
@@ -413,5 +439,6 @@ int main(void)
 	RUN(test_select);
 	RUN(test_intraline);
 	RUN(test_follow);
+	RUN(test_map_line);
 	return unit_done("diff");
 }
