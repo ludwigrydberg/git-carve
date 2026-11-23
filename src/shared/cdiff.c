@@ -4,6 +4,8 @@
 #include "change/rename.h"
 #include "base/spawn.h"
 #include "base/revs.h"
+#include "read/diffload.h"
+#include "read/selection.h"
 
 #include <stdio.h>
 #include <stdlib.h>

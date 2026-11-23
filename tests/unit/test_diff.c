@@ -4,6 +4,9 @@
 
 #include "read/diff.h"
 #include "unit.h"
+#include "read/diffload.h"
+#include "read/selection.h"
+#include "read/linemap.h"
 
 static const char *data_dir(void)
 {

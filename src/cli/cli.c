@@ -32,6 +32,8 @@
 #include "ops/fixup.h"
 #include "ops/defer.h"
 #include "ops/squash.h"
+#include "read/diffload.h"
+#include "read/selection.h"
 
 #define OUTSIDE_MSG "'%s' is outside the work tree"
 

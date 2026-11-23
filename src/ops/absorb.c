@@ -21,6 +21,9 @@
 #include "base/config.h"
 #include "base/catfile.h"
 #include "ops/fixup.h"
+#include "read/diffload.h"
+#include "read/diffscan.h"
+#include "read/selection.h"
 
 void absorb_plan_free(struct absorb_hunk *v, size_t n)
 {

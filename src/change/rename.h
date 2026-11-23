@@ -13,6 +13,7 @@
 #include "base/git.h"
 #include "read/diff.h"
 #include "read/status.h"
+#include "read/diffload.h"
 
 struct rename {
 	char *from, *to;

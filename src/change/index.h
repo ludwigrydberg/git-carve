@@ -2,6 +2,7 @@
 #ifndef CARVE_INDEX_H
 #define CARVE_INDEX_H
 
+#include "base/git.h"
 #include "read/diff.h"
 
 /*

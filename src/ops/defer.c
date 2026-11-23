@@ -14,6 +14,7 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "read/selection.h"
 
 #include <errno.h>
 #include <stdio.h>

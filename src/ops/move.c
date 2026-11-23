@@ -23,6 +23,7 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "read/selection.h"
 
 #define WT_KEPT_MSG "the lines stay in your work tree (your edits touch them)"
 #define WHOLE_COMMIT_MSG \

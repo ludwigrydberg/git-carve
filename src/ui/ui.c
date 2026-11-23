@@ -16,6 +16,7 @@
 #include "base/spawn.h"
 #include "base/config.h"
 #include "base/revs.h"
+#include "read/diffload.h"
 
 /* 0 and $ outside a diff pane */
 #define LINE_SCROLL_MSG "0 and $ scroll the diff panes"

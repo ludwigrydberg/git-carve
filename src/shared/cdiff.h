@@ -2,8 +2,10 @@
 #ifndef CARVE_CDIFF_H
 #define CARVE_CDIFF_H
 
+#include "base/git.h"
 #include "read/diff.h"
 #include "change/patch.h"
+#include "read/diffload.h"
 
 /*
  * The diff of path in one commit, against its parent or the empty tree for

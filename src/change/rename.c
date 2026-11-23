@@ -3,6 +3,7 @@
 #include "change/rename.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
+#include "read/diffload.h"
 
 #include <errno.h>
 #include <stdio.h>

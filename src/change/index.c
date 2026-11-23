@@ -7,6 +7,9 @@
 #include "change/patch.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
+#include "read/diffload.h"
+#include "read/selection.h"
+#include "read/linemap.h"
 
 /* Read the index entry of path (stage 0). *mode gets e.g. "100644". */
 static int index_read(struct repo *r, const char *path, struct strbuf *blob,

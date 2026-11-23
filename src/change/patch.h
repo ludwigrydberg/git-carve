@@ -2,6 +2,7 @@
 #ifndef CARVE_PATCH_H
 #define CARVE_PATCH_H
 
+#include "base/git.h"
 #include "read/diff.h"
 
 enum patch_dir {

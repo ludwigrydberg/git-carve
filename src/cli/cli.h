@@ -2,6 +2,8 @@
 #ifndef CARVE_CLI_H
 #define CARVE_CLI_H
 
+#include "base/git.h"
+
 #include <stdbool.h>
 
 struct repo;

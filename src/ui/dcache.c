@@ -19,6 +19,7 @@
 #include "ui/ui_int.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
+#include "read/diffload.h"
 
 #include <sys/stat.h>
 #include <time.h>

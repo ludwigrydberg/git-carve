@@ -3,6 +3,7 @@
 
 #include "change/patch.h"
 #include "unit.h"
+#include "read/selection.h"
 
 #define HDR "diff --git a/f b/f\n--- a/f\n+++ b/f\n"
 

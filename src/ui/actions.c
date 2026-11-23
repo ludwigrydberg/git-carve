@@ -24,6 +24,10 @@
 #include "base/revs.h"
 #include "ops/fixup.h"
 #include "ops/squash.h"
+#include "read/diffload.h"
+#include "read/diffscan.h"
+#include "read/selection.h"
+#include "read/linemap.h"
 
 #define NOT_FOUND_MSG "not found in any %s diff: %s"
 

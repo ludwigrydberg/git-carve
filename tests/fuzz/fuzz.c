@@ -35,6 +35,7 @@
 #include "ops/undo.h"
 #include "ops/fixup.h"
 #include "ops/defer.h"
+#include "read/diffload.h"
 
 static uint64_t rng_state;
 

@@ -26,6 +26,7 @@
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "read/diffload.h"
 
 /* ---- state files ------------------------------------------------------ */
 

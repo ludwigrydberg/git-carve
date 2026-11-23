@@ -10,6 +10,9 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "read/diffload.h"
+#include "read/selection.h"
+#include "read/linemap.h"
 
 /* One output line before end-of-line fix-ups. */
 struct pline {

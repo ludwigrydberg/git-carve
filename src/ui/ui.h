@@ -2,6 +2,8 @@
 #ifndef CARVE_UI_H
 #define CARVE_UI_H
 
+#include "base/git.h"
+
 struct repo;
 
 /*

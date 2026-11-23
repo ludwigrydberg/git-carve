@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "read/diff.h"
+#include "read/selection.h"
 
 int subst_parse(const char *expr, struct subst *s, struct strbuf *err)
 {

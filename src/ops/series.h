@@ -2,6 +2,7 @@
 #ifndef CARVE_SERIES_H
 #define CARVE_SERIES_H
 
+#include "base/git.h"
 #include "read/diff.h"
 #include "change/patch.h"
 
