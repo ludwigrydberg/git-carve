@@ -2,6 +2,8 @@
 #include "read/status.h"
 #include "unit.h"
 
+#include <stdlib.h>
+
 static void test_parse(void)
 {
 	static const char in[] = "M  b.c\0 M a.c\0?? new file.c\0"
@@ -116,11 +118,71 @@ static void test_exclude_pattern(void)
 	sb_release(&sb);
 }
 
+/* git ls-files -z -o, the background scan without an untracked cache */
+static void test_untracked(void)
+{
+	static const char in[] = "b.c\0a b.c\0\0dir/c\0half";
+	struct file_status *fs = NULL;
+	size_t n, i;
+
+	n = parse_untracked(in, sizeof(in) - 1, &fs);
+	/* sorted, an empty name left out, the last without NUL not taken */
+	CHECK_INT(n, 3);
+	if (n != 3)
+		return;
+	CHECK_STR(fs[0].path, "a b.c");
+	CHECK_STR(fs[1].path, "b.c");
+	CHECK_STR(fs[2].path, "dir/c");
+	for (i = 0; i < n; i++)
+		CHECK(fs[i].x == ' ' && fs[i].y == '?' && !fs[i].unmerged);
+	free_status(fs, n);
+	CHECK_INT(parse_untracked(NULL, 0, &fs), 0);
+	free_status(fs, 0);
+}
+
+/* The arguments of a, separated by spaces. */
+static char *joined(const struct argv *a)
+{
+	struct strbuf sb = STRBUF_INIT;
+	size_t i;
+
+	for (i = 0; i < a->n; i++)
+		sb_addf(&sb, "%s%s", i ? " " : "", a->v[i]);
+	return sb_detach(&sb);
+}
+
+/*
+ * The status of tracked files may refresh the index. The background scan
+ * of untracked files takes no optional lock, and so never holds the index
+ * while a command runs.
+ */
+static void test_status_args(void)
+{
+	struct argv a = ARGV_INIT;
+	char *s;
+
+	status_args(&a, false);
+	s = joined(&a);
+	CHECK_STR(s, "-c core.quotePath=false status --porcelain=v1 -z "
+		     "--no-renames --untracked-files=no");
+	free(s);
+	argv_clear(&a);
+	status_args(&a, true);
+	s = joined(&a);
+	CHECK_STR(s, "--no-optional-locks -c status.showUntrackedFiles=all "
+		     "-c core.quotePath=false status --porcelain=v1 -z "
+		     "--no-renames --untracked-files=all");
+	free(s);
+	argv_clear(&a);
+}
+
 int main(void)
 {
 	RUN(test_parse);
 	RUN(test_exclude_pattern);
 	RUN(test_merge);
 	RUN(test_splice);
+	RUN(test_untracked);
+	RUN(test_status_args);
 	return unit_done("status");
 }
