@@ -46,7 +46,7 @@ scrolling), `focus.c` (the active pane and the order of the panes), `msg.c` (the
 do, a file for each kind and the table in `act_table.c`),
 `state.c` (loading the status), `items.c` (the rows of Files),
 `dpload.c` (loading a diff pane), `conflictview.c`, `scan.c` (the
-untracked scan), `term.c` (terminal, prompts, the list overlay), `help.c` (the help
+untracked scan), `term.c` (the terminal), `overlay.c` (prompts and the list overlay), `help.c` (the help
 overlay), `paint.c` (colours of text windows), `keys.c`
 (bindings), `sview.c` (Series pane) and `dcache.c` (diff cache). Drawing
 is `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames,

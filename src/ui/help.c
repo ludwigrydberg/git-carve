@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MIT
 /* The help overlay, the keys of the pane and of everything else. */
 #include "ui/help.h"
-#include "ui/term.h"
-#include "ui/ui_int.h"
 #include "ui/draw.h"
 #include "ui/text.h"
 #include "ui/input.h"
+#include "ui/overlay.h"
+#include "ui/frame.h"
 
 #include <stdio.h>
 #include <stdlib.h>

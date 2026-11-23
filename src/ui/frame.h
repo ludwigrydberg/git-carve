@@ -42,5 +42,6 @@ bool split_hint(char *buf, size_t size);
 bool too_small(void);
 /* "Tab: pane Space: stage/unstage ..." with the keys actually bound. */
 void status_hint(char *buf, size_t size);
+void draw_frame(int y0, int x0, int h, int w);
 
 #endif

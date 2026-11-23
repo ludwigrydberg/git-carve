@@ -21,6 +21,7 @@
 #include "ui/nav.h"
 #include "ui/paint.h"
 #include "ui/focus.h"
+#include "ui/overlay.h"
 
 #include <stdio.h>
 #include <stdlib.h>

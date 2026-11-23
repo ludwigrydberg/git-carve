@@ -5,7 +5,6 @@
 #include "ui/sview.h"
 #include "ui/text.h"
 #include "ui/panes/diffpane.h"
-#include "ui/nav.h"
 #include "ui/focus.h"
 
 #include <stdio.h>
@@ -314,5 +313,24 @@ void status_hint(char *buf, size_t size)
 		len += (size_t)snprintf(buf + len, size - len, "%s%s: %s",
 					len ? "  " : "", key_label(k),
 					items[i].what);
+	}
+}
+
+/* The frame of an overlay (the help's): lines, or ASCII where there are none. */
+void draw_frame(int y0, int x0, int h, int w)
+{
+	int i;
+
+	mvaddch(y0, x0, line_ch(ACS_ULCORNER, '+'));
+	mvaddch(y0, x0 + w - 1, line_ch(ACS_URCORNER, '+'));
+	mvaddch(y0 + h - 1, x0, line_ch(ACS_LLCORNER, '+'));
+	mvaddch(y0 + h - 1, x0 + w - 1, line_ch(ACS_LRCORNER, '+'));
+	for (i = 1; i < w - 1; i++) {
+		mvaddch(y0, x0 + i, line_ch(ACS_HLINE, '-'));
+		mvaddch(y0 + h - 1, x0 + i, line_ch(ACS_HLINE, '-'));
+	}
+	for (i = 1; i < h - 1; i++) {
+		mvaddch(y0 + i, x0, line_ch(ACS_VLINE, '|'));
+		mvaddch(y0 + i, x0 + w - 1, line_ch(ACS_VLINE, '|'));
 	}
 }
