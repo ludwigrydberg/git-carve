@@ -25,9 +25,10 @@ problem() {
 }
 
 # --- the layers are the folders of src. base (util below the rest) <
-# read < change < shared (what operations share) < ops < the frontends in
-# ui and cli. A module uses its own layer or lower ones, and the modules do
-# not use each other in a cycle.
+# read < change < shared (what operations share) < ops, then the TUI's own
+# base < view < draw < actions < its loop at the top of ui. A module uses
+# its own layer or lower ones, and the modules do not use each other in a
+# cycle. The CLI is the other frontend, above the core.
 rank() {
 	case $1 in
 	base/util) echo 0 ;;
@@ -36,7 +37,13 @@ rank() {
 	change/*) echo 3 ;;
 	shared/*) echo 4 ;;
 	ops/*) echo 5 ;;
-	ui/* | cli/*) echo 9 ;;
+	cli/*) echo 9 ;;
+	ui/base/*) echo 10 ;;
+	ui/view/*) echo 11 ;;
+	ui/draw/*) echo 12 ;;
+	ui/actions/*) echo 13 ;;
+	ui/*/*) echo none ;;
+	ui/*) echo 14 ;;
 	*) echo none ;;
 	esac
 }
@@ -71,9 +78,9 @@ done <"$tmp/edges"
 			"allowed_edges" >&2
 done
 # tsort reports longer cycles
-grep -v '^ui/\|^cli\|^main' "$tmp/edges" |
+cat "$tmp/edges" |
 	grep -vxF "$allowed_edges" | tsort >/dev/null 2>"$tmp/tsort"
-[ -s "$tmp/tsort" ] && problem "a cycle between core modules: $(cat "$tmp/tsort")"
+[ -s "$tmp/tsort" ] && problem "a cycle between modules: $(cat "$tmp/tsort")"
 
 # --- only spawn.c starts processes
 grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|system) *\(' \
