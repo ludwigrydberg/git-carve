@@ -31,6 +31,7 @@ void series_status_line(const struct series_state *st, struct strbuf *out);
 
 /* Give up the fixup-to, defer or squash in progress (op_abort). */
 int series_abort(struct repo *r);
+#define NOTHING_TO_ABORT_MSG "nothing in progress to give up"
 /* The subject of commit, or "" when it has none. */
 char *series_subject(struct repo *r, const char *commit);
 

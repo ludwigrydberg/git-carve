@@ -55,6 +55,5 @@ int commit_region(struct repo *r, const char *commit, const char *path,
  */
 int move_continue(struct repo *r);
 int move_abort(struct repo *r);
-bool move_in_progress(struct repo *r);
 
 #endif

@@ -1,55 +1,114 @@
 // SPDX-License-Identifier: MIT
-/* Continue and abort, as the operation in progress does them. */
+/*
+ * Continue and abort, as the operation in progress does them. The
+ * operations that a rebase drives are in one table, found by the "op"
+ * state they write. A split is not in it, since it is finished and
+ * given up with keys of its own.
+ */
 #include "ops/ops.h"
 #include "ops/move.h"
 #include "ops/series.h"
 #include "ops/fixup.h"
 #include "ops/defer.h"
+#include "shared/opstate.h"
 #include "shared/rebase.h"
 
-static int series_continue(struct repo *r)
-{
-	struct series_state st;
-	bool squash;
-	int rc;
+#include <stdlib.h>
+#include <string.h>
 
-	series_state_load(r, &st);
-	if (st.op == OP_NONE) {
-		series_state_release(&st);
-		return repo_err(r, "nothing in progress to continue");
-	}
-	if (st.conflicts) {
-		series_state_release(&st);
+/*
+ * An operation a rebase drives. name is what it writes to the "op" state.
+ * cont goes on after the user resolved a conflict, and abort gives it up.
+ */
+struct op_kind {
+	const char *name;
+	int (*cont)(struct repo *r);
+	int (*abort)(struct repo *r);
+};
+
+/* A rebase that stopped at conflicts goes on only once they are resolved. */
+static int conflicts_left(struct repo *r)
+{
+	if (rebase_in_progress(r) && count_conflicts(r) > 0)
 		return repo_err(r, "resolve the conflicts and stage the "
 				   "result first");
-	}
-	if (st.op == OP_DEFER) {
-		series_state_release(&st);
-		return defer_run(r);
-	}
-	squash = st.op == OP_SQUASH;
-	series_state_release(&st);
+	return 0;
+}
+
+/*
+ * fixup-to and squash go on with the rebase they stopped in, and what is
+ * the stop of the next conflict for the message.
+ */
+static int rebase_continue_as(struct repo *r, const char *what)
+{
+	int rc;
+
+	if (conflicts_left(r))
+		return -1;
 	if (!rebase_in_progress(r))
 		return fixup_finish(r);
 	rc = rebase_continue(r);
 	if (rc < 0)
 		return -1;
 	if (rc == 1)
-		return rebase_stopped(r, squash ? "the squash" :
-						  "moving the change");
+		return rebase_stopped(r, what);
 	return fixup_finish(r);
+}
+
+static int fixup_continue(struct repo *r)
+{
+	return rebase_continue_as(r, "moving the change");
+}
+
+static int squash_continue(struct repo *r)
+{
+	return rebase_continue_as(r, "the squash");
+}
+
+static int defer_continue(struct repo *r)
+{
+	if (conflicts_left(r))
+		return -1;
+	return defer_run(r);
+}
+
+static const struct op_kind op_kinds[] = {
+	{ "fixup", fixup_continue, series_abort },
+	{ "squash", squash_continue, series_abort },
+	{ "defer", defer_continue, series_abort },
+	{ "move", move_continue, move_abort },
+};
+
+/* The operation in progress by its "op" state, or NULL for none. */
+static const struct op_kind *op_current(struct repo *r)
+{
+	const struct op_kind *k = NULL;
+	char *op;
+	size_t i;
+
+	carve_refs_migrate(r);
+	op = state_str(r, "op");
+	for (i = 0; op && i < ARRAY_SIZE(op_kinds); i++)
+		if (!strcmp(op, op_kinds[i].name))
+			k = &op_kinds[i];
+	free(op);
+	return k;
 }
 
 int op_continue(struct repo *r)
 {
-	if (move_in_progress(r))
-		return move_continue(r);
-	return series_continue(r);
+	const struct op_kind *k = op_current(r);
+
+	if (!k)
+		return repo_err(r, "nothing in progress to continue");
+	return k->cont(r);
 }
 
 int op_abort(struct repo *r)
 {
-	if (move_in_progress(r))
-		return move_abort(r);
-	return series_abort(r);
+	const struct op_kind *k = op_current(r);
+
+	if (!k)
+		return repo_err(r, NOTHING_TO_ABORT_MSG);
+	return k->abort(r);
 }

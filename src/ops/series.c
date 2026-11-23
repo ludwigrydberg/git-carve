@@ -96,7 +96,7 @@ int series_abort(struct repo *r)
 	series_state_load(r, &st);
 	if (st.op == OP_NONE) {
 		series_state_release(&st);
-		return repo_err(r, "nothing in progress to give up");
+		return repo_err(r, NOTHING_TO_ABORT_MSG);
 	}
 	if (st.rebasing && rebase_abort(r))
 		rc = -1;

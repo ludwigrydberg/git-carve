@@ -55,7 +55,7 @@
  *   saved     "1" when the work tree was saved (WT_REF)
  */
 
-bool move_in_progress(struct repo *r)
+static bool move_in_progress(struct repo *r)
 {
 	struct strbuf op = STRBUF_INIT;
 	bool res;
