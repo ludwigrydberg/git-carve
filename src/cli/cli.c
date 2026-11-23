@@ -181,45 +181,46 @@ struct cmd {
 	 * s the second (a commit comes first)
 	 */
 	char files;
+	enum op_id op; /* OPER_NONE for a command that changes nothing */
 };
 
 static const struct cmd cmds[] = {
-	{ "abort", cmd_abort, 0 },
-	{ "absorb", cmd_absorb, 0 },
-	{ "blame", cmd_blame, 0 },
-	{ "commit", cmd_commit, 0 },
-	{ "message", cmd_message, 0 },
-	{ "continue", cmd_continue, 0 },
-	{ "defer", cmd_defer, 0 },
-	{ "discard", cmd_discard, 'f' },
-	{ "discard-file", cmd_discard_file, 'a' },
-	{ "remove", cmd_remove, 'a' },
-	{ "ignore", cmd_ignore, 0 },
-	{ "diff", cmd_diff, 0 },
-	{ "fixup", cmd_fixup, 0 },
-	{ "fixup-to", cmd_fixup_to, 0 },
-	{ "gc", cmd_gc, 0 },
-	{ "move", cmd_move, 0 },
-	{ "drop", cmd_drop, 's' },
-	{ "reword", cmd_reword, 0 },
-	{ "edit", cmd_edit, 0 },
-	{ "prefix", cmd_prefix, 0 },
-	{ "renames", cmd_renames, 0 },
-	{ "resolve", cmd_resolve, 0 },
-	{ "set-staged", cmd_set_staged, 0 },
-	{ "show", cmd_show, 0 },
-	{ "split", cmd_split, 0 },
-	{ "squash", cmd_squash, 0 },
-	{ "stage", cmd_stage, 0 },
-	{ "stage-file", cmd_stage_file, 0 },
-	{ "stage-move", cmd_stage_move, 0 },
-	{ "status", cmd_status, 0 },
-	{ "substitute", cmd_substitute, 'f' },
-	{ "undo", cmd_undo, 0 },
-	{ "unstage", cmd_unstage, 0 },
-	{ "unstage-file", cmd_unstage_file, 0 },
-	{ "unstage-move", cmd_unstage_move, 0 },
-	{ "version", cmd_version, 0 },
+	{ "abort", cmd_abort, 0, OPER_ABORT },
+	{ "absorb", cmd_absorb, 0, OPER_ABSORB },
+	{ "blame", cmd_blame, 0, OPER_NONE },
+	{ "commit", cmd_commit, 0, OPER_COMMIT },
+	{ "message", cmd_message, 0, OPER_NONE },
+	{ "continue", cmd_continue, 0, OPER_CONTINUE },
+	{ "defer", cmd_defer, 0, OPER_DEFER },
+	{ "discard", cmd_discard, 'f', OPER_DISCARD },
+	{ "discard-file", cmd_discard_file, 'a', OPER_DISCARD_FILE },
+	{ "remove", cmd_remove, 'a', OPER_REMOVE },
+	{ "ignore", cmd_ignore, 0, OPER_NONE },
+	{ "diff", cmd_diff, 0, OPER_NONE },
+	{ "fixup", cmd_fixup, 0, OPER_FIXUP },
+	{ "fixup-to", cmd_fixup_to, 0, OPER_FIXUP_TO },
+	{ "gc", cmd_gc, 0, OPER_NONE },
+	{ "move", cmd_move, 0, OPER_MOVE },
+	{ "drop", cmd_drop, 's', OPER_DROP },
+	{ "reword", cmd_reword, 0, OPER_REWORD },
+	{ "edit", cmd_edit, 0, OPER_EDIT },
+	{ "prefix", cmd_prefix, 0, OPER_NONE },
+	{ "renames", cmd_renames, 0, OPER_NONE },
+	{ "resolve", cmd_resolve, 0, OPER_NONE },
+	{ "set-staged", cmd_set_staged, 0, OPER_SET_STAGED },
+	{ "show", cmd_show, 0, OPER_NONE },
+	{ "split", cmd_split, 0, OPER_SPLIT },
+	{ "squash", cmd_squash, 0, OPER_SQUASH },
+	{ "stage", cmd_stage, 0, OPER_STAGE },
+	{ "stage-file", cmd_stage_file, 0, OPER_STAGE_FILE },
+	{ "stage-move", cmd_stage_move, 0, OPER_STAGE_MOVE },
+	{ "status", cmd_status, 0, OPER_NONE },
+	{ "substitute", cmd_substitute, 'f', OPER_SUBSTITUTE },
+	{ "undo", cmd_undo, 0, OPER_NONE },
+	{ "unstage", cmd_unstage, 0, OPER_UNSTAGE },
+	{ "unstage-file", cmd_unstage_file, 0, OPER_UNSTAGE_FILE },
+	{ "unstage-move", cmd_unstage_move, 0, OPER_UNSTAGE_MOVE },
+	{ "version", cmd_version, 0, OPER_NONE },
 };
 
 /* "stage f.c n3": the arguments, on one line and not too long. */
@@ -293,13 +294,16 @@ static bool read_only(const struct cmd *c, int argc, char **argv)
 static int run_cmd_undoable(struct repo *r, const struct cmd *c, int argc,
 			    char **argv)
 {
+	const struct op_info *op = &op_table[c->op];
 	struct undo_state before = { 0 };
 	struct strbuf what = STRBUF_INIT;
 	int rc;
 
-	if (undo_kind(c->name) == UNDO_NONE || read_only(c, argc, argv))
+	if (op->undo == UNDO_NONE || read_only(c, argc, argv))
 		return c->fn(r, argc, argv);
-	if ((undo_kind(c->name) == UNDO_WORKTREE) != !!c->files)
+	if (strcmp(op->name, c->name))
+		die("%s: its operation is named %s", c->name, op->name);
+	if ((op->undo == UNDO_WORKTREE) != !!c->files)
 		die("%s: undo_kind and its paths disagree", c->name);
 	undo_begin(r, &before, c->name);
 	if (c->files && undo_files(r, c, argc, argv, &before)) {
