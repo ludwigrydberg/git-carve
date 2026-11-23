@@ -38,7 +38,7 @@ below it, and no two modules use each other:
 | one change, `src/change/` | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `conflict.c`, `subst.c` (`:s`) |
 | shared by operations, `src/shared/` | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages) |
 | operations, `src/ops/` | `split.c`, `series.c` (fixup-to, defer, squash), `move.c` (any commit of the series), `undo.c`, `absorb.c`, `gc.c`, `ops.c` (continue, abort) |
-| frontends | `main.c` and `ui/` (the TUI), `cli/` (`git-carve-cli`) |
+| frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`) |
 
 The TUI is `ui.c` (main loop, keys), `actions.c` (what keys do),
 `state.c` (loading), `draw.c`, `term.c` (terminal, prompts, overlays),

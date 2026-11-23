@@ -54,13 +54,12 @@ ALL_CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer \
 ALL_LDFLAGS += -fsanitize=address,undefined
 endif
 
-# Every .c under src/ is built. The TUI's are under src/ui/ (with
-# src/main.c), the CLI's under src/cli/, and the rest is the core both
-# link.
+# Every .c under src/ is built. The TUI's are under src/ui/, the CLI's
+# under src/cli/, and the rest is the core both link.
 ALL_SRCS := $(sort $(shell find src -name '*.c'))
 UI_SRCS := $(filter src/ui/%,$(ALL_SRCS))
 CLI_SRCS := $(filter src/cli/%,$(ALL_SRCS))
-CORE_SRCS := $(filter-out src/main.c $(UI_SRCS) $(CLI_SRCS),$(ALL_SRCS))
+CORE_SRCS := $(filter-out $(UI_SRCS) $(CLI_SRCS),$(ALL_SRCS))
 CORE_OBJS := $(CORE_SRCS:.c=.o)
 UI_OBJS := $(UI_SRCS:.c=.o)
 CLI_OBJS := $(CLI_SRCS:.c=.o)
@@ -87,8 +86,8 @@ $(FLAGS_STAMP): ;
 
 all: git-carve git-carve-cli
 
-git-carve: src/main.o $(CORE_OBJS) $(UI_OBJS)
-	$(CC) $(ALL_CFLAGS) -o $@ src/main.o $(UI_OBJS) $(CORE_OBJS) \
+git-carve: $(UI_OBJS) $(CORE_OBJS)
+	$(CC) $(ALL_CFLAGS) -o $@ $(UI_OBJS) $(CORE_OBJS) \
 		$(ALL_LDFLAGS) $(NCURSES_LIBS)
 
 # The commands the tests drive, without curses and not installed by default.

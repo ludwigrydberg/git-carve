@@ -14,8 +14,8 @@ ls src/base/git.o src/ui/ui.o >/dev/null 2>&1 || fail "build first: no objects"
 c_files=$(find src -name '*.c' | sort)
 h_files=$(find src -name '*.h' | sort)
 objs=$(find src -name '*.o' | sort)
-core_objs=$(find src -name '*.o' ! -path 'src/ui/*' ! -path 'src/cli/*' \
-	! -name main.o | sort)
+core_objs=$(find src -name '*.o' ! -path 'src/ui/*' ! -path 'src/cli/*' |
+	sort)
 bad=0
 problem() {
 	echo "structure: $*" >&2
@@ -77,7 +77,7 @@ grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|sys
 # with arguments the core builds and read it while keys come.
 allowed_git='src/ui/dcache.c 1
 src/ui/state.c 1'
-for f in $(find src/ui src/cli -name '*.c' | sort) src/main.c; do
+for f in $(find src/ui src/cli -name '*.c' | sort); do
 	n=$(grep -cE '(^|[^a-z_])(git_out|git_quiet|git_line|git_status_of|git_env|git_in|run_git|bg_start)\(' "$f")
 	max=$(echo "$allowed_git" | awk -v f="$f" '$1 == f { print $2 }')
 	[ "$n" -le "${max:-0}" ] ||
