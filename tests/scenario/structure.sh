@@ -2,12 +2,20 @@
 # SPDX-License-Identifier: MIT
 # The rules for new code (CONTRIBUTING.md) that a script can check, on the
 # built objects and the sources. An allow-list holds what is known and
-# still to be fixed, and it may only shrink.
+# still to be fixed, and it may only shrink. The lists of files are split
+# into words on purpose.
+# shellcheck disable=SC2086
 . "$(dirname "$0")/../lib.sh"
 top=$(cd "$TESTS_DIR/.." && pwd)
 new_repo	# $tmp
 cd "$top" || fail "cd $top"
 ls src/git.o src/ui/ui.o >/dev/null 2>&1 || fail "build first: no objects"
+# the sources and objects of every folder of src, the core's apart
+c_files=$(find src -name '*.c' | sort)
+h_files=$(find src -name '*.h' | sort)
+objs=$(find src -name '*.o' | sort)
+core_objs=$(find src -name '*.o' ! -path 'src/ui/*' ! -path 'src/cli/*' \
+	! -name main.o | sort)
 bad=0
 problem() {
 	echo "structure: $*" >&2
@@ -19,7 +27,7 @@ problem() {
 # < the operations < the frontends. A module uses its own layer or lower
 # ones, and the modules do not use each other in a cycle.
 rank() {
-	case $1 in
+	case ${1##*/} in
 	util) echo 0 ;;
 	git) echo 1 ;;
 	diff | status) echo 2 ;;
@@ -31,7 +39,7 @@ rank() {
 }
 # edges still to remove, none now, and an entry needs a reason
 allowed_edges=''
-for o in src/*.o src/ui/*.o src/cli/*.o; do
+for o in $objs; do
 	m=$(echo "$o" | sed 's,^src/,,; s,\.o$,,')
 	nm -g "$o" | awk -v m="$m" '$2 ~ /^[TDBSC]$/ {
 		s = $3; sub(/^_/, "", s); print "D", m, s }'
@@ -61,7 +69,7 @@ grep -v '^ui/\|^cli\|^main' "$tmp/edges" |
 
 # --- only git.c starts processes
 grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|system) *\(' \
-	src/*.c src/ui/*.c src/cli/*.c | grep -v '^src/git\.c:' >"$tmp/spawn" &&
+	$c_files | grep -v '^src/git\.c:' >"$tmp/spawn" &&
 	problem "a process started outside git.c: $(cat "$tmp/spawn")"
 
 # --- the frontends ask the core, not git. The exceptions are the two
@@ -69,7 +77,7 @@ grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|sys
 # with arguments the core builds and read it while keys come.
 allowed_git='src/ui/dcache.c 1
 src/ui/state.c 1'
-for f in src/ui/*.c src/cli/*.c src/main.c; do
+for f in $(find src/ui src/cli -name '*.c' | sort) src/main.c; do
 	n=$(grep -cE '(^|[^a-z_])(git_out|git_quiet|git_line|git_status_of|git_env|git_in|run_git|bg_start)\(' "$f")
 	max=$(echo "$allowed_git" | awk -v f="$f" '$1 == f { print $2 }')
 	[ "$n" -le "${max:-0}" ] ||
@@ -77,8 +85,7 @@ for f in src/ui/*.c src/cli/*.c src/main.c; do
 done
 
 # --- no mutable state in the core (zero-initialized data)
-for o in src/*.o; do
-	case $o in src/main.o) continue ;; esac
+for o in $core_objs; do
 	# (the counters of a coverage build and the markers of the address
 	# sanitizer are not the code's)
 	nm "$o" | awk '$2 ~ /^[BbCc]$/ { print $3 }' |
@@ -89,12 +96,12 @@ done
 [ -s "$tmp/globals" ] && problem "mutable state in the core: $(cat "$tmp/globals")"
 
 # --- options that make git's output parseable are in git.h only
-grep -n 'core\.quotePath' src/*.c src/*.h src/ui/*.c src/ui/*.h src/cli/*.[ch] |
+grep -n 'core\.quotePath' $c_files $h_files |
 	grep -v '^src/git\.h:' >"$tmp/plain" &&
 	problem "use GIT_PLAIN: $(cat "$tmp/plain")"
 
 # --- one name, one helper, no static function name in two files
-for f in src/*.c src/ui/*.c src/cli/*.c; do
+for f in $c_files; do
 	sed -n 's/^static [^(=]*[ *]\([a-z_][a-z0-9_]*\)(.*/\1/p' "$f" | sort -u
 done | sort | uniq -d >"$tmp/statics"
 [ -s "$tmp/statics" ] && problem "static functions of the same name in" \
@@ -108,7 +115,7 @@ grep -h -o '^[a-z_]*()' tests/*.sh tests/*/*.sh | sort | uniq -d \
 
 # --- one text, one place. A string of 25 characters or more written twice
 # is a #define, though git arguments that read the same are fine.
-cat src/*.c src/ui/*.c src/cli/*.c | grep -ohE '"[^"]{25,}"' | sort | uniq -d |
+cat $c_files | grep -ohE '"[^"]{25,}"' | sort | uniq -d |
 	grep -vF -e '"--decorate-refs=' -e ') && saved && ' >"$tmp/dups"
 [ -s "$tmp/dups" ] && problem "the same text twice (make it a #define):" \
 	"$(cat "$tmp/dups")"
@@ -116,7 +123,7 @@ cat src/*.c src/ui/*.c src/cli/*.c | grep -ohE '"[^"]{25,}"' | sort | uniq -d |
 # --- a global function has a user outside its file (or a unit test)
 cat tests/unit/*.c tests/fuzz/*.c | grep -oE '[a-z_][a-z0-9_]*\(' |
 	tr -d '(' | sort -u >"$tmp/testuses"
-for o in src/*.o src/ui/*.o src/cli/*.o; do
+for o in $objs; do
 	m=$(echo "$o" | sed 's,^src/,,; s,\.o$,,')
 	nm -g "$o" | awk -v m="$m" '$2 == "T" { s = $3; sub(/^_/, "", s)
 		print "D", m, s }'
@@ -134,7 +141,7 @@ done | awk 'NR == FNR { t[$1] = 1; next }
 # --- functions stay small, at most 150 lines, except the diff parser, a
 # state machine with golden tests
 allowed_long='diff_parse'
-for f in src/*.c src/ui/*.c src/cli/*.c; do
+for f in $c_files; do
 	awk -v F="$f" '
 	/^[A-Za-z_].*\(/ && !/;[ \t]*$/ { sig = $0 }
 	/^\{/ { if (sig != "") { start = NR; name = sig; infn = 1 } next }
@@ -169,7 +176,7 @@ for my $f (@ARGV) {
 		print "$f:$line: a full stop: $t\n" if $t =~ /\.$/;
 		print "$f:$line: upper case: $t\n" if $t =~ /^[A-Z][a-z]/;
 	}
-}' src/*.c src/ui/*.c src/cli/*.c >"$tmp/refusals"
+}' $c_files >"$tmp/refusals"
 [ -s "$tmp/refusals" ] && problem "refusal texts: $(cat "$tmp/refusals")"
 
 # --- dropped features are gone from the code and the user documentation

@@ -12,3 +12,4 @@
 *.gcov
 /coverage/
 /coverage.build/
+*.d

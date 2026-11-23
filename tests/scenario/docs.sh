@@ -24,7 +24,7 @@ for doc in "$man" "$readme"; do
 		"$doc" && fail "$(basename "$doc") describes the CLI"
 done
 # every config option the code reads (carve.keys.<action>: once)
-opts=$(cat "$src"/*.c "$src"/ui/*.c | grep -o '"carve\.[A-Za-z]*\.\{0,1\}' |
+opts=$(find "$src" -name '*.c' -exec cat {} + | grep -o '"carve\.[A-Za-z]*\.\{0,1\}' |
 	tr -d '"' | sed 's/^carve\.keys$/carve.keys./' | sort -u)
 [ "$(echo "$opts" | wc -l)" -gt 10 ] || fail "too few options found: $opts"
 for opt in $opts; do

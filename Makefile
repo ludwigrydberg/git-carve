@@ -54,19 +54,19 @@ ALL_CFLAGS += -fsanitize=address,undefined -fno-omit-frame-pointer \
 ALL_LDFLAGS += -fsanitize=address,undefined
 endif
 
-CORE_SRCS := src/util.c src/git.c src/diff.c src/patch.c src/index.c \
-	     src/status.c src/opstate.c src/rebase.c src/cdiff.c \
-	     src/message.c \
-	     src/split.c src/series.c src/undo.c src/conflict.c src/rename.c \
-	     src/absorb.c src/gc.c src/subst.c \
-	     src/move.c src/ops.c
-UI_SRCS := $(wildcard src/ui/*.c)
+# Every .c under src/ is built. The TUI's are under src/ui/ (with
+# src/main.c), the CLI's under src/cli/, and the rest is the core both
+# link.
+ALL_SRCS := $(sort $(shell find src -name '*.c'))
+UI_SRCS := $(filter src/ui/%,$(ALL_SRCS))
+CLI_SRCS := $(filter src/cli/%,$(ALL_SRCS))
+CORE_SRCS := $(filter-out src/main.c $(UI_SRCS) $(CLI_SRCS),$(ALL_SRCS))
 CORE_OBJS := $(CORE_SRCS:.c=.o)
 UI_OBJS := $(UI_SRCS:.c=.o)
-HDRS := $(wildcard src/*.h src/ui/*.h src/cli/*.h)
+CLI_OBJS := $(CLI_SRCS:.c=.o)
+HDRS := $(sort $(shell find src -name '*.h'))
 # what clang-format and tools/style.pl check
-STYLE_FILES = src/*.c src/*.h src/ui/*.c src/ui/*.h src/cli/*.c src/cli/*.h \
-	      tests/unit/*.c tests/unit/*.h tests/fuzz/*.c
+STYLE_FILES = $(ALL_SRCS) $(HDRS) tests/unit/*.c tests/unit/*.h tests/fuzz/*.c
 
 UNIT_SRCS := $(wildcard tests/unit/test_*.c)
 UNIT_BINS := $(UNIT_SRCS:.c=)
@@ -92,20 +92,16 @@ git-carve: src/main.o $(CORE_OBJS) $(UI_OBJS)
 		$(ALL_LDFLAGS) $(NCURSES_LIBS)
 
 # The commands the tests drive, without curses and not installed by default.
-git-carve-cli: src/cli/cli_main.o src/cli/cli.o $(CORE_OBJS)
-	$(CC) $(ALL_CFLAGS) -o $@ src/cli/cli_main.o src/cli/cli.o $(CORE_OBJS) \
-		$(ALL_LDFLAGS)
+git-carve-cli: $(CLI_OBJS) $(CORE_OBJS)
+	$(CC) $(ALL_CFLAGS) -o $@ $(CLI_OBJS) $(CORE_OBJS) $(ALL_LDFLAGS)
 
-# src/%.o also matches src/ui/ui.o, and make 3.81 (on macOS) uses the first
-# matching pattern rule. The ui rule must come first.
-src/ui/%.o: src/ui/%.c $(HDRS) $(FLAGS_STAMP)
-	$(CC) $(ALL_CFLAGS) $(NCURSES_CFLAGS) -c -o $@ $<
+# Each object lists the headers it includes in its .d file. Only the TUI's
+# objects need the curses headers.
+src/ui/%.o: OBJ_CFLAGS = $(NCURSES_CFLAGS)
+%.o: %.c $(FLAGS_STAMP)
+	$(CC) $(ALL_CFLAGS) $(OBJ_CFLAGS) -Isrc -MMD -MP -c -o $@ $<
 
-src/cli/%.o: src/cli/%.c $(HDRS) $(FLAGS_STAMP)
-	$(CC) $(ALL_CFLAGS) -Isrc -c -o $@ $<
-
-src/%.o: src/%.c $(HDRS) $(FLAGS_STAMP)
-	$(CC) $(ALL_CFLAGS) -c -o $@ $<
+-include $(ALL_SRCS:.c=.d)
 
 # test_keys needs the TUI key map (curses headers, no curses calls)
 tests/unit/test_keys: tests/unit/test_keys.c tests/unit/unit.h src/ui/keys.o \
@@ -185,9 +181,10 @@ format:
 	clang-format -i $(STYLE_FILES)
 
 clean:
-	rm -f git-carve git-carve-cli src/*.o src/ui/*.o src/cli/*.o $(UNIT_BINS) \
-		$(FUZZ_BIN) $(FLAGS_STAMP) src/*.gc?? src/ui/*.gc?? src/cli/*.gc?? \
+	rm -f git-carve git-carve-cli $(UNIT_BINS) $(FUZZ_BIN) $(FLAGS_STAMP) \
 		tests/*/*.gc??
+	find src \( -name '*.o' -o -name '*.d' -o -name '*.gc??' \) \
+		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
 .PHONY: all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
