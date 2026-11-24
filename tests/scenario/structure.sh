@@ -187,6 +187,8 @@ sed -n 's/^.*\[\(OPER_[A-Z_]*\)\] = { "\([^"]*\)", \(UNDO_[A-Z]*\),.*/\1 \3 \2/p
 [ "$(wc -l <"$tmp/ops")" -gt 20 ] || fail "too few operations: $(cat "$tmp/ops")"
 sed -n 's/^[[:space:]]*{ "\([a-z-]*\)", cmd_[a-z_]*, \([^,]*\), \(OPER_[A-Z_]*\) },$/\1 \2 \3/p' \
 	src/cli/cli.c >"$tmp/cmds"
+[ "$(wc -l <"$tmp/cmds")" -gt 20 ] ||
+	fail "too few CLI commands read from src/cli/cli.c: $(cat "$tmp/cmds")"
 while read -r id undo name; do
 	cmd=${name%% *}
 	grep -q "^$cmd " "$tmp/cmds" ||
