@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef CARVE_PANES_DIFFPANE_H
-#define CARVE_PANES_DIFFPANE_H
+#ifndef CARVE_DIFFPANE_H
+#define CARVE_DIFFPANE_H
 
 #include "ui/ui_int.h"
 

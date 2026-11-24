@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef CARVE_PANES_FILESPANE_H
-#define CARVE_PANES_FILESPANE_H
+#ifndef CARVE_FILESPANE_H
+#define CARVE_FILESPANE_H
 
 #include "ui/ui_int.h"
 

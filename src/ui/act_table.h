@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-#ifndef CARVE_ACTIONS_ACT_TABLE_H
-#define CARVE_ACTIONS_ACT_TABLE_H
+#ifndef CARVE_ACT_TABLE_H
+#define CARVE_ACT_TABLE_H
 
 #include "ui/ui_int.h"
 
