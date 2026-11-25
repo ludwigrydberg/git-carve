@@ -53,6 +53,17 @@ void undo_end(struct repo *r, struct undo_state *before, const char *op,
 	      const char *what);
 
 /*
+ * Run fn(r, arg) as operation id between undo_begin and undo_end: one
+ * entry named after it, with what. An operation that changes the work
+ * tree has its files paths (relative to the top) saved first, and nothing
+ * runs when they cannot be. An operation without undo just runs. The
+ * frontends that run one operation per request (the CLI, git-carve-serve)
+ * share this.
+ */
+int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
+	     const char *what, int (*fn)(struct repo *r, void *arg), void *arg);
+
+/*
  * With r->undo_defer (the TUI), the entries of commands that change only
  * the index (stage, unstage) are kept in r, and undo_flush writes them
  * together. That happens when the keyboard is idle, before any other

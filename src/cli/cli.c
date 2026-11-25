@@ -229,17 +229,16 @@ static void undo_what(int argc, char **argv, struct strbuf *out)
 }
 
 /*
- * The work-tree files a command may change, for undo. They are its
- * positional arguments, or only the first with 'f' in c->files, relative
- * to the top.
+ * The work-tree files a command may change, for undo, into paths. They
+ * are its positional arguments, or only the first with 'f' in c->files,
+ * relative to the top.
  */
 static int undo_files(struct repo *r, const struct cmd *c, int argc,
-		      char **argv, struct undo_state *before)
+		      char **argv, struct argv *paths)
 {
-	int i, rc, k = 0;
+	int i, k = 0;
 
 	for (i = 1; i < argc; i++) {
-		const char *cp;
 		char *p;
 
 		if (argv[i][0] == '-' && argv[i][1])
@@ -253,14 +252,8 @@ static int undo_files(struct repo *r, const struct cmd *c, int argc,
 		p = resolve_path(r, argv[i]);
 		if (!p)
 			return repo_err(r, OUTSIDE_MSG, argv[i]);
-		cp = p;
-		rc = undo_capture_files(r, before, &cp, 1, true);
+		argv_push(paths, p);
 		free(p);
-		if (rc)
-			return repo_err(r,
-					"cannot save %s for undo; nothing "
-					"changed",
-					argv[i]);
 		if (c->files == 'f' || c->files == 's')
 			break;
 	}
@@ -281,12 +274,27 @@ static bool read_only(const struct cmd *c, int argc, char **argv)
 	return false;
 }
 
+/* A command with its arguments, for undo_run. */
+struct run {
+	const struct cmd *c;
+	int argc;
+	char **argv;
+};
+
+static int run_fn(struct repo *r, void *arg)
+{
+	struct run *run = arg;
+
+	return run->c->fn(r, run->argc, run->argv);
+}
+
 static int run_cmd_undoable(struct repo *r, const struct cmd *c, int argc,
 			    char **argv)
 {
 	const struct op_info *op = &op_table[c->op];
-	struct undo_state before = { 0 };
+	struct run run = { c, argc, argv };
 	struct strbuf what = STRBUF_INIT;
+	struct argv paths = ARGV_INIT;
 	int rc;
 
 	if (op->undo == UNDO_NONE || read_only(c, argc, argv))
@@ -295,14 +303,14 @@ static int run_cmd_undoable(struct repo *r, const struct cmd *c, int argc,
 		die("%s: its operation is named %s", c->name, op->name);
 	if ((op->undo == UNDO_WORKTREE) != !!c->files)
 		die("%s: undo_kind and its paths disagree", c->name);
-	undo_begin(r, &before, c->name);
-	if (c->files && undo_files(r, c, argc, argv, &before)) {
-		undo_state_release(&before);
+	if (c->files && undo_files(r, c, argc, argv, &paths)) {
+		argv_clear(&paths);
 		return -1;
 	}
-	rc = c->fn(r, argc, argv);
 	undo_what(argc, argv, &what);
-	undo_end(r, &before, c->name, sb_str(&what));
+	rc = undo_run(r, c->op, (const char *const *)paths.v, paths.n,
+		      sb_str(&what), run_fn, &run);
+	argv_clear(&paths);
 	sb_release(&what);
 	return rc;
 }

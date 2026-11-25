@@ -61,6 +61,9 @@ static struct undo_cache *uc(struct repo *r)
 #include "base/catfile.h"
 #include "base/revs.h"
 
+/* the files of a command could not be saved, so it did not run */
+#define SAVE_FAILED_MSG "cannot save %s for undo; nothing changed"
+
 #define HEAD_MOVED_MSG \
 	"HEAD has moved since '%s' (use --force to undo it anyway)"
 
@@ -997,8 +1000,7 @@ int undo_conflict_begin(struct repo *r, struct undo_state *before,
 	if (!before->index || !before->stages ||
 	    undo_capture_files(r, before, &path, 1, true)) {
 		undo_state_release(before);
-		return repo_err(r, "cannot save %s for undo; nothing changed",
-				path);
+		return repo_err(r, SAVE_FAILED_MSG, path);
 	}
 	return 0;
 }
@@ -1457,5 +1459,25 @@ int undo_gc(struct repo *r, bool act, struct strbuf *out)
 	undo_list_free(v, n);
 	if (have_pending)
 		undo_entry_release(&pending);
+	return rc;
+}
+
+int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
+	     const char *what, int (*fn)(struct repo *r, void *arg), void *arg)
+{
+	const struct op_info *op = &op_table[id];
+	struct undo_state before = { 0 };
+	int rc;
+
+	if (op->undo == UNDO_NONE)
+		return fn(r, arg);
+	undo_begin(r, &before, op->name);
+	if (op->undo == UNDO_WORKTREE && n &&
+	    undo_capture_files(r, &before, paths, n, true)) {
+		undo_state_release(&before);
+		return repo_err(r, SAVE_FAILED_MSG, paths[0]);
+	}
+	rc = fn(r, arg);
+	undo_end(r, &before, op->name, what);
 	return rc;
 }
