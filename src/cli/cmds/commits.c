@@ -198,8 +198,8 @@ int cmd_split(struct repo *r, int argc, char **argv)
 
 int cmd_show(struct repo *r, int argc, char **argv)
 {
+	struct strbuf out = STRBUF_INIT, note = STRBUF_INIT;
 	static const char u[] = "show <commit> [<path>]";
-	struct strbuf out = STRBUF_INIT;
 	struct fdiff *fd = NULL;
 	const char *pos[2];
 	char *path;
@@ -231,19 +231,7 @@ int cmd_show(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[1]);
 	if (!path)
 		return -1;
-	{
-		const char *from = NULL;
-		/* for a rename, the diff between its old and new content */
-		struct cfile *f = NULL;
-		size_t n = 0, i;
-
-		if (!commit_files(r, pos[0], &f, &n))
-			for (i = 0; i < n; i++)
-				if (f[i].from && !strcmp(f[i].path, path))
-					from = f[i].from;
-		rc = load_commit_diff_from(r, pos[0], path, from, NULL, &fd);
-		cfiles_free(f, n);
-	}
+	rc = load_commit_path_diff(r, pos[0], path, NULL, &fd, &note);
 	if (!rc && fd) {
 		diff_annotate(fd, &out);
 		fwrite(out.buf, 1, out.len, stdout);
@@ -251,6 +239,7 @@ int cmd_show(struct repo *r, int argc, char **argv)
 	fdiff_free(fd);
 	free(fd);
 	free(path);
+	sb_release(&note);
 	sb_release(&out);
 	return rc;
 }

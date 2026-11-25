@@ -16,6 +16,7 @@
 #include "read/diffload.h"
 #include "cli/args.h"
 #include "change/copies.h"
+#include "change/pathdiff.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -27,8 +28,8 @@
 int cmd_diff(struct repo *r, int argc, char **argv)
 {
 	static const char u[] = "diff [--cached] [-U<n>] [-W] [-w] <path>";
+	struct strbuf out = STRBUF_INIT, note = STRBUF_INIT;
 	struct diff_opts dopts = DIFF_OPTS_INIT;
-	struct strbuf out = STRBUF_INIT;
 	const char *unified = NULL;
 	struct fdiff *fd = NULL;
 	bool cached = false;
@@ -41,7 +42,7 @@ int cmd_diff(struct repo *r, int argc, char **argv)
 		{ NULL, NULL, NULL, NULL },
 	};
 	const char *pos[1];
-	char *path, *src;
+	char *path;
 	int rc;
 	int np;
 
@@ -58,25 +59,9 @@ int cmd_diff(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	/* a rename is diffed against its old file, as it will be staged */
-	src = cached ? staged_rename_source(r, path) :
-		       worktree_rename_source(r, path);
-	if (!src)
-		rc = load_diff_opts(r, path, cached, &dopts, &fd);
-	else if (cached)
-		rc = staged_rename_diff(r, src, path, &dopts, &fd);
-	else
-		rc = rename_diff(r, src, path, &dopts, &fd);
-	if (!rc && src)
-		printf("# renamed from %s%s\n", src,
-		       cached ? "" : " (the move is not staged yet)");
-	if (!rc && !src && fd && fd->is_new) {
-		char *c = copy_source(r, path, cached, fd);
-
-		if (c)
-			printf("# new file, a copy of %s\n", c);
-		free(c);
-	}
+	rc = load_path_diff(r, path, cached, &dopts, &fd, &note);
+	if (!rc && note.len)
+		printf("# %s\n", note.buf);
 	if (!rc && fd) {
 		diff_annotate(fd, &out);
 		fwrite(out.buf, 1, out.len, stdout);
@@ -84,7 +69,7 @@ int cmd_diff(struct repo *r, int argc, char **argv)
 	fdiff_free(fd);
 	free(fd);
 	free(path);
-	free(src);
+	sb_release(&note);
 	sb_release(&out);
 	return rc;
 }

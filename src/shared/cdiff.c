@@ -269,3 +269,24 @@ int commit_show(struct repo *r, const char *commit, struct strbuf *out)
 		       "--format=commit %H%nAuthor: %an <%ae>%n%n%w(0,4,4)%B",
 		       commit, "--", NULL);
 }
+
+int load_commit_path_diff(struct repo *r, const char *commit, const char *path,
+			  const struct diff_opts *opts, struct fdiff **out,
+			  struct strbuf *note)
+{
+	const char *from = NULL;
+	struct cfile *f = NULL;
+	size_t n = 0, i;
+	int rc;
+
+	*out = NULL;
+	if (!commit_files(r, commit, &f, &n))
+		for (i = 0; i < n; i++)
+			if (f[i].from && !strcmp(f[i].path, path))
+				from = f[i].from;
+	rc = load_commit_diff_from(r, commit, path, from, opts, out);
+	if (!rc && from)
+		sb_addf(note, "renamed from %s", from);
+	cfiles_free(f, n);
+	return rc;
+}

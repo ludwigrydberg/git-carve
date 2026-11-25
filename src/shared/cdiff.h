@@ -24,6 +24,15 @@ int load_commit_diff_from(struct repo *r, const char *commit, const char *path,
 			  const char *from, const struct diff_opts *opts,
 			  struct fdiff **out);
 
+/*
+ * The diff of path in commit as git carve shows it: for a rename the
+ * diff between its old and new content, with "renamed from <old>" in
+ * note. *out is NULL when the commit does not change path.
+ */
+int load_commit_path_diff(struct repo *r, const char *commit, const char *path,
+			  const struct diff_opts *opts, struct fdiff **out,
+			  struct strbuf *note);
+
 /* The same for every file the commit changes, from one git diff. */
 int load_commit_diff_all(struct repo *r, const char *commit,
 			 const struct diff_opts *opts, struct fdiff **out,
