@@ -383,12 +383,15 @@ void act_squash(void)
 		return;
 	}
 	rc = squash_run(ui.r, &p);
-	if (rc)
+	if (rc) {
 		msg_repo_err();
-	else
-		set_msg(false, "squashed %d fixup%s into %d commit%s", p.nfix,
-			p.nfix == 1 ? "" : "s", p.ntargets,
-			p.ntargets == 1 ? "" : "s");
+	} else {
+		struct strbuf done = STRBUF_INIT;
+
+		squash_summary(&p, &done);
+		set_msg(false, "%s", done.buf);
+		sb_release(&done);
+	}
 	show_warnings();
 	squash_plan_release(&p);
 	reload();

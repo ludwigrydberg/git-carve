@@ -317,3 +317,24 @@ out:
 	sb_release(&seq);
 	return rc;
 }
+
+void squash_describe(const struct squash_plan *p, struct strbuf *out)
+{
+	size_t i;
+
+	for (i = p->first; i < p->n; i++)
+		if (p->c[i].kind)
+			sb_addf(out, "%.7s %s -> %.7s %s\n", p->c[i].id,
+				p->c[i].subject, p->c[p->c[i].target].id,
+				p->c[p->c[i].target].subject);
+	if (p->left.len)
+		sb_addf(out, "kept (no commit of theirs in the series):\n%s",
+			p->left.buf);
+}
+
+void squash_summary(const struct squash_plan *p, struct strbuf *out)
+{
+	sb_addf(out, "squashed %d fixup%s into %d commit%s", p->nfix,
+		p->nfix == 1 ? "" : "s", p->ntargets,
+		p->ntargets == 1 ? "" : "s");
+}

@@ -24,6 +24,12 @@ struct repo {
 	 * wait and undo_flush writes them together.
 	 */
 	bool undo_defer;
+	/*
+	 * Set by an operation that failed without changing anything (a batch
+	 * of lines), whose undo entry would record only what another git
+	 * changed meanwhile: undo_run records none then.
+	 */
+	bool untouched;
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*

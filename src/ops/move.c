@@ -1166,3 +1166,41 @@ int move_abort(struct repo *r)
 		return repo_err(r, "no move in progress");
 	return roll_back(r);
 }
+
+int edit_commit_lines(struct repo *r, const char *commit, const char *path,
+		      const char *sel, const char *text, size_t len,
+		      struct strbuf *msg)
+{
+	struct strbuf blob = STRBUF_INIT, content = STRBUF_INIT;
+	struct region rg = { 0, 0, STRBUF_INIT };
+	struct move_req req = { 0 };
+	int rc = -1;
+
+	if (!commit_region(r, commit, path, sel, &rg, &blob)) {
+		splice_lines(sb_str(&blob), blob.len, rg.start, rg.count, text,
+			     len, &content);
+		req.how = MOVE_EDIT;
+		req.commit = commit;
+		req.path = path;
+		req.content = sb_str(&content);
+		req.len = content.len;
+		rc = move_lines(r, &req, msg);
+	}
+	region_release(&rg);
+	sb_release(&blob);
+	sb_release(&content);
+	return rc;
+}
+
+char *commit_before(struct repo *r, const char *rev)
+{
+	struct strbuf spec = STRBUF_INIT;
+	char *id;
+
+	sb_addf(&spec, "%s^{commit}^", rev);
+	id = repo_rev(r, spec.buf);
+	sb_release(&spec);
+	if (!id)
+		repo_err(r, "%s has no commit before it", rev);
+	return id;
+}

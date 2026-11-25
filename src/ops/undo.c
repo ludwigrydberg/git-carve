@@ -1477,7 +1477,13 @@ int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
 		undo_state_release(&before);
 		return repo_err(r, SAVE_FAILED_MSG, paths[0]);
 	}
+	r->untouched = false;
 	rc = fn(r, arg);
+	if (rc < 0 && r->untouched) {
+		/* nothing of this operation to undo, and nobody else's */
+		undo_state_release(&before);
+		return rc;
+	}
 	undo_end(r, &before, op->name, what);
 	return rc;
 }

@@ -5,6 +5,9 @@
  * must end in.
  */
 #include "ops/fixup.h"
+#include "read/diffscan.h"
+#include "read/diffjson.h"
+#include "change/patch.h"
 #include "ops/series.h"
 #include "read/status.h"
 #include "read/diff.h"
@@ -296,6 +299,36 @@ out:
  * After the rebase of a fixup-to ran (run_rebase's rc): stopped on a
  * conflict (1), not started (put back, -1), or done and checked.
  */
+/*
+ * The paths the caller staged on a clean index (was_clean), both of a
+ * rename, to unstage again on failure: only these, so that what another
+ * git stages meanwhile stays staged.
+ */
+static void ours_staged(struct repo *r, bool was_clean, struct argv *ours)
+{
+	struct strbuf out = STRBUF_INIT;
+	const char *p, *end;
+
+	if (!was_clean || git_out(r, &out, "diff", "--cached", "--name-only",
+				  "--no-renames", "-z", NULL)) {
+		sb_release(&out);
+		return;
+	}
+	for (p = sb_str(&out), end = p + out.len; p < end; p += strlen(p) + 1)
+		if (*p)
+			argv_push(ours, p);
+	sb_release(&out);
+}
+
+/* What ours_staged found unstaged again, as if nothing had happened. */
+static void unstage_ours(struct repo *r, const struct argv *ours)
+{
+	if (!ours->n)
+		return;
+	if (!unstage_files(r, (const char *const *)ours->v, ours->n))
+		r->untouched = true;
+}
+
 static int fixup_ran(struct repo *r, int rc)
 {
 	if (rc == 1)
@@ -312,11 +345,12 @@ int fixup_commit(struct repo *r, const char *commit, const struct fixup_opts *o)
 	struct strbuf msg = STRBUF_INIT, body = STRBUF_INIT;
 	char *full = NULL, *subject = NULL, *path = NULL;
 	bool edit = o->amend && !o->message && !o->file;
+	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	struct run_opts ro = { .tty = true };
 	struct strbuf err = STRBUF_INIT;
-	struct argv a = ARGV_INIT;
 	int rc = -1;
 
+	ours_staged(r, o->was_clean, &ours);
 	if (check_series_commit(r, commit, &full))
 		goto out;
 	if (!o->amend) {
@@ -380,11 +414,12 @@ run:
 	rc = 0;
 out:
 	/* what the caller staged for it goes back */
-	if (rc && o->was_clean)
-		git_status_of(r, "reset", "-q", NULL);
+	if (rc)
+		unstage_ours(r, &ours);
 	if (path)
 		unlink(path);
 	argv_clear(&a);
+	argv_clear(&ours);
 	sb_release(&err);
 	sb_release(&msg);
 	sb_release(&body);
@@ -420,15 +455,14 @@ out:
  * A fixup that failed. Once the work tree is saved (begun) abort undoes
  * it all, before that only its files and what the caller staged go.
  */
-static void fixup_failed(struct repo *r, bool begun, bool was_clean)
+static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
 {
 	if (begun) {
 		series_abort(r);
 		return;
 	}
 	state_remove(r);
-	if (was_clean)
-		git_status_of(r, "reset", "-q", NULL);
+	unstage_ours(r, ours);
 }
 
 int fixup_to(struct repo *r, const char *commit, bool was_clean)
@@ -436,10 +470,11 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT, msg = STRBUF_INIT;
 	char *full = NULL, *head = NULL, *fix = NULL, *tree = NULL,
 	     *subject = NULL;
-	struct argv a = ARGV_INIT;
+	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	bool begun = false;
 	int rc = -1;
 
+	ours_staged(r, was_clean, &ours);
 	/*
 	 * While splitting HEAD the only commit to move a change into is the
 	 * one below the split (HEAD): a part of the split commit that
@@ -454,15 +489,17 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 
 		free(t);
 		free(h);
-		if (below && !split_amend_base(r))
+		if (below && !split_amend_base(r)) {
+			argv_clear(&ours);
 			return 0;
+		}
 		if (!below)
 			repo_err(r,
 				 "while splitting, a change can only go into "
 				 "the commit below the split (HEAD); finish "
 				 "the split first");
-		if (was_clean)
-			git_status_of(r, "reset", "-q", NULL);
+		unstage_ours(r, &ours);
+		argv_clear(&ours);
 		return -1;
 	}
 	if (check_series_commit(r, commit, &full))
@@ -553,12 +590,11 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	rc = fixup_ran(r, rc);
 	goto out;
 fail:
-	fixup_failed(r, begun, was_clean);
+	fixup_failed(r, begun, &ours);
 	rc = -1;
 	goto out;
 unstage:
-	if (was_clean)
-		git_status_of(r, "reset", "-q", NULL);
+	unstage_ours(r, &ours);
 out:
 	free(full);
 	free(head);
@@ -566,6 +602,7 @@ out:
 	free(tree);
 	free(subject);
 	argv_clear(&a);
+	argv_clear(&ours);
 	sb_release(&patch);
 	sb_release(&seq);
 	sb_release(&msg);
@@ -582,12 +619,13 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 {
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT,
 		      pairs = STRBUF_INIT;
+	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	char *full = NULL, *head = NULL;
-	struct argv a = ARGV_INIT;
 	bool begun = false;
 	int rc = -1;
 	size_t i;
 
+	ours_staged(r, was_clean, &ours);
 	/* targets[0], the oldest, is where the rebase starts */
 	if (!n || check_series_commit(r, targets[0], &full))
 		goto unstage;
@@ -639,18 +677,34 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 	rc = fixup_ran(r, rc);
 	goto out;
 fail:
-	fixup_failed(r, begun, was_clean);
+	fixup_failed(r, begun, &ours);
 	rc = -1;
 	goto out;
 unstage:
-	if (was_clean)
-		git_status_of(r, "reset", "-q", NULL);
+	unstage_ours(r, &ours);
 out:
 	free(full);
 	free(head);
 	argv_clear(&a);
+	argv_clear(&ours);
 	sb_release(&patch);
 	sb_release(&seq);
 	sb_release(&pairs);
 	return rc;
+}
+
+int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
+		   size_t n)
+{
+	if (!n)
+		return repo_err(r, "no lines to move");
+	if (have_staged(r)) {
+		r->untouched = true;
+		return repo_err(r, "the index already has staged changes; "
+				   "commit them, unstage them, or move what "
+				   "is staged");
+	}
+	if (stage_batch(r, v, n, PATCH_STAGE))
+		return -1;
+	return fixup_to(r, commit, true);
 }

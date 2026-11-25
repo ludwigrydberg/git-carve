@@ -15,7 +15,6 @@
  * FDIFF_ID_LEN hex digits and a NUL.
  */
 void fdiff_id(const struct fdiff *fd, char *out);
-
 /*
  * fd as a JSON object: "path", "id", "lineops" (and "why" without them),
  * "note" if note is not NULL (a rename, a copy), "head" (git's header

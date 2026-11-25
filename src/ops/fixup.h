@@ -3,6 +3,7 @@
 #define CARVE_FIXUP_H
 
 #include "base/git.h"
+#include "change/batch.h"
 
 /* fixup-to, moving a staged change into an older commit of the series. */
 struct fixup_opts {
@@ -33,6 +34,14 @@ int fixup_commit(struct repo *r, const char *commit,
  * stopped at a conflict, with a message in r->err.
  */
 int fixup_to(struct repo *r, const char *commit, bool was_clean);
+/*
+ * fixup-to of the unstaged lines of v (a whole file for an empty sel),
+ * all of them staged first (stage_batch) on an index that must have
+ * nothing staged and then moved in one rewrite. When the lines of a file
+ * cannot be staged the index is as it was and nothing moves.
+ */
+int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
+		   size_t n);
 
 /*
  * The tree of commit with the staged change (as fixup-to builds it to put

@@ -56,7 +56,9 @@ void undo_end(struct repo *r, struct undo_state *before, const char *op,
  * Run fn(r, arg) as operation id between undo_begin and undo_end: one
  * entry named after it, with what. An operation that changes the work
  * tree has its files paths (relative to the top) saved first, and nothing
- * runs when they cannot be. An operation without undo just runs. The
+ * runs when they cannot be. An operation that fails with r->untouched
+ * set changed nothing and gets no entry. An operation without undo just
+ * runs. The
  * frontends that run one operation per request (the CLI, git-carve-serve)
  * share this.
  */

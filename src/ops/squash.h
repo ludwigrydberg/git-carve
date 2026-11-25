@@ -41,4 +41,12 @@ int squash_run(struct repo *r, struct squash_plan *p);
 
 void squash_plan_release(struct squash_plan *p);
 
+/*
+ * The plan as lines for people: each fixup and the commit it goes into,
+ * and those that stay.
+ */
+void squash_describe(const struct squash_plan *p, struct strbuf *out);
+/* "squashed N fixups into M commits", after squash_run. */
+void squash_summary(const struct squash_plan *p, struct strbuf *out);
+
 #endif

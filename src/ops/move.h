@@ -50,6 +50,18 @@ struct region;
 int commit_region(struct repo *r, const char *commit, const char *path,
 		  const char *sel, struct region *rg, struct strbuf *blob);
 /*
+ * The commit before rev, after which a new commit "before rev" goes, or
+ * NULL with an error.
+ */
+char *commit_before(struct repo *r, const char *rev);
+/*
+ * MOVE_EDIT of the lines sel of path in commit: they become text (len
+ * bytes), the rest of the file as the commit has it.
+ */
+int edit_commit_lines(struct repo *r, const char *commit, const char *path,
+		      const char *sel, const char *text, size_t len,
+		      struct strbuf *msg);
+/*
  * Continue the move in progress after a conflict was resolved, or give it
  * up.
  */

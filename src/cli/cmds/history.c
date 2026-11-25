@@ -27,20 +27,6 @@
 #include <sys/stat.h>
 #include <time.h>
 
-/* The commit before rev (for --new-before), or NULL. */
-static char *before_of(struct repo *r, const char *rev)
-{
-	struct strbuf spec = STRBUF_INIT;
-	char *id;
-
-	sb_addf(&spec, "%s^{commit}^", rev);
-	id = repo_rev(r, spec.buf);
-	sb_release(&spec);
-	if (!id)
-		repo_err(r, "%s has no commit before it", rev);
-	return id;
-}
-
 int cmd_move(struct repo *r, int argc, char **argv)
 {
 	const char *into = NULL, *after = NULL, *before = NULL, *m = NULL,
@@ -88,7 +74,7 @@ int cmd_move(struct repo *r, int argc, char **argv)
 	req.sel = pos[2];
 	req.co = &co;
 	if (before) {
-		dest = before_of(r, before);
+		dest = commit_before(r, before);
 		if (!dest) {
 			free(path);
 			sb_release(&text);
@@ -175,13 +161,11 @@ int cmd_reword(struct repo *r, int argc, char **argv)
 
 int cmd_edit(struct repo *r, int argc, char **argv)
 {
+	struct strbuf blob = STRBUF_INIT, text = STRBUF_INIT, msg = STRBUF_INIT;
 	static const char u[] = "edit <commit> <path> <sel> <file> "
 				"(- = stdin; --print: show the lines)";
-	struct strbuf blob = STRBUF_INIT, text = STRBUF_INIT,
-		      content = STRBUF_INIT, msg = STRBUF_INIT;
 	const char *pos[4] = { NULL, NULL, NULL, NULL };
 	struct region rg = { 0, 0, STRBUF_INIT };
-	struct move_req req = { 0 };
 	bool print = false;
 	const struct opt opts[] = {
 		{ "--print", NULL, NULL, &print },
@@ -200,25 +184,19 @@ int cmd_edit(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[1]);
 	if (!path)
 		return -1;
-	if (commit_region(r, pos[0], path, pos[2], &rg, &blob))
-		goto out;
 	if (print) {
-		fwrite(rg.text.buf ? rg.text.buf : "", 1, rg.text.len, stdout);
-		rc = 0;
+		rc = commit_region(r, pos[0], path, pos[2], &rg, &blob);
+		if (!rc)
+			fwrite(rg.text.buf ? rg.text.buf : "", 1, rg.text.len,
+			       stdout);
 		goto out;
 	}
 	if (read_file(strcmp(pos[3], "-") ? pos[3] : "/dev/stdin", &text)) {
 		repo_err(r, "cannot read %s", pos[3]);
 		goto out;
 	}
-	splice_lines(sb_str(&blob), blob.len, rg.start, rg.count, sb_str(&text),
-		     text.len, &content);
-	req.how = MOVE_EDIT;
-	req.commit = pos[0];
-	req.path = path;
-	req.content = sb_str(&content);
-	req.len = content.len;
-	rc = move_lines(r, &req, &msg);
+	rc = edit_commit_lines(r, pos[0], path, pos[2], sb_str(&text), text.len,
+			       &msg);
 	if (rc == 0)
 		printf("%s\n", msg.buf);
 	rc = rc ? -1 : 0;
@@ -227,7 +205,6 @@ out:
 	region_release(&rg);
 	sb_release(&blob);
 	sb_release(&text);
-	sb_release(&content);
 	sb_release(&msg);
 	return rc;
 }
@@ -378,6 +355,7 @@ int cmd_fixup(struct repo *r, int argc, char **argv)
 int cmd_squash(struct repo *r, int argc, char **argv)
 {
 	static const char u[] = "squash [--dry-run] [<base>]";
+	struct strbuf text = STRBUF_INIT;
 	const char *pos[1] = { NULL };
 	struct squash_plan p;
 	bool dry = false;
@@ -385,7 +363,6 @@ int cmd_squash(struct repo *r, int argc, char **argv)
 		{ "--dry-run", "-n", NULL, &dry },
 		{ NULL, NULL, NULL, NULL },
 	};
-	size_t i;
 	int rc;
 	int np;
 
@@ -396,24 +373,21 @@ int cmd_squash(struct repo *r, int argc, char **argv)
 	if (squash_plan(r, np ? pos[0] : NULL, &p))
 		return -1;
 	/* each fixup and where it goes */
-	for (i = p.first; i < p.n; i++)
-		if (p.c[i].kind)
-			printf("%.7s %s -> %.7s %s\n", p.c[i].id,
-			       p.c[i].subject, p.c[p.c[i].target].id,
-			       p.c[p.c[i].target].subject);
-	if (p.left.len)
-		printf("kept (no commit of theirs in the series):\n%s",
-		       p.left.buf);
+	squash_describe(&p, &text);
+	fputs(sb_str(&text), stdout);
 	if (dry) {
 		squash_plan_release(&p);
+		sb_release(&text);
 		return 0;
 	}
 	rc = squash_run(r, &p);
-	if (!rc)
-		printf("squashed %d fixup%s into %d commit%s\n", p.nfix,
-		       p.nfix == 1 ? "" : "s", p.ntargets,
-		       p.ntargets == 1 ? "" : "s");
+	if (!rc) {
+		sb_reset(&text);
+		squash_summary(&p, &text);
+		printf("%s\n", text.buf);
+	}
 	squash_plan_release(&p);
+	sb_release(&text);
 	return rc ? -1 : 0;
 }
 
@@ -440,19 +414,16 @@ int cmd_fixup_to(struct repo *r, int argc, char **argv)
 				     "moved the staged changes");
 	if (cached || np != 3)
 		return usage_err(r, u);
-	if (have_staged(r))
-		return repo_err(r, "the index already has staged changes; "
-				   "commit them, unstage them, or use "
-				   "fixup-to --cached");
 	path = path_arg(r, pos[1]);
 	if (!path)
 		return -1;
-	rc = stage_lines(r, path, pos[2], PATCH_STAGE, NULL);
+	{
+		const struct line_sel v = { path, pos[2], NULL };
+
+		rc = fixup_to_lines(r, pos[0], &v, 1);
+	}
 	free(path);
-	if (rc)
-		return -1;
-	return series_result(r, fixup_to(r, pos[0], true),
-			     "moved the selection");
+	return series_result(r, rc, "moved the selection");
 }
 
 int cmd_defer(struct repo *r, int argc, char **argv)
