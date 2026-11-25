@@ -76,6 +76,8 @@ void exclude_pattern(const char *path, struct strbuf *out);
  * untracked.
  */
 int exclude_path(struct repo *r, const char *path);
+/* exclude_path for an untracked path, a tracked one is refused. */
+int exclude_untracked(struct repo *r, const char *path);
 /* The qsort order of file_status entries, by path. */
 int status_cmp(const void *a, const void *b);
 

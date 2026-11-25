@@ -17,6 +17,7 @@
 #include "cli/args.h"
 #include "change/copies.h"
 #include "change/pathdiff.h"
+#include "ops/worktree.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -148,8 +149,6 @@ int cmd_unstage_file(struct repo *r, int argc, char **argv)
 
 int cmd_substitute(struct repo *r, int argc, char **argv)
 {
-	struct strbuf err = STRBUF_INIT;
-	struct line_range *rg = NULL;
 	static const char u[] =
 		"substitute <path> <sel> s/<pattern>/<replacement>/[gi] | "
 		"substitute --all <path> s/<pattern>/<replacement>/[gi]";
@@ -159,9 +158,7 @@ int cmd_substitute(struct repo *r, int argc, char **argv)
 		{ "--all", NULL, NULL, &all },
 		{ NULL, NULL, NULL, NULL },
 	};
-	int changed = -1;
-	struct subst s;
-	size_t n = 0;
+	int changed;
 	char *path;
 	int np;
 
@@ -174,29 +171,17 @@ int cmd_substitute(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	if (subst_parse(pos[np - 1], &s, &err) ||
-	    (!all && subst_ranges(pos[1], &rg, &n, &err))) {
-		repo_err(r, "%s", err.buf);
-		goto out;
-	}
-	changed = subst_file(r, path, rg, n, &s);
-	if (!changed)
-		changed = repo_err(r, "no match in %s",
-				   all ? "the file" : "those lines");
-	else if (changed > 0)
+	changed = worktree_substitute(r, path, all ? NULL : pos[1], pos[np - 1],
+				      NULL);
+	if (changed > 0)
 		printf("%d line%s changed\n", changed, changed == 1 ? "" : "s");
-out:
-	subst_free(&s);
-	free(rg);
 	free(path);
-	sb_release(&err);
 	return changed < 0 ? -1 : 0;
 }
 
 int cmd_discard(struct repo *r, int argc, char **argv)
 {
 	static const char u[] = "discard <path> <sel>";
-	struct split_take t;
 	const char *pos[2];
 	char *path;
 	int rc;
@@ -211,13 +196,7 @@ int cmd_discard(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	rc = split_take_begin(r, path, &t);
-	if (!rc && discard_lines(r, path, pos[1], NULL)) {
-		split_take_release(&t);
-		rc = -1;
-	} else if (!rc) {
-		rc = split_take_end(r, &t);
-	}
+	rc = worktree_discard(r, path, pos[1], NULL);
 	free(path);
 	return rc;
 }
@@ -236,8 +215,6 @@ int cmd_remove(struct repo *r, int argc, char **argv)
 		rc = usage_err(r, u);
 	if (np <= 0)
 		rc = -1;
-	if (!rc && !repo_rev_status(r, SPLIT_REF))
-		rc = repo_err(r, SPLIT_BUSY_MOVE_MSG);
 	for (i = 0; i < np && !rc; i++) {
 		char *path = path_arg(r, pos[i]);
 
@@ -245,7 +222,7 @@ int cmd_remove(struct repo *r, int argc, char **argv)
 			rc = -1;
 			break;
 		}
-		rc = remove_file(r, path);
+		rc = worktree_remove(r, path);
 		free(path);
 	}
 	free(pos);
@@ -273,14 +250,7 @@ int cmd_ignore(struct repo *r, int argc, char **argv)
 			rc = -1;
 			break;
 		}
-		/* the exclude file only hides untracked files */
-		if (path_in_index(r, path) > 0)
-			rc = repo_err(r,
-				      "%s is tracked: git rm --cached it "
-				      "first",
-				      path);
-		else
-			rc = exclude_path(r, path);
+		rc = exclude_untracked(r, path);
 		free(path);
 	}
 	free(pos);
@@ -291,7 +261,6 @@ int cmd_discard_file(struct repo *r, int argc, char **argv)
 {
 	const char **pos = xcalloc((size_t)argc + 1, sizeof(*pos));
 	static const char u[] = "discard-file <path>...";
-	struct split_take t;
 	int rc = 0;
 	int np;
 	int i;
@@ -309,13 +278,7 @@ int cmd_discard_file(struct repo *r, int argc, char **argv)
 			rc = -1;
 			break;
 		}
-		rc = split_take_begin(r, path, &t);
-		if (!rc && discard_file(r, path)) {
-			split_take_release(&t);
-			rc = -1;
-		} else if (!rc) {
-			rc = split_take_end(r, &t);
-		}
+		rc = worktree_discard(r, path, NULL, NULL);
 		free(path);
 	}
 	free(pos);
@@ -331,7 +294,6 @@ int cmd_resolve(struct repo *r, int argc, char **argv)
 		{ "--theirs", NULL, NULL, &theirs },
 		{ NULL, NULL, NULL, NULL },
 	};
-	struct undo_state ub;
 	const char *pos[2];
 	char *path;
 	int n = 0;
@@ -350,12 +312,7 @@ int cmd_resolve(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	if (undo_conflict_begin(r, &ub, path)) {
-		free(path);
-		return -1;
-	}
-	rc = resolve_conflict(r, path, n, theirs);
-	undo_conflict_end(r, &ub, path);
+	rc = worktree_resolve(r, path, n, theirs);
 	free(path);
 	return rc;
 }

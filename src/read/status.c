@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #include "read/status.h"
 #include "base/spawn.h"
+#include "read/diffload.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -346,4 +347,13 @@ bool have_staged(struct repo *r)
 	any = out.len > 0;
 	sb_release(&out);
 	return any;
+}
+
+int exclude_untracked(struct repo *r, const char *path)
+{
+	/* the exclude file only hides untracked files */
+	if (path_in_index(r, path) > 0)
+		return repo_err(r, "%s is tracked: git rm --cached it first",
+				path);
+	return exclude_path(r, path);
 }

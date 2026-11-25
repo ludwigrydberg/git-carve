@@ -53,6 +53,13 @@ int apply_selection(struct repo *r, const struct fdiff *fd, enum patch_dir dir);
 #define STALE_DIFF_MSG "the diff changed since it was shown, load it again"
 
 /*
+ * Whether fd (NULL for no diff) is path's diff with the id expect, or
+ * expect is NULL. Says STALE_DIFF_MSG when it is not.
+ */
+bool diff_has_id(struct repo *r, const char *path, const struct fdiff *fd,
+		 const char *expect);
+
+/*
  * Load the diff of path, select spec (see sel_apply) and stage/unstage it.
  * Untracked files are marked intent-to-add first. With expect, if not
  * NULL, nothing is done unless the diff has that id.

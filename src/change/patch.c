@@ -317,9 +317,8 @@ static void restore_ita(struct repo *r, const char *path)
 	free(fd);
 }
 
-/* Whether fd is path's diff with the id expect (or expect is NULL). */
-static bool diff_has_id(struct repo *r, const char *path,
-			const struct fdiff *fd, const char *expect)
+bool diff_has_id(struct repo *r, const char *path, const struct fdiff *fd,
+		 const char *expect)
 {
 	char id[FDIFF_ID_LEN + 1];
 
