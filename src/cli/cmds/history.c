@@ -447,7 +447,7 @@ int cmd_fixup_to(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[1]);
 	if (!path)
 		return -1;
-	rc = stage_lines(r, path, pos[2], PATCH_STAGE);
+	rc = stage_lines(r, path, pos[2], PATCH_STAGE, NULL);
 	free(path);
 	if (rc)
 		return -1;

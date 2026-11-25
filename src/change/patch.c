@@ -11,6 +11,7 @@
 #include "base/catfile.h"
 #include "base/revs.h"
 #include "read/diffload.h"
+#include "read/diffjson.h"
 #include "read/selection.h"
 #include "read/linemap.h"
 
@@ -316,8 +317,24 @@ static void restore_ita(struct repo *r, const char *path)
 	free(fd);
 }
 
+/* Whether fd is path's diff with the id expect (or expect is NULL). */
+static bool diff_has_id(struct repo *r, const char *path,
+			const struct fdiff *fd, const char *expect)
+{
+	char id[FDIFF_ID_LEN + 1];
+
+	if (!expect)
+		return true;
+	if (fd)
+		fdiff_id(fd, id);
+	if (fd && !strcmp(id, expect))
+		return true;
+	repo_err(r, "%s: " STALE_DIFF_MSG, path);
+	return false;
+}
+
 int stage_lines(struct repo *r, const char *path, const char *spec,
-		enum patch_dir dir)
+		enum patch_dir dir, const char *expect)
 {
 	struct strbuf err = STRBUF_INIT;
 	struct fdiff *fd = NULL;
@@ -376,7 +393,7 @@ int stage_lines(struct repo *r, const char *path, const char *spec,
 		lrc = rename_diff(r, src, path, NULL, &fd);
 	else
 		lrc = staged_rename_diff(r, src, path, NULL, &fd);
-	if (lrc)
+	if (lrc || !diff_has_id(r, path, fd, expect))
 		goto out;
 	if (!fd) {
 		repo_err(r, "%s: no %s changes", path,
@@ -533,7 +550,8 @@ int discard_selection(struct repo *r, const struct fdiff *fd)
 	return rc;
 }
 
-int discard_lines(struct repo *r, const char *path, const char *spec)
+int discard_lines(struct repo *r, const char *path, const char *spec,
+		  const char *expect)
 {
 	struct strbuf err = STRBUF_INIT;
 	int in = path_in_index(r, path);
@@ -547,7 +565,7 @@ int discard_lines(struct repo *r, const char *path, const char *spec)
 	if (!in)
 		return repo_err(r, "%s is untracked: discard the whole file",
 				path);
-	if (load_diff(r, path, false, &fd))
+	if (load_diff(r, path, false, &fd) || !diff_has_id(r, path, fd, expect))
 		goto out;
 	if (!fd) {
 		repo_err(r, "%s: no unstaged changes", path);

@@ -105,7 +105,7 @@ static int cmd_stage_common(struct repo *r, int argc, char **argv,
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	rc = stage_lines(r, path, pos[1], dir);
+	rc = stage_lines(r, path, pos[1], dir, NULL);
 	free(path);
 	return rc;
 }
@@ -227,7 +227,7 @@ int cmd_discard(struct repo *r, int argc, char **argv)
 	if (!path)
 		return -1;
 	rc = split_take_begin(r, path, &t);
-	if (!rc && discard_lines(r, path, pos[1])) {
+	if (!rc && discard_lines(r, path, pos[1], NULL)) {
 		split_take_release(&t);
 		rc = -1;
 	} else if (!rc) {

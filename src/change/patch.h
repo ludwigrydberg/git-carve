@@ -47,11 +47,18 @@ int apply_patch_zero(struct repo *r, const struct strbuf *patch, bool reverse,
 int apply_selection(struct repo *r, const struct fdiff *fd, enum patch_dir dir);
 
 /*
+ * The error of a line operation whose expected diff id (diffjson.h) is
+ * not that of the diff it loads: the lines changed since they were shown.
+ */
+#define STALE_DIFF_MSG "the diff changed since it was shown, load it again"
+
+/*
  * Load the diff of path, select spec (see sel_apply) and stage/unstage it.
- * Untracked files are marked intent-to-add first.
+ * Untracked files are marked intent-to-add first. With expect, if not
+ * NULL, nothing is done unless the diff has that id.
  */
 int stage_lines(struct repo *r, const char *path, const char *spec,
-		enum patch_dir dir);
+		enum patch_dir dir, const char *expect);
 
 int stage_file(struct repo *r, const char *path);
 int unstage_file(struct repo *r, const char *path);
@@ -72,8 +79,10 @@ int intent_to_add(struct repo *r, const char *path);
  * Discard the selected lines of path's unstaged diff from the work tree
  * file, or all its unstaged changes by a checkout from the index. An
  * untracked or intent-to-add file is deleted. Undo saves the file first.
+ * expect as for stage_lines.
  */
-int discard_lines(struct repo *r, const char *path, const char *spec);
+int discard_lines(struct repo *r, const char *path, const char *spec,
+		  const char *expect);
 /* The same for the selected lines (dline.sel) of an unstaged diff. */
 int discard_selection(struct repo *r, const struct fdiff *fd);
 int discard_file(struct repo *r, const char *path);

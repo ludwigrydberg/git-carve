@@ -664,7 +664,7 @@ static bool iteration(unsigned long it, uint64_t seed)
 	model(&old, fd, false, &expect);
 	step_begin(&u, "stage", true);
 	if (ctx_mode ? apply_selection(&repo, fd, PATCH_STAGE) :
-		       stage_lines(&repo, path, spec.buf, PATCH_STAGE)) {
+		       stage_lines(&repo, path, spec.buf, PATCH_STAGE, NULL)) {
 		dump_diff("diff", fd);
 		fprintf(stderr, "spec: %s\n", spec.buf);
 		fatal("stage failed");
@@ -694,7 +694,7 @@ static bool iteration(unsigned long it, uint64_t seed)
 		random_selection(fd, &spec, false);
 		model(&idx, fd, true, &expect);
 		step_begin(&u, "unstage", true);
-		if (stage_lines(&repo, path, spec.buf, PATCH_UNSTAGE)) {
+		if (stage_lines(&repo, path, spec.buf, PATCH_UNSTAGE, NULL)) {
 			dump_diff("staged diff", fd);
 			fprintf(stderr, "spec: %s\n", spec.buf);
 			fatal("partial unstage failed");
@@ -716,7 +716,7 @@ static bool iteration(unsigned long it, uint64_t seed)
 		sb_reset(&spec);
 		random_selection(fd, &spec, true);
 		step_begin(&u, "unstage", true);
-		if (stage_lines(&repo, path, spec.buf, PATCH_UNSTAGE))
+		if (stage_lines(&repo, path, spec.buf, PATCH_UNSTAGE, NULL))
 			fatal("full unstage failed");
 		step_end(&u, "unstage");
 		check_worktree(&new_s);
@@ -781,7 +781,7 @@ static bool iteration(unsigned long it, uint64_t seed)
 		sb_reset(&spec);
 		random_selection(fd, &spec, true);
 		step_begin(&u, "stage", true);
-		if (stage_lines(&repo, path, spec.buf, PATCH_STAGE))
+		if (stage_lines(&repo, path, spec.buf, PATCH_STAGE, NULL))
 			fatal("stage all failed");
 		step_end(&u, "stage");
 		check_worktree(&new_s);
@@ -957,7 +957,7 @@ static bool split_iteration(unsigned long it, uint64_t seed)
 			if (fdiff_line_ops(fd, NULL) && rnd_n(4)) {
 				random_selection(fd, &spec, false);
 				if (stage_lines(&repo, paths[f], spec.buf,
-						PATCH_STAGE))
+						PATCH_STAGE, NULL))
 					fatal("split stage_lines");
 			} else if (stage_file(&repo, paths[f])) {
 				fatal("split stage_file");
@@ -1034,7 +1034,7 @@ static void carve_until_done(const char *what)
 			if (fd && fdiff_line_ops(fd, NULL) && rnd_n(4)) {
 				random_selection(fd, &spec, false);
 				if (stage_lines(&repo, fs[i].path, spec.buf,
-						PATCH_STAGE))
+						PATCH_STAGE, NULL))
 					fatal("carve stage_lines");
 			} else if (stage_file(&repo, fs[i].path)) {
 				fatal("carve stage_file");
@@ -1228,7 +1228,7 @@ static bool series_iteration(unsigned long it, uint64_t seed)
 			goto done;
 		}
 		random_selection(fd, &sel, false);
-		if (stage_lines(&repo, path, sel.buf, PATCH_STAGE))
+		if (stage_lines(&repo, path, sel.buf, PATCH_STAGE, NULL))
 			fatal("fixup stage");
 		want_tree = git_line(&repo, "write-tree", NULL);
 		rc = fixup_to(&repo, target, true);
