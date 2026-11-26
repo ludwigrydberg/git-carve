@@ -63,6 +63,7 @@ static struct undo_cache *uc(struct repo *r)
 #include "base/catfile.h"
 #include "base/testpoint.h"
 #include "base/revs.h"
+#include "change/txn.h"
 
 /* the files of a command could not be saved, so it did not run */
 #define SAVE_FAILED_MSG "cannot save %s for undo; nothing changed"
@@ -1326,14 +1327,160 @@ static void wait_index_lock(struct repo *r)
 	sb_release(&lock);
 }
 
-static int revert_newest(struct repo *r, bool force, struct strbuf *done)
+/* The index of the entry's before state, published as txn_commit does. */
+static int put_index(struct repo *r, const char *cur, const char *want)
+{
+	struct txn t = TXN_INIT;
+
+	if (txn_begin(r, &t))
+		return -1;
+	if (restore_index(r, cur, want)) {
+		txn_abort(r, &t);
+		return -1;
+	}
+	return txn_commit(r, &t);
+}
+
+/* The state of the index and HEAD now, on the copy of a transaction. */
+static int current_state(struct repo *r, const struct undo_entry *e,
+			 struct undo_state *cur)
+{
+	char *stamp = repo_index_stamp(r);
+	bool known = stamp && e->after.stamp && e->after.index &&
+		     !strcmp(stamp, e->after.stamp);
+
+	free(stamp);
+	if (known) {
+		/*
+		 * the index file the entry left behind has its tree,
+		 * without git
+		 */
+		char *head = repo_rev(r, "HEAD");
+
+		cur->head = head ? head : xstrdup("-");
+		cur->index = xstrdup(e->after.index);
+	} else if (capture(r, cur, true)) {
+		struct strbuf u = STRBUF_INIT;
+
+		/* say why, a conflict or git's own error such as a lock */
+		if (!git_out(r, &u, "ls-files", "-u", NULL) && u.len)
+			repo_err(r, "the index has conflicts; resolve them "
+				    "first");
+		sb_release(&u);
+		return -1;
+	}
+	return 0;
+}
+
+/* Whether the state now is the entry's after state, else why not. */
+static int still_after(struct repo *r, const struct undo_entry *e,
+		       struct undo_state *cur)
+{
+	size_t i;
+
+	if (!same(cur->head, e->after.head))
+		return repo_err(r, HEAD_MOVED_MSG, e->op);
+	if (!same(cur->index, e->after.index))
+		return repo_err(r,
+				"the index has changed since '%s' (use "
+				"--force to undo it anyway)",
+				e->op);
+	for (i = 0; i < e->after.nfiles; i++) {
+		const struct undo_file *f = &e->after.files[i];
+		const char *p = f->path;
+
+		if (undo_capture_files(r, cur, &p, 1, false))
+			return -1;
+		if (!same(cur->files[i].blob, f->blob) ||
+		    !same(cur->files[i].mode, f->mode))
+			return repo_err(r,
+					"%s has changed since '%s' (use "
+					"--force to undo it anyway, which "
+					"overwrites it)",
+					p, e->op);
+	}
+	return 0;
+}
+
+/*
+ * Undo an entry of before and after states. The check and the index put
+ * back run on the copy of a transaction, which becomes the index only when
+ * no other git wrote it since (change/txn.h). HEAD then moves back only
+ * from the HEAD that was checked, the old value in update-ref. When it
+ * moved meanwhile, the index goes back to what it was, and nothing is
+ * undone.
+ */
+static int undo_tree_entry(struct repo *r, const struct undo_entry *e,
+			   bool force, struct strbuf *done)
 {
 	struct strbuf tx = STRBUF_INIT, m = STRBUF_INIT;
+	struct undo_state cur = { 0 }, now = { 0 };
+	struct txn t = TXN_INIT;
+	int rc = -1;
+	size_t i;
+
+	if (txn_begin(r, &t))
+		return -1;
+	if (current_state(r, e, &cur) || (!force && still_after(r, e, &cur)) ||
+	    restore_index(r, cur.index, e->before.index)) {
+		txn_abort(r, &t);
+		goto out;
+	}
+	test_point("undo:publish");
+	if (txn_commit(r, &t))
+		goto out;
+	/* HEAD back from the HEAD checked, and the entry gone, in one */
+	if (strcmp(cur.head, e->before.head)) {
+		if (!strcmp(e->before.head, "-"))
+			sb_addf(&tx, "delete HEAD %s\n", cur.head);
+		else if (!strcmp(cur.head, "-"))
+			sb_addf(&tx, "update HEAD %s\n", e->before.head);
+		else
+			sb_addf(&tx, "update HEAD %s %s\n", e->before.head,
+				cur.head);
+	}
+	sb_addf(&tx, "delete %s\n", e->ref);
+	sb_addf(&m, "carve: undo %s", e->op);
+	if (git_in(r, tx.buf, tx.len, NULL, "update-ref", "-m", m.buf,
+		   "--stdin", NULL)) {
+		/* the index as it was, and the error of update-ref */
+		struct strbuf keep = STRBUF_INIT;
+
+		sb_add(&keep, sb_str(&r->err), r->err.len);
+		if (put_index(r, e->before.index, cur.index))
+			repo_warn(r, "and the index stays undone: %s\n",
+				  sb_str(&r->err));
+		sb_reset(&r->err);
+		sb_add(&r->err, sb_str(&keep), keep.len);
+		sb_release(&keep);
+		goto out;
+	}
+	for (i = 0; i < e->before.nfiles; i++)
+		if (restore_file(r, &e->before.files[i]))
+			goto out;
+	if (done)
+		sb_addf(done, "%s%s%s", e->op, *e->what ? " " : "", e->what);
+	/* the next command starts from the state undone to */
+	now.head = xstrdup(e->before.head);
+	now.index = xstrdup(e->before.index);
+	now.stamp = repo_index_stamp(r);
+	remember(r, &now);
+	rc = 0;
+out:
+	/* nothing of this transaction is for an undo entry */
+	repo_txn_forget(r);
+	undo_state_release(&now);
+	undo_state_release(&cur);
+	sb_release(&tx);
+	sb_release(&m);
+	return rc;
+}
+
+static int revert_newest(struct repo *r, bool force, struct strbuf *done)
+{
 	struct undo_entry *v = NULL, pending, *e;
-	struct undo_state cur = { 0 };
-	char *stamp = NULL;
 	bool have_pending;
-	size_t n = 0, i;
+	size_t n = 0;
 	int rc = -1;
 
 	if (flush(r, true) || load_all(r, &v, &n, &pending, &have_pending))
@@ -1369,88 +1516,8 @@ static int revert_newest(struct repo *r, bool force, struct strbuf *done)
 		rc = undo_conflict_entry(r, e, force, done);
 		goto out;
 	}
-	stamp = repo_index_stamp(r);
-	if (stamp && e->after.stamp && e->after.index &&
-	    !strcmp(stamp, e->after.stamp)) {
-		/*
-		 * the index file the entry left behind has its tree,
-		 * without git
-		 */
-		char *head = repo_rev(r, "HEAD");
-
-		cur.head = head ? head : xstrdup("-");
-		cur.index = xstrdup(e->after.index);
-	} else if (capture(r, &cur, true)) {
-		struct strbuf u = STRBUF_INIT;
-
-		/* say why, a conflict or git's own error such as a lock */
-		if (!git_out(r, &u, "ls-files", "-u", NULL) && u.len)
-			repo_err(r, "the index has conflicts; resolve them "
-				    "first");
-		sb_release(&u);
-		goto out;
-	}
-	if (!force && !same(cur.head, e->after.head)) {
-		repo_err(r, HEAD_MOVED_MSG, e->op);
-		goto out;
-	}
-	if (!force && !same(cur.index, e->after.index)) {
-		repo_err(r,
-			 "the index has changed since '%s' (use --force to "
-			 "undo it anyway)",
-			 e->op);
-		goto out;
-	}
-	for (i = 0; !force && i < e->after.nfiles; i++) {
-		const struct undo_file *f = &e->after.files[i];
-		const char *p = f->path;
-
-		if (undo_capture_files(r, &cur, &p, 1, false))
-			goto out;
-		if (!same(cur.files[i].blob, f->blob) ||
-		    !same(cur.files[i].mode, f->mode)) {
-			repo_err(r,
-				 "%s has changed since '%s' (use --force to "
-				 "undo it anyway, which overwrites it)",
-				 p, e->op);
-			goto out;
-		}
-	}
-	if (restore_index(r, cur.index, e->before.index))
-		goto out;
-	for (i = 0; i < e->before.nfiles; i++)
-		if (restore_file(r, &e->before.files[i]))
-			goto out;
-	/* HEAD back and the entry gone in one transaction */
-	if (strcmp(cur.head, e->before.head)) {
-		if (!strcmp(e->before.head, "-"))
-			sb_adds(&tx, "delete HEAD\n");
-		else
-			sb_addf(&tx, "update HEAD %s\n", e->before.head);
-	}
-	sb_addf(&tx, "delete %s\n", e->ref);
-	sb_addf(&m, "carve: undo %s", e->op);
-	if (git_in(r, tx.buf, tx.len, NULL, "update-ref", "-m", m.buf,
-		   "--stdin", NULL))
-		goto out;
-	if (done)
-		sb_addf(done, "%s%s%s", e->op, *e->what ? " " : "", e->what);
-	{
-		/* the next command starts from the state undone to */
-		struct undo_state now = { 0 };
-
-		now.head = xstrdup(e->before.head);
-		now.index = xstrdup(e->before.index);
-		now.stamp = repo_index_stamp(r);
-		remember(r, &now);
-		undo_state_release(&now);
-	}
-	rc = 0;
+	rc = undo_tree_entry(r, e, force, done);
 out:
-	undo_state_release(&cur);
-	sb_release(&tx);
-	sb_release(&m);
-	free(stamp);
 	undo_list_free(v, n);
 	if (have_pending)
 		undo_entry_release(&pending);

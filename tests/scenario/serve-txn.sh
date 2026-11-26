@@ -4,7 +4,10 @@
 # stages after the transaction published makes undo refuse instead of
 # taking that stage back. One that stages before the transaction began
 # keeps its stage through undo. A rename whose lines cannot be applied
-# leaves nothing staged and no undo entry. No private index is left.
+# leaves nothing staged and no undo entry. Undo itself checks and writes
+# on a copy of the index and moves HEAD only from the HEAD it checked: a
+# stage or a commit of another git in between makes it refuse with
+# nothing undone. No private index is left.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -81,4 +84,44 @@ no_private
 serve_one '{"op":"stage","paths":["new.c"],"sels":["n21"]}'
 grep -qF '"ok":true' "$tmp/out" || fail "stage of the rename: $(cat "$tmp/out")"
 [ "$(git show :new.c | tail -n 1)" = "line 21" ] || fail "line 21 not staged"
+git reset -q
+
+# paused_undo: carve undo, stopped right before it publishes the index
+paused_undo() {
+	pause_at undo:publish
+	GIT_CARVE_PAUSE="$PAUSE" carve undo >"$tmp/undo" 2>&1 &
+	pid=$!
+	pause_reached $pid
+}
+undo_entries() { carve undo --list | wc -l | tr -d ' '; }
+
+# another git stages c while undo is at work: refused, c kept
+serve_one "$stage_ab"
+n=$(undo_entries)
+paused_undo
+git add c
+pause_release
+wait $pid && fail "undo went through: $(cat "$tmp/undo")"
+grep -qF 'changed by another git meanwhile' "$tmp/undo" ||
+	fail "undo: $(cat "$tmp/undo")"
+[ "$(staged_names)" = "a b c " ] || fail "undo changed the index: $(staged_names)"
+[ "$(undo_entries)" = "$n" ] || fail "entry gone"
+git reset -q c
+carve undo >/dev/null || fail "undo after the refusal"
+[ -z "$(staged_names)" ] || fail "after the undo: $(staged_names)"
+
+# another git moves HEAD while the undo of a commit is at work: refused,
+# the index as it was
+git add a
+carve commit -m "drv: a" >/dev/null || fail "commit"
+n=$(undo_entries)
+paused_undo
+other=$(git commit-tree "HEAD^{tree}" -p HEAD -m other)
+git update-ref HEAD "$other"
+pause_release
+wait $pid && fail "undo of the commit went through: $(cat "$tmp/undo")"
+[ "$(git rev-parse HEAD)" = "$other" ] || fail "HEAD moved"
+[ -z "$(staged_names)" ] || fail "index changed: $(staged_names)"
+[ "$(undo_entries)" = "$n" ] || fail "entry gone"
+no_private
 exit 0

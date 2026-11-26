@@ -753,6 +753,9 @@ and its changes are staged again. The work tree is only touched to undo
 a discard or a side taken in a conflict. The files are saved in the
 entry first, and undo asks before it overwrites a file that changed
 since.
+Undo refuses when the index or HEAD is no longer what the entry left,
+and when another git changes either of them while undo is at work, it
+changes nothing.
 Undoing
 .B O
 or
