@@ -122,7 +122,7 @@ int carve_lock(struct repo *r, const char *op)
 		}
 		if (i + 1 == LOCK_TRIES) {
 			repo_err(r, CARVE_LOCKED_MSG, *h.op ? h.op : "work",
-				 h.pid);
+				 h.pid, path);
 			break;
 		}
 		nanosleep(&ts, NULL);

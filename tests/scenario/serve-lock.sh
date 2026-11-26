@@ -30,6 +30,8 @@ pause_reached $pid
 serve_one "$(stage_req '"c"' '""')"
 grep -qF 'another git carve is at stage' "$tmp/out" ||
 	fail "second server not refused: $(cat "$tmp/out")"
+grep -qF "/.git/carve/lock if no git carve runs" "$tmp/out" ||
+	fail "the lock not named: $(cat "$tmp/out")"
 carve gc --force >"$tmp/gc" 2>&1 && fail "gc ran under the batch"
 grep -qF 'another git carve is at stage' "$tmp/gc" || fail "gc: $(cat "$tmp/gc")"
 [ "$(git write-tree)" = "$start" ] || fail "index changed while stopped"

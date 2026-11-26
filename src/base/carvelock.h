@@ -16,7 +16,13 @@
 int carve_lock(struct repo *r, const char *op);
 void carve_unlock(struct repo *r);
 
-/* The refusal: another git carve is at an operation. */
-#define CARVE_LOCKED_MSG "another git carve is at %s (pid %ld): try again"
+/*
+ * The refusal: another git carve is at an operation. A pid that another
+ * process took over since cannot be told apart without /proc, so the
+ * refusal names the lock to remove when no git carve runs.
+ */
+#define CARVE_LOCKED_MSG                                              \
+	"another git carve is at %s (pid %ld): try again, or remove " \
+	"%s if no git carve runs"
 
 #endif

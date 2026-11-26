@@ -1012,7 +1012,9 @@ State of the split, fixup-to or defer in progress.
 Held while git carve changes the repository, so that the terminal UI
 and the editors' git-carve-serve take turns. Another git carve that
 tries meanwhile is refused with what the holder is doing. A lock whose
-process is gone is taken over with a warning.
+process is gone is taken over with a warning. One left by a process on
+another machine, or whose number another process has since, stays: the
+refusal names it, to remove when no git carve runs.
 .TP
 .BR refs/worktree/carve/orig ", " refs/worktree/carve/worktree
 The commit being split, and the saved work tree during a fixup-to.
