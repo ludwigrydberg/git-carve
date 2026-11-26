@@ -203,6 +203,48 @@ the index or the work tree tens to hundreds of ms on a kernel tree.
   processes for one operation needs a reason in that file.
   `GIT_CARVE_TRACE=<file>` logs every git process run.
 
+## Other writers of the repository
+
+git carve is not alone in a repository: the TUI, the CLI and a
+git-carve-serve for every editor, other git commands (a shell, an IDE,
+a hook) and programs that save files may all write while an operation
+runs. git has no transaction across commands, so an operation of several
+gits must hold these guarantees itself.
+
+1. One operation of git carve runs at a time. Every operation that
+   changes the repository holds the lock (`base/carvelock.c`), taken in
+   `undo_run` for the CLI and git-carve-serve and in `handle_action` for
+   the TUI. Another git carve is refused while it is held, never kept
+   waiting.
+2. The index changes in one git command, which git itself makes all or
+   nothing, or through a transaction (`change/txn.c`). The steps of a
+   transaction run on a private copy, which becomes the index only when
+   the index is still what the copy was made from. What another git
+   wrote meanwhile is never overwritten. The operation is refused
+   instead. The line operations of git-carve-serve and the CLI, discard
+   of lines, fixup-to of lines and undo run in transactions. The TUI's
+   own staging does not yet.
+3. A failure leaves no trace. The copy is thrown away, and a work-tree
+   file goes back only while it holds what the operation wrote.
+   Taking back a published transaction (`txn_revert`) goes path by path
+   and leaves a path that another git changed.
+4. A work-tree file is written only while it holds the bytes that were
+   checked. A save in the instant between the check and the write is the
+   one race accepted, as git has it too.
+5. An undo entry holds the operation's own states, from its transaction,
+   not the repository as it is afterwards. Undo runs its check and its
+   index on a transaction and moves HEAD only from the HEAD it checked.
+   It refuses when the repository moved on, and never takes back what
+   another git did.
+6. An operation that rewrites history (fixup-to, move, defer, squash,
+   split of an older commit) names its last point of refusal before it
+   saves the work tree and starts the rebase. Past that point its own
+   abort takes it back.
+
+A test of a race stops git carve at a named point (`test_point`, and
+`pause_at` / `pause_reached` / `pause_release` in `tests/lib.sh`) and
+runs the other writer there. No sleeps.
+
 ## Tests
 
 `make check` runs everything and must pass, also with `make check
