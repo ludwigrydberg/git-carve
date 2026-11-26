@@ -30,6 +30,7 @@ int req_commit(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
 	bool draft = json_get_bool(q, "draft");
 	struct commit_opts o = { 0 };
+	char *head;
 
 	o.message = json_get(q, "message");
 	o.amend = json_get_bool(q, "amend");
@@ -39,7 +40,17 @@ int req_commit(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	if (draft == !!o.message || (draft && o.amend))
 		return repo_err(r, "a commit takes its message or draft "
 				   "(not with amend)");
-	return draft ? commit_draft(r, &o) : carve_commit(r, &o);
+	if (draft ? commit_draft(r, &o) : carve_commit(r, &o))
+		return -1;
+	head = repo_rev(r, "HEAD");
+	if (head) {
+		char msg[64];
+
+		snprintf(msg, sizeof(msg), "committed %.7s", head);
+		add_msg(out, msg);
+	}
+	free(head);
+	return 0;
 }
 
 /* split: HEAD, or commit, its changes then unstaged. */
@@ -170,7 +181,11 @@ int req_fixup(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	if (o.amend != !!o.message)
 		return repo_err(r, "an amend! commit takes its message, a "
 				   "fixup! commit none");
-	return fixup_commit(r, c, &o);
+	if (fixup_commit(r, c, &o))
+		return -1;
+	add_msg(out,
+		o.amend ? "made an amend! commit" : "made a fixup! commit");
+	return 0;
 }
 
 /*

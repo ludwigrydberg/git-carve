@@ -78,11 +78,9 @@ wait_screen "a new commit on top"
 keys gg Enter
 wait_screen "(:w applies it"
 keys ggdG i 'drv: nine' Escape ':w' Enter
-n=0
-until [ "$(git log --format=%s | wc -l | tr -d ' ')" = 4 ]; do
-	n=$((n + 1)) && [ $n -lt 100 ] || fail "no new commit: $(git log --oneline) $(screen | tail -2)"
-	sleep 0.1
-done
+wait_screen "into a new commit"
+[ "$(git log --format=%s | wc -l | tr -d ' ')" = 4 ] ||
+	fail "no new commit: $(git log --oneline) $(screen | tail -2)"
 git show HEAD | grep -q '^+NINE$' || fail "NINE not on top: $(git show HEAD)"
 
 # e on the commit's line: the buffer has it, :w applies the edit (the
@@ -91,11 +89,8 @@ wait_screen "Commit HEAD: a.c"
 keys gg '/+NINE$' Enter e
 wait_screen "(:w applies it"
 keys S 'nine' Escape ':w' Enter
-n=0
-until git show HEAD | grep -q '^+nine$'; do
-	n=$((n + 1)) && [ $n -lt 100 ] || fail "not edited: $(git show HEAD)"
-	sleep 0.1
-done
+wait_screen "has the lines as edited"
+git show HEAD | grep -q '^+nine$' || fail "not edited: $(git show HEAD)"
 
 # The waits below read the status without refreshing the index, which
 # would lock it under the plugin's feet.
@@ -124,20 +119,15 @@ wait_screen "Diff (unstaged): a.c"
 keys gg '/+THREE$' Enter gm f
 wait_screen "A fixup! commit for"
 keys Enter
-wait_screen "Series: work tree"
-n=0
-until git log -1 --format=%s | grep -q '^fixup! '; do
-	n=$((n + 1)) && [ $n -lt 100 ] || fail "no fixup!: $(git log --oneline)"
-	sleep 0.1
-done
+# the answer, not the history, says the request is done: the server
+# may still be at work after git log shows the new commit
+wait_screen "made a fixup! commit"
+git log -1 --format=%s | grep -q '^fixup! ' || fail "no fixup!: $(git log --oneline)"
 keys S
 wait_screen "Squash them?"
 keys y
-n=0
-until ! git log --format=%s | grep -q '^fixup! '; do
-	n=$((n + 1)) && [ $n -lt 100 ] || fail "not squashed: $(git log --oneline)"
-	sleep 0.1
-done
+wait_screen "squashed 1 fixup"
+! git log --format=%s | grep -q '^fixup! ' || fail "not squashed: $(git log --oneline)"
 
 # t in Files moves whole files, a binary one too
 printf 'bin\0\1\n' >bin
@@ -150,13 +140,16 @@ echo text2 >t.txt
 keys BTab
 wait_screen " Files"
 keys F5
-wait_screen "Unstaged (2)"
+# the rows of this step, not a list of two files drawn before
+wait_screen "  M bin"
+wait_screen "  M t.txt"
 clear_msg
 keys gg '/  M bin$' Enter V j t
 wait_screen "Move the lines into"
 keys Enter
 wait_screen "moved the selection"
-[ "$(git rev-parse HEAD:bin)" = "$(git hash-object bin)" ] || fail "bin was not moved"
+[ "$(git rev-parse HEAD:bin)" = "$(git hash-object bin)" ] ||
+	fail "bin was not moved: $(git log --stat --format=%s -2) $(screen)"
 [ "$(git show HEAD:t.txt)" = text2 ] || fail "t.txt was not moved"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "left: $(git --no-optional-locks status --porcelain)"
 

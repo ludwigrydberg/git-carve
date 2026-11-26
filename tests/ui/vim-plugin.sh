@@ -66,11 +66,8 @@ keys Tab
 wait_screen " Files"
 keys c
 wait_screen "Message  (c commits it"
-n=0
-until [ "$(git log -1 --format=%s)" = "drv: add n" ]; do
-	n=$((n + 1)) && [ $n -lt 100 ] || fail "no commit: $(git log -1 --format=%s)"
-	sleep 0.1
-done
+wait_screen "committed "
+[ "$(git log -1 --format=%s)" = "drv: add n" ] || fail "no commit: $(git log -1 --format=%s)"
 git show --name-only --format= HEAD | grep -qx n.c || fail "n.c not in the commit"
 
 # the commit view: J shows HEAD, Space takes a line out of it
@@ -91,11 +88,8 @@ git show HEAD | grep -q '^+B$' || fail "undo did not put +B back"
 keys r
 wait_screen "Message of HEAD  (:w rewords"
 keys ggcc 'drv: add n.c and B' Escape ':w' Enter
-n=0
-until [ "$(git log -1 --format=%s)" = "drv: add n.c and B" ]; do
-	n=$((n + 1)) && [ $n -lt 100 ] || fail "no reword: $(git log -1 --format=%s)"
-	sleep 0.1
-done
+wait_screen "has its new message"
+[ "$(git log -1 --format=%s)" = "drv: add n.c and B" ] || fail "no reword: $(git log -1 --format=%s)"
 
 # a diff that changed between showing and staging is read again
 keys Tab
