@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* The commands that change lines and files in the index or the work tree. */
+#include "change/batch.h"
 #include "cli/cmds/changes.h"
 #include "change/conflict.h"
 #include "read/diff.h"
@@ -91,7 +92,12 @@ static int cmd_stage_common(struct repo *r, int argc, char **argv,
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	rc = stage_lines(r, path, pos[1], dir, NULL);
+	{
+		/* in a transaction, as for an editor (change/txn.h) */
+		struct line_sel one = { path, pos[1], NULL };
+
+		rc = stage_batch(r, &one, 1, dir);
+	}
 	free(path);
 	return rc;
 }
