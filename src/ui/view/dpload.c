@@ -31,12 +31,19 @@ const char *commit_from(const char *path)
 	return NULL;
 }
 
-/* The load in progress, told in the status line once it takes a while. */
+/*
+ * The load in progress, told in the status line once it takes a while,
+ * and the message it took the place of, which comes back after it.
+ */
 static bool load_said;
+static struct ui_msg load_hid;
 
 static void load_progress(void *ctx, size_t bytes)
 {
 	const char *path = ctx;
+
+	if (!load_said)
+		load_hid = ui.msg;
 
 	if (bytes >= (1 << 20))
 		set_msg(false,
@@ -359,7 +366,7 @@ clamp:
 	if (dp->anchor >= dp->nrows)
 		dp->anchor = dp->cur;
 	if (load_said && starts_with(ui.msg.text, "loading the diff of"))
-		msg_clear();
+		ui.msg = load_hid;
 	load_said = false;
 }
 
