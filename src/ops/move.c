@@ -603,6 +603,41 @@ out:
 }
 
 /*
+ * The patches of the lines of m in commit, for each of its files joined:
+ * commit_patch by dir into rem, or with add commit_patches into rem and
+ * add. nlines, if not NULL, gets the changed lines of all of them.
+ */
+static int move_patches(struct repo *r, const char *commit, const char *name,
+			const struct move_req *m, enum patch_dir dir,
+			struct strbuf *rem, struct strbuf *add, int *nlines)
+{
+	struct line_sel one = { m->path, m->sel, NULL };
+	const struct line_sel *v = m->nfiles ? m->files : &one;
+	size_t n = m->nfiles ? m->nfiles : 1, i;
+	int rc = 0, total = 0;
+
+	for (i = 0; i < n && !rc; i++) {
+		const char *sel = v[i].sel && *v[i].sel ? v[i].sel : NULL;
+		struct strbuf r1 = STRBUF_INIT, a1 = STRBUF_INIT;
+		int k = 0;
+
+		rc = add ? commit_patches(r, commit, name, v[i].path, sel, &r1,
+					  &a1) :
+			   commit_patch(r, commit, name, v[i].path, sel, dir,
+					&r1, &k);
+		sb_add(rem, r1.buf ? r1.buf : "", r1.len);
+		if (add)
+			sb_add(add, a1.buf ? a1.buf : "", a1.len);
+		total += k;
+		sb_release(&r1);
+		sb_release(&a1);
+	}
+	if (nlines)
+		*nlines = total;
+	return rc;
+}
+
+/*
  * HEAD itself needs no rebase for lines taken out or dropped or for a new
  * message, which also covers where a rebase of yours stopped. The commit
  * is made from a temporary index, since yours may hold other staged
@@ -633,8 +668,7 @@ static int move_head(struct repo *r, const struct move_req *m, const char *head,
 		goto out;
 	}
 	snprintf(name, sizeof(name), "%.7s", head);
-	if (commit_patch(r, head, name, m->path, m->sel, PATCH_UNSTAGE, &rem,
-			 NULL))
+	if (move_patches(r, head, name, m, PATCH_UNSTAGE, &rem, NULL, NULL))
 		goto out;
 	if (mkdir(r->carve_dir, 0777) && errno != EEXIST) {
 		repo_err(r, "cannot create %s", r->carve_dir);
@@ -838,7 +872,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		char name[8];
 
 		snprintf(name, sizeof(name), "%.7s", full);
-		if (commit_patches(r, full, name, m->path, m->sel, &rem, &add))
+		if (move_patches(r, full, name, m, PATCH_STAGE, &rem, &add,
+				 NULL))
 			goto out;
 	}
 	/* the steps, in the order the rebase gets to them (oldest first) */
@@ -955,9 +990,8 @@ out:
  * message and author, and the tip's tree does not change. On a failure
  * HEAD is restored.
  */
-static int carve_head(struct repo *r, bool before, const char *path,
-		      const char *sel, const struct commit_opts *co,
-		      struct strbuf *msg)
+static int carve_head(struct repo *r, bool before, const struct move_req *m,
+		      const struct commit_opts *co, struct strbuf *msg)
 {
 	char *head = NULL, *tree = NULL, *htree = NULL, *ptree = NULL;
 	struct strbuf patch = STRBUF_INIT, what = STRBUF_INIT;
@@ -978,14 +1012,18 @@ static int carve_head(struct repo *r, bool before, const char *path,
 		repo_err(r, "HEAD has no parent to carve against");
 		goto out;
 	}
-	if (commit_patch(r, "HEAD", "the commit", path, sel,
-			 before ? PATCH_STAGE : PATCH_UNSTAGE, &patch, &n))
+	if (move_patches(r, "HEAD", "the commit", m,
+			 before ? PATCH_STAGE : PATCH_UNSTAGE, &patch, NULL,
+			 &n))
 		goto out;
-	if (n)
+	if (m->nfiles > 1)
+		sb_addf(&what, "%d changed line%s of %zu files", n,
+			n == 1 ? "" : "s", m->nfiles);
+	else if (n)
 		sb_addf(&what, "%d changed line%s of %s", n, n == 1 ? "" : "s",
-			path);
+			m->nfiles ? m->files[0].path : m->path);
 	else
-		sb_addf(&what, "%s", path);
+		sb_addf(&what, "%s", m->nfiles ? m->files[0].path : m->path);
 	/* the editor says what this commit is, the lines and where from */
 	{
 		char *subj = repo_commit_subject(r, head);
@@ -1112,7 +1150,7 @@ int move_lines(struct repo *r, const struct move_req *m, struct strbuf *msg)
 
 			if (m->co)
 				co = *m->co;
-			rc = carve_head(r, before, m->path, m->sel, &co, msg);
+			rc = carve_head(r, before, m, &co, msg);
 			goto out;
 		}
 	}

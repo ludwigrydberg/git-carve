@@ -3,6 +3,7 @@
 #define CARVE_MOVE_H
 
 #include "base/git.h"
+#include "change/batch.h"
 
 /*
  * Changes to any commit of HEAD's history (the Series pane's commits),
@@ -30,7 +31,13 @@ struct move_req {
 	const char *commit;
 	const char *path; /* not for MOVE_REWORD */
 	const char *sel;  /* its lines in commit's diff, or NULL for all */
-	const char *dest; /* MOVE_INTO, MOVE_NEW */
+	/*
+	 * Or several files at once, for all but MOVE_EDIT and MOVE_REWORD:
+	 * their lines in commit's diff, an empty sel for all of a file.
+	 */
+	const struct line_sel *files;
+	size_t nfiles;
+	const char *dest;	      /* MOVE_INTO, MOVE_NEW */
 	const struct commit_opts *co; /* MOVE_NEW, MOVE_REWORD */
 	const char *content; /* the file as it is to be, for MOVE_EDIT */
 	size_t len;
