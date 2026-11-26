@@ -95,6 +95,13 @@ struct split_take {
 
 int split_take_begin(struct repo *r, const char *path, struct split_take *t);
 int split_take_end(struct repo *r, struct split_take *t);
+/*
+ * split_take_end with the file as these bytes (or gone), as the caller
+ * read it after writing, so that the target holds what the file it checks
+ * against holds.
+ */
+int split_take_end_as(struct repo *r, struct split_take *t, const char *data,
+		      size_t len, bool exists);
 void split_take_release(struct split_take *t);
 
 /* Why lines of a commit cannot be moved while splitting. */

@@ -189,13 +189,26 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 		       const struct saved_file *was, struct saved_file *wrote)
 {
 	test_point("discard:write");
+	const char *sel = s->sel && *s->sel ? s->sel : NULL;
+	struct split_take t;
+
 	if (!is_saved(s->path, was))
 		return repo_err(r, "%s was changed meanwhile: nothing done",
 				s->path);
-	if (worktree_discard(r, s->path, s->sel && *s->sel ? s->sel : NULL,
-			     NULL))
+	if (split_take_begin(r, s->path, &t))
 		return -1;
-	return save_file(r, s->path, wrote);
+	if (sel ? discard_lines(r, s->path, sel, NULL) :
+		  discard_file(r, s->path)) {
+		split_take_release(&t);
+		return -1;
+	}
+	/* one read of what was written, for the put back and the target */
+	if (save_file(r, s->path, wrote)) {
+		split_take_release(&t);
+		return -1;
+	}
+	return split_take_end_as(r, &t, wrote->data.buf, wrote->data.len,
+				 wrote->exists);
 }
 
 int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)

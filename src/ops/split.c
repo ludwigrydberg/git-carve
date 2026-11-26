@@ -1356,16 +1356,14 @@ out:
 	return rc;
 }
 
-int split_take_end(struct repo *r, struct split_take *t)
+/* The split's target with the file of t now the blob after (or gone). */
+static int take_end(struct repo *r, struct split_take *t, char *after)
 {
 	struct strbuf envs = STRBUF_INIT, out = STRBUF_INIT, ci = STRBUF_INIT;
 	const char *env[2] = { NULL, NULL };
-	char *idx = NULL, *after = NULL;
+	char *idx = NULL;
 	int rc = -1;
 
-	if (!t->path)
-		return 0;
-	after = worktree_blob(r, t->path);
 	idx = carve_path(r, "target-index");
 	sb_addf(&envs, "GIT_INDEX_FILE=%s", idx);
 	env[0] = envs.buf;
@@ -1397,6 +1395,36 @@ out:
 	sb_release(&ci);
 	split_take_release(t);
 	return rc;
+}
+
+int split_take_end(struct repo *r, struct split_take *t)
+{
+	if (!t->path)
+		return 0;
+	return take_end(r, t, worktree_blob(r, t->path));
+}
+
+int split_take_end_as(struct repo *r, struct split_take *t, const char *data,
+		      size_t len, bool exists)
+{
+	struct strbuf out = STRBUF_INIT, path = STRBUF_INIT;
+
+	if (!t->path)
+		return 0;
+	if (!exists)
+		return take_end(r, t, NULL);
+	/* the filters of the path, as hash-object of the file applies them */
+	sb_addf(&path, "--path=%s", t->path);
+	if (git_in(r, data, len, &out, "hash-object", "-w", "--stdin", path.buf,
+		   NULL)) {
+		sb_release(&path);
+		sb_release(&out);
+		split_take_release(t);
+		return -1;
+	}
+	sb_release(&path);
+	sb_rtrim(&out);
+	return take_end(r, t, sb_detach(&out));
 }
 
 void split_take_release(struct split_take *t)
