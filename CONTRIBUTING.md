@@ -221,9 +221,9 @@ gits must hold these guarantees itself.
    transaction run on a private copy, which becomes the index only when
    the index is still what the copy was made from. What another git
    wrote meanwhile is never overwritten. The operation is refused
-   instead. The line operations of git-carve-serve and the CLI, discard
-   of lines, fixup-to of lines and undo run in transactions. The TUI's
-   own staging does not yet.
+   instead. Line staging of more than one git (a rename's move or a new
+   file first), discard of lines, fixup-to and absorb of lines and undo
+   run in transactions, in the TUI, the CLI and git-carve-serve alike.
 3. A failure leaves no trace. The copy is thrown away, and a work-tree
    file goes back only while it holds what the operation wrote.
    Taking back a published transaction (`txn_revert`) goes path by path
