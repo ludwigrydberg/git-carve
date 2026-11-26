@@ -64,7 +64,10 @@ index meanwhile: what another git staged is never lost.
 Its undo entry holds the index the staging made, so when another git
 stages something after it, undo refuses rather than taking that back.
 Throwing lines away checks every file first and puts the files back
-(and the target of a split) when a later one cannot be written.
+(and the target of a split, and the intent-to-add entry of a new file)
+when a later one cannot be written.
+A file is written only while it is still what was checked: one that
+another program saved meanwhile is kept, and nothing is thrown away.
 An operation that fails this way changes nothing and leaves no entry
 for
 .BR undo .

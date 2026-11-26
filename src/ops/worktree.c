@@ -3,6 +3,7 @@
 #include "base/carvelock.h"
 #include "ops/worktree.h"
 #include "base/testpoint.h"
+#include "change/txn.h"
 #include "change/patch.h"
 #include "ops/split.h"
 #include "ops/undo.h"
@@ -12,6 +13,7 @@
 
 #include <errno.h>
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #include "shared/opstate.h"
@@ -116,14 +118,44 @@ static int save_file(struct repo *r, const char *path, struct saved_file *f)
 					   0;
 }
 
-static void put_back(const char *path, const struct saved_file *f)
+/* Whether path is as f has it: there or not, the same bytes. */
+static bool is_saved(const char *path, const struct saved_file *f)
 {
-	if (!f->exists) {
+	struct strbuf now = STRBUF_INIT;
+	struct stat st;
+	bool same;
+
+	if (lstat(path, &st))
+		return !f->exists && errno == ENOENT;
+	same = f->exists && S_ISREG(st.st_mode) &&
+	       (st.st_mode & 07777) == f->mode && !read_file(path, &now) &&
+	       now.len == f->data.len &&
+	       !memcmp(sb_str(&now), sb_str(&f->data), now.len);
+	sb_release(&now);
+	return same;
+}
+
+/*
+ * Put the file back as it was, when it still has what the discard wrote:
+ * a save of another program since stays.
+ */
+static void put_back(struct repo *r, const char *path,
+		     const struct saved_file *was,
+		     const struct saved_file *wrote)
+{
+	if (!is_saved(path, wrote)) {
+		repo_warn(r,
+			  "warning: %s changed since it was written, and "
+			  "it stays as it is now\n",
+			  path);
+		return;
+	}
+	if (!was->exists) {
 		unlink(path);
 		return;
 	}
-	if (!write_file(path, f->data.buf, f->data.len))
-		chmod(path, f->mode);
+	if (!write_file(path, was->data.buf, was->data.len))
+		chmod(path, was->mode);
 }
 
 /* The target of a split as it was: had or not, with its text target. */
@@ -142,14 +174,47 @@ static void put_back_target(struct repo *r, bool had,
 	free(path);
 }
 
+/* Free n saved files of v. */
+static void saved_free(struct saved_file *v, size_t n)
+{
+	size_t i;
+
+	for (i = 0; v && i < n; i++)
+		sb_release(&v[i].data);
+	free(v);
+}
+
+/* Lines of a file, discarded only when it is still what was checked. */
+static int discard_one(struct repo *r, const struct line_sel *s,
+		       const struct saved_file *was, struct saved_file *wrote)
+{
+	test_point("discard:write");
+	if (!is_saved(s->path, was))
+		return repo_err(r, "%s was changed meanwhile: nothing done",
+				s->path);
+	if (worktree_discard(r, s->path, s->sel && *s->sel ? s->sel : NULL,
+			     NULL))
+		return -1;
+	return save_file(r, s->path, wrote);
+}
+
 int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 {
+	struct saved_file *saved = NULL, *wrote = NULL;
 	struct strbuf target = STRBUF_INIT;
-	struct saved_file *saved = NULL;
+	struct txn t = TXN_INIT;
 	size_t i, done = 0;
 	bool had_target;
 	int rc = 0;
 
+	/*
+	 * The index side (a new file's intent-to-add entry) in a
+	 * transaction, which a failure throws away
+	 */
+	if (txn_begin(r, &t)) {
+		r->untouched = true;
+		return -1;
+	}
 	/* every diff is checked before a line goes */
 	for (i = 0; i < n && !rc; i++) {
 		struct fdiff *fd = NULL;
@@ -164,33 +229,36 @@ int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 		free(fd);
 	}
 	/*
-	 * and every file saved, and the target of a split in progress, which
-	 * a discard changes too: all put back when a later file cannot be
-	 * written
+	 * and every file saved as it was checked, and the target of a split
+	 * in progress, which a discard changes too: all put back when a later
+	 * file cannot be written
 	 */
 	had_target = !rc && !state_read(r, "target", &target);
-	if (!rc)
-		saved = xcalloc(n, sizeof(*saved));
-	for (i = 0; i < n && !rc; i++) {
-		saved[i].data = (struct strbuf)STRBUF_INIT;
+	saved = xcalloc(n, sizeof(*saved));
+	wrote = xcalloc(n, sizeof(*wrote));
+	for (i = 0; i < n; i++)
+		saved[i].data = wrote[i].data = (struct strbuf)STRBUF_INIT;
+	for (i = 0; i < n && !rc; i++)
 		rc = save_file(r, v[i].path, &saved[i]);
+	/* done counts the files written, to put back */
+	for (i = 0; i < n && !rc; i++) {
+		rc = discard_one(r, &v[i], &saved[i], &wrote[i]);
+		if (!rc)
+			done++;
 	}
-	for (i = 0; i < n && !rc && saved; i++, done++) {
-		test_point("discard:write");
-		rc = worktree_discard(r, v[i].path,
-				      v[i].sel && *v[i].sel ? v[i].sel : NULL,
-				      NULL);
-	}
+	if (!rc)
+		rc = txn_commit(r, &t);
+	else
+		txn_abort(r, &t);
 	if (rc && done) {
 		for (i = 0; i < done; i++)
-			put_back(v[i].path, &saved[i]);
+			put_back(r, v[i].path, &saved[i], &wrote[i]);
 		put_back_target(r, had_target, &target);
 	}
 	if (rc)
 		r->untouched = true;
-	for (i = 0; saved && i < n; i++)
-		sb_release(&saved[i].data);
-	free(saved);
+	saved_free(saved, n);
+	saved_free(wrote, n);
 	sb_release(&target);
 	return rc;
 }

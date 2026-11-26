@@ -259,6 +259,36 @@ static char *hash_data(struct repo *r, const char *data, size_t len, bool write)
 	return sb_detach(&out);
 }
 
+/*
+ * Mark the files of st from first on that the index has as intent-to-add
+ * (git diff-files shows them as added), one git for all.
+ */
+static int mark_ita(struct repo *r, struct undo_state *st, size_t first)
+{
+	struct strbuf out = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
+	const char *p, *end;
+	size_t i;
+	int rc;
+
+	if (first >= st->nfiles)
+		return 0;
+	argv_pushl(&a, "--literal-pathspecs", "diff-files", "--name-only",
+		   "--diff-filter=A", "-z", "--", NULL);
+	for (i = first; i < st->nfiles; i++)
+		argv_push(&a, st->files[i].path);
+	rc = git_argv(r, &a, &out, NULL);
+	argv_clear(&a);
+	p = sb_str(&out);
+	end = p + out.len;
+	for (; !rc && p < end; p += strlen(p) + 1)
+		for (i = first; i < st->nfiles; i++)
+			if (!strcmp(st->files[i].path, p))
+				st->files[i].ita = true;
+	sb_release(&out);
+	return rc ? repo_err(r, "cannot save the index entries for undo") : 0;
+}
+
 int undo_capture_files(struct repo *r, struct undo_state *st,
 		       const char *const *paths, size_t n, bool write)
 {
@@ -296,9 +326,11 @@ int undo_capture_files(struct repo *r, struct undo_state *st,
 			return repo_err(r, "cannot save %s for undo", paths[i]);
 		}
 		f->mode = xstrdup(mode);
+		f->ita = false;
 		st->nfiles++;
 	}
-	return 0;
+	/* the state to go back to: which files are intent-to-add */
+	return write ? mark_ita(r, st, st->nfiles - n) : 0;
 }
 
 static bool same(const char *a, const char *b)
@@ -1327,6 +1359,28 @@ static void wait_index_lock(struct repo *r)
 	sb_release(&lock);
 }
 
+/*
+ * The intent-to-add entries of st again, one git for all, once their
+ * files are back.
+ */
+static int put_ita(struct repo *r, const struct undo_state *st)
+{
+	struct argv a = ARGV_INIT;
+	size_t i, n = 0;
+	int rc = 0;
+
+	argv_pushl(&a, "--literal-pathspecs", "add", "-N", "--", NULL);
+	for (i = 0; i < st->nfiles; i++)
+		if (st->files[i].ita && strcmp(st->files[i].blob, "-")) {
+			argv_push(&a, st->files[i].path);
+			n++;
+		}
+	if (n)
+		rc = git_argv(r, &a, NULL, NULL);
+	argv_clear(&a);
+	return rc;
+}
+
 /* The index of the entry's before state, published as txn_commit does. */
 static int put_index(struct repo *r, const char *cur, const char *want)
 {
@@ -1458,6 +1512,8 @@ static int undo_tree_entry(struct repo *r, const struct undo_entry *e,
 	for (i = 0; i < e->before.nfiles; i++)
 		if (restore_file(r, &e->before.files[i]))
 			goto out;
+	if (put_ita(r, &e->before))
+		goto out;
 	if (done)
 		sb_addf(done, "%s%s%s", e->op, *e->what ? " " : "", e->what);
 	/* the next command starts from the state undone to */

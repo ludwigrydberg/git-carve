@@ -74,16 +74,17 @@ static void test_files(void)
 	 * parent
 	 */
 	struct undo_file bf[2] = {
-		{ (char *)"dir/a b.c", (char *)B1, (char *)"100755" },
-		{ (char *)"new.c", (char *)B2, (char *)"100644" },
+		{ (char *)"dir/a b.c", (char *)B1, (char *)"100755", false },
+		/* a new file of intent-to-add, which the entry keeps */
+		{ (char *)"new.c", (char *)B2, (char *)"100644", true },
 	};
 	struct undo_state before = { .head = (char *)"-",
 				     .index = (char *)T1,
 				     .files = bf,
 				     .nfiles = 2 };
 	struct undo_file af[2] = {
-		{ (char *)"dir/a b.c", (char *)B2, (char *)"100644" },
-		{ (char *)"new.c", (char *)"-", (char *)"-" },
+		{ (char *)"dir/a b.c", (char *)B2, (char *)"100644", false },
+		{ (char *)"new.c", (char *)"-", (char *)"-", false },
 	};
 	struct undo_state after = { .head = (char *)"-",
 				    .index = (char *)T1,
@@ -106,6 +107,9 @@ static void test_files(void)
 		CHECK_STR(e.before.files[0].mode, "100755");
 		CHECK_STR(e.after.files[0].mode, "100644");
 		CHECK_STR(e.after.files[1].blob, "-");
+		CHECK(!e.before.files[0].ita);
+		CHECK(e.before.files[1].ita);
+		CHECK(!e.after.files[1].ita);
 		CHECK(undo_state_equal(&e.after, &after));
 		CHECK_STR(e.after.stamp, "abcd-100");
 		CHECK(!undo_state_equal(&e.before, &after));

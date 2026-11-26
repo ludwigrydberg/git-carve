@@ -27,7 +27,6 @@ serve() {
 		fail "answers for $# requests: $(cat "$tmp/out")"
 }
 line() { sed -n "$1p" "$tmp/out"; }
-id_of() { serve "{\"op\":\"diff\",\"path\":\"$1\"$2}"; sed 's/.*"id":"\([0-9a-f]*\)".*/\1/' "$tmp/out"; }
 # sel_req <op> <path> <sel> <id>: a request on one file's lines
 sel_req() { echo "{\"op\":\"$1\",\"paths\":[\"$2\"],\"sels\":[\"$3\"],\"expects\":[\"$4\"]}"; }
 repo_state() {

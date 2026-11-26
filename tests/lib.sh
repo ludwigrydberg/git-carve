@@ -209,6 +209,12 @@ serve_one() {
 		fail "git-carve-serve: $(cat "$tmp/err")"
 }
 
+# id_of <path> [<more fields>]: the id of path's diff from git-carve-serve
+id_of() {
+	serve_one "{\"op\":\"diff\",\"path\":\"$1\"$2}"
+	sed 's/.*"id":"\([0-9a-f]*\)".*/\1/' "$tmp/out"
+}
+
 # pause_at <name>: a point where a carve stops (test_point), for one
 # started with GIT_CARVE_PAUSE="$PAUSE"
 pause_at() {

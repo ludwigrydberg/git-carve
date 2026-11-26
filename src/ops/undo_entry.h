@@ -14,6 +14,7 @@ struct undo_file {
 	char *path;
 	char *blob;
 	char *mode; /* "100644", "100755", "120000" or "-" */
+	bool ita;   /* before: an intent-to-add entry, which no tree holds */
 };
 
 /*

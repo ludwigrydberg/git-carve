@@ -47,6 +47,9 @@ void undo_format(const char *op, const char *what,
 		sb_addf(out, "file %s %s %s %s %s\n", before->files[i].blob,
 			before->files[i].mode, after->files[i].blob,
 			after->files[i].mode, before->files[i].path);
+	for (i = 0; i < before->nfiles; i++)
+		if (before->files[i].ita)
+			sb_addf(out, "ita %s\n", before->files[i].path);
 	if (before->stages && after->stages)
 		sb_addf(out, "stages-before %s\nstages-after %s\n",
 			before->stages, after->stages);
@@ -93,9 +96,11 @@ static int parse_file(char *v, struct undo_entry *e)
 		xrealloc(e->after.files,
 			 (e->after.nfiles + 1) * sizeof(struct undo_file));
 	e->before.files[e->before.nfiles++] =
-		(struct undo_file){ xstrdup(p), xstrdup(w[0]), xstrdup(w[1]) };
+		(struct undo_file){ xstrdup(p), xstrdup(w[0]), xstrdup(w[1]),
+				    false };
 	e->after.files[e->after.nfiles++] =
-		(struct undo_file){ xstrdup(p), xstrdup(w[2]), xstrdup(w[3]) };
+		(struct undo_file){ xstrdup(p), xstrdup(w[2]), xstrdup(w[3]),
+				    false };
 	return 0;
 }
 
@@ -149,6 +154,15 @@ int undo_parse(const char *obj, size_t olen, struct undo_entry *e)
 		v = field(l, len, "patch-zero");
 		if (v) {
 			e->patch_zero = number_or(v, 0) != 0;
+			free(v);
+		}
+		v = field(l, len, "ita");
+		if (v) {
+			size_t k;
+
+			for (k = 0; k < e->before.nfiles; k++)
+				if (!strcmp(e->before.files[k].path, v))
+					e->before.files[k].ita = true;
 			free(v);
 		}
 		v = field(l, len, "file");
