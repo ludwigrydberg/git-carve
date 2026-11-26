@@ -35,6 +35,12 @@ int fixup_commit(struct repo *r, const char *commit,
  */
 int fixup_to(struct repo *r, const char *commit, bool was_clean);
 /*
+ * fixup-to of what is staged, with expect (if not NULL) the id of every
+ * staged change (fdiffs_id) that was shown: nothing moves when what is
+ * staged changed since.
+ */
+int fixup_to_staged(struct repo *r, const char *commit, const char *expect);
+/*
  * fixup-to of the unstaged lines of v (a whole file for an empty sel),
  * all of them staged first (stage_batch) on an index that must have
  * nothing staged and then moved in one rewrite. When the lines of a file

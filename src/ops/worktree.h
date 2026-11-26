@@ -3,6 +3,7 @@
 #define CARVE_WORKTREE_H
 
 #include "base/git.h"
+#include "change/batch.h"
 
 /*
  * Changes of the work tree that a split in progress must know of, for the
@@ -16,6 +17,14 @@
  */
 int worktree_discard(struct repo *r, const char *path, const char *sel,
 		     const char *expect);
+
+/*
+ * worktree_discard of every selection of v (a whole file for an empty
+ * sel), all of them or none: every diff id is checked and every file
+ * saved before a line goes, and when one cannot be thrown away the files
+ * before it are put back.
+ */
+int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n);
 
 /*
  * Our (or with theirs their) side of conflict n of path (0: all of

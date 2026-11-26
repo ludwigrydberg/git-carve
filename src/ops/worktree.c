@@ -86,3 +86,102 @@ int worktree_substitute(struct repo *r, const char *path, const char *sel,
 	sb_release(&err);
 	return changed;
 }
+
+/* A work-tree file as it was, to put back. */
+struct saved_file {
+	struct strbuf data;
+	bool exists;
+	mode_t mode;
+};
+
+static int save_file(struct repo *r, const char *path, struct saved_file *f)
+{
+	struct stat st;
+
+	f->exists = !lstat(path, &st);
+	if (!f->exists)
+		return errno == ENOENT ? 0 :
+					 repo_err(r, "cannot read %s", path);
+	if (!S_ISREG(st.st_mode))
+		return repo_err(r, "%s is no file to throw lines out of", path);
+	f->mode = st.st_mode & 07777;
+	return read_file(path, &f->data) ? repo_err(r, "cannot read %s", path) :
+					   0;
+}
+
+static void put_back(const char *path, const struct saved_file *f)
+{
+	if (!f->exists) {
+		unlink(path);
+		return;
+	}
+	if (!write_file(path, f->data.buf, f->data.len))
+		chmod(path, f->mode);
+}
+
+/* The target of a split as it was: had or not, with its text target. */
+static void put_back_target(struct repo *r, bool had,
+			    const struct strbuf *target)
+{
+	char *path;
+
+	if (had) {
+		state_write(r, "target", target->buf, target->len);
+		return;
+	}
+	path = carve_path(r, "target");
+	if (path)
+		unlink(path);
+	free(path);
+}
+
+int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
+{
+	struct strbuf target = STRBUF_INIT;
+	struct saved_file *saved = NULL;
+	size_t i, done = 0;
+	bool had_target;
+	int rc = 0;
+
+	/* every diff is checked before a line goes */
+	for (i = 0; i < n && !rc; i++) {
+		struct fdiff *fd = NULL;
+
+		if (!v[i].expect)
+			continue;
+		if (load_diff(r, v[i].path, false, &fd) ||
+		    !diff_has_id(r, v[i].path, fd, v[i].expect))
+			rc = -1;
+		if (fd)
+			fdiff_free(fd);
+		free(fd);
+	}
+	/*
+	 * and every file saved, and the target of a split in progress, which
+	 * a discard changes too: all put back when a later file cannot be
+	 * written
+	 */
+	had_target = !rc && !state_read(r, "target", &target);
+	if (!rc)
+		saved = xcalloc(n, sizeof(*saved));
+	for (i = 0; i < n && !rc; i++) {
+		saved[i].data = (struct strbuf)STRBUF_INIT;
+		rc = save_file(r, v[i].path, &saved[i]);
+	}
+	for (i = 0; i < n && !rc && saved; i++, done++)
+		rc = worktree_discard(r, v[i].path,
+				      v[i].sel && *v[i].sel ? v[i].sel : NULL,
+				      NULL);
+	if (rc && done) {
+		for (i = 0; i < done; i++)
+			put_back(v[i].path, &saved[i]);
+		put_back_target(r, had_target, &target);
+	}
+	if (rc)
+		r->untouched = true;
+	for (i = 0; saved && i < n; i++)
+		sb_release(&saved[i].data);
+	free(saved);
+	sb_release(&target);
+	return rc;
+}

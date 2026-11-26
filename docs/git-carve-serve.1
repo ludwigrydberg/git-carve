@@ -1,0 +1,382 @@
+.TH GIT-CARVE-SERVE 1 2026-11-26 git-carve "git carve"
+.SH NAME
+git-carve-serve \- git carve for editors
+.SH SYNOPSIS
+.B git-carve-serve
+.SH DESCRIPTION
+.B git-carve-serve
+does what the git carve TUI does for an editor that shows its own view,
+such as the Vim plugin of git carve, which starts it.
+It serves the repository of its working directory and keeps it open, with
+its caches, between requests.
+Each repository has a server of its own.
+.PP
+A request is one line of JSON on standard input, an object with the
+operation in
+.B op
+and its arguments as named fields, such as
+.PP
+.RS
+{"op":"stage","paths":["a.c"],"sels":["n12"],"expects":["3f0c9a1b2d4e5f60"]}
+.RE
+.PP
+The answer is one line of JSON on standard output, an object with
+.B ok
+(true or false),
+.B id
+when the request had one,
+.B err
+(why it failed),
+.B detail
+and
+.B warn
+when there are any,
+.B stopped
+(true when an operation stopped on a conflict, which
+.BR continue " or " abort
+end), and the fields of the operation.
+Fields are only ever added to requests and answers.
+.B hello
+gives the version of the protocol, which changes only when an answer
+changes.
+.PP
+Paths are relative to the top of the work tree.
+A path that is absolute, goes up with
+.B ..
+or into a
+.B .git
+(in any case) is refused.
+Lines are named as in git carve: n12 for line 12 of the new side of a
+diff, o12 for the old side, n3-7 for a range, items separated by commas.
+.B diff
+gives every file with its
+.BR id ,
+which depends only on its changed lines, and an operation on lines with
+it in
+.B expects
+does nothing when the file has changed since:
+the lines would no longer be those that were shown.
+An operation on the lines of several files is done for all of them or
+for none.
+Staging works on a copy of the index, which becomes the index only when
+every file went through and no other git wrote the index meanwhile: what
+another git staged is never lost.
+Throwing lines away checks every file first and puts the files back
+(and the target of a split) when a later one cannot be written.
+An operation that fails this way changes nothing and leaves no entry
+for
+.BR undo .
+An empty selection is the whole file, binary or a change of mode too.
+.PP
+Every operation that changes the index, HEAD or the work tree is one entry
+for
+.BR undo ,
+as in the TUI.
+No editor runs: a message comes with its request.
+.SH OPERATIONS
+.SS Reading
+.TP
+.B hello
+.BR carve ,
+the version of the protocol,
+.BR version ,
+.B top
+(the top of the work tree),
+.BR allFiles " and " signoff
+(carve.allFiles, carve.signoff) and
+.BR ops ,
+the operations.
+.TP
+.B files
+.BR files :
+each changed file with its
+.BR path ,
+its status in the index
+.RB ( x )
+and the work tree
+.RB ( y ,
+? for untracked) as git status \-\-porcelain has them,
+.B unmerged
+and for a rename
+.BR from .
+.TP
+.B status
+.B split
+(true while a split is in progress) and
+.BR line ,
+what is in progress, empty for nothing.
+.TP
+.B series
+.B base
+(what the series is counted from, empty for the whole history) and
+.BR commits ,
+newest first, each with its
+.BR id ,
+.B short
+id and
+.BR subject .
+.TP
+.B commit-files
+.BR files :
+the files
+.B commit
+changes, each with its
+.B status
+(A, M, D, T, R),
+.B path
+and for a rename
+.BR from .
+.TP
+.B commit-message
+.BR text :
+the message of
+.BR commit .
+.TP
+.B diff
+.BR files :
+the unstaged diff of
+.B path
+(with
+.B cached
+the staged one), or with
+.B all
+of every changed tracked file, with
+.B context
+lines,
+.B function_context
+and
+.B ignore_ws
+(a view only) as asked, and with
+.B all
+.BR all_id ,
+the id of all of it, for
+.B fixup-to
+of what is staged.
+Each file has its
+.BR path ,
+.BR id ,
+.B lineops
+(whether line operations work on it,
+.B why
+not),
+.B note
+(a rename or a copy),
+.B head
+(git's header lines) and
+.BR hunks ,
+each with
+.BR old " and " new
+(start and count),
+.B section
+and
+.BR rows ,
+each [op, old line, new line, text, no newline at the end] with 0 for a
+side the row is not on.
+.TP
+.B show
+.BR files :
+the diff of
+.B path
+in
+.BR commit ,
+or with
+.B all
+of every file it changes, as
+.BR diff .
+.TP
+.B message
+.BR text :
+the message being written for the next commit, which the TUI shows too.
+.TP
+.B template
+.BR text :
+how a new message starts, such as the original message during a split
+or the subsystem prefix of the staged files.
+.SS The work tree and the index
+.TP
+.BR stage ", " unstage
+For each of
+.B paths
+the lines in
+.B sels
+of its unstaged (staged) diff, with its diff id in
+.BR expects .
+.TP
+.BR stage-file ", " unstage-file
+The files
+.BR paths ,
+all of them.
+.TP
+.B discard
+Throw the unstaged lines of
+.BR paths ,
+.BR sels " and " expects
+away, as
+.BR stage .
+.TP
+.B discard-file
+Throw every unstaged change of
+.B paths
+away.
+.TP
+.B remove
+git rm of
+.BR paths .
+.TP
+.B ignore
+Never list the untracked
+.B paths
+again.
+.TP
+.B resolve
+Take
+.B side
+.RB ( ours " or " theirs )
+of conflict
+.B n
+of
+.B path
+(none: all of them).
+.TP
+.B substitute
+.B expr
+(s/pattern/replacement/[gi]) on the lines
+.B sel
+of the unstaged diff of
+.B path
+in the work tree, with
+.BR expect ,
+or with
+.B all
+on the whole file.
+.BR msg :
+how many lines changed.
+.TP
+.BR set-message ", " clear-message
+The message being written is
+.BR text ,
+or there is none.
+.SS Commits and the series
+.TP
+.B commit
+Commit what is staged with
+.B message
+or with
+.B draft
+the message being written,
+.B amend
+to amend HEAD,
+.B signoff
+to add Signed-off-by (by default as carve.signoff says).
+.TP
+.B split
+Split HEAD, or
+.BR commit :
+its changes become unstaged, to be committed piece by piece.
+.TP
+.BR split-finish ", " split-abort
+Finish the split, or give it up
+.RB ( force :
+also when the work tree changed).
+.TP
+.BR continue ", " abort
+Go on with the operation that stopped on a conflict, or give it up.
+.TP
+.B undo
+Undo the newest entry
+.RB ( force :
+also when the index or HEAD moved on).
+.BR msg :
+what it undid.
+.TP
+.B fixup-to
+Move unstaged lines into
+.BR commit :
+.BR paths ", " sels " and " expects
+as for
+.BR stage ,
+all of them in one rewrite, or with
+.B cached
+what is staged, with
+.B expect
+the
+.B all_id
+of what was shown
+.RB ( diff
+with
+.BR all " and " cached ).
+.TP
+.B fixup
+A fixup! commit of what is staged for
+.BR commit ,
+or with
+.B amend
+an amend! commit with
+.BR message .
+.TP
+.BR squash-plan ", " squash
+.BR plan :
+which fixup!, amend! and squash! commits go into which commits of the
+series
+.RB ( base ..
+when given), and with
+.B squash
+squash them.
+.TP
+.BR absorb-plan ", " absorb
+.B plan
+and
+.BR moves :
+which unstaged change goes into the commit of the series
+.RB ( range )
+that last touched its lines, and with
+.B absorb
+move them.
+.TP
+.B move
+The lines
+.B sel
+(none: all) of
+.B path
+in
+.B commit
+(or those of
+.BR paths " and " sels ,
+an empty one for all of a file, in one rewrite) by
+.BR how :
+.B out
+into the work tree,
+.B into
+.BR dest ,
+or as a new commit with
+.B message
+.BR new-after " or " new-before
+.BR dest .
+.TP
+.B drop
+The lines
+.B sel
+(none: all) of
+.B path
+(or of
+.BR paths " and " sels )
+out of
+.B commit
+and the work tree.
+.TP
+.B edit
+The lines
+.B sel
+of
+.B path
+in
+.B commit
+become
+.BR text .
+.TP
+.B reword
+.B commit
+gets
+.BR message .
+.SH SEE ALSO
+.BR git-carve (1)

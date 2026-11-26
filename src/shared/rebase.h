@@ -85,6 +85,12 @@ int check_replayed(struct repo *r, const char *old_ids, const char *range);
  */
 #define SERIES_MAX 200
 int series_revs(struct repo *r, struct argv *a, char **name);
+/*
+ * The first-parent commits of the series, newest first, one "<id> <short
+ * id> <subject>" line each into out, from one git log. base gets what
+ * series_revs names its end, or NULL for the whole history.
+ */
+int series_list(struct repo *r, struct strbuf *out, char **base);
 
 /*
  * How many first-parent commits of tip are not in base, or in no

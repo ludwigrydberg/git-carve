@@ -455,6 +455,19 @@ int series_revs(struct repo *r, struct argv *a, char **name)
 	return 1;
 }
 
+int series_list(struct repo *r, struct strbuf *out, char **base)
+{
+	struct argv a = ARGV_INIT;
+	int rc;
+
+	argv_pushl(&a, "log", "--first-parent", "--format=%H %h %s", NULL);
+	series_revs(r, &a, base);
+	argv_push(&a, "--");
+	rc = git_argv(r, &a, out, NULL);
+	argv_clear(&a);
+	return rc ? repo_err(r, "cannot list the series") : 0;
+}
+
 long series_count(struct repo *r, const char *tip, const char *base)
 {
 	struct strbuf spec = STRBUF_INIT;

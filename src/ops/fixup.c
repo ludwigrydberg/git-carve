@@ -708,3 +708,23 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 		return -1;
 	return fixup_to(r, commit, true);
 }
+
+int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
+{
+	if (expect) {
+		struct diff_opts o = DIFF_OPTS_INIT;
+		char id[FDIFF_ID_LEN + 1];
+		struct fdiff *fds = NULL;
+		size_t n = 0;
+		int rc = load_diff_all(r, true, &o, &fds, &n);
+
+		if (!rc)
+			fdiffs_id(fds, n, id);
+		fdiff_free_array(fds, n);
+		if (rc)
+			return -1;
+		if (strcmp(id, expect))
+			return repo_err(r, "what is staged: " STALE_DIFF_MSG);
+	}
+	return fixup_to(r, commit, false);
+}

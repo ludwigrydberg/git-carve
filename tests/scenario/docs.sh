@@ -19,6 +19,17 @@ for cmd in $cmds; do
 	carve help | grep -q -- "^   $cmd\( \|$\)\|| $cmd " ||
 		fail "'git-carve-cli help' lacks $cmd"
 done
+# git-carve-serve's man page documents every operation of its table in
+# src/serve/serve.c
+serve_man="$TESTS_DIR/../docs/git-carve-serve.1"
+ops=$(sed -n '/ops\[\] = {/,/^};/p' "$src/serve/serve.c" |
+	sed -n 's/^	{ "\([a-z-]*\)",.*/\1/p')
+[ "$(echo "$ops" | wc -l)" -gt 30 ] || fail "too few serve operations found: $ops"
+for op in hello $ops; do
+	grep -q "^\.BR\{0,1\} .*\b$op\b" "$serve_man" ||
+		fail "git-carve-serve(1) lacks $op"
+done
+
 for doc in "$man" "$readme"; do
 	grep -n 'git-carve-cli\|git carve \(diff\|stage\|unstage\|commit\|split\|show\|fixup\|squash\|defer\|continue\|abort\|status\|undo\|discard\|resolve\|absorb\|gc\|move\|drop\|edit\|reword\|blame\)\([^a-z-]\|$\)' \
 		"$doc" && fail "$(basename "$doc") describes the CLI"
@@ -44,6 +55,8 @@ awk 'NR == FNR { bold[$0] = 1; next } !($0 in bold) {
 	"$tmp/bold" "$tmp/keys" || fail "keys missing from the man page"
 
 if command -v mandoc >/dev/null 2>&1; then
+	mandoc -T lint -W warning "$serve_man" >"$tmp/lint" 2>&1 ||
+		{ cat "$tmp/lint"; fail "mandoc lint of git-carve-serve(1)"; }
 	mandoc -T lint -W warning "$man" >"$tmp/lint" 2>&1 ||
 		{ cat "$tmp/lint"; fail "mandoc lint"; }
 elif command -v groff >/dev/null 2>&1; then

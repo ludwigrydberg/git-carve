@@ -34,12 +34,12 @@ other. A new module goes into the folder of its layer:
 
 | Layer | Modules |
 |---|---|
-| base, `src/base/` | `util.c` (strbuf, memory), `spawn.c` (running processes), `git.c` (`struct repo`, asking git), `gitver.c` (the git version), `config.c` (the configuration), `catfile.c` (objects through `cat-file --batch`), `revs.c` (commits, HEAD, the upstream) |
-| reading git, `src/read/` | `diff.c` (the diff parser), `diffload.c` (diffs from git), `diffscan.c` (searching all diffs), `selection.c` (selections by line number), `linemap.c` (line mapping, word changes), `status.c` (git status) |
-| one change, `src/change/` | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `copies.c` (where a new file was copied from), `conflict.c`, `subst.c` (`:s`) |
+| base, `src/base/` | `util.c` (strbuf, memory), `spawn.c` (running processes), `git.c` (`struct repo`, asking git), `json.c` (the JSON of git-carve-serve), `gitver.c` (the git version), `config.c` (the configuration), `catfile.c` (objects through `cat-file --batch`), `revs.c` (commits, HEAD, the upstream) |
+| reading git, `src/read/` | `diff.c` (the diff parser), `diffjson.c` (a diff's id and rows as JSON), `diffload.c` (diffs from git), `diffscan.c` (searching all diffs), `selection.c` (selections by line number), `linemap.c` (line mapping, word changes), `status.c` (git status) |
+| one change, `src/change/` | `patch.c` (partial patches, stage/unstage, discard), `index.c` (editing the index), `rename.c`, `copies.c` (where a new file was copied from), `pathdiff.c` (a path's diff with its rename or copy), `snapshot.c` (a copy of the index, published when nobody wrote it meanwhile), `batch.c` (the lines of several files, all or none), `conflict.c`, `subst.c` (`:s`) |
 | shared by operations, `src/shared/` | `opstate.c` (an operation's state and refs), `rebase.c` (rebases, the series), `cdiff.c` (a commit's diff), `message.c` (commit messages), `commit.c` (running `git commit`), `optable.c` (the table of operations) |
-| operations, `src/ops/` | `split.c`, `series.c` (the state of fixup-to, defer and squash), `fixup.c` (fixup-to), `defer.c`, `squash.c`, `move.c` (any commit of the series), `undo.c`, `undo_entry.c` (an undo entry's message), `absorb.c`, `gc.c`, `ops.c` (continue, abort) |
-| frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`: the command table in `cli.c`, arguments in `args.c`, the commands in `cmds/`) |
+| operations, `src/ops/` | `split.c`, `series.c` (the state of fixup-to, defer and squash), `fixup.c` (fixup-to), `defer.c`, `squash.c`, `move.c` (any commit of the series), `undo.c`, `undo_entry.c` (an undo entry's message), `absorb.c`, `gc.c`, `ops.c` (continue, abort), `worktree.c` (discard, remove, resolve, substitute as a split needs them) |
+| frontends | `src/ui/` (the TUI), `src/cli/` (`git-carve-cli`: the command table in `cli.c`, arguments in `args.c`, the commands in `cmds/`), `src/serve/` (`git-carve-serve` for editors: the loop and its table of operations in `serve.c`, the fields of requests in `fields.c`, the operations in `req_*.c`). No frontend uses another. *checked* |
 
 The TUI has layers of its own, a folder each, lowest first. A module
 uses its own layer and the ones below it, as in the core.
@@ -106,10 +106,10 @@ Where code goes:
 
 1. A module uses its own layer and lower ones, never a higher one, and
    modules do not use each other in a cycle. *checked*
-2. The frontends ask the core. There are no git commands in `ui/` or
-   `cli/`, except the TUI's two background runs. Reading something to
-   show it gets a core function too, and the CLI and the TUI see the
-   same.
+2. The frontends ask the core. There are no git commands in `ui/`,
+   `cli/` or `serve/`, except the TUI's two background runs. Reading
+   something to show it gets a core function too, and every frontend
+   sees the same.
    *checked*
 3. A whole operation (check, change, roll back on failure) lives in the
    core, once. The frontends collect input and show results.

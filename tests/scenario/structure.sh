@@ -17,7 +17,7 @@ h_files=$(find src -name '*.h' | sort)
 objs=$(for o in $(find src -name '*.o' | sort); do
 	[ -f "${o%.o}.c" ] && echo "$o"
 done)
-core_objs=$(echo "$objs" | grep -v -e '^src/ui/' -e '^src/cli/')
+core_objs=$(echo "$objs" | grep -v -e '^src/ui/' -e '^src/cli/' -e '^src/serve/')
 bad=0
 problem() {
 	echo "structure: $*" >&2
@@ -28,7 +28,8 @@ problem() {
 # read < change < shared (what operations share) < ops, then the TUI's own
 # base < view < draw < actions < its loop at the top of ui. A module uses
 # its own layer or lower ones, and the modules do not use each other in a
-# cycle. The CLI is the other frontend, above the core.
+# cycle. The CLI and the server for editors are the other frontends, above
+# the core, and no frontend uses another.
 rank() {
 	case $1 in
 	base/util) echo 0 ;;
@@ -37,6 +38,7 @@ rank() {
 	change/*) echo 3 ;;
 	shared/*) echo 4 ;;
 	ops/*) echo 5 ;;
+	serve/*) echo 8 ;;
 	cli/*) echo 9 ;;
 	ui/base/*) echo 10 ;;
 	ui/view/*) echo 11 ;;
@@ -64,7 +66,13 @@ done | awk '$1 == "D" { def[$3] = $2; next } { use[++n] = $2 " " $3 }
 		if ((a[2] in def) && def[a[2]] != a[1]) e[a[1] " " def[a[2]]] = 1 }
 		for (k in e) print k }' | sort >"$tmp/edges"
 [ "$(wc -l <"$tmp/edges")" -gt 30 ] || fail "too few edges: $(cat "$tmp/edges")"
+frontend() {
+	case $1 in ui/*) echo ui ;; cli/*) echo cli ;; serve/*) echo serve ;; esac
+}
 while read -r from to; do
+	ff=$(frontend "$from") ft=$(frontend "$to")
+	[ -n "$ff" ] && [ -n "$ft" ] && [ "$ff" != "$ft" ] &&
+		problem "$from uses $to, a module of another frontend"
 	rf=$(rank "$from")
 	[ "$rf" = 9 ] && continue
 	if [ "$(rank "$to")" -gt "$rf" ]; then
@@ -92,7 +100,7 @@ grep -nE '(^|[^a-z_.>])(posix_spawnp?|fork|vfork|execv[pe]*|execl[pe]*|popen|sys
 # with arguments the core builds and read it while keys come.
 allowed_git='src/ui/view/dcache.c 1
 src/ui/view/scan.c 1'
-for f in $(find src/ui src/cli -name '*.c' | sort); do
+for f in $(find src/ui src/cli src/serve -name '*.c' | sort); do
 	n=$(grep -cE '(^|[^a-z_])(git_out|git_quiet|git_line|git_status_of|git_env|git_in|run_git|bg_start)\(' "$f")
 	max=$(echo "$allowed_git" | awk -v f="$f" '$1 == f { print $2 }')
 	[ "$n" -le "${max:-0}" ] ||

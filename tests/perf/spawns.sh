@@ -44,6 +44,19 @@ cli() {
 	count "$_k"
 }
 
+# serve_req <key> <request>: the processes git-carve-serve starts for one
+# request, those of opening the repository (hello) taken off
+serve_req() {
+	: >"$tmp/gitlog"
+	echo '{"op":"hello"}' | "$TESTS_DIR/../git-carve-serve" >/dev/null 2>&1
+	_open=$(wc -l <"$tmp/gitlog" | tr -d ' ')
+	: >"$tmp/gitlog"
+	printf '%s\n' '{"op":"hello"}' "$2" |
+		"$TESTS_DIR/../git-carve-serve" >/dev/null 2>&1
+	count "$1"
+	eval "c_$1=\$((c_$1 - _open))"
+}
+
 # staged <n>: wait until n changed lines of a.c are staged
 staged() {
 	_n=$WAIT_TRIES
@@ -132,6 +145,12 @@ measure() {
 	cli cli_status split --status
 	cli cli_absorb absorb
 	cli cli_blame blame a.c
+	# an editor's view and keys, through git-carve-serve
+	serve_req serve_files '{"op":"files"}'
+	serve_req serve_series '{"op":"series"}'
+	serve_req serve_diff_all '{"op":"diff","all":true}'
+	serve_req serve_stage '{"op":"stage","path":"a.c","sel":"o5,n5"}'
+	serve_req serve_unstage '{"op":"unstage","path":"a.c","sel":"o5,n5"}'
 
 	: >"$tmp/gitlog"
 	tui_start
@@ -210,6 +229,11 @@ budget cli_unstage_file "cli unstage-file" 9 "as cli stage-file"
 budget cli_status "cli split --status" 3
 budget cli_absorb "cli absorb (plan)" 12 "diff, blame per file, rev-list, log of the targets"
 budget cli_blame "cli blame" 5
+budget serve_files "serve files" 1
+budget serve_series "serve series" 3
+budget serve_diff_all "serve diff --all" 1
+budget serve_stage "serve stage" 8 "as cli stage, the repository open already"
+budget serve_unstage "serve unstage" 8 "as cli unstage, the repository open already"
 budget startup "tui startup" 20 "see tests/perf/big-tree.sh"
 # A line key runs apply and the two diffs, and its undo entry is the patch
 # it applied. When the keys pause, the entries kept back are written in one

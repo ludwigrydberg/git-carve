@@ -16,6 +16,12 @@
  */
 void fdiff_id(const struct fdiff *fd, char *out);
 /*
+ * The id of the n diffs of fds together (their paths and ids), such as
+ * every staged change. Also FDIFF_ID_LEN hex digits.
+ */
+void fdiffs_id(const struct fdiff *fds, size_t n, char *out);
+
+/*
  * fd as a JSON object: "path", "id", "lineops" (and "why" without them),
  * "note" if note is not NULL (a rename, a copy), "head" (git's header
  * lines) and "hunks", each with "old", "new", "section" and "rows". A row

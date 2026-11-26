@@ -43,6 +43,23 @@ void fdiff_id(const struct fdiff *fd, char *out)
 	snprintf(out, FDIFF_ID_LEN + 1, "%016llx", (unsigned long long)h);
 }
 
+void fdiffs_id(const struct fdiff *fds, size_t n, char *out)
+{
+	uint64_t h = 14695981039346656037ULL;
+	char id[FDIFF_ID_LEN + 1];
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		const char *p = fds[i].new_path ? fds[i].new_path :
+						  fds[i].old_path;
+
+		hash_add(&h, p, strlen(p) + 1);
+		fdiff_id(&fds[i], id);
+		hash_add(&h, id, FDIFF_ID_LEN);
+	}
+	snprintf(out, FDIFF_ID_LEN + 1, "%016llx", (unsigned long long)h);
+}
+
 void diff_json(const struct fdiff *fd, const char *path, const char *note,
 	       struct strbuf *out)
 {

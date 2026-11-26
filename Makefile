@@ -55,14 +55,17 @@ ALL_LDFLAGS += -fsanitize=address,undefined
 endif
 
 # Every .c under src/ is built. The TUI's are under src/ui/, the CLI's
-# under src/cli/, and the rest is the core both link.
+# under src/cli/, the server's for editors under src/serve/, and the rest
+# is the core they all link.
 ALL_SRCS := $(sort $(shell find src -name '*.c'))
 UI_SRCS := $(filter src/ui/%,$(ALL_SRCS))
 CLI_SRCS := $(filter src/cli/%,$(ALL_SRCS))
-CORE_SRCS := $(filter-out $(UI_SRCS) $(CLI_SRCS),$(ALL_SRCS))
+SERVE_SRCS := $(filter src/serve/%,$(ALL_SRCS))
+CORE_SRCS := $(filter-out $(UI_SRCS) $(CLI_SRCS) $(SERVE_SRCS),$(ALL_SRCS))
 CORE_OBJS := $(CORE_SRCS:.c=.o)
 UI_OBJS := $(UI_SRCS:.c=.o)
 CLI_OBJS := $(CLI_SRCS:.c=.o)
+SERVE_OBJS := $(SERVE_SRCS:.c=.o)
 HDRS := $(sort $(shell find src -name '*.h'))
 # what clang-format and tools/style.pl check
 STYLE_FILES = $(ALL_SRCS) $(HDRS) tests/unit/*.c tests/unit/*.h tests/fuzz/*.c
@@ -84,7 +87,7 @@ $(shell echo '$(FLAGS_NOW)' | cmp -s - $(FLAGS_STAMP) || \
 $(FLAGS_STAMP): ;
 .SUFFIXES:
 
-all: git-carve git-carve-cli
+all: git-carve git-carve-cli git-carve-serve
 
 git-carve: $(UI_OBJS) $(CORE_OBJS)
 	$(CC) $(ALL_CFLAGS) -o $@ $(UI_OBJS) $(CORE_OBJS) \
@@ -93,6 +96,10 @@ git-carve: $(UI_OBJS) $(CORE_OBJS)
 # The commands the tests drive, without curses and not installed by default.
 git-carve-cli: $(CLI_OBJS) $(CORE_OBJS)
 	$(CC) $(ALL_CFLAGS) -o $@ $(CLI_OBJS) $(CORE_OBJS) $(ALL_LDFLAGS)
+
+# The server for editors (the Vim plugin), without curses.
+git-carve-serve: $(SERVE_OBJS) $(CORE_OBJS)
+	$(CC) $(ALL_CFLAGS) -o $@ $(SERVE_OBJS) $(CORE_OBJS) $(ALL_LDFLAGS)
 
 # Each object lists the headers it includes in its .d file. Only the TUI's
 # objects need the curses headers.
@@ -126,16 +133,16 @@ check: check-unit check-scenario check-fuzz check-ui check-perf
 check-unit: $(UNIT_BINS)
 	@sh tests/run.sh unit $(UNIT_BINS)
 
-check-scenario: git-carve git-carve-cli
+check-scenario: git-carve git-carve-cli git-carve-serve
 	@sh tests/run.sh scenario tests/scenario/*.sh
 
-check-fuzz: git-carve git-carve-cli $(FUZZ_BIN)
+check-fuzz: git-carve git-carve-cli git-carve-serve $(FUZZ_BIN)
 	@FUZZ_ITERS=$${FUZZ_ITERS:-400} sh tests/run.sh fuzz tests/fuzz/*.sh
 
-check-ui: git-carve git-carve-cli
+check-ui: git-carve git-carve-cli git-carve-serve
 	@sh tests/run.sh ui tests/ui/*.sh
 
-check-perf: git-carve git-carve-cli
+check-perf: git-carve git-carve-cli git-carve-serve
 	@JOBS=1 sh tests/run.sh perf tests/perf/*.sh
 
 # The KPI suite on a huge change set (tests/perf/kpi.sh) compares timings
@@ -165,10 +172,20 @@ install-cli: git-carve-cli
 	cp docs/git-carve-cli.1 $(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
 	chmod 644 $(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
 
+# git-carve-serve for other editors, and its man page.
+install-serve: git-carve-serve
+	mkdir -p $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1
+	cp git-carve-serve $(DESTDIR)$(BINDIR)/git-carve-serve
+	chmod 755 $(DESTDIR)$(BINDIR)/git-carve-serve
+	cp docs/git-carve-serve.1 $(DESTDIR)$(MANDIR)/man1/git-carve-serve.1
+	chmod 644 $(DESTDIR)$(MANDIR)/man1/git-carve-serve.1
+
 uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/git-carve $(DESTDIR)$(BINDIR)/git-carve-cli \
+		$(DESTDIR)$(BINDIR)/git-carve-serve \
 		$(DESTDIR)$(MANDIR)/man1/git-carve.1 \
-		$(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
+		$(DESTDIR)$(MANDIR)/man1/git-carve-cli.1 \
+		$(DESTDIR)$(MANDIR)/man1/git-carve-serve.1
 
 # Source tarball of the committed tree.
 dist:
@@ -183,11 +200,11 @@ format:
 	clang-format -i $(STYLE_FILES)
 
 clean:
-	rm -f git-carve git-carve-cli $(UNIT_BINS) $(FUZZ_BIN) $(FLAGS_STAMP) \
+	rm -f git-carve git-carve-cli git-carve-serve $(UNIT_BINS) $(FUZZ_BIN) $(FLAGS_STAMP) \
 		tests/*/*.gc??
 	find src \( -name '*.o' -o -name '*.d' -o -name '*.gc??' \) \
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-serve all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes
