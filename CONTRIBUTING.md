@@ -52,6 +52,18 @@ uses its own layer and the ones below it, as in the core.
 | `src/ui/actions/` | what keys do, a file for each kind, `nav.c` (moving and scrolling), `overlay.c` (prompts and the list overlay), `help.c` |
 | `src/ui/` | `ui.c` (the main loop), `act_table.c` (the action table), `main.c` |
 
+The Vim plugin in `vim/` has layers too, in `vim/autoload/carve/`, and
+a module imports only those below it (`tests/ui/vim-compile.sh` checks
+it): `server.vim` (the only one that starts processes: the channel to
+`git-carve-serve`), `model.vim` (the rows of the panes and the
+selections, no buffers) and `keys.vim` (the key table), then `state.vim`
+(the view's state, loaded through the server), `pane.vim` (the buffers
+and what they show) and `edit.vim` (the inputs: edit buffers, the menu),
+`view.vim` (the layout), and `actions.vim` (what keys do) on top, with
+`vim/plugin/carve.vim` (the command). Lines go to the server with the id
+of the diff they were chosen from, and an operation that rewrites a
+commit is one request.
+
 Each has a header with what it offers the others. `ui_int.h` holds the
 shared types and `struct ui`. The loop gives the layers below it what
 they call back as hooks in `struct ui` (`redraw`, `before_child`).

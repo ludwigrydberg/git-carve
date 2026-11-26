@@ -163,6 +163,41 @@ names.
 	quit = Ctrl-Q
 ```
 
+## In Vim
+
+The TUI can also live inside Vim 9: `:Carve` opens its view in a tab,
+laid out the same (Series and Message on top, Files and the diff below)
+with the same keys. Everything the TUI does works there, and its prompts
+are Vim's own: the message is written in the Message pane, the lines and
+messages of commits are edited in buffers that `:w` applies, a commit to
+move lines into is chosen in a menu.
+
+Install it from the checkout of the [Install](#install) section (the
+same packages, Vim 9 with `+vim9script`; not Neovim):
+
+```sh
+make install-vim           # into ~/.vim/pack/git-carve/start/carve
+```
+
+That is all: the plugin brings its own `git-carve-serve` (in its `bin/`),
+so nothing goes into `PATH` and no sudo is needed. Then `:Carve` in a
+repository, `?` for the keys and `:help carve` for the rest.
+
+**Update** with `git pull && make install-vim`, which replaces the
+plugin and its server together, and restart Vim. **Remove** it with
+`make uninstall-vim`. Another place: `make install-vim VIMDIR=...`.
+
+With a plugin manager, load the `vim/` folder of the repository and let
+it build the server there, with vim-plug for example:
+
+```vim
+Plug 'ludwigrydberg/git-carve', {'rtp': 'vim', 'do': 'make vim-plugin'}
+```
+
+`:PlugUpdate` then updates both. The plugin talks to `git-carve-serve`,
+git carve for editors, which another editor can use too: `make
+install-serve` puts it and `man git-carve-serve` into `PREFIX`.
+
 ## Performance
 
 In a Linux v7.2 checkout with one changed file, git-carve took

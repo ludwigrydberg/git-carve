@@ -1,0 +1,195 @@
+vim9script
+# The state of a view (t:carve) and the loading of it from the server,
+# without buffers: the files, the series, the commit shown, the diff of
+# the pane, the operation in progress and the message.
+
+import autoload 'carve/server.vim'
+import autoload 'carve/model.vim'
+import autoload 'carve/keys.vim'
+
+# The state of a new view, from the hello of its server.
+export def New(hello: dict<any>): dict<any>
+  return {
+    top: hello.top,
+    files: [], rows: [], cur: {kind: '', path: ''},
+    series: {base: '', commits: []},
+    commit: '', label: '', cfiles: [],
+    diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
+    all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
+    signoff: get(hello, 'signoff', false),
+    status: '', splitting: false, marks: {}, zoom: '',
+  }
+enddef
+
+export def S(): dict<any>
+  if !exists('t:carve')
+    throw 'carve: this tab has no carve view'
+  endif
+  return t:carve
+enddef
+
+# --- requests ------------------------------------------------------------
+
+export def Error(msg: string)
+  echohl ErrorMsg
+  for l in split(keys.Expand(msg), "\n")
+    echomsg l
+  endfor
+  echohl None
+enddef
+
+export def Say(msg: string)
+  redraw
+  echo trim(keys.Expand(msg))
+enddef
+
+# The answer to req without showing anything.
+export def Quiet(req: dict<any>): dict<any>
+  var a: dict<any>
+  try
+    a = server.Request(S().top, req)
+  catch /^carve:/
+    a = {ok: false, err: v:exception}
+  endtry
+  return a
+enddef
+
+# The answer to req, with its error or warnings shown.
+export def Ask(req: dict<any>): dict<any>
+  var a = Quiet(req)
+  if !a.ok
+    Error(get(a, 'err', 'failed') .. (get(a, 'detail', '') != '' ? "\n" .. a.detail : ''))
+  elseif get(a, 'warn', '') != ''
+    echohl WarningMsg | echomsg trim(a.warn) | echohl None
+  endif
+  return a
+enddef
+
+# --- loading -------------------------------------------------------------
+
+# The files and the series, and the commit shown in them. A commit that is
+# gone (rewritten) is followed by its place in the series.
+export def LoadAll(): string
+  var st = S()
+  var a = Quiet({op: 'files'})
+  if !a.ok
+    return get(a, 'err', 'carve: no answer')
+  endif
+  st.files = a.files
+  var old = st.commit
+  var at = index(mapnew(st.series.commits, (_, c) => c.id), old)
+  var s = Quiet({op: 'series'})
+  st.series = s.ok ? model.Series(s) : {base: '', commits: []}
+  if old != '' && index(mapnew(st.series.commits, (_, c) => c.id), old) < 0
+    st.commit = at >= 0 && at < len(st.series.commits) ? st.series.commits[at].id : ''
+  endif
+  LoadCommit()
+  var o = Quiet({op: 'status'})
+  st.status = o.ok ? o.line : ''
+  st.splitting = o.ok && o.split
+  st.dkey = ''
+  return ''
+enddef
+
+# The Files rows, with the files of the commit shown.
+export def LoadCommit()
+  var st = S()
+  st.label = ''
+  st.cfiles = []
+  for c in st.series.commits
+    if c.id == st.commit
+      st.label = c.label
+    endif
+  endfor
+  if st.commit != ''
+    var a = Quiet({op: 'commit-files', commit: st.commit})
+    st.cfiles = a.ok ? a.files : []
+  endif
+  st.rows = model.FileRows(st.files, st.commit == '' ? {} : {id: st.commit, label: st.label}, st.cfiles)
+enddef
+
+# The request of the diff the pane shows for kind and path, {} for none.
+def DiffRequest(kind: string, path: string): dict<any>
+  var st = S()
+  var many = st.all && (kind == 'unstaged' || kind == 'staged' || kind == 'commit')
+  if !many && path == ''
+    return {}
+  endif
+  var req: dict<any> = many ? {all: true} : {path: path}
+  if kind == 'commit'
+    return extend(req, {op: 'show', commit: st.commit})
+  endif
+  return extend(req, {op: 'diff', cached: kind == 'staged', context: st.ctx,
+    function_context: st.fctx, ignore_ws: st.ignore_ws})
+enddef
+
+# The diff for the Files row under the cursor, unless it is loaded.
+# Returns whether it was loaded again.
+export def LoadDiff(force: bool = false): bool
+  var st = S()
+  var kind = st.cur.kind
+  var req = DiffRequest(kind, st.cur.path)
+  var key = string(req)
+  if !force && key == st.dkey
+    return false
+  endif
+  st.dkey = key
+  st.marks = {}
+  st.dkind = kind
+  if empty(req)
+    st.diff = model.NoteRows(['(no file here)'])
+    return true
+  endif
+  var a = Quiet(req)
+  if !a.ok
+    st.diff = model.NoteRows(split(get(a, 'err', 'carve: no answer'), "\n"))
+    return true
+  endif
+  var status: dict<string> = {}
+  for r in st.rows
+    if r.kind == kind && has_key(r, 'path')
+      status[r.path] = r.status
+    endif
+  endfor
+  st.diff = model.DiffRows(a.files, status)
+  if empty(st.diff.lines)
+    var what = {staged: 'staged', commit: 'commit'}
+    st.diff = model.NoteRows(['(no ' .. get(what, kind, 'unstaged') .. ' changes)'])
+  endif
+  return true
+enddef
+
+# The message the Message pane shows: the draft, or the commit's message.
+export def Message(): list<string>
+  var st = S()
+  if st.commit != ''
+    return CommitMessage(st.commit)
+  endif
+  var a = Quiet({op: 'message'})
+  return a.ok ? Lines(a.text) : []
+enddef
+
+# The message of commit.
+export def CommitMessage(commit: string): list<string>
+  var a = Quiet({op: 'commit-message', commit: commit})
+  return a.ok ? Lines(a.text) : []
+enddef
+
+# The start of a new message: the subsystem prefix, a split's message.
+export def Template(): list<string>
+  var a = Quiet({op: 'template'})
+  return a.ok ? Lines(a.text) : []
+enddef
+
+# The lines of text without the empty ones at its end.
+export def Lines(text: string): list<string>
+  var l = split(text, "\n", 1)
+  while !empty(l) && l[-1] == ''
+    remove(l, -1)
+  endwhile
+  return l
+enddef
+
+export def InProgress(): bool
+  return S().status != ''
+enddef

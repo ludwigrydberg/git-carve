@@ -1,0 +1,836 @@
+vim9script
+# What the keys do, as in the TUI: each action asks git-carve-serve and
+# reads the view again. Line operations send the id of the diff they were
+# chosen from (expect), and a diff that changed meanwhile is read again
+# for the user to choose again. An operation that rewrites a commit is
+# one request: the commit ids of a second would be gone.
+
+import autoload 'carve/state.vim'
+import autoload 'carve/model.vim'
+import autoload 'carve/pane.vim'
+import autoload 'carve/edit.vim'
+import autoload 'carve/view.vim'
+
+const STALE = 'the diff changed since it was shown'
+
+# --- running -------------------------------------------------------------
+
+# Run the requests in order until one fails, then read the view again
+# (also after a failure, which may have changed something, or a server
+# that gave no answer). Only requests that change no commit go together.
+# Returns whether all went through.
+def Run(reqs: list<dict<any>>, msg: string = ''): bool
+  var ok = true
+  var said = ''
+  var stale = false
+  var err = ''
+  for req in reqs
+    var a = state.Quiet(req)
+    if !a.ok
+      ok = false
+      stale = get(a, 'err', '') =~ STALE
+      err = get(a, 'err', 'failed') .. (get(a, 'detail', '') != '' ? "\n" .. a.detail : '')
+      break
+    endif
+    if get(a, 'warn', '') != ''
+      echohl WarningMsg | echomsg trim(a.warn) | echohl None
+    endif
+    said = get(a, 'msg', said)
+  endfor
+  pane.Refresh()
+  redraw
+  if stale
+    state.Error('carve: the file changed since its diff was shown, it is read again: choose again')
+  elseif !ok
+    state.Error(err)
+  else
+    # the first line, more would ask for Enter
+    state.Say(msg != '' ? msg : get(split(said, "\n"), 0, ''))
+  endif
+  return ok
+enddef
+
+def Pane(): string
+  var st = state.S()
+  for [name, id] in items(st.wins)
+    if id == win_getid()
+      return name
+    endif
+  endfor
+  return ''
+enddef
+
+def Err(msg: string)
+  state.Error('carve: ' .. msg)
+enddef
+
+# --- what an action acts on ----------------------------------------------
+
+# The rows of the diff an action acts on: the marked ones, else the visual
+# range, else on a hunk's @@ row the hunk, on a file's row the file, else
+# the cursor row.
+def DiffRows(visual: bool): list<number>
+  var st = state.S()
+  if !empty(st.marks)
+    return sort(mapnew(keys(st.marks), (_, k) => str2nr(k)), 'n')
+  endif
+  var first = line('.')
+  var last = first
+  if visual
+    first = min([line('v'), line('.')])
+    last = max([line('v'), line('.')])
+    execute "normal! \<Esc>"
+  elseif first <= len(st.diff.kinds) && st.diff.kinds[first - 1] == 'hunk'
+    var h = model.HunkAt(st.diff, first)
+    if !empty(h)
+      [first, last] = h
+    endif
+  elseif first <= len(st.diff.kinds) && st.diff.kinds[first - 1] == 'file'
+    return model.RowsOf(st.diff, st.diff.paths[first - 1])
+  endif
+  return range(first, last)
+enddef
+
+# The selections of the diff rows of an action, by file, or [] with an
+# error said.
+def DiffSel(visual: bool): list<list<string>>
+  var st = state.S()
+  if st.ignore_ws
+    Err('line operations are off while whitespace is ignored (w)')
+    return []
+  endif
+  var sel = model.SelectionByPath(st.diff, DiffRows(visual))
+  if empty(sel)
+    Err('no changed lines here')
+  endif
+  return sel
+enddef
+
+# The Files rows an action acts on: the visual range or the cursor row,
+# a section's row as all its files. [{kind, path}, ...]
+def FileRows(visual: bool): list<dict<any>>
+  var st = state.S()
+  var first = line('.')
+  var last = first
+  if visual
+    first = min([line('v'), line('.')])
+    last = max([line('v'), line('.')])
+    execute "normal! \<Esc>"
+  endif
+  var out: list<dict<any>> = []
+  for n in range(first, last)
+    if n < 1 || n > len(st.rows)
+      continue
+    endif
+    var r = st.rows[n - 1]
+    if has_key(r, 'path')
+      add(out, {kind: r.kind, path: r.path})
+    else
+      for e in st.rows
+        if e.kind == r.kind && has_key(e, 'path')
+          add(out, {kind: e.kind, path: e.path})
+        endif
+      endfor
+    endif
+  endfor
+  return uniq(out)
+enddef
+
+# The path the cursor is on, in the Files list or the diff.
+def CursorPath(): string
+  var st = state.S()
+  if Pane() == 'diff'
+    var n = line('.')
+    return n <= len(st.diff.paths) ? st.diff.paths[n - 1] : ''
+  endif
+  return st.cur.path
+enddef
+
+# The id of the diff of path the lines were chosen from.
+def Id(path: string): string
+  return get(state.S().diff.ids, path, '')
+enddef
+
+# One request on the lines of several files ([[path, sel], ...], an
+# empty sel for the whole file), with the ids of their diffs: all of them
+# or none.
+def Lines(op: string, sel: list<list<string>>): dict<any>
+  return {op: op, paths: mapnew(copy(sel), (_, e) => e[0]),
+    sels: mapnew(copy(sel), (_, e) => e[1]),
+    expects: mapnew(copy(sel), (_, e) => Id(e[0]))}
+enddef
+
+# The lines of several files of a commit, for move and drop: one request,
+# since the first rewrite would leave the next naming a commit that is
+# gone.
+def CommitLines(sel: list<list<string>>): dict<any>
+  return {paths: mapnew(copy(sel), (_, e) => e[0]), sels: mapnew(copy(sel), (_, e) => e[1])}
+enddef
+
+# The lines of a commit are edited in one file at a time (a buffer).
+def OneFile(sel: list<list<string>>, what: string): bool
+  if len(sel) > 1
+    Err(what .. ' takes the lines of one file of a commit at a time')
+    return false
+  endif
+  return true
+enddef
+
+# --- staging -------------------------------------------------------------
+
+# Space: in the diff the lines (in a commit: out of it into the work
+# tree), in Files the files.
+export def Stage(visual: bool)
+  if Pane() == 'files'
+    StageFile(visual)
+    return
+  endif
+  var st = state.S()
+  if st.dkind == 'conflict'
+    Err('conflicts: O and T take a side, Enter marks the file resolved')
+    return
+  endif
+  var sel = DiffSel(visual)
+  if empty(sel)
+    return
+  endif
+  var reqs = [st.dkind == 'staged' ? Lines('unstage', sel)
+    : st.dkind == 'commit' ? extend({op: 'move', commit: st.commit, how: 'out'}, CommitLines(sel))
+    : Lines('stage', sel)]
+  var verb = st.dkind == 'staged' ? 'unstaged' : st.dkind == 'commit' ? 'taken out of the commit:' : 'staged'
+  var at = line('.')
+  if Run(reqs, verb .. ' ' .. join(mapnew(sel, (_, e) => e[0] .. ' ' .. e[1]), ', '))
+    ToChange(at)
+  endif
+enddef
+
+# The cursor on the first changed row from row n on, as the TUI goes on.
+def ToChange(n: number)
+  var st = state.S()
+  if !win_gotoid(st.wins.diff)
+    return
+  endif
+  var m = min([n, len(st.diff.lines)])
+  if m >= 1 && !model.IsChange(st.diff, m)
+    var next = model.NextRow(st.diff, m, 1, (k) => model.IsChange(st.diff, k))
+    m = next > 0 ? next : m
+  endif
+  cursor(max([m, 1]), 1)
+enddef
+
+# Enter in Files: stage or unstage the files (out of the commit shown).
+export def StageFile(visual: bool)
+  var st = state.S()
+  var files = FileRows(visual)
+  if empty(files)
+    Err('no file here')
+    return
+  endif
+  var by: dict<list<string>> = {}
+  for f in files
+    by[f.kind] = get(by, f.kind, []) + [f.path]
+  endfor
+  var reqs: list<dict<any>> = []
+  for [kind, paths] in items(by)
+    if kind == 'staged'
+      add(reqs, {op: 'unstage-file', paths: paths})
+    elseif kind == 'commit'
+      add(reqs, extend({op: 'move', commit: st.commit, how: 'out'},
+        CommitLines(mapnew(copy(paths), (_, p) => [p, '']))))
+    else
+      add(reqs, {op: 'stage-file', paths: paths})
+    endif
+  endfor
+  var verb = files[0].kind == 'staged' ? 'unstaged ' : files[0].kind == 'commit' ? 'taken out of the commit: ' : 'staged '
+  Run(reqs, verb .. (len(files) == 1 ? files[0].path : len(files) .. ' files'))
+enddef
+
+# d: throw the unstaged lines (in a commit: take them out of it and of
+# the work tree), in Files the file's unstaged changes.
+export def Discard(visual: bool)
+  var st = state.S()
+  if Pane() == 'files'
+    var files = FileRows(visual)
+    var un = filter(copy(files), (_, f) => f.kind == 'unstaged')
+    var co = filter(copy(files), (_, f) => f.kind == 'commit')
+    if !empty(co) && edit.Ask('Drop ' .. join(mapnew(copy(co), (_, f) => f.path)) .. ' from the commit and the work tree? (u undoes it)')
+      Run([extend({op: 'drop', commit: st.commit}, CommitLines(mapnew(copy(co), (_, f) => [f.path, ''])))])
+    elseif !empty(un) && edit.Ask('Throw away the unstaged changes of ' .. join(mapnew(un, (_, f) => f.path)) .. '? (u undoes it)')
+      Run([{op: 'discard-file', paths: mapnew(un, (_, f) => f.path)}])
+    elseif empty(un) && empty(co)
+      Err('d takes the unstaged changes of a file, or a file of the commit shown')
+    endif
+    return
+  endif
+  if st.dkind != 'unstaged' && st.dkind != 'commit'
+    Err('only unstaged lines or those of a commit are thrown away, unstage them first')
+    return
+  endif
+  var sel = DiffSel(visual)
+  if empty(sel)
+    return
+  endif
+  var what = join(mapnew(copy(sel), (_, e) => e[0] .. ' ' .. e[1]), ', ')
+  if st.dkind == 'commit'
+    if edit.Ask('Drop ' .. what .. ' from the commit and the work tree? (u undoes it)')
+      Run([extend({op: 'drop', commit: st.commit}, CommitLines(sel))])
+    endif
+  elseif edit.Ask('Throw away ' .. what .. '? (u undoes it)')
+    Run([Lines('discard', sel)])
+  endif
+enddef
+
+# O and T: our or their side of a conflicted file.
+export def TakeSide(theirs: bool)
+  var p = CursorPath()
+  if p == '' || state.S().cur.kind != 'conflict'
+    Err('O and T take a side of a conflicted file')
+    return
+  endif
+  Run([{op: 'resolve', path: p, side: theirs ? 'theirs' : 'ours'}])
+enddef
+
+# R: delete the file and stage its deletion.
+export def Remove()
+  var p = CursorPath()
+  if p != '' && edit.Ask('Delete ' .. p .. ' and stage its deletion? (u undoes it)')
+    Run([{op: 'remove', paths: [p]}])
+  endif
+enddef
+
+# gi: never list the untracked file again.
+export def Ignore()
+  var r = pane.FileRow()
+  if get(r, 'kind', '') != 'untracked' || !has_key(r, 'path')
+    Err('gi takes an untracked file')
+    return
+  endif
+  Run([{op: 'ignore', paths: [r.path]}])
+enddef
+
+# --- marks and moving ----------------------------------------------------
+
+export def Mark()
+  var st = state.S()
+  var n = line('.')
+  if !model.IsChange(st.diff, n)
+    Err('m marks changed lines')
+    return
+  endif
+  if has_key(st.marks, n)
+    remove(st.marks, n)
+  else
+    st.marks[n] = 1
+  endif
+  pane.DrawMarks()
+  cursor(n + 1, 1)
+enddef
+
+# gm: the changed line and its pair on the other side.
+export def MarkPair()
+  var st = state.S()
+  var n = line('.')
+  var p = model.PairOf(st.diff, n)
+  if p == 0
+    Err('this line has no pair on the other side')
+    return
+  endif
+  var on = !has_key(st.marks, n)
+  for k in [n, p]
+    if on
+      st.marks[k] = 1
+    elseif has_key(st.marks, k)
+      remove(st.marks, k)
+    endif
+  endfor
+  pane.DrawMarks()
+enddef
+
+export def Clear()
+  var st = state.S()
+  st.marks = {}
+  pane.DrawMarks()
+enddef
+
+export def SelectHunk()
+  var h = model.HunkAt(state.S().diff, line('.'))
+  if !empty(h)
+    execute 'normal! ' .. h[0] .. 'GV' .. h[1] .. 'G'
+  endif
+enddef
+
+# ] [ ) ( } {: the next hunk, change block or file, also extending a
+# visual range.
+export def Next(what: string, dir: number)
+  var d = state.S().diff
+  var Want = what == 'hunk' ? (n) => d.kinds[n - 1] == 'hunk'
+    : what == 'file' ? (n) => d.kinds[n - 1] == 'file'
+    : (n) => model.ChangeStart(d, n)
+  var n = model.NextRow(d, line('.'), dir, Want)
+  if n > 0
+    cursor(n, 1)
+  endif
+enddef
+
+# :CarveLine n12, o12 or 12 in the diff: that line of the file there.
+export def GotoLine(want: string)
+  var st = state.S()
+  var n = model.RowOfLine(st.diff, CursorPath(), want)
+  if n == 0
+    Err('no line ' .. want .. ' in the diff of ' .. CursorPath())
+    return
+  endif
+  win_gotoid(st.wins.diff)
+  cursor(n, 1)
+enddef
+
+# g/: every row of the diff matching a pattern, in the location list.
+export def SearchList()
+  var st = state.S()
+  var pat = input('Search the diff: ')
+  if pat == ''
+    return
+  endif
+  var re = (pat =~ '\u' ? '\C' : '\c') .. pat
+  var hits: list<dict<any>> = []
+  for i in range(len(st.diff.lines))
+    var r = st.diff.rows[i]
+    if !empty(r) && r.text =~ re
+      add(hits, {bufnr: st.bufs.diff, lnum: i + 1,
+        text: st.diff.paths[i] .. ':' .. (r.new != 0 ? r.new : r.old) .. ': ' .. r.text})
+    endif
+  endfor
+  if empty(hits)
+    Err('no hit for ' .. pat)
+    return
+  endif
+  win_gotoid(st.wins.diff)
+  setloclist(0, hits, 'r')
+  setloclist(0, [], 'a', {title: 'carve: ' .. pat})
+  lopen
+enddef
+
+# :'<,'>CarveSubstitute s/a/b/[gi]: replace in those lines of the work
+# tree, as the diff showed them, or with ! in the whole file.
+export def Substitute(first: number, last: number, expr: string, all: bool)
+  var st = state.S()
+  var p = CursorPath()
+  if all
+    Run([{op: 'substitute', path: p, all: true, expr: expr}])
+    return
+  endif
+  if st.dkind != 'unstaged'
+    Err('the lines are replaced in the work tree, from the unstaged diff')
+    return
+  endif
+  var sel = model.SelectionByPath(st.diff, range(first, last))
+  if empty(sel)
+    Err('no changed lines here')
+    return
+  endif
+  if len(sel) > 1
+    Err('the lines of one file at a time are replaced')
+    return
+  endif
+  Run([{op: 'substitute', path: sel[0][0], sel: sel[0][1], expr: expr, expect: Id(sel[0][0])}])
+enddef
+
+# --- editing -------------------------------------------------------------
+
+# e: the file at the line, the commit's lines as it has them, or in
+# Series the commit's message.
+export def Edit(visual: bool)
+  var st = state.S()
+  var pn = Pane()
+  if pn == 'series'
+    Reword()
+    return
+  endif
+  if pn == 'diff' && st.dkind == 'commit'
+    EditCommitLines(visual)
+    return
+  endif
+  var p = CursorPath()
+  if p == ''
+    Err('no file here')
+    return
+  endif
+  var lnum = 1
+  if pn == 'diff'
+    var r = st.diff.rows[line('.') - 1]
+    lnum = empty(r) ? 1 : max([r.new, r.old, 1])
+  endif
+  execute 'tabedit +' .. lnum .. ' ' .. fnameescape(st.top .. '/' .. p)
+enddef
+
+def EditCommitLines(visual: bool)
+  var st = state.S()
+  var rows = DiffRows(visual)
+  var sel = model.SelectionByPath(st.diff, rows)
+  if empty(sel)
+    Err('no changed lines here')
+    return
+  endif
+  if !OneFile(sel, 'e')
+    return
+  endif
+  var [p, s] = sel[0]
+  var mine = filter(copy(rows), (_, n) => st.diff.paths[n - 1] == p && model.IsChange(st.diff, n))
+  var commit = st.commit
+  var name = 'carve://' .. st.top .. '/' .. st.label .. '/' .. p .. ' ' .. s
+  edit.Buffer(name, model.NewText(st.diff, mine), &filetype, (lines) => {
+    return Run([{op: 'edit', commit: commit, path: p, sel: s,
+      text: join(lines, "\n") .. "\n"}])
+  })
+enddef
+
+# r: the message of the commit shown (HEAD's when none is) in the Message
+# pane, where :w rewords it.
+export def Reword()
+  var st = state.S()
+  if st.commit == ''
+    if empty(st.series.commits)
+      Err('no commit yet')
+      return
+    endif
+    pane.Show(st.series.commits[0].id)
+  endif
+  view.Focus('message')
+  state.Say('edit the message, :w rewords ' .. state.S().label)
+enddef
+
+# :w in the Message pane: keep the draft, or reword the commit shown.
+export def MessageWrite()
+  var st = state.S()
+  if getbufvar(st.bufs.message, 'carve_shown', '') == ''
+    pane.SaveDraft()
+    state.Say('the message is kept: c commits with it')
+    return
+  endif
+  var text = pane.MessageText()
+  if empty(text)
+    Err('the message is empty')
+    return
+  endif
+  # the commit the message was written for, which may have moved on
+  var target = getbufvar(st.bufs.message, 'carve_shown', '')
+  if Run([{op: 'reword', commit: target, message: join(text, "\n")}])
+    setbufvar(st.bufs.message, '&modified', 0)
+    pane.DrawMessage(true)
+  endif
+enddef
+
+# --- committing ----------------------------------------------------------
+
+# The message being written, [] for none.
+def Draft(): list<string>
+  pane.SaveDraft()
+  var a = state.Quiet({op: 'message'})
+  return a.ok ? state.Lines(a.text) : []
+enddef
+
+# c: commit what is staged with the message of the Message pane. Without
+# one the pane is there to write it, from the template.
+export def Commit()
+  var st = state.S()
+  if empty(Draft())
+    if st.commit != ''
+      pane.Show('')
+    endif
+    view.Focus('message')
+    pane.MessageEnter()
+    state.Say('write the message, then c (in another pane) commits')
+    return
+  endif
+  if Run([{op: 'commit', draft: true, signoff: st.signoff}])
+    pane.DrawMessage(true)
+  endif
+enddef
+
+# A: amend HEAD with what is staged, and with the message being written
+# if there is one, else with HEAD's.
+export def Amend()
+  var st = state.S()
+  var draft = Draft()
+  var text = !empty(draft) ? draft : state.CommitMessage('HEAD')
+  var reqs = [{op: 'commit', amend: true, message: join(text, "\n"), signoff: st.signoff}]
+  if !empty(draft)
+    add(reqs, {op: 'clear-message'})
+  endif
+  Run(reqs, 'amended HEAD')
+  pane.DrawMessage(true)
+enddef
+
+export def Signoff()
+  var st = state.S()
+  st.signoff = !st.signoff
+  pane.StatusLines()
+  state.Say('sign-off ' .. (st.signoff ? 'on' : 'off'))
+enddef
+
+# s: split HEAD, or the older commit shown. The first commit starts with
+# the message of the one split.
+export def Split()
+  var st = state.S()
+  # the commit shown, the work tree's HEAD as it was shown: a commit made
+  # since outside is not split instead
+  var c = st.commit != '' ? st.commit : empty(st.series.commits) ? '' : st.series.commits[0].id
+  if c == ''
+    Err('no commit to split')
+    return
+  endif
+  if Run([{op: 'split', commit: c}])
+    pane.Show('')
+    pane.SetDraft(state.Template())
+    pane.DrawMessage(true)
+  endif
+enddef
+
+# ZZ: finish what is in progress, a split or what stopped on a conflict.
+export def Finish()
+  var st = state.S()
+  if st.splitting
+    Run([{op: 'split-finish'}])
+  elseif state.InProgress()
+    Run([{op: 'continue'}])
+  else
+    Err('nothing in progress')
+  endif
+enddef
+
+# X: give up what is in progress, everything as it was.
+export def Abort()
+  var st = state.S()
+  if !state.InProgress()
+    Err('nothing in progress')
+  elseif edit.Ask('Give up ' .. st.status .. '?')
+    Run([{op: st.splitting ? 'split-abort' : 'abort'}])
+  endif
+enddef
+
+# The commits of the series in a menu, the shown one first under the
+# cursor. Done gets the id chosen.
+def PickCommit(title: string, Done: func)
+  var st = state.S()
+  var cs = st.series.commits
+  if empty(cs)
+    Err('no commits in the series')
+    return
+  endif
+  var cur = max([index(mapnew(copy(cs), (_, c) => c.id), st.commit) + 1, 1])
+  edit.Pick(title, mapnew(copy(cs), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject)),
+    cur, (n) => Done(cs[n - 1].id))
+enddef
+
+# t: move the unstaged lines (or the files, or what is staged) into an
+# older commit, all of them in one rewrite. On a commit's lines: into
+# another commit, or a new one.
+export def FixupTo(visual: bool)
+  var st = state.S()
+  if Pane() == 'diff' && st.dkind == 'commit'
+    MoveTo(visual)
+    return
+  endif
+  if (Pane() == 'files' && st.cur.kind == 'staged') || (Pane() == 'diff' && st.dkind == 'staged')
+    # what is staged as it is now, which must still be so when moved
+    var shown = state.Ask({op: 'diff', cached: true, all: true})
+    if !shown.ok
+      return
+    endif
+    PickCommit('Move what is staged into', (id) => {
+      Run([{op: 'fixup-to', commit: id, cached: true, expect: shown.all_id}])
+    })
+    return
+  endif
+  # [[path, sel], ...], whole files (an empty sel) from Files: binary
+  # files and modes too
+  var sel: list<list<string>> = []
+  if Pane() == 'files'
+    sel = mapnew(filter(FileRows(visual), (_, f) => f.kind == 'unstaged'), (_, f) => [f.path, ''])
+  else
+    sel = DiffSel(visual)
+  endif
+  if empty(sel)
+    Err('t moves unstaged lines or files')
+    return
+  endif
+  var req = Lines('fixup-to', sel)
+  PickCommit('Move the lines into', (id) => {
+    Run([extend(copy(req), {commit: id})])
+  })
+enddef
+
+# t on a commit's lines: into another commit of the series, or a new one
+# in a gap between them, its message written in a buffer.
+def MoveTo(visual: bool)
+  var st = state.S()
+  var sel = DiffSel(visual)
+  if empty(sel)
+    return
+  endif
+  var cs = st.series.commits
+  var items: list<string> = []
+  var dest: list<list<string>> = []
+  for k in range(len(cs))
+    add(items, k == 0 ? '   -- a new commit on top --'
+      : '   -- a new commit between ' .. cs[k - 1].label .. ' and ' .. cs[k].label .. ' --')
+    add(dest, ['new-after', cs[k].id])
+    add(items, (cs[k].id == st.commit ? '*  ' : '   ') .. printf('%-5s %s %s', cs[k].label, cs[k].short, cs[k].subject))
+    add(dest, ['into', cs[k].id])
+  endfor
+  add(items, '   -- a new commit below ' .. cs[-1].label .. ' --')
+  add(dest, ['new-before', cs[-1].id])
+  var commit = st.commit
+  var cur = index(mapnew(copy(dest), (_, e) => e[1]), commit) + 1
+  edit.Pick('Move the lines into (a -- row: a new commit there)', items, cur, (n) => {
+    var [how, to] = dest[n - 1]
+    var req = extend({op: 'move', commit: commit, how: how, dest: to}, CommitLines(sel))
+    if how == 'into' && to == commit
+      Err('the lines are in that commit already')
+    elseif how == 'into'
+      Run([req])
+    else
+      # the new commit's message, as the TUI asks the editor for it
+      edit.Buffer('carve://new commit', state.Template(), 'gitcommit', (lines) => {
+        var text = filter(copy(lines), (_, l) => l !~ '^#')
+        if empty(filter(copy(text), (_, l) => trim(l) != ''))
+          Err('the message is empty')
+          return false
+        endif
+        return Run([extend(req, {message: join(text, "\n")})])
+      })
+    endif
+  })
+enddef
+
+# f: a fixup! commit of what is staged (else of the lines, staged first)
+# for a commit of the series, to be squashed later (S).
+export def Fixup(visual: bool)
+  var st = state.S()
+  var staged = !empty(filter(copy(st.rows), (_, r) => r.kind == 'staged' && has_key(r, 'path')))
+  var first: list<dict<any>> = []
+  if !staged
+    if Pane() != 'diff' || st.dkind != 'unstaged'
+      Err('f makes a fixup! commit of what is staged, or of unstaged lines')
+      return
+    endif
+    var sel = DiffSel(visual)
+    if empty(sel)
+      return
+    endif
+    first = [Lines('stage', sel)]
+  endif
+  PickCommit('A fixup! commit for', (id) => {
+    Run(first + [{op: 'fixup', commit: id}])
+  })
+enddef
+
+# F: an amend! commit with a new message for a commit, written in a
+# buffer, with what is staged.
+export def AmendFixup()
+  PickCommit('An amend! commit for', (id) => {
+    edit.Buffer('carve://amend!', state.CommitMessage(id), 'gitcommit', (lines) => {
+      var text = filter(copy(lines), (_, l) => l !~ '^#')
+      return Run([{op: 'fixup', commit: id, amend: true, message: join(text, "\n")}])
+    })
+  })
+enddef
+
+# S: squash the fixup!, amend! and squash! commits, after showing which.
+export def Squash()
+  var plan = state.Ask({op: 'squash-plan'})
+  if plan.ok && edit.Ask(trim(plan.plan) .. "\n\nSquash them? (u undoes it)")
+    Run([{op: 'squash'}])
+  endif
+enddef
+
+# ga: move every unstaged change block into the commit that last touched
+# its lines, after showing the plan.
+export def Absorb()
+  var plan = state.Ask({op: 'absorb-plan'})
+  if !plan.ok
+    return
+  endif
+  if plan.moves == 0
+    state.Say(trim(plan.plan) != '' ? trim(plan.plan) : 'nothing to absorb')
+  elseif edit.Ask(trim(plan.plan) .. "\n\nMove them? (u undoes it)")
+    Run([{op: 'absorb'}])
+  endif
+enddef
+
+export def Undo()
+  Run([{op: 'undo'}])
+  pane.DrawMessage(false)
+enddef
+
+# --- the view ------------------------------------------------------------
+
+export def Refresh()
+  pane.Refresh()
+  state.Say('read again')
+enddef
+
+# J and K: the next (older) or previous commit of the series.
+export def NextCommit(dir: number)
+  var st = state.S()
+  var ids = [''] + mapnew(copy(st.series.commits), (_, c) => c.id)
+  var i = index(ids, st.commit) + dir
+  if i >= 0 && i < len(ids)
+    pane.Show(ids[i])
+  endif
+enddef
+
+# D: the commit shown (or HEAD) with its message and diff in a tab.
+export def ShowCommit()
+  var st = state.S()
+  var id = st.commit != '' ? st.commit : 'HEAD'
+  var a = state.Ask({op: 'show', commit: id, all: true})
+  if !a.ok
+    return
+  endif
+  var d = model.DiffRows(a.files, {})
+  var lines = ['commit ' .. id, ''] + mapnew(state.CommitMessage(id), (_, l) => '    ' .. l) + ['']
+  tabnew
+  setline(1, lines + d.lines)
+  setlocal buftype=nofile bufhidden=wipe noswapfile nomodifiable nowrap
+  pane.Colors('carvediff')
+  pane.RowSyntaxHere(d.width)
+  nnoremap <buffer> <silent> q <Cmd>tabclose<CR>
+enddef
+
+export def AllFiles()
+  var st = state.S()
+  st.all = !st.all
+  Reload()
+  state.Say(st.all ? 'all files' : 'one file')
+enddef
+
+export def Context(d: number)
+  var st = state.S()
+  st.ctx = max([0, st.ctx + d])
+  Reload()
+enddef
+
+export def FuncContext()
+  var st = state.S()
+  st.fctx = !st.fctx
+  Reload()
+enddef
+
+export def IgnoreWs()
+  var st = state.S()
+  st.ignore_ws = !st.ignore_ws
+  Reload()
+  state.Say(st.ignore_ws ? 'whitespace ignored: a view only, line operations are off' : 'whitespace shown')
+enddef
+
+def Reload()
+  var st = state.S()
+  state.LoadDiff(true)
+  pane.DrawDiff(st.cur.path)
+  pane.StatusLines()
+enddef
+
+export def Help()
+  view.Help()
+enddef

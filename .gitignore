@@ -4,6 +4,7 @@
 /git-carve
 /git-carve-cli
 /git-carve-serve
+/vim/bin/
 /.build-flags
 /tests/unit/test_*
 !/tests/unit/test_*.c

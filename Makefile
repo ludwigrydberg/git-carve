@@ -172,6 +172,31 @@ install-cli: git-carve-cli
 	cp docs/git-carve-cli.1 $(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
 	chmod 644 $(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
 
+# The Vim plugin as a Vim package with git-carve-serve in it, which the
+# plugin finds there: no sudo, no PATH, and the two always match. make
+# install-vim again updates both. Only a directory that holds the plugin
+# is removed first.
+VIMDIR ?= $(HOME)/.vim/pack/git-carve/start/carve
+install-vim: git-carve-serve
+	@if [ -f "$(DESTDIR)$(VIMDIR)/plugin/carve.vim" ]; then \
+		rm -rf "$(DESTDIR)$(VIMDIR)"; fi
+	mkdir -p "$(DESTDIR)$(VIMDIR)/bin"
+	cp -R vim/autoload vim/doc vim/plugin vim/syntax "$(DESTDIR)$(VIMDIR)/"
+	cp git-carve-serve "$(DESTDIR)$(VIMDIR)/bin/git-carve-serve"
+	chmod 755 "$(DESTDIR)$(VIMDIR)/bin/git-carve-serve"
+	vim -u NONE -es -c 'helptags $(DESTDIR)$(VIMDIR)/doc' -c q || true
+
+uninstall-vim:
+	@if [ -f "$(DESTDIR)$(VIMDIR)/plugin/carve.vim" ]; then \
+		rm -rf "$(DESTDIR)$(VIMDIR)"; fi
+
+# The plugin in this checkout for a plugin manager that loads vim/ (with
+# vim-plug: Plug 'ludwigrydberg/git-carve', {'rtp': 'vim', 'do': 'make
+# vim-plugin'}): git-carve-serve into vim/bin, where the plugin finds it.
+vim-plugin: git-carve-serve
+	mkdir -p vim/bin
+	cp git-carve-serve vim/bin/git-carve-serve
+
 # git-carve-serve for other editors, and its man page.
 install-serve: git-carve-serve
 	mkdir -p $(DESTDIR)$(BINDIR) $(DESTDIR)$(MANDIR)/man1
@@ -200,11 +225,11 @@ format:
 	clang-format -i $(STYLE_FILES)
 
 clean:
-	rm -f git-carve git-carve-cli git-carve-serve $(UNIT_BINS) $(FUZZ_BIN) $(FLAGS_STAMP) \
+	rm -f git-carve git-carve-cli git-carve-serve vim/bin/git-carve-serve $(UNIT_BINS) $(FUZZ_BIN) $(FLAGS_STAMP) \
 		tests/*/*.gc??
 	find src \( -name '*.o' -o -name '*.d' -o -name '*.gc??' \) \
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-serve all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-vim uninstall-vim vim-plugin install-serve all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes

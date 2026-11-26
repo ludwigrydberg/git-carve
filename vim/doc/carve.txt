@@ -1,0 +1,191 @@
+*carve.txt*	git carve in Vim				*carve*
+
+The view of the git carve TUI inside Vim: carve a pile of changes, or a
+commit of a series, into one change per commit with the TUI's keys.
+
+==============================================================================
+INSTALL							*carve-install*
+
+From the git-carve repository: >
+	make install-vim
+This installs the plugin as a Vim package in
+~/.vim/pack/git-carve/start/carve (VIMDIR=... for another place) with its
+own git-carve-serve in its bin/, which it runs: nothing goes into PATH.
+Update with: >
+	git pull && make install-vim
+which replaces the plugin and its server together (restart Vim), and
+remove it with "make uninstall-vim". With a plugin manager, load the vim/
+folder of the repository and run "make vim-plugin" there after each
+update (it puts git-carve-serve into vim/bin), with vim-plug: >
+	Plug 'ludwigrydberg/git-carve', {'rtp': 'vim', 'do': 'make vim-plugin'}
+<To try it without installing, from the repository: >
+	make vim-plugin && vim --cmd 'set rtp+=vim'
+Vim 9 is needed (the plugin is Vim9 script). git carve's settings in git
+config apply here too (carve.allFiles, carve.signoff, carve.suggestPrefix).
+
+						*g:carve_serve*
+g:carve_serve		The git-carve-serve to run, by default the plugin's
+			own (in its bin/), else the one in PATH.
+
+						*g:carve_files_width*
+g:carve_files_width	Columns of the Files and Series lists, 40.
+
+						*g:carve_top_height*
+g:carve_top_height	Lines of the Series and Message panes, 6.
+
+						*g:carve_timeout*
+g:carve_timeout		Milliseconds to wait for an answer of the server,
+			60000. Without one the server goes on with what
+			the key asked and gets nothing else until it is
+			done, when the view is read again and you are told
+			how it went: an operation is never cut off half
+			way. Closing the view does not cut it off either,
+			and a view opened again meanwhile waits for it.
+
+						*g:carve_keys*
+g:carve_keys		Other keys for actions, by the action's name: >
+	let g:carve_keys = {'stage': 'x <Space>', 'zoom': 'none'}
+<			"none" unbinds one. |carve-keys| has the names.
+
+==============================================================================
+USE							*:Carve*
+
+:Carve			Open the view of the repository of the current file,
+			or of the current directory, in a tab of its own.
+
+The tab is laid out as the TUI:
+
+	Series		Message
+	Files		Diff
+
+Series lists the commits of your branch, the work tree first. The cursor
+in it picks what the other panes show: the work tree, or a commit.
+Files lists the changed files in sections (the commit shown, Conflicts,
+Staged, Unstaged, Untracked). The Diff pane shows the diff of the section
+the Files cursor is in, all its files one after another (gD: one file),
+and the Files cursor follows the diff. Each line has its old and new line
+number in front.
+Message is where you write the next commit's message, in Vim as any
+text. It is kept as you write (the TUI and the next :Carve have it).
+With a commit shown it has that commit's message, and :w rewords the
+commit. A message being written stays until it is saved: when the commit
+moved on meanwhile (amended outside) and the reword is refused, the text
+is still there.
+
+The work is done by git-carve-serve, one process per repository,
+which keeps the repository open between keys and stops when the last view
+of its repository closes. A second :Carve goes to its view. Lines are
+named by their numbers in the diff you saw: if the file changed since,
+nothing happens and the diff is read again for you to choose again. What
+a key does to the lines of several files it does to all of them or to
+none.
+
+The TUI's prompts are Vim's own here: a commit to move lines into is a
+menu, the lines of a commit to edit and the message of a new or amend!
+commit are buffers that :w applies, and questions are |confirm()|. The
+lines of a commit are edited one file at a time, in a buffer.
+
+						*:CarveLine*
+:CarveLine {line}	In the diff: go to line n12 (new side), o12 (old
+			side) or 12 of the file there.
+
+						*:CarveSubstitute*
+:[range]CarveSubstitute s/{pattern}/{replacement}/[gi]
+			Replace in the work tree, in the changed lines of the
+			range of the unstaged diff. With ! in the whole file.
+
+==============================================================================
+KEYS							*carve-keys*
+
+The TUI's keys, in the carve buffers only; ? shows those in effect.
+Movement, search (/ n N), visual ranges (v V), windows (CTRL-W) and the
+rest stay Vim's own. The Message pane is Vim's for writing: there only
+<Tab> and <S-Tab> are carve's.
+
+Name			Key	What it does ~
+next-pane		<Tab>	next pane: Files, Diff, Series, Message
+prev-pane		<S-Tab>	previous pane
+stage			<Space>	stage (Unstaged) or unstage (Staged) the line,
+				the visual range, the marked lines, on a @@
+				row the hunk, on a file's row the file; on a
+				commit's lines take them out into the work tree
+stage-file		<CR>	Files: stage or unstage the file, the visual
+				range of files, on a section's row all its
+				files; a commit's file out of it
+mark			m	mark or unmark a changed line
+mark-pair		gm	mark a changed line and its pair on the other
+				side
+select-hunk		a	select the hunk
+clear			<Esc>	clear the marks
+next-hunk prev-hunk	] [	next and previous hunk
+next-change prev-change	) (	next and previous block of changed lines
+next-file prev-file	} {	next and previous file
+edit			e	the file at the line, in a tab; on a commit's
+				lines those lines as the commit has them, in a
+				buffer that :w applies; in Series the message
+discard			d	throw the unstaged lines (Files: the file's
+				changes) away, a commit's lines out of it and
+				the work tree; after asking, u undoes it
+take-ours take-theirs	O T	conflicts: our or their side of the file
+remove			R	delete the file and stage its deletion
+ignore			gi	never list the untracked file again
+commit			c	commit what is staged with the message of the
+				Message pane; without one the pane is there to
+				write it
+amend			A	amend HEAD, with the message being written or
+				HEAD's
+signoff			CTRL-S	sign off commits on/off
+split			s	split HEAD, or the older commit shown: its
+				changes become unstaged, commit them piece by
+				piece, ZZ finishes
+fixup-to		t	move the lines (Files: the files, Staged: what
+				is staged) into an older commit chosen in a
+				menu, those of all files in one rewrite; on a
+				commit's lines into another commit or a new
+				one between two, its message in a buffer
+fixup			f	a fixup! commit of what is staged (or of the
+				lines) for a commit, squashed later
+amend-fixup		F	an amend! commit: a new message for a commit
+squash			S	squash the fixup!, amend! and squash! commits
+absorb			ga	move every unstaged change block into the
+				commit that last touched its lines, a plan
+				first
+reword			r	the commit's message in the Message pane, :w
+				rewords it
+finish			ZZ	finish what is in progress (a split, a move
+				after its conflict)
+abort			X	give up what is in progress
+undo			u	undo the last change to the index or HEAD
+refresh			<F5>	read everything again
+next-commit prev-commit	J K	show the next (older) or previous commit
+show-commit		D	the commit shown (or HEAD) with message, stat
+				and diff in a tab
+more-context less-context  + -	context lines
+function-context	W	whole functions around the changes on/off
+ignore-whitespace	w	ignore whitespace on/off, a view only
+search-list		g/	every line of the diff matching a pattern, in
+				the location list
+all-files		gD	all files of the section in the diff, or one
+series-pane		gS	hide or show Series
+message-pane		gc	hide or show Message
+zoom			o	the pane on the whole tab, or back
+quit			q	close the view
+help			?	the keys in effect
+
+==============================================================================
+COLOURS							*carve-colours*
+
+The carve buffers have their colours also when syntax highlighting is off:
+added lines green and removed lines red as in the TUI. A colour scheme or
+the vimrc changes them through these groups, for example >
+	highlight carveAdd ctermfg=10 guifg=#3fb950
+<
+carveAdd carveDel	added and removed lines
+carveNumbers		the old and new line numbers (LineNr)
+carveFile carveHunk	the row of a file and its @@ rows
+carveNote		notes (a rename, a mode, no changes)
+carveMark		marked lines
+carveSection carveStatus	the sections and status letters of Files
+carveShown carveLabel	the commit shown and the labels in Series
+
+ vim:tw=78:ts=8:noet:ft=help:norl:
