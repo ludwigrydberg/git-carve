@@ -58,9 +58,11 @@ does nothing when the file has changed since:
 the lines would no longer be those that were shown.
 An operation on the lines of several files is done for all of them or
 for none.
-Staging works on a copy of the index, which becomes the index only when
-every file went through and no other git wrote the index meanwhile: what
-another git staged is never lost.
+Staging works on a copy of the index, for one file too, which becomes
+the index only when every file went through and no other git wrote the
+index meanwhile: what another git staged is never lost.
+Its undo entry holds the index the staging made, so when another git
+stages something after it, undo refuses rather than taking that back.
 Throwing lines away checks every file first and puts the files back
 (and the target of a split) when a later one cannot be written.
 An operation that fails this way changes nothing and leaves no entry

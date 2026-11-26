@@ -255,7 +255,7 @@ git reset -q
 
 # a batch that went through is not published over what another git staged
 # meanwhile: stopped right before it publishes, another git stages ext
-pause_at batch:publish
+pause_at txn:publish
 two_lines "$idf" "$idh" | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
 pid=$!
 pause_reached $pid

@@ -857,6 +857,51 @@ int undo_flush(struct repo *r)
 }
 
 /*
+ * The state after op: what its transaction published when it had one,
+ * since another git may have changed the index since, else the index and
+ * the files as they are.
+ */
+static void capture_after(struct repo *r, const struct undo_state *before,
+			  const char *op, struct undo_state *after)
+{
+	size_t i;
+
+	if (before && before->head && index_only(op) && r->txn_done &&
+	    r->txn_after) {
+		/*
+		 * what the transaction published, not the index now, which
+		 * another git may have changed since
+		 */
+		after->head = xstrdup(before->head);
+		after->index = xstrdup(r->txn_after);
+	} else {
+		capture_head(r, after, false,
+			     before && before->head && index_only(op) ?
+				     before->head :
+				     NULL);
+	}
+	if (before && before->nfiles) {
+		const char **paths = xcalloc(before->nfiles, sizeof(*paths));
+
+		for (i = 0; i < before->nfiles; i++)
+			paths[i] = before->files[i].path;
+		/* a state that cannot be captured is not recorded */
+		if (undo_capture_files(r, after, paths, before->nfiles,
+				       false)) {
+			free(after->index);
+			after->index = NULL;
+		}
+		free(paths);
+	}
+	/* the index as it is now, after the write-tree above */
+	after->stamp =
+		r->txn_done && r->txn_after && after->index &&
+				!strcmp(after->index, r->txn_after) ?
+			xstrdup(r->txn_after_stamp ? r->txn_after_stamp : "-") :
+			repo_index_stamp(r);
+}
+
+/*
  * The work of undo_end. With before NULL it only settles a finished
  * operation.
  */
@@ -878,24 +923,7 @@ static int record(struct repo *r, const struct undo_state *before,
 		return -1;
 	if (load_refs(r, &v, &n, &pending, &have_pending, &orig))
 		return -1;
-	capture_head(r, &after, false,
-		     before && before->head && index_only(op) ? before->head :
-								NULL);
-	if (before && before->nfiles) {
-		const char **paths = xcalloc(before->nfiles, sizeof(*paths));
-
-		for (i = 0; i < before->nfiles; i++)
-			paths[i] = before->files[i].path;
-		/* a state that cannot be captured is not recorded */
-		if (undo_capture_files(r, &after, paths, before->nfiles,
-				       false)) {
-			free(after.index);
-			after.index = NULL;
-		}
-		free(paths);
-	}
-	/* the index as it is now, after the write-tree above */
-	after.stamp = repo_index_stamp(r);
+	capture_after(r, before, op, &after);
 	active = op_file(r) || orig;
 
 	if (have_pending && !active) {
@@ -1495,14 +1523,29 @@ static int run_recorded(struct repo *r, const struct op_info *op,
 		return repo_err(r, SAVE_FAILED_MSG, paths[0]);
 	}
 	r->untouched = false;
+	/* a transaction of fn tells what it started from and published */
+	repo_txn_forget(r);
+	if (op->index_only && before.index) {
+		/* the index now, as undo's write-tree left it */
+		r->txn_expect = repo_index_stamp(r);
+		if (!r->txn_expect)
+			r->txn_expect = xstrdup("-");
+	}
+	test_point("undo:begun");
 	rc = fn(r, arg);
 	if (rc < 0 && r->untouched) {
 		/* nothing of this operation to undo, and nobody else's */
 		undo_state_release(&before);
+		repo_txn_forget(r);
 		return rc;
+	}
+	if (r->txn_done && r->txn_before) {
+		free(before.index);
+		before.index = xstrdup(r->txn_before);
 	}
 	test_point("undo:record");
 	undo_end(r, &before, op->name, what);
+	repo_txn_forget(r);
 	return rc;
 }
 

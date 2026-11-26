@@ -319,6 +319,7 @@ void repo_release(struct repo *r)
 	sb_release(&r->last_patch);
 	free(r->last_patch_from);
 	r->last_patch_from = NULL;
+	repo_txn_forget(r);
 	free(r->ie_stamp);
 	free(r->ie_path);
 	r->ie_stamp = r->ie_path = NULL;
@@ -475,34 +476,59 @@ char *repo_index_path(struct repo *r)
 	return sb_detach(&path);
 }
 
+void repo_txn_forget(struct repo *r)
+{
+	free(r->txn_expect);
+	free(r->txn_before);
+	free(r->txn_after);
+	free(r->txn_after_stamp);
+	r->txn_expect = r->txn_before = NULL;
+	r->txn_after = r->txn_after_stamp = NULL;
+	r->txn_done = false;
+}
+
+/* The stamp of an index of size bytes that ends in tail. */
+static char *stamp_from(const unsigned char *tail, long size)
+{
+	struct strbuf sb = STRBUF_INIT;
+	bool zero = true;
+	size_t i;
+
+	for (i = 0; i < 20; i++) {
+		zero &= !tail[i];
+		sb_addf(&sb, "%02x", tail[i]);
+	}
+	sb_addf(&sb, "-%ld", size);
+	if (zero) {
+		sb_release(&sb);
+		return NULL;
+	}
+	return sb_detach(&sb);
+}
+
+char *index_stamp_of(const char *data, size_t len)
+{
+	if (len <= 40)
+		return NULL;
+	return stamp_from((const unsigned char *)data + len - 20, (long)len);
+}
+
 char *repo_index_stamp(struct repo *r)
 {
 	char *path = repo_index_path(r), *res = NULL;
-	struct strbuf sb = STRBUF_INIT;
 	unsigned char tail[20];
 	struct stat s;
-	size_t i;
 	FILE *f;
 
 	f = path ? fopen(path, "rb") : NULL;
 	if (!f)
 		goto out;
 	if (!fstat(fileno(f), &s) && s.st_size > 40 &&
-	    !fseek(f, -20L, SEEK_END) && fread(tail, 1, 20, f) == 20) {
-		bool zero = true;
-
-		for (i = 0; i < 20; i++) {
-			zero &= !tail[i];
-			sb_addf(&sb, "%02x", tail[i]);
-		}
-		sb_addf(&sb, "-%ld", (long)s.st_size);
-		if (!zero)
-			res = sb_detach(&sb);
-	}
+	    !fseek(f, -20L, SEEK_END) && fread(tail, 1, 20, f) == 20)
+		res = stamp_from(tail, (long)s.st_size);
 	fclose(f);
 out:
 	free(path);
-	sb_release(&sb);
 	return res;
 }
 

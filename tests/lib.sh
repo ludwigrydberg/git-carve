@@ -203,6 +203,12 @@ old_no() {
 
 # git_shim <sh-snippet>: put a git wrapper first in PATH that runs the
 # snippet (with "$@" = git's arguments) and then the real git.
+# serve_one <request>: the answer of git-carve-serve ($SERVE) in $tmp/out
+serve_one() {
+	printf '%s\n' "$1" | "$SERVE" >"$tmp/out" 2>"$tmp/err" ||
+		fail "git-carve-serve: $(cat "$tmp/err")"
+}
+
 # pause_at <name>: a point where a carve stops (test_point), for one
 # started with GIT_CARVE_PAUSE="$PAUSE"
 pause_at() {
@@ -222,6 +228,7 @@ pause_reached() {
 	cat "$tmp/pause/at" >/dev/null
 	# else the guard waits for a reader of the fifo for ever
 	kill $_guard 2>/dev/null
+	wait $_guard 2>/dev/null
 	kill -0 "$1" 2>/dev/null || fail "it ended before the pause point"
 }
 

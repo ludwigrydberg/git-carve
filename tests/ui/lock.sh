@@ -17,7 +17,7 @@ printf '1\n2\n' >c
 
 tui_start
 wait_screen "Unstaged (3)"
-pause_at batch:publish
+pause_at txn:publish
 echo '{"op":"stage","paths":["b","c"],"sels":["",""]}' |
 	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/s.out" 2>"$tmp/s.err" &
 pid=$!

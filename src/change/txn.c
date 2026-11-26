@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: MIT
+/* Changes of the index on a private copy, published all or nothing. */
+#include "change/txn.h"
+#include "base/testpoint.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+
+/* A new private index file next to the index, holding the copy c. */
+static char *private_index(struct repo *r, const struct index_copy *c)
+{
+	const char *idx = repo_git_path(r, "index");
+	struct strbuf path = STRBUF_INIT;
+	int fd;
+
+	if (!idx)
+		return NULL;
+	/* the pid tells git carve gc whether its owner still runs */
+	sb_addf(&path, "%s.carve-%ld-XXXXXX", idx, (long)getpid());
+	fd = mkstemp(path.buf);
+	if (fd < 0) {
+		sb_release(&path);
+		return NULL;
+	}
+	close(fd);
+	/* no index yet: git makes one where the copy would be */
+	if (c->exists ? write_file(path.buf, c->data.buf, c->data.len) :
+			unlink(path.buf)) {
+		unlink(path.buf);
+		sb_release(&path);
+		return NULL;
+	}
+	return sb_detach(&path);
+}
+
+/* GIT_INDEX_FILE back as it was before the transaction. */
+static void env_back(struct txn *t)
+{
+	if (t->had_env)
+		setenv("GIT_INDEX_FILE", t->env, 1);
+	else
+		unsetenv("GIT_INDEX_FILE");
+}
+
+static void txn_end(struct txn *t)
+{
+	if (t->priv)
+		unlink(t->priv);
+	free(t->priv);
+	free(t->env);
+	t->priv = t->env = NULL;
+	index_copy_release(&t->start);
+}
+
+/* The tree of the index GIT_INDEX_FILE points at, or NULL. */
+static char *copy_tree(struct repo *r)
+{
+	struct strbuf out = STRBUF_INIT, keep = STRBUF_INIT;
+	char *tree = NULL;
+
+	/* a conflict has no tree, and that is no error of the operation */
+	sb_add(&keep, sb_str(&r->err), r->err.len);
+	if (!git_out(r, &out, "write-tree", NULL) && out.len) {
+		sb_rtrim(&out);
+		tree = sb_detach(&out);
+	}
+	sb_reset(&r->err);
+	sb_add(&r->err, sb_str(&keep), keep.len);
+	sb_release(&keep);
+	sb_release(&out);
+	return tree;
+}
+
+int txn_begin(struct repo *r, struct txn *t)
+{
+	const char *env = getenv("GIT_INDEX_FILE");
+	char *stamp;
+
+	if (index_save(r, &t->start))
+		return -1;
+	t->priv = private_index(r, &t->start);
+	if (!t->priv) {
+		txn_end(t);
+		return repo_err(r, "cannot copy the index: %s",
+				strerror(errno));
+	}
+	t->had_env = env != NULL;
+	t->env = env ? xstrdup(env) : NULL;
+	/* prefetched gits read the real index */
+	repo_prefetch_drop(r);
+	setenv("GIT_INDEX_FILE", t->priv, 1);
+	/*
+	 * undo's before state (txn_expect set by undo_run) is good when it
+	 * saw this index, else the entry starts from the tree of this one
+	 */
+	stamp = t->start.exists ?
+			index_stamp_of(t->start.data.buf, t->start.data.len) :
+			NULL;
+	free(r->txn_before);
+	r->txn_before = NULL;
+	if (r->txn_expect && (!stamp || strcmp(stamp, r->txn_expect)))
+		r->txn_before = copy_tree(r);
+	free(stamp);
+	return 0;
+}
+
+int txn_commit(struct repo *r, struct txn *t)
+{
+	struct index_copy done = INDEX_COPY_INIT;
+	char *tree;
+	int rc = 0;
+
+	/* the tree of what is published, for the undo entry */
+	tree = r->txn_expect ? copy_tree(r) : NULL;
+	env_back(t);
+	done.exists = true;
+	if (read_file(t->priv, &done.data))
+		rc = repo_err(r, "cannot read the copy of the index");
+	test_point("txn:publish");
+	if (!rc)
+		rc = index_publish(r, &done, &t->start);
+	if (!rc) {
+		free(r->txn_after);
+		free(r->txn_after_stamp);
+		r->txn_after = tree;
+		r->txn_after_stamp =
+			index_stamp_of(done.data.buf, done.data.len);
+		r->txn_done = true;
+		tree = NULL;
+	} else {
+		r->untouched = true;
+	}
+	free(tree);
+	index_copy_release(&done);
+	txn_end(t);
+	return rc;
+}
+
+void txn_abort(struct repo *r, struct txn *t)
+{
+	env_back(t);
+	r->untouched = true;
+	txn_end(t);
+}

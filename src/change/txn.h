@@ -1,0 +1,32 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef CARVE_TXN_H
+#define CARVE_TXN_H
+
+#include "base/git.h"
+#include "change/snapshot.h"
+
+/*
+ * A change of the index as one step, all or nothing. txn_begin copies the
+ * index to a private file of this transaction and points GIT_INDEX_FILE
+ * at it, so the steps of the operation (git apply, add, update-index)
+ * change the copy. txn_commit makes the copy the index, but only when
+ * the index is still what the transaction started from: a change another
+ * git made meanwhile is never overwritten, the operation is refused. It
+ * leaves in r what the undo entry needs (txn_before, txn_after). txn_abort
+ * throws the copy away and the index is as it was, with what other gits
+ * wrote. Either of them ends the transaction.
+ */
+struct txn {
+	struct index_copy start;
+	char *priv; /* the private index, "<index>.carve-<pid>-XXXXXX" */
+	char *env;  /* GIT_INDEX_FILE before, if it was set */
+	bool had_env;
+};
+
+#define TXN_INIT { INDEX_COPY_INIT, NULL, NULL, false }
+
+int txn_begin(struct repo *r, struct txn *t);
+int txn_commit(struct repo *r, struct txn *t);
+void txn_abort(struct repo *r, struct txn *t);
+
+#endif

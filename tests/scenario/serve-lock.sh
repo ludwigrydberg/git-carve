@@ -17,17 +17,12 @@ for f in a b c; do printf '1\n2\n' >$f; done
 start=$(git write-tree)
 entries=$(git ls-files -s | git hash-object --stdin)
 
-# serve_one <request>: its answer in $tmp/out
-serve_one() {
-	printf '%s\n' "$1" | "$SERVE" >"$tmp/out" 2>"$tmp/err" ||
-		fail "git-carve-serve: $(cat "$tmp/err")"
-}
 stage_req() {
 	printf '{"op":"stage","paths":[%s],"sels":[%s]}' "$1" "$2"
 }
 
 # a batch stopped before it publishes holds the lock
-pause_at batch:publish
+pause_at txn:publish
 stage_req '"a","b"' '"",""' | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" \
 	>"$tmp/a.out" 2>"$tmp/a.err" &
 pid=$!

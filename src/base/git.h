@@ -33,6 +33,14 @@ struct repo {
 	/* how often this process holds the lock of git carve (carvelock.h) */
 	int lock_depth;
 	int lock_taken; /* how often it was taken, nesting not counted */
+	/*
+	 * The undo entry of an operation from its transaction (change/txn.h):
+	 * txn_expect the index's stamp when undo looked before it, txn_before
+	 * the tree of the index the transaction started from when that was
+	 * another, txn_after and txn_after_stamp the index it published.
+	 */
+	char *txn_expect, *txn_before, *txn_after, *txn_after_stamp;
+	bool txn_done;
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*
@@ -169,6 +177,10 @@ char *repo_git_path_dup(struct repo *r, const char *name);
  * when there is none to trust, with no index or with index.skipHash.
  */
 char *repo_index_stamp(struct repo *r);
+/* Forget what the last transaction left for undo (txn_*). */
+void repo_txn_forget(struct repo *r);
+/* The stamp repo_index_stamp gives for an index file of these bytes. */
+char *index_stamp_of(const char *data, size_t len);
 /* The index file of this worktree, or GIT_INDEX_FILE's. */
 char *repo_index_path(struct repo *r);
 /*
