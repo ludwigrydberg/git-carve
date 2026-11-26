@@ -14,11 +14,11 @@ void row_range(const struct dpane *dp, size_t *a, size_t *b);
  */
 size_t mark_rows(struct dpane *dp, size_t a, size_t b);
 /*
- * Before a line operation in the Unstaged pane a new file becomes
- * intent-to-add and a work-tree rename gets its move staged. The lines are
- * then ordinary changes of the path in the index.
+ * Stage the selection of dp (marked by mark_rows), or for NULL the
+ * selected file, with what prepare_unstaged does first, in one
+ * transaction (change/txn.h): a step that fails leaves nothing staged.
  */
-int prepare_unstaged(void);
+int stage_here(struct dpane *dp);
 /* The selected path is a rename in the staged / unstaged section. */
 bool is_rename_entry(bool staged);
 void act_file_toggle(bool staged_section);

@@ -236,23 +236,14 @@ void act_fixup(void)
 	}
 	if (!c)
 		return;
-	if (was_clean) {
-		if (dp) {
-			if (prepare_unstaged())
-				goto err;
-			if (apply_selection(ui.r, dp->fd, PATCH_STAGE))
-				goto err;
-		} else if (is_rename_entry(false) ?
-				   /* always both halves of a rename */
-				   prepare_unstaged() ||
-					   stage_file(ui.r, ui.path) :
-				   stage_file(ui.r, ui.path)) {
-			goto err;
-		}
-	}
+	/* the index before the staging, which a failed fixup takes back */
+	ui.r->txn_keep = was_clean;
+	if (was_clean && stage_here(dp))
+		goto err;
 	/* the id changes when the commit is rewritten, the subject stays */
 	subj = repo_commit_subject(ui.r, c);
 	rc = fixup_to(ui.r, c, was_clean);
+	repo_txn_unkeep(ui.r);
 	if (rc < 0)
 		goto err;
 	if (rc == 1)
@@ -267,6 +258,7 @@ void act_fixup(void)
 	reload();
 	return;
 err:
+	repo_txn_unkeep(ui.r);
 	msg_repo_err();
 	free(c);
 	free(subj);
@@ -318,11 +310,10 @@ void act_fixup_commit(bool amend)
 			    "HEAD", ui.ccommit, !amend || staged_any());
 	if (!c)
 		return;
-	if (lines ? prepare_unstaged() ||
-			    apply_selection(ui.r, dp->fd, PATCH_STAGE) :
-	    file  ? (is_rename_entry(false) && prepare_unstaged()) ||
-			     stage_file(ui.r, ui.path) :
-		    0) {
+	/* the index before the staging, which a failed fixup takes back */
+	ui.r->txn_keep = lines || file;
+	if ((lines || file) && stage_here(lines ? dp : NULL)) {
+		repo_txn_unkeep(ui.r);
 		msg_repo_err();
 		free(c);
 		reload();
@@ -333,6 +324,7 @@ void act_fixup_commit(bool amend)
 	if (amend)
 		suspend_curses();
 	rc = fixup_commit(ui.r, c, &o);
+	repo_txn_unkeep(ui.r);
 	if (amend)
 		resume_curses();
 	if (rc) {

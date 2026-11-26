@@ -41,6 +41,17 @@ bool undo_state_equal(const struct undo_state *a, const struct undo_state *b);
  */
 int undo_begin(struct repo *r, struct undo_state *before, const char *op);
 /*
+ * Between undo_begin and undo_end of an operation that changes only the
+ * index: undo_txn_expect before it runs, so that its transaction
+ * (change/txn.h) knows the index undo saw, and undo_txn_take after it, so
+ * that the entry starts from the index the transaction began from. The
+ * entry's after state is then what the transaction published. Forget
+ * them with repo_txn_forget after undo_end.
+ */
+void undo_txn_expect(struct repo *r, const struct undo_state *before,
+		     const char *op);
+void undo_txn_take(struct repo *r, struct undo_state *before);
+/*
  * Taking a side of a conflict in path. The index then has unmerged
  * entries, which no tree can hold, and the entry keeps the file and the
  * path's index entries from before and after.

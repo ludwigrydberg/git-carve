@@ -802,9 +802,12 @@ bool handle_action(enum action act, int c)
 				msg_repo_err();
 				undo_state_release(&ub);
 				free(what);
+				if (locked)
+					carve_unlock(ui.r);
 				return true;
 			}
 		}
+		undo_txn_expect(ui.r, &ub, op);
 	}
 	if (act == ACT_QUIT) {
 		quit = !((ui.split.active || ui.series.op != OP_NONE) &&
@@ -819,7 +822,9 @@ bool handle_action(enum action act, int c)
 	if (op) {
 		bool st = status_still();
 
+		undo_txn_take(ui.r, &ub);
 		undo_end(ui.r, &ub, op, what);
+		repo_txn_forget(ui.r);
 		free(what);
 		show_warnings();
 		/* undo's write-tree saves the index's tree cache, no change */

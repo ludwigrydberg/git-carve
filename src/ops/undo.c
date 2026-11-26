@@ -1646,14 +1646,7 @@ static int run_recorded(struct repo *r, const struct op_info *op,
 		return repo_err(r, SAVE_FAILED_MSG, paths[0]);
 	}
 	r->untouched = false;
-	/* a transaction of fn tells what it started from and published */
-	repo_txn_forget(r);
-	if (op->index_only && before.index) {
-		/* the index now, as undo's write-tree left it */
-		r->txn_expect = repo_index_stamp(r);
-		if (!r->txn_expect)
-			r->txn_expect = xstrdup("-");
-	}
+	undo_txn_expect(r, &before, op->name);
 	test_point("undo:begun");
 	rc = fn(r, arg);
 	if (rc < 0 && r->untouched) {
@@ -1662,14 +1655,32 @@ static int run_recorded(struct repo *r, const struct op_info *op,
 		repo_txn_forget(r);
 		return rc;
 	}
-	if (r->txn_done && r->txn_before) {
-		free(before.index);
-		before.index = xstrdup(r->txn_before);
-	}
+	undo_txn_take(r, &before);
 	test_point("undo:record");
 	undo_end(r, &before, op->name, what);
 	repo_txn_forget(r);
 	return rc;
+}
+
+void undo_txn_expect(struct repo *r, const struct undo_state *before,
+		     const char *op)
+{
+	/* a transaction of the operation tells what it began and published */
+	repo_txn_forget(r);
+	if (!index_only(op) || !before->index)
+		return;
+	/* the index now, as undo's write-tree left it */
+	r->txn_expect = repo_index_stamp(r);
+	if (!r->txn_expect)
+		r->txn_expect = xstrdup("-");
+}
+
+void undo_txn_take(struct repo *r, struct undo_state *before)
+{
+	if (!r->txn_done || !r->txn_before)
+		return;
+	free(before->index);
+	before->index = xstrdup(r->txn_before);
 }
 
 int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,

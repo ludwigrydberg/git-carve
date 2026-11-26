@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Staging and unstaging what the cursor or the marks select. */
+#include "change/txn.h"
 #include "ui/actions/act_stage.h"
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"
@@ -73,7 +74,12 @@ size_t mark_rows(struct dpane *dp, size_t a, size_t b)
 	return n;
 }
 
-int prepare_unstaged(void)
+/*
+ * Before a line operation in the Unstaged pane a new file becomes
+ * intent-to-add and a work-tree rename gets its move staged. The lines are
+ * then ordinary changes of the path in the index.
+ */
+static int prepare_unstaged(void)
 {
 	struct file_status *f = cur_fs();
 
@@ -86,6 +92,35 @@ int prepare_unstaged(void)
 		return 0;
 	}
 	return ui.path_untracked ? intent_to_add(ui.r, ui.path) : 0;
+}
+
+/* Whether prepare_unstaged has anything to do for the selected path. */
+static bool needs_prepare(void)
+{
+	struct file_status *f = cur_fs();
+
+	return (f && f->from_y) || ui.path_untracked;
+}
+
+int stage_here(struct dpane *dp)
+{
+	struct txn t = TXN_INIT;
+	int rc;
+
+	if (txn_begin(ui.r, &t))
+		return -1;
+	if (dp)
+		rc = prepare_unstaged() ||
+		     apply_selection(ui.r, dp->fd, PATCH_STAGE);
+	else
+		/* always both halves of a rename */
+		rc = (is_rename_entry(false) && prepare_unstaged()) ||
+		     stage_file(ui.r, ui.path);
+	if (rc) {
+		txn_abort(ui.r, &t);
+		return -1;
+	}
+	return txn_commit(ui.r, &t);
 }
 
 /*
@@ -321,11 +356,10 @@ void act_space(void)
 	}
 	/* staging a work-tree rename's move changes two paths */
 	moved = dir == PATCH_STAGE && is_rename_entry(false);
-	if (dir == PATCH_STAGE && prepare_unstaged()) {
-		msg_repo_err();
-		return;
-	}
-	if (apply_selection(ui.r, dp->fd, dir)) {
+	/* more than one git: a rename's move or intent-to-add first */
+	if (dir == PATCH_STAGE && needs_prepare() ?
+		    stage_here(dp) :
+		    apply_selection(ui.r, dp->fd, dir)) {
 		msg_repo_err();
 		reload();
 		return;
