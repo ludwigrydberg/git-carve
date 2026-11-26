@@ -45,10 +45,11 @@ sleep 3
 var c = server.Request(top, {op: 'status'})
 writefile([string(get(a, 'lost', false)), string(get(b, 'busy', false)),
   join(done), get(c, 'msg', '')], '$tmp/out')
+writefile(split(execute('messages'), "\n"), '$tmp/messages')
 qa!
 EOF2
 vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/stub.vim" ||
-	fail "vim: $(cat "$tmp/out" 2>/dev/null)"
+	fail "vim: $(cat "$tmp/out" "$tmp/messages" 2>/dev/null)"
 [ "$(sed -n 1p "$tmp/out")" = true ] || fail "no timeout: $(cat "$tmp/out")"
 [ "$(sed -n 2p "$tmp/out")" = true ] || fail "not busy while pending: $(cat "$tmp/out")"
 [ "$(sed -n 3p "$tmp/out")" = "stage LATE" ] || fail "the late answer: $(cat "$tmp/out")"
