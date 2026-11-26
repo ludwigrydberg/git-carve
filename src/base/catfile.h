@@ -2,6 +2,8 @@
 #ifndef CARVE_CATFILE_H
 #define CARVE_CATFILE_H
 
+#include <sys/types.h>
+
 #include "base/git.h"
 
 /*
@@ -43,4 +45,10 @@ int repo_cat(struct repo *r, const char *rev, struct strbuf *out, char *type);
 int repo_cat_each(struct repo *r, char *const *oids, size_t n,
 		  bool (*fn)(void *ctx, size_t i, const char *data, size_t len),
 		  void *ctx);
+/*
+ * The process of the --batch-check worker, 0 when none runs: for a test
+ * that kills it to see it started again, without pkill.
+ */
+pid_t repo_cat_check_pid(struct repo *r);
+
 #endif

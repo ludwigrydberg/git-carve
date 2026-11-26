@@ -255,14 +255,16 @@ static void test_cat_worker(void)
 	v = repo_rev(&r, "@{upstream}");
 	CHECK_STR(v, head);
 	free(v);
-	/* a worker that died is started again */
+	/*
+	 * a worker that died is started again (killed by its pid, not with
+	 * pkill, which a sandbox may not let list processes)
+	 */
 	{
-		struct strbuf k = STRBUF_INIT;
+		pid_t pid = repo_cat_check_pid(&r);
 
-		sb_addf(&k, "pkill -KILL -P %d -f 'cat-file --batch-check'",
-			(int)getpid());
-		CHECK_INT(sh(k.buf), 0);
-		sb_release(&k);
+		CHECK(pid > 0);
+		if (pid > 0)
+			CHECK_INT(kill(pid, SIGKILL), 0);
 	}
 	v = repo_rev(&r, "HEAD");
 	CHECK_STR(v, head);

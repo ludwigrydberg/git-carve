@@ -63,6 +63,11 @@ static void worker_stop(struct cat_worker *w)
 	sb_release(&w->buf);
 }
 
+pid_t repo_cat_check_pid(struct repo *r)
+{
+	return r->cf ? r->cf->check.pid : 0;
+}
+
 static void workers_release(struct repo *r)
 {
 	if (!r->cf)
