@@ -4,7 +4,8 @@
 # stays pending and the server goes on with it, nothing else is sent
 # until its answer comes (matched by its id), and the answer reaches the
 # view then. With git-carve-serve and a slow post-commit hook the commit
-# made meanwhile is one undo entry, which one undo takes back.
+# made meanwhile is one undo entry, which one undo takes back, also when
+# Vim quits while the server commits.
 . "$(dirname "$0")/../lib.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -123,4 +124,42 @@ rm .git/hooks/post-commit
 carve undo >/dev/null || fail "undo"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
 [ "$(git write-tree)" = "$index" ] || fail "undo left the index"
+
+# Vim quits while git-carve-serve commits (the post-commit hook waits for
+# the test): the server goes on, the commit has its one undo entry
+git add f
+n=$(carve undo --list | grep -c commit)
+mkfifo "$tmp/hook"
+printf '#!/bin/sh\nread x <"%s"\n' "$tmp/hook" >.git/hooks/post-commit
+chmod +x .git/hooks/post-commit
+cat >"$tmp/quit.vim" <<EOF2
+vim9script
+import autoload 'carve/server.vim'
+g:carve_serve = '$SERVE'
+var top = server.Open('$PWD').top
+g:carve_timeout = 300
+var a = server.Request(top, {op: 'commit', message: 'drv: b again'})
+writefile([string(get(a, 'lost', false))], '$tmp/out')
+qa!
+EOF2
+vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/quit.vim" ||
+	fail "vim: $(cat "$tmp/out" 2>/dev/null)"
+[ "$(cat "$tmp/out")" = true ] || fail "the commit did not time out"
+# the hook goes on (a killed one never reads, so not waited for), and the
+# server ends once it gave back the lock
+echo >"$tmp/hook" &
+go=$!
+i=0
+while [ -e .git/carve/lock ]; do
+	i=$((i + 1)) && [ $i -lt 200 ] || fail "the server never finished"
+	sleep 0.1
+done
+kill $go 2>/dev/null
+wait $go 2>/dev/null
+rm .git/hooks/post-commit
+[ "$(git log -1 --format=%s)" = "drv: b again" ] || fail "no commit"
+[ "$(carve undo --list | grep -c commit)" = $((n + 1)) ] ||
+	fail "no undo entry of the commit: $(carve undo --list)"
+carve undo >/dev/null || fail "undo of the commit"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
 exit 0

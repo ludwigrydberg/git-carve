@@ -132,8 +132,10 @@ export def Open(dir: string): dict<any>
   if !executable(Serve())
     throw 'carve: ' .. Serve() .. ' not found (make install-vim, or set g:carve_serve)'
   endif
+  # stoponexit: a request in the middle when Vim quits is finished, its
+  # undo entry too, and the server ends when its input does
   var j = job_start([Serve()], {cwd: dir, mode: 'nl', err_io: 'null',
-    callback: (c, l) => add(queues[Key(c)], l)})
+    stoponexit: '', callback: (c, l) => add(queues[Key(c)], l)})
   if job_status(j) != 'run'
     throw 'carve: cannot start ' .. Serve()
   endif

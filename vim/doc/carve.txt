@@ -41,6 +41,8 @@ g:carve_timeout		Milliseconds to wait for an answer of the server,
 			how it went: an operation is never cut off half
 			way. Closing the view does not cut it off either,
 			and a view opened again meanwhile waits for it.
+			Nor does quitting Vim: the server finishes the
+			operation with its undo entry and then ends.
 
 						*g:carve_keys*
 g:carve_keys		Other keys for actions, by the action's name: >
