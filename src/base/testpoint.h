@@ -1,0 +1,14 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef CARVE_TESTPOINT_H
+#define CARVE_TESTPOINT_H
+
+/*
+ * A point where a test stops git carve at an exact step, to run another
+ * process in between: with GIT_CARVE_PAUSE set to "<name>:<dir>",
+ * test_point(name) writes to the fifo <dir>/at (the test, reading it,
+ * knows git carve is there) and waits until the test writes to the fifo
+ * <dir>/go. Nothing happens otherwise, and it costs one getenv.
+ */
+void test_point(const char *name);
+
+#endif

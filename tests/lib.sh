@@ -203,6 +203,30 @@ old_no() {
 
 # git_shim <sh-snippet>: put a git wrapper first in PATH that runs the
 # snippet (with "$@" = git's arguments) and then the real git.
+# pause_at <name>: a point where a carve stops (test_point), for one
+# started with GIT_CARVE_PAUSE="$PAUSE"
+pause_at() {
+	rm -rf "$tmp/pause"
+	mkdir "$tmp/pause"
+	mkfifo "$tmp/pause/at" "$tmp/pause/go"
+	PAUSE="$1:$tmp/pause"
+}
+
+# pause_reached <pid>: wait until the carve of pid is at the point; fails
+# when it ended without getting there
+pause_reached() {
+	# the guard opens the fifo when the process is gone, so the wait ends
+	(while kill -0 "$1" 2>/dev/null; do sleep 1; done
+	 : >"$tmp/pause/at") 2>/dev/null &
+	cat "$tmp/pause/at" >/dev/null
+	kill -0 "$1" 2>/dev/null || fail "it ended before the pause point"
+}
+
+# pause_release: the carve at the point goes on
+pause_release() {
+	echo >"$tmp/pause/go"
+}
+
 git_shim() {
 	_real=$(command -v git)
 	cat >"$tmp/bin/git" <<SHIM

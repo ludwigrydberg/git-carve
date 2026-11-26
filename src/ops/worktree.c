@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Changes of the work tree that a split in progress must know of. */
 #include "ops/worktree.h"
+#include "base/testpoint.h"
 #include "change/patch.h"
 #include "ops/split.h"
 #include "ops/undo.h"
@@ -168,10 +169,12 @@ int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 		saved[i].data = (struct strbuf)STRBUF_INIT;
 		rc = save_file(r, v[i].path, &saved[i]);
 	}
-	for (i = 0; i < n && !rc && saved; i++, done++)
+	for (i = 0; i < n && !rc && saved; i++, done++) {
+		test_point("discard:write");
 		rc = worktree_discard(r, v[i].path,
 				      v[i].sel && *v[i].sel ? v[i].sel : NULL,
 				      NULL);
+	}
 	if (rc && done) {
 		for (i = 0; i < done; i++)
 			put_back(v[i].path, &saved[i]);

@@ -59,6 +59,7 @@ static struct undo_cache *uc(struct repo *r)
 #include "base/spawn.h"
 #include "base/config.h"
 #include "base/catfile.h"
+#include "base/testpoint.h"
 #include "base/revs.h"
 
 /* the files of a command could not be saved, so it did not run */
@@ -1484,6 +1485,7 @@ int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
 		undo_state_release(&before);
 		return rc;
 	}
+	test_point("undo:record");
 	undo_end(r, &before, op->name, what);
 	return rc;
 }

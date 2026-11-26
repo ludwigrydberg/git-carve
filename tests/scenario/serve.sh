@@ -254,10 +254,14 @@ line 1 | grep -qF 'sub/h: the diff changed' || fail "stale: $(line 1)"
 git reset -q
 
 # a batch that went through is not published over what another git staged
-# meanwhile
-other_git f
-serve "$(two_lines "$idf" "$idh")"
-no_other_git
+# meanwhile: stopped right before it publishes, another git stages ext
+pause_at batch:publish
+two_lines "$idf" "$idh" | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git add ext
+pause_release
+wait $pid || fail "git-carve-serve: $(cat "$tmp/err")"
 line 1 | grep -qF 'changed by another git meanwhile' || fail "published: $(line 1)"
 [ "$(git diff --cached --name-only)" = ext ] || fail "staged: $(git diff --cached --name-only)"
 git reset -q

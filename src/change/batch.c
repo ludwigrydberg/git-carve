@@ -2,6 +2,7 @@
 /* The lines of several files staged or unstaged together, all or none. */
 #include "change/batch.h"
 #include "change/snapshot.h"
+#include "base/testpoint.h"
 
 #include <errno.h>
 #include <stdlib.h>
@@ -65,6 +66,7 @@ int stage_batch(struct repo *r, const struct line_sel *v, size_t n,
 	done.exists = true;
 	if (!rc && read_file(priv, &done.data))
 		rc = repo_err(r, "cannot read the copy of the index");
+	test_point("batch:publish");
 	if (!rc)
 		rc = index_publish(r, &done, &start);
 out:
