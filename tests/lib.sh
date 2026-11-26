@@ -215,6 +215,9 @@ id_of() {
 	sed 's/.*"id":"\([0-9a-f]*\)".*/\1/' "$tmp/out"
 }
 
+# staged_names: the paths staged, on one line
+staged_names() { git diff --cached --name-only | tr '\n' ' '; }
+
 # pause_at <name>: a point where a carve stops (test_point), for one
 # started with GIT_CARVE_PAUSE="$PAUSE"
 pause_at() {

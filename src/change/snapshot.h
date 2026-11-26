@@ -26,5 +26,7 @@ int index_save(struct repo *r, struct index_copy *c);
 int index_publish(struct repo *r, const struct index_copy *c,
 		  const struct index_copy *expect);
 void index_copy_release(struct index_copy *c);
+/* Whether the index is still c, byte for byte. */
+bool index_still(struct repo *r, const struct index_copy *c);
 
 #endif

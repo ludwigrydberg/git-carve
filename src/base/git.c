@@ -320,6 +320,7 @@ void repo_release(struct repo *r)
 	free(r->last_patch_from);
 	r->last_patch_from = NULL;
 	repo_txn_forget(r);
+	repo_txn_unkeep(r);
 	free(r->ie_stamp);
 	free(r->ie_path);
 	r->ie_stamp = r->ie_path = NULL;
@@ -485,6 +486,13 @@ void repo_txn_forget(struct repo *r)
 	r->txn_expect = r->txn_before = NULL;
 	r->txn_after = r->txn_after_stamp = NULL;
 	r->txn_done = false;
+}
+
+void repo_txn_unkeep(struct repo *r)
+{
+	sb_release(&r->txn_was);
+	sb_release(&r->txn_made);
+	r->txn_keep = r->txn_had_index = false;
 }
 
 /* The stamp of an index of size bytes that ends in tail. */

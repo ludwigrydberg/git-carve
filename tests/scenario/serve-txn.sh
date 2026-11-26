@@ -36,7 +36,6 @@ finish() {
 	wait $pid || fail "server: $(cat "$tmp/err")"
 	grep -qF '"ok":true' "$tmp/out" || fail "batch: $(cat "$tmp/out")"
 }
-staged_names() { git diff --cached --name-only | tr '\n' ' '; }
 no_private() {
 	for f in .git/index.carve-*; do
 		[ -e "$f" ] && fail "private index left: $f"

@@ -41,6 +41,12 @@ struct repo {
 	 */
 	char *txn_expect, *txn_before, *txn_after, *txn_after_stamp;
 	bool txn_done;
+	/*
+	 * With txn_keep set, the index before and after the transaction
+	 * that published last, for txn_revert (change/txn.h).
+	 */
+	bool txn_keep, txn_had_index;
+	struct strbuf txn_was, txn_made;
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*
@@ -179,6 +185,8 @@ char *repo_git_path_dup(struct repo *r, const char *name);
 char *repo_index_stamp(struct repo *r);
 /* Forget what the last transaction left for undo (txn_*). */
 void repo_txn_forget(struct repo *r);
+/* Forget the index the last transaction kept (txn_keep). */
+void repo_txn_unkeep(struct repo *r);
 /* The stamp repo_index_stamp gives for an index file of these bytes. */
 char *index_stamp_of(const char *data, size_t len);
 /* The index file of this worktree, or GIT_INDEX_FILE's. */

@@ -61,6 +61,13 @@ static bool index_is(const char *path, const struct index_copy *c)
 	return same;
 }
 
+bool index_still(struct repo *r, const struct index_copy *c)
+{
+	const char *path = repo_git_path(r, "index");
+
+	return path && index_is(path, c);
+}
+
 int index_publish(struct repo *r, const struct index_copy *c,
 		  const struct index_copy *expect)
 {

@@ -310,6 +310,11 @@ of what was shown
 .RB ( diff
 with
 .BR all " and " cached ).
+The lines are staged in one transaction, and when the fixup is refused
+that transaction is taken back path by path: what another git staged
+meanwhile stays.
+Another git that changes the index before the rebase begins, or while
+HEAD is amended, makes it refuse with nothing done.
 .TP
 .B fixup
 A fixup! commit of what is staged for

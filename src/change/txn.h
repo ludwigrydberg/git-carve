@@ -28,5 +28,12 @@ struct txn {
 int txn_begin(struct repo *r, struct txn *t);
 int txn_commit(struct repo *r, struct txn *t);
 void txn_abort(struct repo *r, struct txn *t);
+/*
+ * Take back the transaction that published last while r->txn_keep was
+ * set: its index before becomes the index again, but only while the index
+ * is what it published. Else what another git did since stays and this
+ * fails saying so.
+ */
+int txn_revert(struct repo *r);
 
 #endif

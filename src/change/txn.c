@@ -2,6 +2,7 @@
 /* Changes of the index on a private copy, published all or nothing. */
 #include "change/txn.h"
 #include "base/testpoint.h"
+#include "base/spawn.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -130,6 +131,14 @@ int txn_commit(struct repo *r, struct txn *t)
 			index_stamp_of(done.data.buf, done.data.len);
 		r->txn_done = true;
 		tree = NULL;
+		if (r->txn_keep) {
+			sb_reset(&r->txn_was);
+			sb_reset(&r->txn_made);
+			sb_add(&r->txn_was, t->start.data.buf,
+			       t->start.data.len);
+			sb_add(&r->txn_made, done.data.buf, done.data.len);
+			r->txn_had_index = t->start.exists;
+		}
 	} else {
 		r->untouched = true;
 	}
@@ -144,4 +153,191 @@ void txn_abort(struct repo *r, struct txn *t)
 	env_back(t);
 	r->untouched = true;
 	txn_end(t);
+}
+
+/* An index entry of git ls-files -s -z: "<mode> <sha> <stage>", path. */
+struct ls_entry {
+	const char *meta, *path;
+	size_t mlen;
+};
+
+/* The entries of out, which out keeps. */
+static size_t ls_entries(const struct strbuf *out, struct ls_entry **v)
+{
+	const char *p = sb_str(out), *end = p + out->len;
+	size_t n = 0, alloc = 0;
+
+	*v = NULL;
+	for (; p < end; p += strlen(p) + 1) {
+		const char *tab = strchr(p, '\t');
+
+		if (!tab)
+			continue;
+		ALLOC_GROW(*v, n + 1, alloc);
+		(*v)[n++] = (struct ls_entry){ p, tab + 1, (size_t)(tab - p) };
+	}
+	return n;
+}
+
+/* git ls-files -s of the index copy c, or of the index for NULL. */
+static int ls_index(struct repo *r, const struct index_copy *c,
+		    const struct argv *paths, struct strbuf *out)
+{
+	const char *e[2] = { NULL, NULL };
+	struct strbuf env = STRBUF_INIT;
+	struct run_opts o = { 0 };
+	struct argv a = ARGV_INIT;
+	char *priv = NULL;
+	size_t i;
+	int rc;
+
+	argv_pushl(&a, "--literal-pathspecs", "ls-files", "-s", "-z", "--",
+		   NULL);
+	for (i = 0; paths && i < paths->n; i++)
+		argv_push(&a, paths->v[i]);
+	if (!c) {
+		rc = git_argv(r, &a, out, NULL);
+		argv_clear(&a);
+		return rc;
+	}
+	priv = private_index(r, c);
+	if (!priv) {
+		argv_clear(&a);
+		return repo_err(r, "cannot copy the index");
+	}
+	sb_addf(&env, "GIT_INDEX_FILE=%s", priv);
+	e[0] = env.buf;
+	o.env = e;
+	rc = run_git(&a, &o, out, NULL) ?
+		     repo_err(r, "cannot list the copy of the index") :
+		     0;
+	unlink(priv);
+	free(priv);
+	sb_release(&env);
+	argv_clear(&a);
+	return rc;
+}
+
+static bool same_entry(const struct ls_entry *a, const struct ls_entry *b)
+{
+	return a->mlen == b->mlen && !memcmp(a->meta, b->meta, a->mlen);
+}
+
+/*
+ * The paths of the last transaction taken back one by one: those whose
+ * entry is still what it made, and the others, which another git changed,
+ * stay. *kept counts those.
+ */
+static int revert_paths(struct repo *r, const struct index_copy *was,
+			const struct index_copy *made, size_t *kept)
+{
+	struct strbuf lw = STRBUF_INIT, lm = STRBUF_INIT, lc = STRBUF_INIT,
+		      info = STRBUF_INIT;
+	struct ls_entry *vw = NULL, *vm = NULL, *vc = NULL;
+	size_t nw, nm, nc = 0, i = 0, j = 0, k;
+	struct argv paths = ARGV_INIT;
+	int rc = -1;
+
+	*kept = 0;
+	if (ls_index(r, was, NULL, &lw) || ls_index(r, made, NULL, &lm))
+		goto out;
+	nw = ls_entries(&lw, &vw);
+	nm = ls_entries(&lm, &vm);
+	/* the paths the transaction changed, both lists sorted by path */
+	while (i < nw || j < nm) {
+		int c = i == nw ? 1 :
+			j == nm ? -1 :
+				  strcmp(vw[i].path, vm[j].path);
+
+		if (c || !same_entry(&vw[i], &vm[j]))
+			argv_push(&paths, c > 0 ? vm[j].path : vw[i].path);
+		if (c <= 0)
+			i++;
+		if (c >= 0)
+			j++;
+	}
+	if (!paths.n) {
+		rc = 0;
+		goto out;
+	}
+	if (ls_index(r, NULL, &paths, &lc))
+		goto out;
+	nc = ls_entries(&lc, &vc);
+	for (k = 0; k < paths.n; k++) {
+		const struct ls_entry *w = NULL, *m = NULL, *c = NULL;
+		const char *p = paths.v[k];
+		size_t x;
+
+		for (x = 0; x < nw && !w; x++)
+			w = strcmp(vw[x].path, p) ? NULL : &vw[x];
+		for (x = 0; x < nm && !m; x++)
+			m = strcmp(vm[x].path, p) ? NULL : &vm[x];
+		for (x = 0; x < nc && !c; x++)
+			c = strcmp(vc[x].path, p) ? NULL : &vc[x];
+		/* another git changed it since: it stays */
+		if (!m != !c || (m && !same_entry(m, c))) {
+			(*kept)++;
+			continue;
+		}
+		if (!w && !m)
+			continue;
+		if (w)
+			/* "<mode> <sha> <stage>" is what --index-info takes */
+			sb_addf(&info, "%.*s\t%s", (int)w->mlen, w->meta, p);
+		else
+			sb_addf(&info, "0 %.*s\t%s",
+				(int)strcspn(m->meta + strcspn(m->meta, " ") +
+						     1,
+					     " "),
+				m->meta + strcspn(m->meta, " ") + 1, p);
+		sb_addch(&info, '\0');
+	}
+	rc = info.len ? git_in(r, info.buf, info.len, NULL, "update-index",
+			       "-z", "--index-info", NULL) :
+			0;
+out:
+	free(vw);
+	free(vm);
+	free(vc);
+	argv_clear(&paths);
+	sb_release(&lw);
+	sb_release(&lm);
+	sb_release(&lc);
+	sb_release(&info);
+	return rc;
+}
+
+int txn_revert(struct repo *r)
+{
+	struct index_copy was = INDEX_COPY_INIT, made = INDEX_COPY_INIT;
+	struct strbuf keep = STRBUF_INIT;
+	size_t kept = 0;
+	int rc;
+
+	if (!r->txn_keep)
+		return repo_err(r, "no transaction to take back");
+	sb_add(&was.data, r->txn_was.buf, r->txn_was.len);
+	was.exists = r->txn_had_index;
+	sb_add(&made.data, r->txn_made.buf, r->txn_made.len);
+	made.exists = true;
+	sb_add(&keep, sb_str(&r->err), r->err.len);
+	rc = index_publish(r, &was, &made);
+	if (rc) {
+		/* another git wrote the index since: path by path */
+		sb_reset(&r->err);
+		sb_add(&r->err, sb_str(&keep), keep.len);
+		rc = revert_paths(r, &was, &made, &kept);
+		if (!rc && kept)
+			repo_warn(r,
+				  "warning: %zu path%s that another git "
+				  "changed meanwhile stay%s as that git left "
+				  "it\n",
+				  kept, kept == 1 ? "" : "s",
+				  kept == 1 ? "s" : "");
+	}
+	sb_release(&keep);
+	index_copy_release(&was);
+	index_copy_release(&made);
+	repo_txn_unkeep(r);
+	return rc;
 }

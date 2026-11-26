@@ -4,6 +4,8 @@
  * rebase squashes it into its commit, checked against the tree the series
  * must end in.
  */
+#include "base/testpoint.h"
+#include "change/txn.h"
 #include "ops/fixup.h"
 #include "read/diffscan.h"
 #include "read/diffjson.h"
@@ -309,6 +311,9 @@ static void ours_staged(struct repo *r, bool was_clean, struct argv *ours)
 	struct strbuf out = STRBUF_INIT;
 	const char *p, *end;
 
+	/* a transaction of the caller knows exactly, and txn_revert uses it */
+	if (r->txn_keep)
+		return;
 	if (!was_clean || git_out(r, &out, "diff", "--cached", "--name-only",
 				  "--no-renames", "-z", NULL)) {
 		sb_release(&out);
@@ -320,9 +325,27 @@ static void ours_staged(struct repo *r, bool was_clean, struct argv *ours)
 	sb_release(&out);
 }
 
-/* What ours_staged found unstaged again, as if nothing had happened. */
+/*
+ * What the caller staged for the fixup unstaged again, as if nothing had
+ * happened: its transaction taken back while the index is what it left,
+ * else what ours_staged found.
+ */
 static void unstage_ours(struct repo *r, const struct argv *ours)
 {
+	if (r->txn_keep) {
+		struct strbuf keep = STRBUF_INIT;
+
+		sb_add(&keep, sb_str(&r->err), r->err.len);
+		if (txn_revert(r))
+			repo_warn(r, "warning: the lines stay staged: %s\n",
+				  sb_str(&r->err));
+		else
+			r->untouched = true;
+		sb_reset(&r->err);
+		sb_add(&r->err, sb_str(&keep), keep.len);
+		sb_release(&keep);
+		return;
+	}
 	if (!ours->n)
 		return;
 	if (!unstage_files(r, (const char *const *)ours->v, ours->n))
@@ -465,12 +488,65 @@ static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
 	unstage_ours(r, ours);
 }
 
+/*
+ * The last point where a fixup can be refused with nothing done: the
+ * index must still be what the change was read from (seen). After it the
+ * work tree is saved and the rebase begins, which abort takes back.
+ */
+static int handoff(struct repo *r, const struct index_copy *seen)
+{
+	test_point("fixup:handoff");
+	if (!index_still(r, seen))
+		return repo_err(r, "the index was changed by another git "
+				   "meanwhile: nothing done");
+	return 0;
+}
+
+/*
+ * git commit --amend of what is staged, on the copy of a transaction: the
+ * commit holds what was checked, and when the index cannot be published
+ * since another git wrote it, HEAD goes back from the commit made.
+ */
+static int amend_head(struct repo *r, const char *head)
+{
+	struct txn t = TXN_INIT;
+	char *made;
+	int rc;
+
+	if (txn_begin(r, &t))
+		return -1;
+	test_point("fixup:amend");
+	if (git_quiet(r, "commit", "-q", "--amend", "--no-edit", NULL)) {
+		txn_abort(r, &t);
+		return -1;
+	}
+	made = repo_rev(r, "HEAD");
+	rc = txn_commit(r, &t);
+	if (rc && made) {
+		struct strbuf keep = STRBUF_INIT;
+
+		sb_add(&keep, sb_str(&r->err), r->err.len);
+		if (git_quiet(r, "update-ref", "-m",
+			      "carve: fixup-to taken back", "HEAD", head, made,
+			      NULL))
+			repo_warn(r,
+				  "warning: HEAD stays at the amended %.7s\n",
+				  made);
+		sb_reset(&r->err);
+		sb_add(&r->err, sb_str(&keep), keep.len);
+		sb_release(&keep);
+	}
+	free(made);
+	return rc;
+}
+
 int fixup_to(struct repo *r, const char *commit, bool was_clean)
 {
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT, msg = STRBUF_INIT;
 	char *full = NULL, *head = NULL, *fix = NULL, *tree = NULL,
 	     *subject = NULL;
 	struct argv a = ARGV_INIT, ours = ARGV_INIT;
+	struct index_copy seen = INDEX_COPY_INIT;
 	bool begun = false;
 	int rc = -1;
 
@@ -515,7 +591,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 			repo_err(r, NOTHING_TO_MOVE_MSG, full);
 			goto unstage;
 		}
-		if (git_quiet(r, "commit", "-q", "--amend", "--no-edit", NULL))
+		if (amend_head(r, head))
 			goto unstage;
 		rc = 0;
 		goto out;
@@ -533,7 +609,8 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 		repo_err(r, NOTHING_TO_MOVE_MSG, full);
 		goto unstage;
 	}
-	if (fixup_record(r, full, head, was_clean, &patch))
+	if (fixup_record(r, full, head, was_clean, &patch) ||
+	    index_save(r, &seen))
 		goto fail;
 
 	/*
@@ -562,7 +639,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 		    state_str_set(r, "fixup-mode", "direct"))
 			goto fail;
 		/* the change now travels in the rebase */
-		if (save_worktree(r) < 0)
+		if (handoff(r, &seen) || save_worktree(r) < 0)
 			goto fail;
 		begun = true;
 		if (git_quiet(r, "reset", "-q", "--hard", NULL))
@@ -575,7 +652,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 			full, fix);
 		rc = rebase_from(r, full, seq.buf, false);
 	} else {
-		if (save_worktree(r) < 0)
+		if (handoff(r, &seen) || save_worktree(r) < 0)
 			goto fail;
 		begun = true;
 		if (git_quiet(r, "commit", "-q", "--fixup", full, NULL))
@@ -603,6 +680,7 @@ out:
 	free(subject);
 	argv_clear(&a);
 	argv_clear(&ours);
+	index_copy_release(&seen);
 	sb_release(&patch);
 	sb_release(&seq);
 	sb_release(&msg);
@@ -620,6 +698,7 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT,
 		      pairs = STRBUF_INIT;
 	struct argv a = ARGV_INIT, ours = ARGV_INIT;
+	struct index_copy seen = INDEX_COPY_INIT;
 	char *full = NULL, *head = NULL;
 	bool begun = false;
 	int rc = -1;
@@ -637,7 +716,7 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		goto unstage;
 	}
 	if (fixup_record(r, full, head, was_clean, &patch) ||
-	    state_str_set(r, "fixup-mode", "direct"))
+	    state_str_set(r, "fixup-mode", "direct") || index_save(r, &seen))
 		goto fail;
 	/* every target + its change, a commit to go right after it */
 	for (i = 0; i < n; i++) {
@@ -660,7 +739,7 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		if (frc)
 			goto fail;
 	}
-	if (save_worktree(r) < 0)
+	if (handoff(r, &seen) || save_worktree(r) < 0)
 		goto fail;
 	begun = true;
 	if (git_quiet(r, "reset", "-q", "--hard", NULL))
@@ -687,6 +766,7 @@ out:
 	free(head);
 	argv_clear(&a);
 	argv_clear(&ours);
+	index_copy_release(&seen);
 	sb_release(&patch);
 	sb_release(&seq);
 	sb_release(&pairs);
@@ -696,6 +776,8 @@ out:
 int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 		   size_t n)
 {
+	int rc;
+
 	if (!n)
 		return repo_err(r, "no lines to move");
 	if (have_staged(r)) {
@@ -704,9 +786,14 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 				   "commit them, unstage them, or move what "
 				   "is staged");
 	}
-	if (stage_batch(r, v, n, PATCH_STAGE))
-		return -1;
-	return fixup_to(r, commit, true);
+	test_point("fixup:staging");
+	/* the index before the lines, to take back if the fixup fails */
+	r->txn_keep = true;
+	rc = stage_batch(r, v, n, PATCH_STAGE);
+	if (!rc)
+		rc = fixup_to(r, commit, true);
+	repo_txn_unkeep(r);
+	return rc;
 }
 
 int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
