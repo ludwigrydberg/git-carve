@@ -16,6 +16,10 @@
  * throws the copy away and the index is as it was, with what other gits
  * wrote. Either of them ends the transaction.
  */
+/* The refusal of an operation when another git wrote the index. */
+#define INDEX_CHANGED_MSG \
+	"the index was changed by another git meanwhile: nothing done"
+
 struct txn {
 	struct index_copy start;
 	char *priv; /* the private index, "<index>.carve-<pid>-XXXXXX" */

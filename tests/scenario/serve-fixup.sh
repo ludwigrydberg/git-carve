@@ -4,7 +4,7 @@
 # as it begins keeps its stage when the fixup is refused. One that
 # stages at the hand-off to the rebase makes it refuse with nothing done
 # but that stage. One that stages while HEAD is amended makes the amend
-# go back.
+# go back. Absorb refuses when another git stages as it stages.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -70,4 +70,27 @@ fixup_refused
 fixup_req "$older" | "$SERVE" >"$tmp/out" 2>"$tmp/err"
 grep -qF '"ok":true' "$tmp/out" || fail "fixup-to: $(cat "$tmp/out")"
 [ "$(git show HEAD~1:a | head -n 1)" = A ] || fail "not in the older commit"
+
+# absorb: another git stages c as absorb stages its blocks, refused
+git reset -q
+git checkout -q -- .
+printf '1\nTWO!\n3\n' >b
+printf '1\n2\n3\nc5\n' >c
+head=$(git rev-parse HEAD)
+pause_at absorb:stage
+echo '{"op":"absorb","range":"HEAD~2..HEAD"}' |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git add c
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "absorb went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "absorb moved HEAD"
+[ "$(staged_names)" = "c " ] || fail "staged after absorb: $(staged_names)"
+[ "$(sed -n 2p b)" = 'TWO!' ] || fail "b lost its change"
+git reset -q
+echo '{"op":"absorb","range":"HEAD~2..HEAD"}' | "$SERVE" >"$tmp/out" 2>"$tmp/err"
+grep -qF '"ok":true' "$tmp/out" || fail "absorb: $(cat "$tmp/out")"
+git log -p -3 | grep -q '^+TWO!$' || fail "TWO! not absorbed"
 exit 0

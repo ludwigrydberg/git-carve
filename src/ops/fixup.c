@@ -497,8 +497,7 @@ static int handoff(struct repo *r, const struct index_copy *seen)
 {
 	test_point("fixup:handoff");
 	if (!index_still(r, seen))
-		return repo_err(r, "the index was changed by another git "
-				   "meanwhile: nothing done");
+		return repo_err(r, INDEX_CHANGED_MSG);
 	return 0;
 }
 

@@ -5,6 +5,8 @@
  * together.
  */
 #include "ops/absorb.h"
+#include "change/txn.h"
+#include "base/testpoint.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -500,6 +502,59 @@ static int stage_targets(struct repo *r, const struct absorb_hunk *v, size_t n,
 }
 
 /*
+ * The blocks of which staged, in a transaction (change/txn.h) that stays
+ * known, so that a fixup that fails takes back exactly this staging
+ * (txn_revert). Refused when another git staged something meanwhile,
+ * which would else go into the commits with the blocks.
+ */
+static int stage_owned(struct repo *r, const struct absorb_hunk *v, size_t n,
+		       const char **which, struct fdiff *fds, size_t nf,
+		       int *count)
+{
+	struct txn t = TXN_INIT;
+
+	r->txn_keep = true;
+	if (txn_begin(r, &t))
+		return -1;
+	test_point("absorb:stage");
+	if (have_staged(r)) {
+		txn_abort(r, &t);
+		return repo_err(r, INDEX_CHANGED_MSG);
+	}
+	if (stage_targets(r, v, n, which, fds, nf, count)) {
+		txn_abort(r, &t);
+		return -1;
+	}
+	return txn_commit(r, &t);
+}
+
+/*
+ * The tree that target with its blocks makes (*tree, NULL when they do
+ * not apply to it), worked out on a copy of the index that is thrown
+ * away: the index is never touched.
+ */
+static int blocks_tree(struct repo *r, const struct absorb_hunk *v, size_t n,
+		       const char *target, struct fdiff *fds, size_t nf,
+		       char **tree)
+{
+	const char *one[2] = { target, NULL };
+	bool untouched = r->untouched;
+	struct txn t = TXN_INIT;
+	int c = 0, rc;
+
+	*tree = NULL;
+	if (txn_begin(r, &t))
+		return -1;
+	rc = stage_targets(r, v, n, one, fds, nf, &c);
+	if (!rc)
+		*tree = change_tree_onto(r, target);
+	txn_abort(r, &t);
+	/* throwing the copy away is no failure of the operation */
+	r->untouched = untouched;
+	return rc;
+}
+
+/*
  * All targets in one rebase. Each target's tree is made with its blocks,
  * staged alone and then unstaged again, and then everything is staged for
  * fixup_trees. Returns -2 when a block does not apply to its target
@@ -521,29 +576,21 @@ static int apply_at_once(struct repo *r, const struct absorb_hunk *v, size_t n,
 	if (load_diff_all(r, false, &zero, &fds, &nf))
 		goto out;
 	for (t = 0; t < nt; t++) {
-		const char *one[2] = { targets[t], NULL };
-		int c = 0;
-
 		all[t] = targets[t];
-		if (stage_targets(r, v, n, one, fds, nf, &c))
-			goto unstage;
-		trees[t] = change_tree_onto(r, targets[t]);
-		if (git_quiet(r, "reset", "-q", NULL))
+		if (blocks_tree(r, v, n, targets[t], fds, nf, &trees[t]))
 			goto out;
 		if (!trees[t]) {
 			rc = -2;
 			goto out;
 		}
 	}
-	if (stage_targets(r, v, n, all, fds, nf, &count))
-		goto unstage;
+	if (stage_owned(r, v, n, all, fds, nf, &count))
+		goto out;
 	rc = fixup_trees(r, targets, trees, nt, true);
 	if (rc >= 0)
 		*moved += count;
-	goto out;
-unstage:
-	git_status_of(r, "reset", "-q", NULL);
 out:
+	repo_txn_unkeep(r);
 	for (t = 0; t < nt; t++)
 		free(trees[t]);
 	free(trees);
@@ -615,17 +662,16 @@ int absorb_apply_plan(struct repo *r, const char *range,
 			rc = -1;
 			break;
 		}
-		rc = stage_targets(r, v, n, one, fds, nf, &count);
+		rc = stage_owned(r, v, n, one, fds, nf, &count);
 		fdiff_free_array(fds, nf);
-		if (rc) {
-			git_status_of(r, "reset", "-q", NULL);
-			break;
-		}
-		if (count) {
+		if (!rc && count) {
 			rc = fixup_to(r, one[0], true);
 			if (rc >= 0)
 				*moved += count;
 		}
+		repo_txn_unkeep(r);
+		if (rc < 0)
+			break;
 	}
 	free(targets);
 	absorb_plan_free(v, n);
