@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* git carve gc, removing only what is provably dead (gc.h). */
+#include "base/carvelock.h"
 #include "ops/gc.h"
 
 #include <dirent.h>
@@ -61,7 +62,9 @@ static void stale_state(struct repo *r, bool act, struct strbuf *out)
 		struct strbuf w = STRBUF_INIT;
 		char *p;
 
-		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+		/* the lock is held by gc itself, or by a git carve at work */
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") ||
+		    !strcmp(e->d_name, "lock"))
 			continue;
 		sb_addf(&w, "state file carve/%s (no operation in progress)",
 			e->d_name);
@@ -278,7 +281,7 @@ bool gc_snapshot_kept(struct repo *r)
 	return !git_path_exists(r, "carve/op") && have_ref(r, WT_REF);
 }
 
-int carve_gc(struct repo *r, bool act, struct strbuf *out)
+static int collect(struct repo *r, bool act, struct strbuf *out)
 {
 	size_t before = out->len;
 
@@ -294,4 +297,17 @@ int carve_gc(struct repo *r, bool act, struct strbuf *out)
 	else if (!act && strstr(out->buf + before, "would "))
 		sb_adds(out, "(a dry run: --force does it)\n");
 	return 0;
+}
+
+int carve_gc(struct repo *r, bool act, struct strbuf *out)
+{
+	int rc;
+
+	/* nothing is cleaned up under an operation that runs */
+	if (act && carve_lock(r, "gc"))
+		return -1;
+	rc = collect(r, act, out);
+	if (act)
+		carve_unlock(r);
+	return rc;
 }

@@ -1005,6 +1005,12 @@ is done.
 .B $GIT_DIR/carve/
 State of the split, fixup-to or defer in progress.
 .TP
+.B $GIT_DIR/carve/lock
+Held while git carve changes the repository, so that the terminal UI
+and the editors' git-carve-serve take turns. Another git carve that
+tries meanwhile is refused with what the holder is doing. A lock whose
+process is gone is taken over with a warning.
+.TP
 .BR refs/worktree/carve/orig ", " refs/worktree/carve/worktree
 The commit being split, and the saved work tree during a fixup-to.
 .SH EXAMPLES

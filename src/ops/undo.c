@@ -4,6 +4,7 @@
  * share how a state is captured and how the entries are listed, and they
  * stay one module for it.
  */
+#include "base/carvelock.h"
 #include "ops/undo.h"
 
 #include <errno.h>
@@ -27,6 +28,7 @@ struct undo_cache {
 	bool quiet;
 	struct strbuf refs;
 	bool refs_valid;
+	int refs_lock; /* the take of the lock that read refs */
 	struct undo_queued *q;
 	size_t nq, aq;
 };
@@ -154,7 +156,11 @@ static int undo_capture(struct repo *r, struct undo_state *st)
  */
 static int list_refs(struct repo *r, struct strbuf *out)
 {
+	/* another git carve may have written entries since the lock was free */
+	if (uc(r)->refs_lock != r->lock_taken)
+		uc(r)->refs_valid = false;
 	if (!uc(r)->refs_valid) {
+		uc(r)->refs_lock = r->lock_taken;
 		sb_reset(&uc(r)->refs);
 		if (git_out(r, &uc(r)->refs, "for-each-ref",
 			    "--format=%(refname)", UNDO_REFS, UNDO_PENDING,
@@ -762,6 +768,7 @@ static void refs_after(struct repo *r, const struct strbuf *tx)
 	sb_release(&uc(r)->refs);
 	uc(r)->refs = fresh;
 	uc(r)->refs_valid = true;
+	uc(r)->refs_lock = r->lock_taken;
 	sb_release(&del);
 }
 
@@ -1291,7 +1298,7 @@ static void wait_index_lock(struct repo *r)
 	sb_release(&lock);
 }
 
-int undo_last(struct repo *r, bool force, struct strbuf *done)
+static int revert_newest(struct repo *r, bool force, struct strbuf *done)
 {
 	struct strbuf tx = STRBUF_INIT, m = STRBUF_INIT;
 	struct undo_entry *v = NULL, pending, *e;
@@ -1463,15 +1470,24 @@ int undo_gc(struct repo *r, bool act, struct strbuf *out)
 	return rc;
 }
 
-int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
-	     const char *what, int (*fn)(struct repo *r, void *arg), void *arg)
+int undo_last(struct repo *r, bool force, struct strbuf *done)
 {
-	const struct op_info *op = &op_table[id];
+	int rc;
+
+	if (carve_lock(r, "undo"))
+		return -1;
+	rc = revert_newest(r, force, done);
+	carve_unlock(r);
+	return rc;
+}
+
+static int run_recorded(struct repo *r, const struct op_info *op,
+			const char *const *paths, size_t n, const char *what,
+			int (*fn)(struct repo *r, void *arg), void *arg)
+{
 	struct undo_state before = { 0 };
 	int rc;
 
-	if (op->undo == UNDO_NONE)
-		return fn(r, arg);
 	undo_begin(r, &before, op->name);
 	if (op->undo == UNDO_WORKTREE && n &&
 	    undo_capture_files(r, &before, paths, n, true)) {
@@ -1487,5 +1503,21 @@ int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
 	}
 	test_point("undo:record");
 	undo_end(r, &before, op->name, what);
+	return rc;
+}
+
+int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,
+	     const char *what, int (*fn)(struct repo *r, void *arg), void *arg)
+{
+	const struct op_info *op = &op_table[id];
+	int rc;
+
+	if (op->undo == UNDO_NONE)
+		return fn(r, arg);
+	/* one operation of git carve at a time, its undo entry included */
+	if (carve_lock(r, op->name))
+		return -1;
+	rc = run_recorded(r, op, paths, n, what, fn, arg);
+	carve_unlock(r);
 	return rc;
 }

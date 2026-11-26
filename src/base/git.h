@@ -30,6 +30,9 @@ struct repo {
 	 * changed meanwhile: undo_run records none then.
 	 */
 	bool untouched;
+	/* how often this process holds the lock of git carve (carvelock.h) */
+	int lock_depth;
+	int lock_taken; /* how often it was taken, nesting not counted */
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*

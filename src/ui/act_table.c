@@ -4,6 +4,7 @@
  * are a few lines that call the others, and the file stays one table.
  */
 #include "ui/act_table.h"
+#include "base/carvelock.h"
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
 #include "ui/view/state.h"
@@ -755,6 +756,13 @@ static bool action_intercepted(enum action act, const struct dpane *dp)
 	return false;
 }
 
+/* Whether act changes the repository: an operation, or one without undo. */
+static bool changes_repo(enum action act, const char *op)
+{
+	return op || act == ACT_UNDO || act == ACT_OURS || act == ACT_THEIRS ||
+	       act == ACT_IGNORE || act == ACT_FINISH;
+}
+
 bool handle_action(enum action act, int c)
 {
 	struct dpane *dp = active_dp();
@@ -763,12 +771,19 @@ bool handle_action(enum action act, int c)
 	bool quit = false;
 	char *what = NULL;
 	enum op_id id;
+	bool locked;
 
 	if (action_intercepted(act, dp))
 		return true;
 	id = undo_op(act);
 	if (op_table[id].undo != UNDO_NONE)
 		op = op_table[id].name;
+	/* one operation of git carve at a time (carvelock.h) */
+	locked = changes_repo(act, op);
+	if (locked && carve_lock(ui.r, op ? op : actions[act].name)) {
+		msg_repo_err();
+		return true;
+	}
 	if (op) {
 		/*
 		 * a line stage or unstage and nothing else is kept as its
@@ -811,6 +826,8 @@ bool handle_action(enum action act, int c)
 		if (st)
 			status_restamp();
 	}
+	if (locked)
+		carve_unlock(ui.r);
 	if (ui.dc_vouched)
 		dcache_restamp();
 	ui.dc_vouched = false;

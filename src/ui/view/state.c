@@ -4,6 +4,7 @@
  * split and the Series pane.
  */
 #include "ui/view/state.h"
+#include "base/carvelock.h"
 #include "ui/ui_int.h"
 #include "shared/message.h"
 #include "ui/view/dcache.h"
@@ -360,8 +361,20 @@ bool staged_any(void)
 
 int flush_undo(void)
 {
-	bool st = status_still(), dc = dcache_holds();
-	int rc = undo_flush(ui.r);
+	bool st = status_still(), dc = dcache_holds(), took = false;
+	int rc;
+
+	/* the entries wait for the next pause while another carve works */
+	if (undo_queued(ui.r)) {
+		if (carve_lock(ui.r, "undo")) {
+			sb_reset(&ui.r->err);
+			return 0;
+		}
+		took = true;
+	}
+	rc = undo_flush(ui.r);
+	if (took)
+		carve_unlock(ui.r);
 
 	if (st)
 		status_restamp();

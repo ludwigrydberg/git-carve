@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Changes of the work tree that a split in progress must know of. */
+#include "base/carvelock.h"
 #include "ops/worktree.h"
 #include "base/testpoint.h"
 #include "change/patch.h"
@@ -42,10 +43,15 @@ int worktree_resolve(struct repo *r, const char *path, int n, bool theirs)
 	struct undo_state ub;
 	int rc;
 
-	if (undo_conflict_begin(r, &ub, path))
+	if (carve_lock(r, "resolve"))
 		return -1;
+	if (undo_conflict_begin(r, &ub, path)) {
+		carve_unlock(r);
+		return -1;
+	}
 	rc = resolve_conflict(r, path, n, theirs);
 	undo_conflict_end(r, &ub, path);
+	carve_unlock(r);
 	return rc;
 }
 

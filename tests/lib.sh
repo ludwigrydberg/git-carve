@@ -217,8 +217,11 @@ pause_at() {
 pause_reached() {
 	# the guard opens the fifo when the process is gone, so the wait ends
 	(while kill -0 "$1" 2>/dev/null; do sleep 1; done
-	 : >"$tmp/pause/at") 2>/dev/null &
+	 : >"$tmp/pause/at") >/dev/null 2>&1 &
+	_guard=$!
 	cat "$tmp/pause/at" >/dev/null
+	# else the guard waits for a reader of the fifo for ever
+	kill $_guard 2>/dev/null
 	kill -0 "$1" 2>/dev/null || fail "it ended before the pause point"
 }
 
@@ -245,7 +248,8 @@ SHIM
 state_files() {
 	for f in "$(git rev-parse --git-path carve)"/*; do
 		case ${f##*/} in
-		undo* | "*") ;;
+		# the lock a killed git carve left, which the next one takes over
+		undo* | lock | "*") ;;
 		*) printf '%s ' "${f##*/}" ;;
 		esac
 	done

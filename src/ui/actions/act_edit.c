@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Changing the work tree, in the editor or by discarding, resolving, removing. */
+#include "base/carvelock.h"
 #include "ui/actions/act_edit.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
@@ -135,6 +136,7 @@ void act_substitute(const char *expr)
 	struct line_range *rg = NULL;
 	struct undo_state ub = { 0 };
 	bool whole = *expr == '%';
+	bool locked = false;
 	struct subst s;
 	const char *p;
 	int changed;
@@ -192,6 +194,11 @@ void act_substitute(const char *expr)
 			goto out;
 		}
 	}
+	if (carve_lock(ui.r, op_table[OPER_SUBSTITUTE].name)) {
+		msg_repo_err();
+		goto out;
+	}
+	locked = true;
 	undo_begin(ui.r, &ub, op_table[OPER_SUBSTITUTE].name);
 	p = ui.path;
 	if (undo_capture_files(ui.r, &ub, &p, 1, true)) {
@@ -219,6 +226,8 @@ void act_substitute(const char *expr)
 		dp->ranging = false;
 	reload();
 out:
+	if (locked)
+		carve_unlock(ui.r);
 	free(rg);
 	subst_free(&s);
 	sb_release(&err);

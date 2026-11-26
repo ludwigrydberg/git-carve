@@ -246,6 +246,11 @@ leaves them alone. If an operation gets interrupted, git-carve
 notices what it left behind next time it starts and offers to clean it
 up.
 
+git-carve in a terminal and git-carve in your editors can work on one
+repository at the same time. They take turns: while one of them changes
+the repository, another that tries is refused with what the first is
+doing, and you try again a moment later.
+
 When git-carve refuses something, or git fails, a box in the middle of
 the screen says why and what to do. A failing commit hook's output is
 in it too. The next key only closes the box.
