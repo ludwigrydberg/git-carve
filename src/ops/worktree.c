@@ -236,77 +236,102 @@ static bool still_saved(const char *path, const struct saved_file *f)
 	       (long long)st.st_ino == f->ino;
 }
 
+/* Remove dir and what checkout-index made in it on the way to path. */
+static void remove_prepared(const char *dir, const char *path)
+{
+	struct strbuf p = STRBUF_INIT;
+	char *slash;
+
+	sb_addf(&p, "%s/%s", dir, path);
+	unlink(p.buf);
+	while ((slash = strrchr(p.buf, '/')) && slash > p.buf + strlen(dir)) {
+		*slash = '\0';
+		rmdir(p.buf);
+	}
+	rmdir(dir);
+	sb_release(&p);
+}
+
 /*
- * The index's version of path, which git writes to a file of its own
- * (checkout-index --temp, filters applied), put in place of path by a
- * rename only after a last check that path is still was: what is owned is
- * then exactly what was written (wrote), with no read of path after it.
+ * Make the missing directories above path, those made listed in made to
+ * remove again when the file cannot be put there.
+ */
+static int make_dirs(const char *path, struct argv *made)
+{
+	char *p = xstrdup(path), *s;
+	int rc = 0;
+
+	for (s = strchr(p, '/'); s && !rc; s = strchr(s + 1, '/')) {
+		struct stat st;
+
+		*s = '\0';
+		if (lstat(p, &st)) {
+			if (mkdir(p, 0777))
+				rc = -1;
+			else
+				argv_push(made, p);
+		} else if (!S_ISDIR(st.st_mode)) {
+			rc = -1;
+		}
+		*s = '/';
+	}
+	free(p);
+	return rc;
+}
+
+/*
+ * The index's version of path, which git checks out as git checkout does
+ * (its permissions, core.symlinks, filters) into a directory of its own
+ * at the top of the work tree, put in place of path by a rename only
+ * after a last check that path is still was: what is owned is then
+ * exactly what was written (wrote), with no read of path after it, and a
+ * checkout that fails (a symlink this system cannot make) touches
+ * nothing.
  */
 static int checkout_prepared(struct repo *r, const char *path,
 			     const struct saved_file *was,
 			     struct saved_file *wrote, bool *written)
 {
-	struct strbuf out = STRBUF_INIT, entry = STRBUF_INIT;
-	char *tmp = NULL;
+	struct strbuf prefix = STRBUF_INIT, file = STRBUF_INIT;
+	char dir[64], *made_dir = NULL;
+	struct argv dirs = ARGV_INIT;
 	int rc = -1;
-	bool link;
+	size_t i;
 
-	if (index_entry_of(r, path, &entry) <= 0 ||
-	    git_out(r, &out, "checkout-index", "--temp", "-z", "--", path,
-		    NULL) ||
-	    !strchr(sb_str(&out), '\t')) {
+	snprintf(dir, sizeof(dir), ".carve-checkout-%ld-XXXXXX",
+		 (long)getpid());
+	made_dir = mkdtemp(dir);
+	if (!made_dir) {
+		repo_err(r, "cannot make a directory to check %s out", path);
+		goto out;
+	}
+	sb_addf(&prefix, "--prefix=%s/", dir);
+	sb_addf(&file, "%s/%s", dir, path);
+	if (git_out(r, NULL, "checkout-index", prefix.buf, "--", path, NULL) ||
+	    save_file(r, file.buf, wrote)) {
 		repo_err(r, "cannot check out %s", path);
 		goto out;
-	}
-	tmp = xstrndup(sb_str(&out), strcspn(sb_str(&out), "\t"));
-	/* a symlink comes as a regular file that holds its target */
-	link = starts_with(sb_str(&entry), "120000 ");
-	sb_reset(&wrote->data);
-	if (read_file(tmp, &wrote->data)) {
-		repo_err(r, "cannot read the checkout of %s", path);
-		goto out;
-	}
-	wrote->exists = true;
-	if (link) {
-		wrote->mode = S_IFLNK | 0777;
-	} else {
-		struct stat st;
-		mode_t m;
-
-		if (lstat(tmp, &st))
-			goto out;
-		/* x where r is for 100755, as git checkout with the umask */
-		m = st.st_mode & 0777;
-		m = starts_with(sb_str(&entry), "100755 ") ?
-			    m | (m & 0444) >> 2 :
-			    m & ~(mode_t)0111;
-		if (chmod(tmp, m) || lstat(tmp, &st))
-			goto out;
-		wrote->mode = st.st_mode;
 	}
 	test_point("discard:put");
 	if (!still_saved(path, was)) {
 		repo_err(r, FILE_CHANGED_MSG, path);
 		goto out;
 	}
-	if (link) {
-		unlink(path);
-		if (symlink(sb_str(&wrote->data), path))
-			goto out;
-	} else if (rename(tmp, path)) {
+	if (make_dirs(path, &dirs) || rename(file.buf, path)) {
+		repo_err(r, "cannot put %s in place: %s", path,
+			 strerror(errno));
+		for (i = dirs.n; i > 0; i--)
+			rmdir(dirs.v[i - 1]);
 		goto out;
 	}
 	*written = true;
 	rc = 0;
 out:
-	if (rc && !r->err.len)
-		repo_err(r, "cannot put %s in place: %s", path,
-			 strerror(errno));
-	if (tmp)
-		unlink(tmp);
-	free(tmp);
-	sb_release(&out);
-	sb_release(&entry);
+	if (made_dir)
+		remove_prepared(dir, path);
+	argv_clear(&dirs);
+	sb_release(&prefix);
+	sb_release(&file);
 	return rc;
 }
 

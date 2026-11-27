@@ -192,4 +192,62 @@ pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
 grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(cat f)" = saved ] || fail "the rollback took the save: $(cat f)"
+
+# a symlink this system cannot make, a regular file in its place: kept
+git reset -q --hard
+long=$(awk 'BEGIN { for (i = 0; i < 5000; i++) printf "x" }')
+blob=$(printf '%s' "$long" | git hash-object -w --stdin)
+git update-index --add --cacheinfo "120000,$blob,toolong"
+git commit -q -m "drv: a long symlink"
+printf 'mine\n' >toolong
+n=$(carve undo --list | wc -l)
+serve_one '{"op":"discard-file","paths":["toolong"]}'
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ ! -L toolong ] && [ "$(cat toolong)" = mine ] || fail "the file in place of toolong lost"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry"
+rm toolong
+git rm -q --cached toolong
+git commit -q -m "drv: no long symlink"
+
+# the permissions git checkout gives, with the umask
+umask 022
+printf 'p\n' >plain
+printf 'x\n' >exe
+chmod 755 exe
+git add plain exe
+git commit -q -m "drv: plain and exe"
+printf 'P\n' >plain
+printf 'X\n' >exe
+serve_one '{"op":"discard-file","paths":["plain","exe"]}'
+grep -qF '"ok":true' "$tmp/out" || fail "discard: $(cat "$tmp/out")"
+[ -n "$(find plain -perm 0644)" ] || fail "plain: not 0644"
+[ -n "$(find exe -perm 0755)" ] || fail "exe: not 0755"
+
+# a file whose directory is gone: both back, undo takes the file again
+mkdir d
+printf 'df\n' >d/f
+git add d/f
+git commit -q -m "drv: d/f"
+rm -r d
+serve_one '{"op":"discard-file","paths":["d/f"]}'
+grep -qF '"ok":true' "$tmp/out" || fail "discard of d/f: $(cat "$tmp/out")"
+[ "$(cat d/f)" = df ] || fail "d/f not back"
+carve undo >/dev/null || fail "undo of d/f"
+[ ! -e d/f ] || fail "undo left d/f"
+
+# core.symlinks=false: the link is a file with its target, and stays one
+ln -s t1 sl
+git add sl
+git commit -q -m "drv: sl"
+rm sl
+printf 't1' >sl
+git update-index --refresh -q >/dev/null 2>&1
+git config core.symlinks false
+printf 'changed' >sl
+serve_one '{"op":"discard-file","paths":["sl"]}'
+grep -qF '"ok":true' "$tmp/out" || fail "discard of sl: $(cat "$tmp/out")"
+[ ! -L sl ] && [ "$(cat sl)" = t1 ] || fail "sl: $(ls -l sl)"
+carve undo >/dev/null || fail "undo of sl"
+[ ! -L sl ] && [ "$(cat sl)" = changed ] || fail "undo of sl: $(ls -l sl)"
+git config --unset core.symlinks
 exit 0
