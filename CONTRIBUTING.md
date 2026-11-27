@@ -244,10 +244,22 @@ gits must hold these guarantees itself.
    the HEAD it checked. It refuses when the repository moved on, puts
    back what it did when a step fails, and never takes back what another
    git did.
-6. An operation that rewrites history (fixup-to, move, defer, squash,
-   split of an older commit) names its last point of refusal before it
-   saves the work tree and starts the rebase. Past that point its own
-   abort takes it back.
+6. An operation that rewrites history (fixup-to, also into HEAD or the
+   commit below a split, move, defer, squash, split of an older commit)
+   checks before it starts that the commit asked for, HEAD and the
+   recorded base of a split still match, and names its last point of
+   refusal before it saves the work tree and starts the rebase or the
+   amend. Past that point its own abort takes it back. Once a history
+   rewrite has begun, another git that moves HEAD or a ref is not
+   supported: when git carve sees such a change and cannot show that the
+   tip is its own, it stops and says where HEAD is, and does not rewind
+   it.
+7. An amend of HEAD is git commit --amend on a copy of the index, so its
+   hooks, signing, notes and message encoding are git's. That also means
+   git's own side effects of it (notes rewritten by notes.rewriteRef, the
+   post-rewrite hook, a removed SQUASH_MSG) can happen before git carve
+   finds that another git changed the index meanwhile and refuses to
+   publish it.
 
 A test of a race stops git carve at a named point (`test_point`, and
 `pause_at` / `pause_reached` / `pause_release` in `tests/lib.sh`) and
