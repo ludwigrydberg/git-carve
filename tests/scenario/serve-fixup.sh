@@ -245,9 +245,11 @@ EOF2
 chmod +x .git/hooks/post-commit
 printf 'A6\n2\n3\n' >a
 serve_one "$(fixup_req "$head")"
-rm -f .git/hooks/post-commit .git/hooks/post-index-change
 grep -qF '"ok":true' "$tmp/out" || fail "fixup with the hook: $(cat "$tmp/out")"
+# the hooks stay for the undo, which writes an index too
+rm -f .git/hooks/post-commit
 carve undo >/dev/null || fail "undo after the hook staged"
+rm -f .git/hooks/post-index-change
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
 [ "$(git write-tree)" = "$index" ] || fail "undo left the index"
 git checkout -q -- a b c
@@ -295,4 +297,32 @@ grep -qF 'no longer the commit below the split' "$tmp/out" ||
 	fail "fixup after the reset: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$outside" ] || fail "HEAD moved"
 [ "$(cat .git/carve/base)" = "$base" ] || fail "base: $(cat .git/carve/base)"
+
+# a hook of the amend leaves a conflict in the index, which another git
+# resolves before the undo entry: no entry takes that resolution
+carve split --abort --force >/dev/null 2>&1 || fail "split abort"
+git reset -q --hard
+head=$(git rev-parse HEAD)
+n=$(carve undo --list | wc -l)
+cat >.git/hooks/post-commit <<'EOF2'
+#!/bin/sh
+o=$(printf 'o\n' | git hash-object -w --stdin)
+t=$(printf 't\n' | git hash-object -w --stdin)
+printf '0 0000000000000000000000000000000000000000\tb\n100644 %s 1\tb\n100644 %s 2\tb\n100644 %s 3\tb\n' "$o" "$o" "$t" |
+	git update-index --index-info
+EOF2
+chmod +x .git/hooks/post-commit
+printf 'A9\n2\n3\n' >a
+pause_at undo:after
+fixup_req "$head" | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+rm .git/hooks/post-commit
+printf 'resolved\n' >b
+git add b
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF 'not recorded for undo' "$tmp/out" || fail "no warning: $(cat "$tmp/out")"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry of the amend"
+[ "$(git show :b)" = resolved ] || fail "the resolution lost"
 exit 0

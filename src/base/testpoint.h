@@ -15,8 +15,9 @@ void test_point(const char *name);
 /*
  * Whether a test set name in GIT_CARVE_TEST_FLAGS (names separated by
  * commas), to take a path a test cannot bring about otherwise, such as
- * other-fs: the state directory on another file system than the work
- * tree. False otherwise.
+ * other-fs (the state directory on another file system than the work
+ * tree) or bound-copy-fails (no private copy of a bound index). False
+ * otherwise.
  */
 bool test_flag(const char *name);
 

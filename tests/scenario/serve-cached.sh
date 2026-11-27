@@ -60,4 +60,39 @@ else
 	[ "$(git rev-parse HEAD)" = "$tip_before" ] || fail "HEAD moved on refusal"
 	[ "$(staged_names)" = "a " ] || fail "staged: $(staged_names)"
 fi
+
+# another git stages b at the hand-off: refused, no undo entry, b stays
+git reset -q --hard "$(git rev-parse HEAD)"
+git reset -q
+printf 'A2\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+target=$(git rev-parse HEAD~2)
+head=$(git rev-parse HEAD)
+n=$(carve undo --list | wc -l)
+pause_at fixup:handoff
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$target" "$id" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'b9\n' >b
+git add b
+staged_b=$(git rev-parse :b)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "the refusal has an undo entry"
+[ "$(git rev-parse :b)" = "$staged_b" ] || fail "b not staged as the other git left it"
+git reset -q b
+git checkout -q -- b
+
+# no private copy of the bound index: refused, nothing read from the
+# live one
+echo "{\"op\":\"fixup-to\",\"commit\":\"$target\",\"cached\":true,\"expect\":\"$id\"}" |
+	GIT_CARVE_TEST_FLAGS=bound-copy-fails "$SERVE" >"$tmp/out" 2>"$tmp/err"
+grep -qF 'cannot copy the index' "$tmp/out" || fail "without the copy: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved without the copy"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry without the copy"
 exit 0

@@ -498,7 +498,8 @@ void repo_txn_forget(struct repo *r)
 	free(r->op_head);
 	free(r->op_index);
 	free(r->op_stamp);
-	r->op_head = r->op_index = r->op_stamp = NULL;
+	free(r->op_before);
+	r->op_head = r->op_index = r->op_stamp = r->op_before = NULL;
 }
 
 const struct strbuf *repo_index_bound(const struct repo *r)

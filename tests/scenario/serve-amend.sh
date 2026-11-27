@@ -116,6 +116,34 @@ grep -qF '"ok":false' "$tmp/out" || fail "cached fixup went through: $(cat "$tmp
 [ "$(git show HEAD:b)" != b4 ] || fail "b was moved into HEAD"
 [ "$(staged_names)" = "a b " ] || fail "staged: $(staged_names)"
 
+# a cached fixup into HEAD: b staged when undo looks, a again when the
+# fixup checks: undo of it brings back a staged, as it was checked
+git reset -q
+git checkout -q -- a b
+printf 'AH\n2\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+ida=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+head=$(git rev-parse HEAD)
+git reset -q
+printf 'bh\n' >b
+git add b
+pause_at undo:begun
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$head" "$ida" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git reset -q
+git add a
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":true' "$tmp/out" || fail "cached fixup: $(cat "$tmp/out")"
+carve undo >/dev/null || fail "undo of the cached fixup"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
+[ "$(staged_names)" = "a " ] || fail "undo staged: $(staged_names)"
+git reset -q
+git checkout -q -- a b
+
 # commit.gpgSign: the amend is signed as git commit --amend signs it
 git reset -q
 git checkout -q -- a b

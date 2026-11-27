@@ -483,12 +483,17 @@ out:
  */
 static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
 {
+	bool owned = r->txn_keep || ours->n;
+
 	if (begun) {
 		series_abort(r);
 		return;
 	}
 	state_remove(r);
 	unstage_ours(r, ours);
+	/* nothing staged by it, nothing done: no undo entry */
+	if (!owned)
+		r->untouched = true;
 }
 
 /*
@@ -592,7 +597,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	struct index_copy seen = INDEX_COPY_INIT;
 	bool begun = false, in_bound = false;
 	struct txn bound = TXN_INIT;
-	int rc = -1;
+	int rc = -1, bound_rc;
 
 	ours_staged(r, was_clean, &ours);
 	if (!repo_rev_status(r, SPLIT_REF)) {
@@ -625,7 +630,10 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	 * operation is bound to when it is (txn_begin_bound): the live one
 	 * is only checked at the hand-off
 	 */
-	in_bound = !txn_begin_bound(r, &bound);
+	bound_rc = txn_begin_bound(r, &bound);
+	if (bound_rc < 0)
+		goto unstage;
+	in_bound = !bound_rc;
 	push_diff_args(&a);
 	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
 	if (run_git(&a, NULL, &patch, NULL)) {
@@ -743,7 +751,10 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		goto unstage;
 	head = repo_rev(r, "HEAD");
 	/* from the bound index, as fixup_to reads it */
-	in_bound = !txn_begin_bound(r, &bound);
+	run_rc = txn_begin_bound(r, &bound);
+	if (run_rc < 0)
+		goto unstage;
+	in_bound = !run_rc;
 	push_diff_args(&a);
 	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
 	run_rc = head ? run_git(&a, NULL, &patch, NULL) : -1;
@@ -882,6 +893,9 @@ int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
 	if (!rc) {
 		sb_add(&r->index_bound, t.start.data.buf, t.start.data.len);
 		r->index_bound_set = true;
+		/* its undo entry starts from this index, not undo's own */
+		free(r->op_before);
+		r->op_before = txn_start_tree(r, &t);
 	}
 	/* the copy only served the check */
 	txn_abort(r, &t);

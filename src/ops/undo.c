@@ -1326,7 +1326,9 @@ static int restore_index(struct repo *r, const char *cur, const char *want)
 			sb_addf(&info, "%s %s\t%s", mode, sha, path);
 		sb_addch(&info, '\0');
 	}
-	rc = git_in(r, info.buf, info.len, NULL, "update-index", "-z",
+	/* hooks off: the copy must be exactly the index restored */
+	rc = git_in(r, info.buf, info.len, NULL, "-c",
+		    "core.hooksPath=/dev/null", "update-index", "-z",
 		    "--index-info", NULL) ?
 		     -1 :
 		     0;
@@ -1473,7 +1475,8 @@ static int put_ita(struct repo *r, const struct undo_state *st)
 	size_t i, n = 0;
 	int rc = 0;
 
-	argv_pushl(&a, "--literal-pathspecs", "add", "-N", "--", NULL);
+	argv_pushl(&a, "-c", "core.hooksPath=/dev/null", "--literal-pathspecs",
+		   "add", "-N", "--", NULL);
 	for (i = 0; i < st->nfiles; i++)
 		if (st->files[i].ita && strcmp(st->files[i].blob, "-")) {
 			argv_push(&a, st->files[i].path);
@@ -1866,6 +1869,7 @@ static int run_recorded(struct repo *r, const struct op_info *op,
 		repo_txn_forget(r);
 		return rc;
 	}
+	test_point("undo:after");
 	if (!undo_txn_take(r, &before)) {
 		undo_state_release(&before);
 		repo_txn_forget(r);
@@ -1889,6 +1893,10 @@ void undo_txn_expect(struct repo *r, const struct undo_state *before,
 	r->txn_expect = xstrdup(before->stamp ? before->stamp : "-");
 }
 
+/* An operation with no undo entry, since its index has no tree. */
+#define NOT_RECORDED_CONFLICTS_MSG \
+	"not recorded for undo: the index has conflicts"
+
 bool undo_txn_take(struct repo *r, struct undo_state *before)
 {
 	size_t i;
@@ -1897,8 +1905,20 @@ bool undo_txn_take(struct repo *r, struct undo_state *before)
 	 * a transaction that began on an index without a tree (a merge's
 	 * conflict stages) has no before state that undo could restore
 	 */
+	/*
+	 * an amend published an index without a tree (a hook left conflict
+	 * entries): no entry, rather than one with the tree of a later index
+	 */
+	if (r->op_head && !r->op_index) {
+		repo_warn(r, NOT_RECORDED_CONFLICTS_MSG);
+		return false;
+	}
+	if (r->op_before) {
+		free(before->index);
+		before->index = xstrdup(r->op_before);
+	}
 	if (r->txn_done && r->txn_expect && !r->txn_before) {
-		repo_warn(r, "not recorded for undo: the index has conflicts");
+		repo_warn(r, NOT_RECORDED_CONFLICTS_MSG);
 		return false;
 	}
 	if (!r->txn_done || !r->txn_before)

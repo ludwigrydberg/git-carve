@@ -304,8 +304,9 @@ static int revert_paths(struct repo *r, const struct index_copy *was,
 		sb_addch(&info, '\0');
 	}
 	test_point("txn:revert");
-	rc = info.len ? git_in(r, info.buf, info.len, NULL, "update-index",
-			       "-z", "--index-info", NULL) :
+	rc = info.len ? git_in(r, info.buf, info.len, NULL, "-c",
+			       "core.hooksPath=/dev/null", "update-index", "-z",
+			       "--index-info", NULL) :
 			0;
 out:
 	free(vw);
@@ -425,6 +426,8 @@ int txn_begin_bound(struct repo *r, struct txn *t)
 
 	if (!bound)
 		return 1;
+	if (test_flag("bound-copy-fails"))
+		return repo_err(r, "cannot copy the index");
 	t->start.exists = true;
 	sb_add(&t->start.data, bound->buf, bound->len);
 	t->priv = private_index(r, &t->start);
@@ -437,4 +440,13 @@ int txn_begin_bound(struct repo *r, struct txn *t)
 	repo_prefetch_drop(r);
 	setenv("GIT_INDEX_FILE", t->priv, 1);
 	return 0;
+}
+
+char *txn_start_tree(struct repo *r, const struct txn *t)
+{
+	char hex[65];
+
+	if (index_root_tree(&t->start, strlen(repo_empty_tree(r)) / 2, hex))
+		return xstrdup(hex);
+	return copy_tree(r);
 }
