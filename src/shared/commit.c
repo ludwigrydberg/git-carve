@@ -162,110 +162,127 @@ out:
 	return rc;
 }
 
-/*
- * "name <email>" and "<time> <zone>" of the author line of a commit
- * object into the GIT_AUTHOR_* entries of env (three strbufs).
- */
-static int author_env(const char *obj, struct strbuf *env)
-{
-	const char *a = strstr(obj, "\nauthor "), *lt, *gt, *eol;
+/* The refusal when another git moved HEAD before the amend. */
+#define HEAD_MOVED_NOTHING_MSG "HEAD moved meanwhile: nothing done"
 
-	if (!a)
-		return -1;
-	a += 8;
-	eol = strchr(a, '\n');
-	lt = strchr(a, '<');
-	gt = lt ? strchr(lt, '>') : NULL;
-	if (!eol || !lt || !gt || gt > eol || lt == a)
-		return -1;
-	sb_addf(&env[0], "GIT_AUTHOR_NAME=%.*s", (int)(lt - a - 1), a);
-	sb_addf(&env[1], "GIT_AUTHOR_EMAIL=%.*s", (int)(gt - lt - 1), lt + 1);
-	sb_addf(&env[2], "GIT_AUTHOR_DATE=@%.*s", (int)(eol - gt - 2), gt + 2);
-	return 0;
+/* Whether the parents of commits a and b are the same. */
+static bool same_parents(struct repo *r, const char *a, const char *b)
+{
+	struct strbuf oa = STRBUF_INIT, ob = STRBUF_INIT;
+	struct argv pa = ARGV_INIT, pb = ARGV_INIT;
+	bool same;
+	size_t i;
+
+	same = !repo_cat(r, a, &oa, NULL) && !repo_cat(r, b, &ob, NULL);
+	commit_parents(sb_str(&oa), &pa);
+	commit_parents(sb_str(&ob), &pb);
+	same = same && pa.n == pb.n;
+	for (i = 0; same && i < pa.n; i++)
+		same = !strcmp(pa.v[i], pb.v[i]);
+	argv_clear(&pa);
+	argv_clear(&pb);
+	sb_release(&oa);
+	sb_release(&ob);
+	return same;
 }
 
-int commit_amend_owned(struct repo *r, const char *head, char **made)
+/* HEAD moved from made back to to, or a warning. */
+static void head_back(struct repo *r, const char *to, const char *made)
 {
-	struct strbuf obj = STRBUF_INIT, out = STRBUF_INIT, tree = STRBUF_INIT,
-		      env[3] = { STRBUF_INIT, STRBUF_INIT, STRBUF_INIT };
-	const char *e[4] = { NULL, NULL, NULL, NULL }, *p, *msg;
-	struct run_opts o = { 0 };
-	struct argv a = ARGV_INIT;
+	struct strbuf keep = STRBUF_INIT;
+
+	sb_add(&keep, sb_str(&r->err), r->err.len);
+	if (git_quiet(r, "update-ref", "-m", "carve: amend taken back", "HEAD",
+		      to, made, NULL))
+		repo_warn(r, "warning: HEAD stays at the amended %.7s\n", made);
+	sb_reset(&r->err);
+	sb_add(&r->err, sb_str(&keep), keep.len);
+	sb_release(&keep);
+}
+
+int commit_amend_owned(struct repo *r, const char *head,
+		       int (*then)(struct repo *r, const char *made, void *ctx),
+		       void *ctx, char **made)
+{
+	const struct strbuf *bound = repo_index_bound(r);
+	char *now = NULL, *m = NULL;
 	struct txn t = TXN_INIT;
-	int rc = -1, i;
+	int rc = -1;
 
 	*made = NULL;
+	if (refuse_git_op(r))
+		return -1;
 	if (txn_begin(r, &t))
 		return -1;
-	/* exactly what the caller's staging published, when it was one */
-	if (r->txn_keep &&
-	    (t.start.data.len != r->txn_made.len ||
-	     memcmp(t.start.data.buf, r->txn_made.buf, r->txn_made.len))) {
-		txn_abort(r, &t);
-		return repo_err(r, INDEX_CHANGED_MSG);
-	}
-	if (git_out(r, &tree, "write-tree", NULL) ||
-	    repo_cat(r, head, &obj, NULL) || author_env(sb_str(&obj), env)) {
-		repo_err(r, "cannot amend %.7s", head);
+	if (bound && (t.start.data.len != bound->len ||
+		      memcmp(t.start.data.buf, bound->buf, bound->len))) {
+		repo_err(r, INDEX_CHANGED_MSG);
 		goto abort;
 	}
-	sb_rtrim(&tree);
-	/* the parents, the author and the message of head, a new tree */
-	argv_pushl(&a, "commit-tree", sb_str(&tree), NULL);
-	for (p = sb_str(&obj); (p = strstr(p, "\nparent ")); p += 8) {
-		char *id = xstrndup(p + 8, strcspn(p + 8, "\n"));
-
-		argv_pushl(&a, "-p", id, NULL);
-		free(id);
-	}
-	msg = strstr(sb_str(&obj), "\n\n");
-	msg = msg ? msg + 2 : "";
-	for (i = 0; i < 3; i++)
-		e[i] = env[i].buf;
-	o.env = e;
-	o.in = msg;
-	o.inlen = strlen(msg);
-	if (run_git(&a, &o, &out, NULL)) {
-		repo_err(r, "git commit-tree failed");
-		goto abort;
-	}
-	sb_rtrim(&out);
 	test_point("fixup:amend");
-	/* HEAD moves from head only: another git's commit since stays */
-	if (git_quiet(r, "update-ref", "-m", "carve: amend", "HEAD",
-		      sb_str(&out), head, NULL)) {
-		repo_err(r, "HEAD moved meanwhile: nothing done");
+	now = repo_rev(r, "HEAD");
+	if (!now || strcmp(now, head)) {
+		repo_err(r, HEAD_MOVED_NOTHING_MSG);
+		/* what was staged may be in that commit now: it stays */
+		repo_txn_unkeep(r);
+		goto abort;
+	}
+	/* git's own amend (hooks, signing, notes), of the copy */
+	if (git_env(r, git_quiet_editor, NULL, "commit", "-q", "--amend",
+		    "--no-edit", NULL))
+		goto abort;
+	m = repo_rev(r, "HEAD");
+	if (!m)
+		goto abort;
+	/*
+	 * another git committed between the check and the amend, which
+	 * then amended that commit: it goes back, as that git made it
+	 */
+	if (!same_parents(r, m, head)) {
+		char *theirs = repo_rev(r, "HEAD@{1}");
+
+		repo_err(r, HEAD_MOVED_NOTHING_MSG);
+		if (theirs)
+			head_back(r, theirs, m);
+		else
+			repo_warn(r,
+				  "warning: HEAD is the amend %.7s of "
+				  "another git's commit\n",
+				  m);
+		free(theirs);
+		repo_txn_unkeep(r);
+		goto abort;
+	}
+	/* the caller's step before the index is published (the split) */
+	if (then && then(r, m, ctx)) {
+		head_back(r, head, m);
 		goto abort;
 	}
 	if (txn_commit(r, &t)) {
-		struct strbuf keep = STRBUF_INIT;
-
-		/* HEAD back, only from the commit made here */
-		sb_add(&keep, sb_str(&r->err), r->err.len);
-		if (git_quiet(r, "update-ref", "-m", "carve: amend taken back",
-			      "HEAD", head, sb_str(&out), NULL))
-			repo_warn(r,
-				  "warning: HEAD stays at the amended %.7s\n",
-				  sb_str(&out));
-		sb_reset(&r->err);
-		sb_add(&r->err, sb_str(&keep), keep.len);
-		sb_release(&keep);
+		head_back(r, head, m);
 		goto out;
 	}
-	*made = sb_detach(&out);
-	/* the undo entry holds this HEAD, not one another git made since */
+	/* the undo entry holds this HEAD and index, not later ones */
 	free(r->op_head);
-	r->op_head = xstrdup(*made);
+	free(r->op_index);
+	free(r->op_stamp);
+	r->op_head = xstrdup(m);
+	{
+		struct strbuf tree = STRBUF_INIT;
+
+		sb_addf(&tree, "%s^{tree}", m);
+		r->op_index = repo_rev(r, tree.buf);
+		sb_release(&tree);
+	}
+	r->op_stamp = r->txn_after_stamp ? xstrdup(r->txn_after_stamp) : NULL;
+	*made = m;
+	m = NULL;
 	rc = 0;
 	goto out;
 abort:
 	txn_abort(r, &t);
 out:
-	argv_clear(&a);
-	for (i = 0; i < 3; i++)
-		sb_release(&env[i]);
-	sb_release(&obj);
-	sb_release(&out);
-	sb_release(&tree);
+	free(now);
+	free(m);
 	return rc;
 }

@@ -56,4 +56,7 @@ int rollback_failed(struct repo *r, const char *tip, bool retry);
 int save_worktree(struct repo *r);
 int restore_worktree(struct repo *r, bool staged);
 
+/* Refused (-1, with the error) while git has a merge, cherry-pick or revert. */
+int refuse_git_op(struct repo *r);
+
 #endif

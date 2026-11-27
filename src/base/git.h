@@ -59,8 +59,17 @@ struct repo {
 		bool ita; /* intent-to-add in the index it began from */
 	} *txn_files;
 	size_t txn_nfiles;
-	/* the HEAD the operation made, for its undo entry, or NULL */
-	char *op_head;
+	/*
+	 * The HEAD the operation made and the tree and stamp of the index it
+	 * published, for its undo entry, or NULL
+	 */
+	char *op_head, *op_index, *op_stamp;
+	/*
+	 * The index image an operation checked (a staged diff's id), which
+	 * it must still be when HEAD is amended with it (shared/commit.h).
+	 */
+	struct strbuf index_bound;
+	bool index_bound_set;
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*
@@ -199,6 +208,12 @@ char *repo_git_path_dup(struct repo *r, const char *name);
 char *repo_index_stamp(struct repo *r);
 /* Forget what the last transaction left for undo (txn_*). */
 void repo_txn_forget(struct repo *r);
+/*
+ * The index image an operation is bound to: what the caller's staging
+ * published (txn_keep), or what a check of the staged diff saw
+ * (index_bound), or NULL.
+ */
+const struct strbuf *repo_index_bound(const struct repo *r);
 /* Forget the index the last transaction kept (txn_keep). */
 void repo_txn_unkeep(struct repo *r);
 /* The stamp repo_index_stamp gives for an index file of these bytes. */

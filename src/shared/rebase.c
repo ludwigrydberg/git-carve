@@ -211,7 +211,6 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 	struct strbuf obj = STRBUF_INIT;
 	bool ancestor, merges;
 	int np = 0, rc = -1;
-	const char *p;
 	char *id;
 
 	*full = NULL;
@@ -227,8 +226,13 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 	/* its own parents from the commit object, through cat-file */
 	if (repo_cat(r, id, &obj, NULL))
 		goto out;
-	for (p = sb_str(&obj); (p = strstr(p, "\nparent ")); p++)
-		np++;
+	{
+		struct argv parents = ARGV_INIT;
+
+		commit_parents(sb_str(&obj), &parents);
+		np = (int)parents.n;
+		argv_clear(&parents);
+	}
 	if (np > 1) {
 		repo_err(r, "%.7s is a merge commit", id);
 		goto out;

@@ -200,5 +200,32 @@ grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(staged_names)" = "b " ] || fail "staged: $(staged_names)"
 git reset -q
 git checkout -q -- a b
+
+# below the split, another git commits at the amend (empty, the index
+# the same): refused, its commit stays and is not amended
+printf 'A4\n2\n3\n' >a
+paused_fixup fixup:amend "$below"
+git commit -q --allow-empty -m "drv: empty outside"
+outside=$(git rev-parse HEAD)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$outside" ] || fail "the outside commit was amended"
+git reset -q --soft "$below"
+git reset -q
+git checkout -q -- a
+
+# below the split, the split's state cannot be written: nothing done
+printf 'A5\n2\n3\n' >a
+n=$(carve undo --list | wc -l)
+mkdir .git/carve/base.tmp
+serve_one "$(fixup_req "$below")"
+rmdir .git/carve/base.tmp
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$below" ] || fail "HEAD moved: $(git log --oneline -2)"
+[ "$(cat .git/carve/base)" = "$below" ] || fail "base: $(cat .git/carve/base)"
+[ -z "$(staged_names)" ] || fail "staged: $(staged_names)"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry"
+git checkout -q -- a
 serve_one '{"op":"split-abort"}'
 exit 0

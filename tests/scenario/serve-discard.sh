@@ -250,4 +250,17 @@ grep -qF '"ok":true' "$tmp/out" || fail "discard of sl: $(cat "$tmp/out")"
 carve undo >/dev/null || fail "undo of sl"
 [ ! -L sl ] && [ "$(cat sl)" = changed ] || fail "undo of sl: $(ls -l sl)"
 git config --unset core.symlinks
+
+# git add -A while the checkout is prepared: nothing of it gets staged
+printf '1\nY\n' >f
+pause_at discard:put
+echo '{"op":"discard-file","paths":["f"]}' |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git add -A
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+! git ls-files | grep -q carve || fail "staged: $(git ls-files | grep carve)"
+git reset -q
 exit 0

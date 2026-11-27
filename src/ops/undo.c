@@ -1001,10 +1001,14 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 				     before->head :
 				     NULL);
 	}
-	/* the HEAD the operation made, not one another git made since */
+	/* the HEAD and index the operation made, not later ones */
 	if (r->op_head) {
 		free(after->head);
 		after->head = xstrdup(r->op_head);
+	}
+	if (r->op_index) {
+		free(after->index);
+		after->index = xstrdup(r->op_index);
 	}
 	/* a state that cannot be captured is not recorded */
 	if (before && before->nfiles && capture_after_files(r, before, after)) {
@@ -1012,6 +1016,10 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 		after->index = NULL;
 	}
 	/* the index as it is now, after the write-tree above */
+	if (r->op_index) {
+		after->stamp = xstrdup(r->op_stamp ? r->op_stamp : "-");
+		return;
+	}
 	after->stamp =
 		r->txn_done && r->txn_after && after->index &&
 				!strcmp(after->index, r->txn_after) ?

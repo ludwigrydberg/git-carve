@@ -461,8 +461,8 @@ static int fixup_record(struct repo *r, const char *full, const char *head,
 			bool was_clean, const struct strbuf *patch)
 {
 	/* of exactly the staging the caller published, when it is known */
-	char *expect = r->txn_keep ? txn_made_tree(r) :
-				     git_line(r, "write-tree", NULL);
+	char *expect = repo_index_bound(r) ? txn_made_tree(r) :
+					     git_line(r, "write-tree", NULL);
 	int rc = -1;
 
 	if (!expect || state_str_set(r, "op", "fixup") ||
@@ -498,12 +498,13 @@ static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
  */
 static bool still_made(struct repo *r)
 {
+	const struct strbuf *bound = repo_index_bound(r);
 	struct index_copy made = INDEX_COPY_INIT;
 	bool same;
 
-	if (!r->txn_keep)
+	if (!bound)
 		return true;
-	sb_add(&made.data, r->txn_made.buf, r->txn_made.len);
+	sb_add(&made.data, bound->buf, bound->len);
 	made.exists = true;
 	same = index_still(r, &made);
 	index_copy_release(&made);
@@ -528,10 +529,45 @@ static int amend_into(struct repo *r, const char *head)
 {
 	char *made;
 
-	if (commit_amend_owned(r, head, &made))
+	if (commit_amend_owned(r, head, NULL, NULL, &made))
 		return -1;
 	free(made);
 	return 0;
+}
+
+/*
+ * fixup-to while splitting HEAD: only into the commit below the split
+ * (HEAD), a part of the split commit that belongs there. Older ones wait
+ * until the split is finished.
+ */
+static int into_split_base(struct repo *r, const char *commit,
+			   const struct argv *ours)
+{
+	char *t = resolve_commit(r, commit);
+	char *h = repo_rev(r, "HEAD");
+	bool below;
+
+	below = t && h && !strcmp(t, h);
+
+	free(h);
+	if (below && !still_made(r)) {
+		free(t);
+		repo_err(r, INDEX_CHANGED_MSG);
+		unstage_ours(r, ours);
+		return -1;
+	}
+	/* the commit asked for, which must still be HEAD */
+	if (below && !split_amend_base(r, t)) {
+		free(t);
+		return 0;
+	}
+	free(t);
+	if (!below)
+		repo_err(r, "while splitting, a change can only go into "
+			    "the commit below the split (HEAD); finish "
+			    "the split first");
+	unstage_ours(r, ours);
+	return -1;
 }
 
 int fixup_to(struct repo *r, const char *commit, bool was_clean)
@@ -545,38 +581,11 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	int rc = -1;
 
 	ours_staged(r, was_clean, &ours);
-	/*
-	 * While splitting HEAD the only commit to move a change into is the
-	 * one below the split (HEAD): a part of the split commit that
-	 * belongs there. Older ones wait until the split is finished.
-	 */
 	if (!repo_rev_status(r, SPLIT_REF)) {
-		char *t = resolve_commit(r, commit);
-		char *h = repo_rev(r, "HEAD");
-		bool below;
+		int rc_split = into_split_base(r, commit, &ours);
 
-		below = t && h && !strcmp(t, h);
-
-		free(t);
-		free(h);
-		if (below && !still_made(r)) {
-			repo_err(r, INDEX_CHANGED_MSG);
-			unstage_ours(r, &ours);
-			argv_clear(&ours);
-			return -1;
-		}
-		if (below && !split_amend_base(r)) {
-			argv_clear(&ours);
-			return 0;
-		}
-		if (!below)
-			repo_err(r,
-				 "while splitting, a change can only go into "
-				 "the commit below the split (HEAD); finish "
-				 "the split first");
-		unstage_ours(r, &ours);
 		argv_clear(&ours);
-		return -1;
+		return rc_split;
 	}
 	if (check_series_commit(r, commit, &full))
 		goto unstage;
@@ -817,20 +826,43 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 
 int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
 {
+	struct index_copy before = INDEX_COPY_INIT, after = INDEX_COPY_INIT;
+	int rc;
+
+	if (index_save(r, &before))
+		return -1;
 	if (expect) {
 		struct diff_opts o = DIFF_OPTS_INIT;
 		char id[FDIFF_ID_LEN + 1];
 		struct fdiff *fds = NULL;
 		size_t n = 0;
-		int rc = load_diff_all(r, true, &o, &fds, &n);
-
+		rc = load_diff_all(r, true, &o, &fds, &n);
 		if (!rc)
 			fdiffs_id(fds, n, id);
 		fdiff_free_array(fds, n);
-		if (rc)
-			return -1;
-		if (strcmp(id, expect))
-			return repo_err(r, "what is staged: " STALE_DIFF_MSG);
+		if (rc || strcmp(id, expect)) {
+			index_copy_release(&before);
+			return rc ? -1 :
+				    repo_err(r,
+					     "what is staged: " STALE_DIFF_MSG);
+		}
 	}
-	return fixup_to(r, commit, false);
+	/*
+	 * the index as it was checked, the same before and after the check:
+	 * what is moved is exactly that, and another git's stage since is
+	 * refused (shared/commit.h, handoff)
+	 */
+	if (index_save(r, &after) || after.data.len != before.data.len ||
+	    memcmp(after.data.buf, before.data.buf, after.data.len)) {
+		index_copy_release(&before);
+		index_copy_release(&after);
+		return repo_err(r, INDEX_CHANGED_MSG);
+	}
+	sb_add(&r->index_bound, after.data.buf, after.data.len);
+	r->index_bound_set = true;
+	index_copy_release(&before);
+	index_copy_release(&after);
+	rc = fixup_to(r, commit, false);
+	repo_txn_unkeep(r);
+	return rc;
 }

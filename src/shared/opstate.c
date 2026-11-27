@@ -269,3 +269,13 @@ int state_str_set(struct repo *r, const char *name, const char *value)
 		return repo_err(r, "cannot record %s", name);
 	return state_write(r, name, value, strlen(value));
 }
+
+int refuse_git_op(struct repo *r)
+{
+	if (git_path_exists(r, "MERGE_HEAD") ||
+	    git_path_exists(r, "CHERRY_PICK_HEAD") ||
+	    git_path_exists(r, "REVERT_HEAD"))
+		return repo_err(r, "a merge, cherry-pick or revert is in "
+				   "progress; finish or abort it first");
+	return 0;
+}

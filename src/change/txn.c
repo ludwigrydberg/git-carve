@@ -386,9 +386,11 @@ char *txn_made_tree(struct repo *r)
 	struct argv a = ARGV_INIT;
 	char *priv, *tree = NULL;
 
-	if (!r->txn_keep)
+	const struct strbuf *bound = repo_index_bound(r);
+
+	if (!bound)
 		return NULL;
-	sb_add(&made.data, r->txn_made.buf, r->txn_made.len);
+	sb_add(&made.data, bound->buf, bound->len);
 	made.exists = true;
 	priv = private_index(r, &made);
 	index_copy_release(&made);

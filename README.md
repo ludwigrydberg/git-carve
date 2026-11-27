@@ -38,9 +38,7 @@ Commit messages start with the subsystem prefix from the history of the
 files. `Ctrl-S` toggles sign-off. A split keeps the Gerrit `Change-Id` in
 one of its commits.
 
-git-carve runs git with your config and hooks (commit hooks run for the
-commits you make, not when a change moves into an existing commit, as
-in a rebase). After a rewrite it checks
+git-carve runs git with your config and hooks. After a rewrite it checks
 the resulting trees and tries to restore the original state if a check
 fails.
 

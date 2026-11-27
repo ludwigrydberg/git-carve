@@ -70,4 +70,7 @@ char *resolve_commit(struct repo *r, const char *rev);
 
 /* The parent of commit, NULL for a root commit. */
 char *parent_of(struct repo *r, const char *commit);
+/* The parents of a commit object (git cat-file commit), from its headers. */
+void commit_parents(const char *obj, struct argv *out);
+
 #endif

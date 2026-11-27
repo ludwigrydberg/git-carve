@@ -481,12 +481,7 @@ static int check_no_operation(struct repo *r, bool head)
 	if (rebase_in_progress(r) && !(head && foreign_rebase(r)))
 		return repo_err(r, foreign_rebase(r) ? YOUR_REBASE_MSG :
 						       OP_BUSY_MSG);
-	if (git_path_exists(r, "MERGE_HEAD") ||
-	    git_path_exists(r, "CHERRY_PICK_HEAD") ||
-	    git_path_exists(r, "REVERT_HEAD"))
-		return repo_err(r, "a merge, cherry-pick or revert is in "
-				   "progress; finish or abort it first");
-	return 0;
+	return refuse_git_op(r);
 }
 
 static void warn_if_pushed(struct repo *r, const char *commit)
@@ -1215,11 +1210,18 @@ out:
 	return rc;
 }
 
-int split_amend_base(struct repo *r)
+/* The split's new base, the amended commit, before the index is published. */
+static int base_state(struct repo *r, const char *made, void *ctx)
+{
+	(void)ctx;
+	return state_write(r, "base", made, strlen(made));
+}
+
+int split_amend_base(struct repo *r, const char *base)
 {
 	struct strbuf mode = STRBUF_INIT;
-	char *head = NULL, *made = NULL;
 	char *orig = orig_commit(r);
+	char *made = NULL;
 	int rc = -1;
 
 	if (!orig)
@@ -1240,16 +1242,18 @@ int split_amend_base(struct repo *r)
 		repo_err(r, "nothing staged to move into the commit below");
 		goto out;
 	}
-	head = repo_rev(r, "HEAD");
-	if (!head || commit_amend_owned(r, head, &made))
-		goto out;
-	/* the split now starts from the amended commit */
-	if (state_write(r, "base", made, strlen(made)))
-		goto out;
-	rc = 0;
+	/* the split now starts from the amended commit, or nothing is done */
+	rc = commit_amend_owned(r, base, base_state, NULL, &made);
+	if (rc) {
+		struct strbuf now = STRBUF_INIT;
+
+		/* a base written before the index could not be published */
+		if (!state_read(r, "base", &now) && strcmp(sb_str(&now), base))
+			state_write(r, "base", base, strlen(base));
+		sb_release(&now);
+	}
 out:
 	free(orig);
-	free(head);
 	free(made);
 	sb_release(&mode);
 	return rc;

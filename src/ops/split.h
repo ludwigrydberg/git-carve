@@ -74,10 +74,11 @@ int split_abort(struct repo *r, bool force);
 /*
  * While splitting HEAD and before the first commit, move what is staged
  * into the commit below the split, for a change of the split commit that
- * belongs there. The split must still add up to the original tree to
- * finish.
+ * belongs there. base is that commit as the caller resolved it, refused
+ * when HEAD is no longer it. The split must still add up to the
+ * original tree to finish.
  */
-int split_amend_base(struct repo *r);
+int split_amend_base(struct repo *r, const char *base);
 /*
  * Lines taken out of the work tree during a split (discarded) stop being
  * part of what the split adds up to. split_take_begin() checks before a

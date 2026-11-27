@@ -45,14 +45,18 @@ int commit_run(struct repo *r, const struct commit_opts *o, const char *file,
 int commit_plain(struct repo *r, const struct commit_opts *o);
 
 /*
- * Amend head with what is staged, as git commit --amend --no-edit makes
- * it (its parents, author and message, the staged tree), but without
- * hooks and all or nothing: the tree from a transaction's copy (when the
- * caller's staging was a kept one, exactly what it published), HEAD
- * moved from head only, the index published after, and HEAD moved back
- * from the commit made when that fails. *made is the commit, and r's
- * op_head too, for the undo entry.
+ * Amend head with what is staged, by git commit --amend --no-edit (hooks,
+ * signing, notes and encodings as git has them), all or nothing: on a
+ * transaction's copy of the index, which must be the image the caller
+ * bound (txn_keep or index_bound) when it did; HEAD checked to be head
+ * before, and the amend's parents to be head's after, else another git
+ * committed in between and HEAD goes back to that commit; then (when
+ * given) the caller's step with the commit made, and the index published
+ * last, with HEAD moved back from the commit made when either fails.
+ * *made is the commit, and r's op_head too, for the undo entry.
  */
-int commit_amend_owned(struct repo *r, const char *head, char **made);
+int commit_amend_owned(struct repo *r, const char *head,
+		       int (*then)(struct repo *r, const char *made, void *ctx),
+		       void *ctx, char **made);
 
 #endif

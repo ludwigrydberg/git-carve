@@ -496,7 +496,16 @@ void repo_txn_forget(struct repo *r)
 	free(r->txn_files);
 	r->txn_files = NULL;
 	free(r->op_head);
-	r->op_head = NULL;
+	free(r->op_index);
+	free(r->op_stamp);
+	r->op_head = r->op_index = r->op_stamp = NULL;
+}
+
+const struct strbuf *repo_index_bound(const struct repo *r)
+{
+	return r->txn_keep	  ? &r->txn_made :
+	       r->index_bound_set ? &r->index_bound :
+				    NULL;
 }
 
 void repo_txn_unkeep(struct repo *r)
@@ -504,6 +513,8 @@ void repo_txn_unkeep(struct repo *r)
 	sb_release(&r->txn_was);
 	sb_release(&r->txn_made);
 	r->txn_keep = r->txn_had_index = false;
+	sb_release(&r->index_bound);
+	r->index_bound_set = false;
 }
 
 /* The stamp of an index of size bytes that ends in tail. */

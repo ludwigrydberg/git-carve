@@ -254,3 +254,26 @@ int repo_first_parents(struct repo *r, const char *rev, size_t count,
 	sb_release(&excl);
 	return rc;
 }
+
+void commit_parents(const char *obj, struct argv *out)
+{
+	const char *end = strstr(obj, "\n\n"), *p = obj;
+
+	/* the headers only: a "parent" line of the message is no parent */
+	if (!end)
+		end = obj + strlen(obj);
+	while (p < end) {
+		const char *eol = memchr(p, '\n', (size_t)(end - p));
+		size_t len = eol ? (size_t)(eol - p) : (size_t)(end - p);
+
+		if (len > 7 && !strncmp(p, "parent ", 7)) {
+			char *id = xstrndup(p + 7, len - 7);
+
+			argv_push(out, id);
+			free(id);
+		}
+		if (!eol)
+			break;
+		p = eol + 1;
+	}
+}
