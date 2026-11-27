@@ -45,5 +45,12 @@ int txn_revert(struct repo *r);
  * its bytes). NULL without one.
  */
 char *txn_made_tree(struct repo *r);
+/*
+ * Point GIT_INDEX_FILE at a private copy of the index the operation is
+ * bound to (repo_index_bound), for the gits that read what is staged, so
+ * that another git's index meanwhile does not get in; txn_abort ends it.
+ * 1, with nothing done, when there is no bound index.
+ */
+int txn_begin_bound(struct repo *r, struct txn *t);
 
 #endif

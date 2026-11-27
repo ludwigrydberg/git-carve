@@ -50,10 +50,12 @@ int commit_plain(struct repo *r, const struct commit_opts *o);
  * transaction's copy of the index, which must be the image the caller
  * bound (txn_keep or index_bound) when it did; HEAD checked to be head
  * before, and the amend's parents to be head's after, else another git
- * committed in between and HEAD goes back to that commit; then (when
+ * moved HEAD during the amend, which is not supported: it stops and says
+ * where HEAD is, and leaves it (CONTRIBUTING, other writers); then (when
  * given) the caller's step with the commit made, and the index published
  * last, with HEAD moved back from the commit made when either fails.
- * *made is the commit, and r's op_head too, for the undo entry.
+ * *made is the commit, and r's op_head and op_index too, for the undo
+ * entry.
  */
 int commit_amend_owned(struct repo *r, const char *head,
 		       int (*then)(struct repo *r, const char *made, void *ctx),

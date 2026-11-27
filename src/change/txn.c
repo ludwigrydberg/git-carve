@@ -57,7 +57,7 @@ static void txn_end(struct txn *t)
 	index_copy_release(&t->start);
 }
 
-/* The tree of the index GIT_INDEX_FILE points at, or NULL. */
+/* The tree of the index GIT_INDEX_FILE points at, or NULL, with no hook. */
 static char *copy_tree(struct repo *r)
 {
 	struct strbuf out = STRBUF_INIT, keep = STRBUF_INIT;
@@ -65,7 +65,13 @@ static char *copy_tree(struct repo *r)
 
 	/* a conflict has no tree, and that is no error of the operation */
 	sb_add(&keep, sb_str(&r->err), r->err.len);
-	if (!git_out(r, &out, "write-tree", NULL) && out.len) {
+	/*
+	 * hooks off: a post-index-change hook must not change the copy after
+	 * its tree was taken, since the copy is what gets published
+	 */
+	if (!git_out(r, &out, "-c", "core.hooksPath=/dev/null", "write-tree",
+		     NULL) &&
+	    out.len) {
 		sb_rtrim(&out);
 		tree = sb_detach(&out);
 	}
@@ -399,7 +405,7 @@ char *txn_made_tree(struct repo *r)
 	sb_addf(&env, "GIT_INDEX_FILE=%s", priv);
 	e[0] = env.buf;
 	o.env = e;
-	argv_push(&a, "write-tree");
+	argv_pushl(&a, "-c", "core.hooksPath=/dev/null", "write-tree", NULL);
 	if (!run_git(&a, &o, &out, NULL) && out.len) {
 		sb_rtrim(&out);
 		tree = sb_detach(&out);
@@ -410,4 +416,25 @@ char *txn_made_tree(struct repo *r)
 	sb_release(&env);
 	sb_release(&out);
 	return tree;
+}
+
+int txn_begin_bound(struct repo *r, struct txn *t)
+{
+	const struct strbuf *bound = repo_index_bound(r);
+	const char *env = getenv("GIT_INDEX_FILE");
+
+	if (!bound)
+		return 1;
+	t->start.exists = true;
+	sb_add(&t->start.data, bound->buf, bound->len);
+	t->priv = private_index(r, &t->start);
+	if (!t->priv) {
+		txn_end(t);
+		return repo_err(r, "cannot copy the index");
+	}
+	t->had_env = env != NULL;
+	t->env = env ? xstrdup(env) : NULL;
+	repo_prefetch_drop(r);
+	setenv("GIT_INDEX_FILE", t->priv, 1);
+	return 0;
 }

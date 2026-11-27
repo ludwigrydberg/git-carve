@@ -511,6 +511,19 @@ static bool still_made(struct repo *r)
 	return same;
 }
 
+/* The bound index of txn_begin_bound given up, GIT_INDEX_FILE back. */
+static void end_bound(struct repo *r, struct txn *t, bool *in)
+{
+	bool untouched = r->untouched;
+
+	if (!*in)
+		return;
+	txn_abort(r, t);
+	/* only a copy for reading */
+	r->untouched = untouched;
+	*in = false;
+}
+
 /*
  * The last point where a fixup can be refused with nothing done: the
  * index must still be what the change was read from (seen). After it the
@@ -577,7 +590,8 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	     *subject = NULL;
 	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	struct index_copy seen = INDEX_COPY_INIT;
-	bool begun = false;
+	bool begun = false, in_bound = false;
+	struct txn bound = TXN_INIT;
 	int rc = -1;
 
 	ours_staged(r, was_clean, &ours);
@@ -606,7 +620,12 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 		goto out;
 	}
 
-	/* the change to move, as a patch against HEAD */
+	/*
+	 * the change to move, as a patch against HEAD, from the index the
+	 * operation is bound to when it is (txn_begin_bound): the live one
+	 * is only checked at the hand-off
+	 */
+	in_bound = !txn_begin_bound(r, &bound);
 	push_diff_args(&a);
 	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
 	if (run_git(&a, NULL, &patch, NULL)) {
@@ -628,7 +647,9 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	 * same lines can conflict. If the change does not apply to the
 	 * target's tree, fall back to "commit --fixup" and autosquash.
 	 */
+	test_point("fixup:onto");
 	tree = staged_change_onto(r, full);
+	end_bound(r, &bound, &in_bound);
 	subject = series_subject(r, full);
 	if (tree) {
 		sb_addf(&msg, "fixup! %s", subject);
@@ -676,10 +697,12 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	rc = fixup_ran(r, rc);
 	goto out;
 fail:
+	end_bound(r, &bound, &in_bound);
 	fixup_failed(r, begun, &ours);
 	rc = -1;
 	goto out;
 unstage:
+	end_bound(r, &bound, &in_bound);
 	unstage_ours(r, &ours);
 out:
 	free(full);
@@ -708,9 +731,10 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		      pairs = STRBUF_INIT;
 	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	struct index_copy seen = INDEX_COPY_INIT;
+	bool begun = false, in_bound = false;
 	char *full = NULL, *head = NULL;
-	bool begun = false;
-	int rc = -1;
+	struct txn bound = TXN_INIT;
+	int rc = -1, run_rc;
 	size_t i;
 
 	ours_staged(r, was_clean, &ours);
@@ -718,9 +742,13 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 	if (!n || check_series_commit(r, targets[0], &full))
 		goto unstage;
 	head = repo_rev(r, "HEAD");
+	/* from the bound index, as fixup_to reads it */
+	in_bound = !txn_begin_bound(r, &bound);
 	push_diff_args(&a);
 	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
-	if (!head || run_git(&a, NULL, &patch, NULL) || !patch.len) {
+	run_rc = head ? run_git(&a, NULL, &patch, NULL) : -1;
+	end_bound(r, &bound, &in_bound);
+	if (run_rc || !patch.len) {
 		repo_err(r, NO_STAGED_CHANGE_MSG);
 		goto unstage;
 	}
@@ -857,9 +885,10 @@ int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
 	}
 	/* the copy only served the check */
 	txn_abort(r, &t);
-	r->untouched = untouched;
+	/* a refused check did nothing, and records no undo entry */
 	if (rc)
 		return -1;
+	r->untouched = untouched;
 	rc = fixup_to(r, commit, false);
 	repo_txn_unkeep(r);
 	return rc;

@@ -14,7 +14,8 @@ printf 'other\n' >other.c
 commit_all base
 printf 'A\nb\nC\n' >f.c
 
-git_shim 'case "$1" in write-tree) echo write-tree >>"'"$tmp"'/calls";; esac'
+# every write-tree, also one with options before it (git -c ... write-tree)
+git_shim 'case " $* " in *" write-tree "*) echo write-tree >>"'"$tmp"'/calls";; esac'
 export PATH="$tmp/bin:$PATH"
 
 carve stage f.c o1,n1 >/dev/null || fail "stage 1"

@@ -987,8 +987,15 @@ static int capture_after_files(struct repo *r, const struct undo_state *before,
 static void capture_after(struct repo *r, const struct undo_state *before,
 			  const char *op, struct undo_state *after)
 {
-	if (before && before->head && r->txn_done && r->txn_after &&
-	    (index_only(op) || r->txn_nfiles)) {
+	if (r->op_head && r->op_index) {
+		/*
+		 * the HEAD and index the operation made (an amend), not the
+		 * repository now: no write-tree, whose hooks could change it
+		 */
+		after->head = xstrdup(r->op_head);
+		after->index = xstrdup(r->op_index);
+	} else if (before && before->head && r->txn_done && r->txn_after &&
+		   (index_only(op) || r->txn_nfiles)) {
 		/*
 		 * what the transaction published, not the index now, which
 		 * another git may have changed since
@@ -1000,15 +1007,6 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 			     before && before->head && index_only(op) ?
 				     before->head :
 				     NULL);
-	}
-	/* the HEAD and index the operation made, not later ones */
-	if (r->op_head) {
-		free(after->head);
-		after->head = xstrdup(r->op_head);
-	}
-	if (r->op_index) {
-		free(after->index);
-		after->index = xstrdup(r->op_index);
 	}
 	/* a state that cannot be captured is not recorded */
 	if (before && before->nfiles && capture_after_files(r, before, after)) {

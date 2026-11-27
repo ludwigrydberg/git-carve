@@ -233,16 +233,24 @@ serve_one '{"op":"split-abort"}'
 git reset -q --hard
 head=$(git rev-parse HEAD)
 index=$(git write-tree)
-printf '#!/bin/sh\nprintf "b hook\\n" >b\ngit add b\n' >.git/hooks/post-commit
+# and then arms a post-index-change hook, which stages c once on the next
+# write of the index (git carve's write-tree of its copy)
+cat >.git/hooks/post-commit <<EOF2
+#!/bin/sh
+printf 'b hook\n' >b
+git add b
+printf '#!/bin/sh\nrm -f "\$0"\nprintf "c hook\\\\n" >c\ngit add c\n' >"$PWD/.git/hooks/post-index-change"
+chmod +x "$PWD/.git/hooks/post-index-change"
+EOF2
 chmod +x .git/hooks/post-commit
 printf 'A6\n2\n3\n' >a
 serve_one "$(fixup_req "$head")"
-rm .git/hooks/post-commit
+rm -f .git/hooks/post-commit .git/hooks/post-index-change
 grep -qF '"ok":true' "$tmp/out" || fail "fixup with the hook: $(cat "$tmp/out")"
 carve undo >/dev/null || fail "undo after the hook staged"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
 [ "$(git write-tree)" = "$index" ] || fail "undo left the index"
-git checkout -q -- a b
+git checkout -q -- a b c
 
 # a cached fixup whose index another git switches while its id is
 # checked: the id is of the index it copied, refused, HEAD as it was
@@ -260,10 +268,13 @@ pid=$!
 pause_reached $pid
 git reset -q
 git add a
+n=$(carve undo --list | wc -l)
 pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
 grep -qF '"ok":false' "$tmp/out" || fail "cached fixup went through: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "the refused check has an undo entry"
+[ "$(staged_names)" = "a " ] || fail "staged after the refusal: $(staged_names)"
 git reset -q
 git checkout -q -- a b
 
