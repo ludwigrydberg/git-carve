@@ -11,18 +11,12 @@
  */
 
 /*
- * Throw the unstaged lines sel of path away, or with sel NULL all its
- * unstaged changes. A split's target tree loses them too (split_take).
- * expect as for stage_lines.
- */
-int worktree_discard(struct repo *r, const char *path, const char *sel,
-		     const char *expect);
-
-/*
- * worktree_discard of every selection of v (a whole file for an empty
- * sel), all of them or none: every diff id is checked and every file
- * saved before a line goes, and when one cannot be thrown away the files
- * before it are put back.
+ * Throw away the unstaged lines of every selection of v (all of a file's
+ * unstaged changes for an empty sel), and from the target of a split in
+ * progress too (split_take), all of them or none: every file is saved
+ * and every diff id checked before a line goes, a file is written only
+ * while it is as it was saved, and when one cannot be thrown away the
+ * files before it are put back.
  */
 int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n);
 

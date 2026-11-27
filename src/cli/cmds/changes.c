@@ -202,7 +202,12 @@ int cmd_discard(struct repo *r, int argc, char **argv)
 	path = path_arg(r, pos[0]);
 	if (!path)
 		return -1;
-	rc = worktree_discard(r, path, pos[1], NULL);
+	{
+		/* checked and put back as a batch is (worktree.h) */
+		struct line_sel one = { path, pos[1], NULL };
+
+		rc = worktree_discard_batch(r, &one, 1);
+	}
 	free(path);
 	return rc;
 }
@@ -277,15 +282,23 @@ int cmd_discard_file(struct repo *r, int argc, char **argv)
 		rc = usage_err(r, u);
 	if (np <= 0)
 		rc = -1;
-	for (i = 0; i < np && !rc; i++) {
-		char *path = path_arg(r, pos[i]);
+	{
+		/* all files or none */
+		struct line_sel *v = xcalloc((size_t)np + 1, sizeof(*v));
+		char **paths = xcalloc((size_t)np + 1, sizeof(*paths));
 
-		if (!path) {
-			rc = -1;
-			break;
+		for (i = 0; i < np && !rc; i++) {
+			paths[i] = path_arg(r, pos[i]);
+			if (!paths[i])
+				rc = -1;
+			v[i] = (struct line_sel){ paths[i], "", NULL };
 		}
-		rc = worktree_discard(r, path, NULL, NULL);
-		free(path);
+		if (!rc && np > 0)
+			rc = worktree_discard_batch(r, v, (size_t)np);
+		for (i = 0; i < np; i++)
+			free(paths[i]);
+		free(paths);
+		free(v);
 	}
 	free(pos);
 	return rc;

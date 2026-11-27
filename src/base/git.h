@@ -47,6 +47,17 @@ struct repo {
 	 */
 	bool txn_keep, txn_had_index;
 	struct strbuf txn_was, txn_made;
+	/*
+	 * The work-tree files the operation wrote, as it found them and as
+	 * it left them, for its undo entry (ops/undo.h). A mode of 0 is no
+	 * file.
+	 */
+	struct txn_file {
+		char *path;
+		struct strbuf was, made;
+		unsigned was_mode, made_mode;
+	} *txn_files;
+	size_t txn_nfiles;
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*

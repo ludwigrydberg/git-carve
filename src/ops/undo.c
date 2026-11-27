@@ -146,7 +146,16 @@ static int capture(struct repo *r, struct undo_state *st, bool report)
 
 static int undo_capture(struct repo *r, struct undo_state *st)
 {
-	return capture(r, st, false);
+	int rc = capture(r, st, false);
+
+	/*
+	 * the index as write-tree left it, read right after it: the stamp
+	 * that goes with the tree, for a transaction to compare
+	 */
+	if (!rc && !st->stamp)
+		st->stamp = repo_index_stamp(r);
+	test_point("undo:captured");
+	return rc;
 }
 
 /*
@@ -894,13 +903,68 @@ int undo_flush(struct repo *r)
  * since another git may have changed the index since, else the index and
  * the files as they are.
  */
-static void capture_after(struct repo *r, const struct undo_state *before,
-			  const char *op, struct undo_state *after)
+/* The file of path an operation owned (worktree.c), or NULL. */
+static const struct txn_file *owned_file(const struct repo *r, const char *path)
 {
 	size_t i;
 
-	if (before && before->head && index_only(op) && r->txn_done &&
-	    r->txn_after) {
+	for (i = 0; i < r->txn_nfiles; i++)
+		if (!strcmp(r->txn_files[i].path, path))
+			return &r->txn_files[i];
+	return NULL;
+}
+
+/* An owned image as a file of an undo state: its blob, written if write. */
+static int owned_image(struct repo *r, const char *path,
+		       const struct strbuf *data, unsigned mode, bool write,
+		       struct undo_file *f)
+{
+	f->path = xstrdup(path);
+	f->ita = false;
+	if (!mode) {
+		f->blob = xstrdup("-");
+		f->mode = xstrdup("-");
+		return 0;
+	}
+	f->mode = xstrdup(mode & 0111 ? "100755" : "100644");
+	f->blob = hash_data(r, sb_str(data), data->len, write);
+	return f->blob ? 0 : -1;
+}
+
+/*
+ * The files of before after the operation: those it owned as it left
+ * them, the others as they are now.
+ */
+static int capture_after_files(struct repo *r, const struct undo_state *before,
+			       struct undo_state *after)
+{
+	size_t i;
+
+	for (i = 0; i < before->nfiles; i++) {
+		const char *p = before->files[i].path;
+		const struct txn_file *o = owned_file(r, p);
+
+		if (!o) {
+			if (undo_capture_files(r, after, &p, 1, false))
+				return -1;
+			continue;
+		}
+		after->files =
+			xrealloc(after->files,
+				 (after->nfiles + 1) * sizeof(*after->files));
+		if (owned_image(r, p, &o->made, o->made_mode, false,
+				&after->files[after->nfiles]))
+			return -1;
+		after->nfiles++;
+	}
+	return 0;
+}
+
+static void capture_after(struct repo *r, const struct undo_state *before,
+			  const char *op, struct undo_state *after)
+{
+	if (before && before->head && r->txn_done && r->txn_after &&
+	    (index_only(op) || r->txn_nfiles)) {
 		/*
 		 * what the transaction published, not the index now, which
 		 * another git may have changed since
@@ -913,18 +977,10 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 				     before->head :
 				     NULL);
 	}
-	if (before && before->nfiles) {
-		const char **paths = xcalloc(before->nfiles, sizeof(*paths));
-
-		for (i = 0; i < before->nfiles; i++)
-			paths[i] = before->files[i].path;
-		/* a state that cannot be captured is not recorded */
-		if (undo_capture_files(r, after, paths, before->nfiles,
-				       false)) {
-			free(after->index);
-			after->index = NULL;
-		}
-		free(paths);
+	/* a state that cannot be captured is not recorded */
+	if (before && before->nfiles && capture_after_files(r, before, after)) {
+		free(after->index);
+		after->index = NULL;
 	}
 	/* the index as it is now, after the write-tree above */
 	after->stamp =
@@ -1381,20 +1437,6 @@ static int put_ita(struct repo *r, const struct undo_state *st)
 	return rc;
 }
 
-/* The index of the entry's before state, published as txn_commit does. */
-static int put_index(struct repo *r, const char *cur, const char *want)
-{
-	struct txn t = TXN_INIT;
-
-	if (txn_begin(r, &t))
-		return -1;
-	if (restore_index(r, cur, want)) {
-		txn_abort(r, &t);
-		return -1;
-	}
-	return txn_commit(r, &t);
-}
-
 /* The state of the index and HEAD now, on the copy of a transaction. */
 static int current_state(struct repo *r, const struct undo_entry *e,
 			 struct undo_state *cur)
@@ -1456,13 +1498,99 @@ static int still_after(struct repo *r, const struct undo_entry *e,
 	return 0;
 }
 
+/* A work-tree file as undo found it, to put back when undo fails. */
+struct kept_file {
+	const char *path;
+	struct strbuf data;
+	mode_t mode; /* 0 when there was none */
+};
+
+static int keep_file(const char *path, struct kept_file *k)
+{
+	struct stat s;
+
+	k->path = path;
+	k->data = (struct strbuf)STRBUF_INIT;
+	k->mode = 0;
+	if (lstat(path, &s))
+		return errno == ENOENT ? 0 : -1;
+	k->mode = s.st_mode;
+	if (S_ISLNK(s.st_mode)) {
+		char buf[4096];
+		ssize_t n = readlink(path, buf, sizeof(buf));
+
+		if (n < 0)
+			return -1;
+		sb_add(&k->data, buf, (size_t)n);
+		return 0;
+	}
+	return S_ISREG(s.st_mode) ? read_file(path, &k->data) : -1;
+}
+
+static void put_kept(const struct kept_file *k)
+{
+	unlink(k->path);
+	if (!k->mode)
+		return;
+	if (S_ISLNK(k->mode)) {
+		if (symlink(sb_str(&k->data), k->path))
+			return;
+		return;
+	}
+	if (!write_file(k->path, k->data.buf, k->data.len))
+		chmod(k->path, k->mode & 07777);
+}
+
+/*
+ * The files of e back as they were before it, each only while it is still
+ * as e left it (checked right before it is written): a save of another
+ * program since makes undo fail. *kept holds what was there, *n how many.
+ */
+static int restore_files(struct repo *r, const struct undo_entry *e, bool force,
+			 struct kept_file *kept, size_t *n)
+{
+	size_t i;
+
+	*n = 0;
+	for (i = 0; i < e->before.nfiles; i++) {
+		const struct undo_file *f = &e->before.files[i];
+		const char *p = f->path;
+
+		if (!force && i < e->after.nfiles) {
+			struct undo_state now = { 0 };
+			bool same_file;
+
+			test_point("undo:file");
+			if (undo_capture_files(r, &now, &p, 1, false))
+				return -1;
+			same_file =
+				same(now.files[0].blob,
+				     e->after.files[i].blob) &&
+				same(now.files[0].mode, e->after.files[i].mode);
+			undo_state_release(&now);
+			if (!same_file)
+				return repo_err(r,
+						"%s has changed since '%s': "
+						"nothing undone",
+						p, e->op);
+		}
+		if (keep_file(p, &kept[i]))
+			return repo_err(r, "cannot read %s", p);
+		(*n)++;
+		if (restore_file(r, f))
+			return -1;
+	}
+	return 0;
+}
+
 /*
  * Undo an entry of before and after states. The check and the index put
  * back run on the copy of a transaction, which becomes the index only when
- * no other git wrote it since (change/txn.h). HEAD then moves back only
- * from the HEAD that was checked, the old value in update-ref. When it
- * moved meanwhile, the index goes back to what it was, and nothing is
- * undone.
+ * no other git wrote it since (change/txn.h). Each file goes back only
+ * while it is as the entry left it. HEAD then moves back only from the
+ * HEAD that was checked, the old value in update-ref, and the entry goes
+ * with it. When any step fails, the files and the index go back to what
+ * they were, as far as nobody else changed them, and the entry stays.
  */
 static int undo_tree_entry(struct repo *r, const struct undo_entry *e,
 			   bool force, struct strbuf *done)
@@ -1470,19 +1598,27 @@ static int undo_tree_entry(struct repo *r, const struct undo_entry *e,
 	struct strbuf tx = STRBUF_INIT, m = STRBUF_INIT;
 	struct undo_state cur = { 0 }, now = { 0 };
 	struct txn t = TXN_INIT;
+	struct kept_file *kept;
+	bool published = false;
+	size_t i, nkept = 0;
 	int rc = -1;
-	size_t i;
 
+	kept = xcalloc(e->before.nfiles + 1, sizeof(*kept));
+	/* the index before and after, for txn_revert */
+	r->txn_keep = true;
 	if (txn_begin(r, &t))
-		return -1;
-	if (current_state(r, e, &cur) || (!force && still_after(r, e, &cur)) ||
-	    restore_index(r, cur.index, e->before.index)) {
-		txn_abort(r, &t);
 		goto out;
+	if (current_state(r, e, &cur) || (!force && still_after(r, e, &cur)) ||
+	    restore_index(r, cur.index, e->before.index) ||
+	    restore_files(r, e, force, kept, &nkept) ||
+	    put_ita(r, &e->before)) {
+		txn_abort(r, &t);
+		goto fail;
 	}
 	test_point("undo:publish");
 	if (txn_commit(r, &t))
-		goto out;
+		goto fail;
+	published = true;
 	/* HEAD back from the HEAD checked, and the entry gone, in one */
 	if (strcmp(cur.head, e->before.head)) {
 		if (!strcmp(e->before.head, "-"))
@@ -1495,25 +1631,10 @@ static int undo_tree_entry(struct repo *r, const struct undo_entry *e,
 	}
 	sb_addf(&tx, "delete %s\n", e->ref);
 	sb_addf(&m, "carve: undo %s", e->op);
+	test_point("undo:refs");
 	if (git_in(r, tx.buf, tx.len, NULL, "update-ref", "-m", m.buf,
-		   "--stdin", NULL)) {
-		/* the index as it was, and the error of update-ref */
-		struct strbuf keep = STRBUF_INIT;
-
-		sb_add(&keep, sb_str(&r->err), r->err.len);
-		if (put_index(r, e->before.index, cur.index))
-			repo_warn(r, "and the index stays undone: %s\n",
-				  sb_str(&r->err));
-		sb_reset(&r->err);
-		sb_add(&r->err, sb_str(&keep), keep.len);
-		sb_release(&keep);
-		goto out;
-	}
-	for (i = 0; i < e->before.nfiles; i++)
-		if (restore_file(r, &e->before.files[i]))
-			goto out;
-	if (put_ita(r, &e->before))
-		goto out;
+		   "--stdin", NULL))
+		goto fail;
 	if (done)
 		sb_addf(done, "%s%s%s", e->op, *e->what ? " " : "", e->what);
 	/* the next command starts from the state undone to */
@@ -1522,9 +1643,28 @@ static int undo_tree_entry(struct repo *r, const struct undo_entry *e,
 	now.stamp = repo_index_stamp(r);
 	remember(r, &now);
 	rc = 0;
+	goto out;
+fail: {
+	/* everything back, and the error of the step that failed */
+	struct strbuf keep = STRBUF_INIT;
+
+	sb_add(&keep, sb_str(&r->err), r->err.len);
+	for (i = nkept; i > 0; i--)
+		put_kept(&kept[i - 1]);
+	if (published && txn_revert(r))
+		repo_warn(r, "and the index stays undone: %s\n",
+			  sb_str(&r->err));
+	sb_reset(&r->err);
+	sb_add(&r->err, sb_str(&keep), keep.len);
+	sb_release(&keep);
+}
 out:
 	/* nothing of this transaction is for an undo entry */
 	repo_txn_forget(r);
+	repo_txn_unkeep(r);
+	for (i = 0; i < nkept; i++)
+		sb_release(&kept[i].data);
+	free(kept);
 	undo_state_release(&now);
 	undo_state_release(&cur);
 	sb_release(&tx);
@@ -1667,20 +1807,42 @@ void undo_txn_expect(struct repo *r, const struct undo_state *before,
 {
 	/* a transaction of the operation tells what it began and published */
 	repo_txn_forget(r);
-	if (!index_only(op) || !before->index)
+	if (!before->index ||
+	    (!index_only(op) && op_table[op_by_name(op)].undo != UNDO_WORKTREE))
 		return;
-	/* the index now, as undo's write-tree left it */
-	r->txn_expect = repo_index_stamp(r);
-	if (!r->txn_expect)
-		r->txn_expect = xstrdup("-");
+	/* the index the before state's tree is of */
+	r->txn_expect = xstrdup(before->stamp ? before->stamp : "-");
 }
 
 void undo_txn_take(struct repo *r, struct undo_state *before)
 {
+	size_t i;
+
 	if (!r->txn_done || !r->txn_before)
 		return;
 	free(before->index);
 	before->index = xstrdup(r->txn_before);
+	/* the files as the operation found them, not as undo saved them */
+	for (i = 0; i < before->nfiles; i++) {
+		struct undo_file *f = &before->files[i];
+		const struct txn_file *o = owned_file(r, f->path);
+		struct undo_file now;
+		bool ita = f->ita;
+
+		if (!o)
+			continue;
+		if (owned_image(r, f->path, &o->was, o->was_mode, true, &now)) {
+			free(now.path);
+			free(now.blob);
+			free(now.mode);
+			continue;
+		}
+		free(f->path);
+		free(f->blob);
+		free(f->mode);
+		*f = now;
+		f->ita = ita;
+	}
 }
 
 int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,

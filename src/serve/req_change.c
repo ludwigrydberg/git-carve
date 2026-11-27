@@ -75,12 +75,19 @@ int req_discard_file(struct repo *r, const struct json_obj *q,
 		     struct strbuf *out)
 {
 	const struct argv *p = need_paths(r, q, "paths");
+	struct line_sel *v;
 	size_t i;
+	int rc;
 
-	for (i = 0; p && i < p->n; i++)
-		if (worktree_discard(r, p->v[i], NULL, NULL))
-			return -1;
-	return p ? 0 : -1;
+	if (!p)
+		return -1;
+	/* all files or none, as a discard of lines (an empty sel) */
+	v = xcalloc(p->n + 1, sizeof(*v));
+	for (i = 0; i < p->n; i++)
+		v[i] = (struct line_sel){ p->v[i], "", NULL };
+	rc = worktree_discard_batch(r, v, p->n);
+	free(v);
+	return rc;
 }
 
 /* remove: git rm of the files. */

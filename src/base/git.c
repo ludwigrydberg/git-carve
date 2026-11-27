@@ -486,6 +486,15 @@ void repo_txn_forget(struct repo *r)
 	r->txn_expect = r->txn_before = NULL;
 	r->txn_after = r->txn_after_stamp = NULL;
 	r->txn_done = false;
+	while (r->txn_nfiles) {
+		struct txn_file *f = &r->txn_files[--r->txn_nfiles];
+
+		free(f->path);
+		sb_release(&f->was);
+		sb_release(&f->made);
+	}
+	free(r->txn_files);
+	r->txn_files = NULL;
 }
 
 void repo_txn_unkeep(struct repo *r)

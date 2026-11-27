@@ -19,20 +19,6 @@
 #include "shared/opstate.h"
 #include "base/catfile.h"
 
-int worktree_discard(struct repo *r, const char *path, const char *sel,
-		     const char *expect)
-{
-	struct split_take t;
-
-	if (split_take_begin(r, path, &t))
-		return -1;
-	if (sel ? discard_lines(r, path, sel, expect) : discard_file(r, path)) {
-		split_take_release(&t);
-		return -1;
-	}
-	return split_take_end(r, &t);
-}
-
 int worktree_remove(struct repo *r, const char *path)
 {
 	if (!repo_rev_status(r, SPLIT_REF))
@@ -184,14 +170,20 @@ static void saved_free(struct saved_file *v, size_t n)
 	free(v);
 }
 
-/* Lines of a file, discarded only when it is still what was checked. */
+/*
+ * Lines of a file, discarded only when it is still what was checked.
+ * *written says that git wrote the file, also when a later step failed,
+ * so that the caller puts it back.
+ */
 static int discard_one(struct repo *r, const struct line_sel *s,
-		       const struct saved_file *was, struct saved_file *wrote)
+		       const struct saved_file *was, struct saved_file *wrote,
+		       bool *written)
 {
-	test_point("discard:write");
 	const char *sel = s->sel && *s->sel ? s->sel : NULL;
 	struct split_take t;
 
+	*written = false;
+	test_point("discard:write");
 	if (!is_saved(s->path, was))
 		return repo_err(r, "%s was changed meanwhile: nothing done",
 				s->path);
@@ -200,8 +192,10 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 	if (sel ? discard_lines(r, s->path, sel, NULL) :
 		  discard_file(r, s->path)) {
 		split_take_release(&t);
+		/* git apply and checkout write all of it or nothing */
 		return -1;
 	}
+	*written = true;
 	/* one read of what was written, for the put back and the target */
 	if (save_file(r, s->path, wrote)) {
 		split_take_release(&t);
@@ -211,14 +205,34 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 				 wrote->exists);
 }
 
+/* The files of v as found (saved) and written, left in r for undo. */
+static void own_files(struct repo *r, const struct line_sel *v, size_t n,
+		      struct saved_file *saved, struct saved_file *wrote)
+{
+	size_t i;
+
+	r->txn_files = xcalloc(n + 1, sizeof(*r->txn_files));
+	for (i = 0; i < n; i++) {
+		struct txn_file *f = &r->txn_files[i];
+
+		f->path = xstrdup(v[i].path);
+		f->was = saved[i].data;
+		f->made = wrote[i].data;
+		f->was_mode = saved[i].exists ? (unsigned)saved[i].mode : 0;
+		f->made_mode = wrote[i].exists ? (unsigned)wrote[i].mode : 0;
+		saved[i].data = wrote[i].data = (struct strbuf)STRBUF_INIT;
+	}
+	r->txn_nfiles = n;
+}
+
 int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 {
 	struct saved_file *saved = NULL, *wrote = NULL;
 	struct strbuf target = STRBUF_INIT;
+	bool had_target, *written;
 	struct txn t = TXN_INIT;
-	size_t i, done = 0;
-	bool had_target;
 	int rc = 0;
+	size_t i;
 
 	/*
 	 * The index side (a new file's intent-to-add entry) in a
@@ -228,10 +242,24 @@ int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 		r->untouched = true;
 		return -1;
 	}
+	/*
+	 * every file saved first, and the target of a split in progress,
+	 * which a discard changes too: what is checked below and written
+	 * is this image, and all goes back when a later file fails
+	 */
+	had_target = !state_read(r, "target", &target);
+	saved = xcalloc(n, sizeof(*saved));
+	wrote = xcalloc(n, sizeof(*wrote));
+	written = xcalloc(n, sizeof(*written));
+	for (i = 0; i < n; i++)
+		saved[i].data = wrote[i].data = (struct strbuf)STRBUF_INIT;
+	for (i = 0; i < n && !rc; i++)
+		rc = save_file(r, v[i].path, &saved[i]);
 	/* every diff is checked before a line goes */
 	for (i = 0; i < n && !rc; i++) {
 		struct fdiff *fd = NULL;
 
+		test_point("discard:check");
 		if (!v[i].expect)
 			continue;
 		if (load_diff(r, v[i].path, false, &fd) ||
@@ -241,37 +269,26 @@ int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 			fdiff_free(fd);
 		free(fd);
 	}
-	/*
-	 * and every file saved as it was checked, and the target of a split
-	 * in progress, which a discard changes too: all put back when a later
-	 * file cannot be written
-	 */
-	had_target = !rc && !state_read(r, "target", &target);
-	saved = xcalloc(n, sizeof(*saved));
-	wrote = xcalloc(n, sizeof(*wrote));
-	for (i = 0; i < n; i++)
-		saved[i].data = wrote[i].data = (struct strbuf)STRBUF_INIT;
 	for (i = 0; i < n && !rc; i++)
-		rc = save_file(r, v[i].path, &saved[i]);
-	/* done counts the files written, to put back */
-	for (i = 0; i < n && !rc; i++) {
-		rc = discard_one(r, &v[i], &saved[i], &wrote[i]);
-		if (!rc)
-			done++;
-	}
+		rc = discard_one(r, &v[i], &saved[i], &wrote[i], &written[i]);
 	if (!rc)
 		rc = txn_commit(r, &t);
 	else
 		txn_abort(r, &t);
-	if (rc && done) {
-		for (i = 0; i < done; i++)
-			put_back(r, v[i].path, &saved[i], &wrote[i]);
+	if (rc) {
+		for (i = 0; i < n; i++)
+			if (written[i])
+				put_back(r, v[i].path, &saved[i], &wrote[i]);
 		put_back_target(r, had_target, &target);
 	}
 	if (rc)
 		r->untouched = true;
+	else if (r->txn_expect)
+		/* the undo entry holds these, not the files as they are later */
+		own_files(r, v, n, saved, wrote);
 	saved_free(saved, n);
 	saved_free(wrote, n);
+	free(written);
 	sb_release(&target);
 	return rc;
 }
