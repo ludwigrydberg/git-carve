@@ -96,4 +96,20 @@ grep -qF '"ok":true' "$tmp/out" || fail "discard: $(cat "$tmp/out")"
 must_fail carve undo
 [ "$(cat a)" = saved ] || fail "undo overwrote the save of a: $(cat a)"
 [ "$(staged_names)" = "b " ] || fail "undo unstaged b: $(staged_names)"
+
+# a saved again while undo of its discard fails at the refs: kept
+git reset -q
+git checkout -q -- a b
+printf '1\nA\n' >a
+serve_one '{"op":"discard-file","paths":["a"]}'
+grep -qF '"ok":true' "$tmp/out" || fail "discard: $(cat "$tmp/out")"
+n=$(undo_count)
+ref=$(git for-each-ref --format='%(refname)' refs/worktree/carve/undo/ | tail -n 1)
+paused_carve_undo undo:refs
+[ "$(cat a)" = "$(printf '1\nA')" ] || fail "undo did not write a"
+printf 'saved again\n' >a
+: >"$(git rev-parse --git-path "$ref").lock"
+undo_refused
+rm "$(git rev-parse --git-path "$ref").lock"
+[ "$(cat a)" = "saved again" ] || fail "the failed undo took back the save: $(cat a)"
 exit 0

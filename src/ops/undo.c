@@ -268,11 +268,8 @@ static char *hash_data(struct repo *r, const char *data, size_t len, bool write)
 	return sb_detach(&out);
 }
 
-/*
- * Mark the files of st from first on that the index has as intent-to-add
- * (git diff-files shows them as added), one git for all.
- */
-static int mark_ita(struct repo *r, struct undo_state *st, size_t first)
+int undo_ita_paths(struct repo *r, const char *const *paths, size_t n,
+		   bool *ita)
 {
 	struct strbuf out = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
@@ -280,22 +277,47 @@ static int mark_ita(struct repo *r, struct undo_state *st, size_t first)
 	size_t i;
 	int rc;
 
-	if (first >= st->nfiles)
+	for (i = 0; i < n; i++)
+		ita[i] = false;
+	if (!n)
 		return 0;
 	argv_pushl(&a, "--literal-pathspecs", "diff-files", "--name-only",
 		   "--diff-filter=A", "-z", "--", NULL);
-	for (i = first; i < st->nfiles; i++)
-		argv_push(&a, st->files[i].path);
+	for (i = 0; i < n; i++)
+		argv_push(&a, paths[i]);
 	rc = git_argv(r, &a, &out, NULL);
 	argv_clear(&a);
 	p = sb_str(&out);
 	end = p + out.len;
 	for (; !rc && p < end; p += strlen(p) + 1)
-		for (i = first; i < st->nfiles; i++)
-			if (!strcmp(st->files[i].path, p))
-				st->files[i].ita = true;
+		for (i = 0; i < n; i++)
+			if (!strcmp(paths[i], p))
+				ita[i] = true;
 	sb_release(&out);
 	return rc ? repo_err(r, "cannot save the index entries for undo") : 0;
+}
+
+/* Mark the files of st from first on that the index has as intent-to-add. */
+static int mark_ita(struct repo *r, struct undo_state *st, size_t first)
+{
+	const char **paths;
+	size_t i, n;
+	bool *ita;
+	int rc;
+
+	if (first >= st->nfiles)
+		return 0;
+	n = st->nfiles - first;
+	paths = xcalloc(n, sizeof(*paths));
+	ita = xcalloc(n, sizeof(*ita));
+	for (i = 0; i < n; i++)
+		paths[i] = st->files[first + i].path;
+	rc = undo_ita_paths(r, paths, n, ita);
+	for (i = 0; !rc && i < n; i++)
+		st->files[first + i].ita = ita[i];
+	free(paths);
+	free(ita);
+	return rc;
 }
 
 int undo_capture_files(struct repo *r, struct undo_state *st,
@@ -926,7 +948,9 @@ static int owned_image(struct repo *r, const char *path,
 		f->mode = xstrdup("-");
 		return 0;
 	}
-	f->mode = xstrdup(mode & 0111 ? "100755" : "100644");
+	f->mode = xstrdup(S_ISLNK(mode) ? "120000" :
+			  mode & 0111	? "100755" :
+					  "100644");
 	f->blob = hash_data(r, sb_str(data), data->len, write);
 	return f->blob ? 0 : -1;
 }
@@ -1194,10 +1218,10 @@ static void make_parents(const char *path)
 	free(p);
 }
 
-/* Put a saved work-tree file back (or remove it if it did not exist). */
-static int restore_file(struct repo *r, const struct undo_file *f)
+/* Write f's image data (fetch_image) at its path, or remove it. */
+static int write_image(struct repo *r, const struct undo_file *f,
+		       const struct strbuf *data)
 {
-	struct strbuf data = STRBUF_INIT;
 	struct stat s;
 
 	if (!strcmp(f->blob, "-")) {
@@ -1206,19 +1230,15 @@ static int restore_file(struct repo *r, const struct undo_file *f)
 					strerror(errno));
 		return 0;
 	}
-	if (git_out(r, &data, "cat-file", "blob", f->blob, NULL)) {
-		sb_release(&data);
-		return -1;
-	}
 	make_parents(f->path);
 	if (!lstat(f->path, &s) &&
 	    (S_ISLNK(s.st_mode) || !strcmp(f->mode, "120000")))
 		unlink(f->path);
 	if (!strcmp(f->mode, "120000")) {
-		if (symlink(sb_str(&data), f->path))
+		if (symlink(sb_str(data), f->path))
 			goto fail;
 	} else {
-		if (write_file(f->path, sb_str(&data), data.len))
+		if (write_file(f->path, sb_str(data), data->len))
 			goto fail;
 		if (!stat(f->path, &s)) {
 			mode_t m = s.st_mode & 0777;
@@ -1232,11 +1252,28 @@ static int restore_file(struct repo *r, const struct undo_file *f)
 			chmod(f->path, m);
 		}
 	}
-	sb_release(&data);
 	return 0;
 fail:
-	sb_release(&data);
 	return repo_err(r, "cannot restore %s: %s", f->path, strerror(errno));
+}
+
+/* The bytes of a saved work-tree file (none when it did not exist). */
+static int fetch_image(struct repo *r, const struct undo_file *f,
+		       struct strbuf *data)
+{
+	if (!strcmp(f->blob, "-"))
+		return 0;
+	return git_out(r, data, "cat-file", "blob", f->blob, NULL);
+}
+
+/* Put a saved work-tree file back (or remove it if it did not exist). */
+static int restore_file(struct repo *r, const struct undo_file *f)
+{
+	struct strbuf data = STRBUF_INIT;
+	int rc = fetch_image(r, f, &data) ? -1 : write_image(r, f, &data);
+
+	sb_release(&data);
+	return rc;
 }
 
 /*
@@ -1498,6 +1535,20 @@ static int still_after(struct repo *r, const struct undo_entry *e,
 	return 0;
 }
 
+/* Whether the file at p is f (its blob and mode, or none for "-"). */
+static bool file_is(struct repo *r, const char *p, const struct undo_file *f)
+{
+	struct undo_state now = { 0 };
+	bool same_file;
+
+	if (undo_capture_files(r, &now, &p, 1, false))
+		return false;
+	same_file = same(now.files[0].blob, f->blob) &&
+		    same(now.files[0].mode, f->mode);
+	undo_state_release(&now);
+	return same_file;
+}
+
 /* A work-tree file as undo found it, to put back when undo fails. */
 struct kept_file {
 	const char *path;
@@ -1551,36 +1602,37 @@ static int restore_files(struct repo *r, const struct undo_entry *e, bool force,
 {
 	size_t i;
 
+	struct strbuf data = STRBUF_INIT;
+	int rc = 0;
+
 	*n = 0;
-	for (i = 0; i < e->before.nfiles; i++) {
+	for (i = 0; i < e->before.nfiles && !rc; i++) {
 		const struct undo_file *f = &e->before.files[i];
 		const char *p = f->path;
 
-		if (!force && i < e->after.nfiles) {
-			struct undo_state now = { 0 };
-			bool same_file;
-
-			test_point("undo:file");
-			if (undo_capture_files(r, &now, &p, 1, false))
-				return -1;
-			same_file =
-				same(now.files[0].blob,
-				     e->after.files[i].blob) &&
-				same(now.files[0].mode, e->after.files[i].mode);
-			undo_state_release(&now);
-			if (!same_file)
-				return repo_err(r,
-						"%s has changed since '%s': "
-						"nothing undone",
-						p, e->op);
+		/* the image first, so that the check is right before the write */
+		sb_reset(&data);
+		if (fetch_image(r, f, &data)) {
+			rc = -1;
+			break;
 		}
-		if (keep_file(p, &kept[i]))
-			return repo_err(r, "cannot read %s", p);
+		test_point("undo:file");
+		if (!force && i < e->after.nfiles &&
+		    !file_is(r, p, &e->after.files[i])) {
+			rc = repo_err(
+				r, "%s has changed since '%s': nothing undone",
+				p, e->op);
+			break;
+		}
+		if (keep_file(p, &kept[i])) {
+			rc = repo_err(r, "cannot read %s", p);
+			break;
+		}
 		(*n)++;
-		if (restore_file(r, f))
-			return -1;
+		rc = write_image(r, f, &data);
 	}
-	return 0;
+	sb_release(&data);
+	return rc;
 }
 
 /*
@@ -1649,8 +1701,16 @@ fail: {
 	struct strbuf keep = STRBUF_INIT;
 
 	sb_add(&keep, sb_str(&r->err), r->err.len);
-	for (i = nkept; i > 0; i--)
-		put_kept(&kept[i - 1]);
+	/* each only while it is what undo wrote: a save since stays */
+	for (i = nkept; i > 0; i--) {
+		if (file_is(r, kept[i - 1].path, &e->before.files[i - 1]))
+			put_kept(&kept[i - 1]);
+		else
+			repo_warn(r,
+				  "warning: %s changed since undo wrote it, "
+				  "and it stays as it is now\n",
+				  kept[i - 1].path);
+	}
 	if (published && txn_revert(r))
 		repo_warn(r, "and the index stays undone: %s\n",
 			  sb_str(&r->err));
@@ -1795,7 +1855,11 @@ static int run_recorded(struct repo *r, const struct op_info *op,
 		repo_txn_forget(r);
 		return rc;
 	}
-	undo_txn_take(r, &before);
+	if (!undo_txn_take(r, &before)) {
+		undo_state_release(&before);
+		repo_txn_forget(r);
+		return rc;
+	}
 	test_point("undo:record");
 	undo_end(r, &before, op->name, what);
 	repo_txn_forget(r);
@@ -1814,12 +1878,20 @@ void undo_txn_expect(struct repo *r, const struct undo_state *before,
 	r->txn_expect = xstrdup(before->stamp ? before->stamp : "-");
 }
 
-void undo_txn_take(struct repo *r, struct undo_state *before)
+bool undo_txn_take(struct repo *r, struct undo_state *before)
 {
 	size_t i;
 
+	/*
+	 * a transaction that began on an index without a tree (a merge's
+	 * conflict stages) has no before state that undo could restore
+	 */
+	if (r->txn_done && r->txn_expect && !r->txn_before) {
+		repo_warn(r, "not recorded for undo: the index has conflicts");
+		return false;
+	}
 	if (!r->txn_done || !r->txn_before)
-		return;
+		return true;
 	free(before->index);
 	before->index = xstrdup(r->txn_before);
 	/* the files as the operation found them, not as undo saved them */
@@ -1827,7 +1899,6 @@ void undo_txn_take(struct repo *r, struct undo_state *before)
 		struct undo_file *f = &before->files[i];
 		const struct txn_file *o = owned_file(r, f->path);
 		struct undo_file now;
-		bool ita = f->ita;
 
 		if (!o)
 			continue;
@@ -1841,8 +1912,9 @@ void undo_txn_take(struct repo *r, struct undo_state *before)
 		free(f->blob);
 		free(f->mode);
 		*f = now;
-		f->ita = ita;
+		f->ita = o->ita;
 	}
+	return true;
 }
 
 int undo_run(struct repo *r, enum op_id id, const char *const *paths, size_t n,

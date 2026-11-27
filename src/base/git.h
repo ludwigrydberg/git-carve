@@ -56,6 +56,7 @@ struct repo {
 		char *path;
 		struct strbuf was, made;
 		unsigned was_mode, made_mode;
+		bool ita; /* intent-to-add in the index it began from */
 	} *txn_files;
 	size_t txn_nfiles;
 	/* what undo.c keeps between commands */

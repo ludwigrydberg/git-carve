@@ -12,6 +12,7 @@
 #include "read/diffload.h"
 
 #include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -82,12 +83,47 @@ int worktree_substitute(struct repo *r, const char *path, const char *sel,
 	return changed;
 }
 
-/* A work-tree file as it was, to put back. */
+/* The refusal when a file changed after it was saved. */
+#define FILE_CHANGED_MSG "%s was changed meanwhile: nothing done"
+
+/*
+ * A work-tree file as it was, to put back: a regular file's bytes or a
+ * symlink's target, and its st_mode with the type.
+ */
 struct saved_file {
 	struct strbuf data;
 	bool exists;
 	mode_t mode;
+	/* when it last changed: any write since, even of these bytes, shows */
+	long long ctime_s, ctime_ns, ino;
 };
+
+/* The inode change time of st, in nanoseconds where the system has them. */
+static void change_time(const struct stat *st, long long *s, long long *ns)
+{
+	*s = (long long)st->st_ctime;
+#ifdef __APPLE__
+	*ns = (long long)st->st_ctimespec.tv_nsec;
+#else
+	*ns = (long long)st->st_ctim.tv_nsec;
+#endif
+}
+
+/* The bytes of a regular file or the target of a symlink at path. */
+static int read_image(const char *path, const struct stat *st,
+		      struct strbuf *out)
+{
+	if (S_ISLNK(st->st_mode)) {
+		char buf[4096];
+		ssize_t n = readlink(path, buf, sizeof(buf));
+
+		if (n < 0)
+			return -1;
+		sb_add(out, buf, (size_t)n);
+		return 0;
+	}
+	return S_ISREG(st->st_mode) ? read_file(path, out) : -1;
+}
 
 static int save_file(struct repo *r, const char *path, struct saved_file *f)
 {
@@ -97,11 +133,14 @@ static int save_file(struct repo *r, const char *path, struct saved_file *f)
 	if (!f->exists)
 		return errno == ENOENT ? 0 :
 					 repo_err(r, "cannot read %s", path);
-	if (!S_ISREG(st.st_mode))
+	if (!S_ISREG(st.st_mode) && !S_ISLNK(st.st_mode))
 		return repo_err(r, "%s is no file to throw lines out of", path);
-	f->mode = st.st_mode & 07777;
-	return read_file(path, &f->data) ? repo_err(r, "cannot read %s", path) :
-					   0;
+	f->mode = st.st_mode;
+	f->ino = (long long)st.st_ino;
+	change_time(&st, &f->ctime_s, &f->ctime_ns);
+	return read_image(path, &st, &f->data) ?
+		       repo_err(r, "cannot read %s", path) :
+		       0;
 }
 
 /* Whether path is as f has it: there or not, the same bytes. */
@@ -113,9 +152,11 @@ static bool is_saved(const char *path, const struct saved_file *f)
 
 	if (lstat(path, &st))
 		return !f->exists && errno == ENOENT;
-	same = f->exists && S_ISREG(st.st_mode) &&
-	       (st.st_mode & 07777) == f->mode && !read_file(path, &now) &&
-	       now.len == f->data.len &&
+	/* the type and, for a regular file, the permissions too */
+	same = f->exists &&
+	       (S_ISLNK(st.st_mode) ? S_ISLNK(f->mode) :
+				      st.st_mode == f->mode) &&
+	       !read_image(path, &st, &now) && now.len == f->data.len &&
 	       !memcmp(sb_str(&now), sb_str(&f->data), now.len);
 	sb_release(&now);
 	return same;
@@ -136,12 +177,16 @@ static void put_back(struct repo *r, const char *path,
 			  path);
 		return;
 	}
-	if (!was->exists) {
-		unlink(path);
+	unlink(path);
+	if (!was->exists)
+		return;
+	if (S_ISLNK(was->mode)) {
+		if (symlink(sb_str(&was->data), path))
+			repo_warn(r, "warning: cannot put back %s\n", path);
 		return;
 	}
 	if (!write_file(path, was->data.buf, was->data.len))
-		chmod(path, was->mode);
+		chmod(path, was->mode & 07777);
 }
 
 /* The target of a split as it was: had or not, with its text target. */
@@ -171,9 +216,104 @@ static void saved_free(struct saved_file *v, size_t n)
 }
 
 /*
+ * Whether path is still the very file saved as f: the same bytes, and not
+ * written since, so that a write of other bytes in between and back again
+ * shows too.
+ */
+static bool still_saved(const char *path, const struct saved_file *f)
+{
+	long long s, ns;
+	struct stat st;
+
+	if (!is_saved(path, f))
+		return false;
+	if (!f->exists)
+		return true;
+	if (lstat(path, &st))
+		return false;
+	change_time(&st, &s, &ns);
+	return s == f->ctime_s && ns == f->ctime_ns &&
+	       (long long)st.st_ino == f->ino;
+}
+
+/*
+ * The index's version of path, which git writes to a file of its own
+ * (checkout-index --temp, filters applied), put in place of path by a
+ * rename only after a last check that path is still was: what is owned is
+ * then exactly what was written (wrote), with no read of path after it.
+ */
+static int checkout_prepared(struct repo *r, const char *path,
+			     const struct saved_file *was,
+			     struct saved_file *wrote, bool *written)
+{
+	struct strbuf out = STRBUF_INIT, entry = STRBUF_INIT;
+	char *tmp = NULL;
+	int rc = -1;
+	bool link;
+
+	if (index_entry_of(r, path, &entry) <= 0 ||
+	    git_out(r, &out, "checkout-index", "--temp", "-z", "--", path,
+		    NULL) ||
+	    !strchr(sb_str(&out), '\t')) {
+		repo_err(r, "cannot check out %s", path);
+		goto out;
+	}
+	tmp = xstrndup(sb_str(&out), strcspn(sb_str(&out), "\t"));
+	/* a symlink comes as a regular file that holds its target */
+	link = starts_with(sb_str(&entry), "120000 ");
+	sb_reset(&wrote->data);
+	if (read_file(tmp, &wrote->data)) {
+		repo_err(r, "cannot read the checkout of %s", path);
+		goto out;
+	}
+	wrote->exists = true;
+	if (link) {
+		wrote->mode = S_IFLNK | 0777;
+	} else {
+		struct stat st;
+		mode_t m;
+
+		if (lstat(tmp, &st))
+			goto out;
+		/* x where r is for 100755, as git checkout with the umask */
+		m = st.st_mode & 0777;
+		m = starts_with(sb_str(&entry), "100755 ") ?
+			    m | (m & 0444) >> 2 :
+			    m & ~(mode_t)0111;
+		if (chmod(tmp, m) || lstat(tmp, &st))
+			goto out;
+		wrote->mode = st.st_mode;
+	}
+	test_point("discard:put");
+	if (!still_saved(path, was)) {
+		repo_err(r, FILE_CHANGED_MSG, path);
+		goto out;
+	}
+	if (link) {
+		unlink(path);
+		if (symlink(sb_str(&wrote->data), path))
+			goto out;
+	} else if (rename(tmp, path)) {
+		goto out;
+	}
+	*written = true;
+	rc = 0;
+out:
+	if (rc && !r->err.len)
+		repo_err(r, "cannot put %s in place: %s", path,
+			 strerror(errno));
+	if (tmp)
+		unlink(tmp);
+	free(tmp);
+	sb_release(&out);
+	sb_release(&entry);
+	return rc;
+}
+
+/*
  * Lines of a file, discarded only when it is still what was checked.
- * *written says that git wrote the file, also when a later step failed,
- * so that the caller puts it back.
+ * *written says that the file was written, also when a later step
+ * failed, so that the caller puts it back.
  */
 static int discard_one(struct repo *r, const struct line_sel *s,
 		       const struct saved_file *was, struct saved_file *wrote,
@@ -181,18 +321,30 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 {
 	const char *sel = s->sel && *s->sel ? s->sel : NULL;
 	struct split_take t;
+	int kind = sel ? -2 : discard_file_kind(r, s->path), rc;
 
 	*written = false;
+	if (kind == -1)
+		return -1;
 	test_point("discard:write");
-	if (!is_saved(s->path, was))
-		return repo_err(r, "%s was changed meanwhile: nothing done",
-				s->path);
+	if (!still_saved(s->path, was))
+		return repo_err(r, FILE_CHANGED_MSG, s->path);
 	if (split_take_begin(r, s->path, &t))
 		return -1;
+	if (kind == DISCARD_CHECKOUT) {
+		/* the bytes written are known without reading the file */
+		rc = checkout_prepared(r, s->path, was, wrote, written);
+		if (rc) {
+			split_take_release(&t);
+			return -1;
+		}
+		return split_take_end_as(r, &t, wrote->data.buf,
+					 wrote->data.len, wrote->exists);
+	}
 	if (sel ? discard_lines(r, s->path, sel, NULL) :
 		  discard_file(r, s->path)) {
 		split_take_release(&t);
-		/* git apply and checkout write all of it or nothing */
+		/* git apply writes all of it or nothing */
 		return -1;
 	}
 	*written = true;
@@ -205,9 +357,13 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 				 wrote->exists);
 }
 
-/* The files of v as found (saved) and written, left in r for undo. */
+/*
+ * The files of v as found (saved) and written, left in r for undo, with
+ * which were intent-to-add in the index the transaction began from.
+ */
 static void own_files(struct repo *r, const struct line_sel *v, size_t n,
-		      struct saved_file *saved, struct saved_file *wrote)
+		      struct saved_file *saved, struct saved_file *wrote,
+		      const bool *ita)
 {
 	size_t i;
 
@@ -220,6 +376,7 @@ static void own_files(struct repo *r, const struct line_sel *v, size_t n,
 		f->made = wrote[i].data;
 		f->was_mode = saved[i].exists ? (unsigned)saved[i].mode : 0;
 		f->made_mode = wrote[i].exists ? (unsigned)wrote[i].mode : 0;
+		f->ita = ita[i];
 		saved[i].data = wrote[i].data = (struct strbuf)STRBUF_INIT;
 	}
 	r->txn_nfiles = n;
@@ -228,8 +385,8 @@ static void own_files(struct repo *r, const struct line_sel *v, size_t n,
 int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 {
 	struct saved_file *saved = NULL, *wrote = NULL;
+	bool had_target, *written, *ita = NULL;
 	struct strbuf target = STRBUF_INIT;
-	bool had_target, *written;
 	struct txn t = TXN_INIT;
 	int rc = 0;
 	size_t i;
@@ -255,6 +412,16 @@ int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 		saved[i].data = wrote[i].data = (struct strbuf)STRBUF_INIT;
 	for (i = 0; i < n && !rc; i++)
 		rc = save_file(r, v[i].path, &saved[i]);
+	/* intent-to-add in the copy, for undo: the start of everything */
+	ita = xcalloc(n + 1, sizeof(*ita));
+	if (!rc && r->txn_expect) {
+		const char **paths = xcalloc(n + 1, sizeof(*paths));
+
+		for (i = 0; i < n; i++)
+			paths[i] = v[i].path;
+		rc = undo_ita_paths(r, paths, n, ita);
+		free(paths);
+	}
 	/* every diff is checked before a line goes */
 	for (i = 0; i < n && !rc; i++) {
 		struct fdiff *fd = NULL;
@@ -285,10 +452,11 @@ int worktree_discard_batch(struct repo *r, const struct line_sel *v, size_t n)
 		r->untouched = true;
 	else if (r->txn_expect)
 		/* the undo entry holds these, not the files as they are later */
-		own_files(r, v, n, saved, wrote);
+		own_files(r, v, n, saved, wrote, ita);
 	saved_free(saved, n);
 	saved_free(wrote, n);
 	free(written);
+	free(ita);
 	sb_release(&target);
 	return rc;
 }

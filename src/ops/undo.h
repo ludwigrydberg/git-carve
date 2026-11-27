@@ -46,11 +46,19 @@ int undo_begin(struct repo *r, struct undo_state *before, const char *op);
  * (change/txn.h) knows the index undo saw, and undo_txn_take after it, so
  * that the entry starts from the index the transaction began from. The
  * entry's after state is then what the transaction published. Forget
- * them with repo_txn_forget after undo_end.
+ * them with repo_txn_forget after undo_end. undo_txn_take is false (and
+ * warns) when there is no entry to record: the transaction began on an
+ * index with conflicts, which has no tree.
  */
 void undo_txn_expect(struct repo *r, const struct undo_state *before,
 		     const char *op);
-void undo_txn_take(struct repo *r, struct undo_state *before);
+bool undo_txn_take(struct repo *r, struct undo_state *before);
+/*
+ * Which of the n paths the index has as intent-to-add (git diff-files
+ * shows them as added), one git for all, into ita.
+ */
+int undo_ita_paths(struct repo *r, const char *const *paths, size_t n,
+		   bool *ita);
 /*
  * Taking a side of a conflict in path. The index then has unmerged
  * entries, which no tree can hold, and the entry keeps the file and the

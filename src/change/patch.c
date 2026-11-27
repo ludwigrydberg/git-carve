@@ -593,7 +593,7 @@ out:
 	return rc;
 }
 
-int discard_file(struct repo *r, const char *path)
+int discard_file_kind(struct repo *r, const char *path)
 {
 	int in = path_in_index(r, path);
 
@@ -602,9 +602,21 @@ int discard_file(struct repo *r, const char *path)
 	/* untracked or only intent-to-add, the whole file is the change */
 	if (!in || (!in_head(r, path) &&
 		    git_status_of(r, "--literal-pathspecs", "diff", "--cached",
-				  "--quiet", "--", path, NULL) == 0)) {
-		if (in && git_quiet(r, "update-index", "--force-remove", "--",
-				    path, NULL))
+				  "--quiet", "--", path, NULL) == 0))
+		return in ? DISCARD_UNADD : DISCARD_REMOVE;
+	return DISCARD_CHECKOUT;
+}
+
+int discard_file(struct repo *r, const char *path)
+{
+	int kind = discard_file_kind(r, path);
+
+	if (kind < 0)
+		return -1;
+	if (kind != DISCARD_CHECKOUT) {
+		if (kind == DISCARD_UNADD &&
+		    git_quiet(r, "update-index", "--force-remove", "--", path,
+			      NULL))
 			return -1;
 		if (unlink(path) && errno != ENOENT)
 			return repo_err(r, "cannot remove %s: %s", path,

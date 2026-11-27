@@ -94,6 +94,12 @@ int discard_lines(struct repo *r, const char *path, const char *spec,
 int discard_selection(struct repo *r, const struct fdiff *fd);
 int discard_file(struct repo *r, const char *path);
 /*
+ * What discard_file does to path: removes it (untracked), removes it and
+ * its intent-to-add entry, or checks out the index's version.
+ */
+enum { DISCARD_REMOVE, DISCARD_UNADD, DISCARD_CHECKOUT };
+int discard_file_kind(struct repo *r, const char *path);
+/*
  * git rm, deleting path from the work tree and staging its deletion, local
  * changes included. Undo saves the file first. A path git does not track
  * is refused.

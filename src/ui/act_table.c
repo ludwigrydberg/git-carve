@@ -822,8 +822,10 @@ bool handle_action(enum action act, int c)
 	if (op) {
 		bool st = status_still();
 
-		undo_txn_take(ui.r, &ub);
-		undo_end(ui.r, &ub, op, what);
+		if (undo_txn_take(ui.r, &ub))
+			undo_end(ui.r, &ub, op, what);
+		else
+			undo_state_release(&ub);
 		repo_txn_forget(ui.r);
 		free(what);
 		show_warnings();
