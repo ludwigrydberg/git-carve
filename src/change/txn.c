@@ -353,7 +353,15 @@ int txn_revert(struct repo *r)
 		/* another git wrote the index since: path by path */
 		sb_reset(&r->err);
 		sb_add(&r->err, sb_str(&keep), keep.len);
-		rc = revert_on_copy(r, &was, &made, &kept);
+		int tries;
+
+		/* another git again meanwhile: once more from what it left */
+		for (tries = 0; tries < 3; tries++) {
+			sb_reset(&r->err);
+			rc = revert_on_copy(r, &was, &made, &kept);
+			if (!rc)
+				break;
+		}
 		if (!rc && kept)
 			repo_warn(r,
 				  "warning: %zu path%s that another git "
@@ -366,4 +374,38 @@ int txn_revert(struct repo *r)
 	index_copy_release(&was);
 	index_copy_release(&made);
 	return rc;
+}
+
+char *txn_made_tree(struct repo *r)
+{
+	struct index_copy made = INDEX_COPY_INIT;
+	const char *e[2] = { NULL, NULL };
+	struct strbuf env = STRBUF_INIT;
+	struct strbuf out = STRBUF_INIT;
+	struct run_opts o = { 0 };
+	struct argv a = ARGV_INIT;
+	char *priv, *tree = NULL;
+
+	if (!r->txn_keep)
+		return NULL;
+	sb_add(&made.data, r->txn_made.buf, r->txn_made.len);
+	made.exists = true;
+	priv = private_index(r, &made);
+	index_copy_release(&made);
+	if (!priv)
+		return NULL;
+	sb_addf(&env, "GIT_INDEX_FILE=%s", priv);
+	e[0] = env.buf;
+	o.env = e;
+	argv_push(&a, "write-tree");
+	if (!run_git(&a, &o, &out, NULL) && out.len) {
+		sb_rtrim(&out);
+		tree = sb_detach(&out);
+	}
+	unlink(priv);
+	free(priv);
+	argv_clear(&a);
+	sb_release(&env);
+	sb_release(&out);
+	return tree;
 }

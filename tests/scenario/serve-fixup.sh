@@ -69,11 +69,34 @@ git add a
 newer=$(git rev-parse :a)
 cp "$tmp/a" a
 pause_release
+# the take back tries again from the index the other git left
+pause_reached $pid
+pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
 grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(git rev-parse :a)" = "$newer" ] || fail "the newer a was unstaged"
 [ "$(staged_names)" = "a c " ] || fail "staged: $(staged_names)"
 git reset -q
+
+# refused, with c staged after the staging and b while the staging is
+# taken back: both stay, and the lines of a are unstaged on the retry
+pause_at "fixup:staged+txn:revert"
+fixup_req "$other" | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git add c
+pause_release
+pause_reached $pid
+printf '1\nb3\n3\n' >b
+git add b
+pause_release
+pause_reached $pid
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(staged_names)" = "b c " ] || fail "staged after the retry: $(staged_names)"
+git reset -q
+git checkout -q -- b
 
 # into an older commit: c staged at the hand-off, refused before the rebase
 paused_fixup fixup:handoff "$older"
@@ -89,6 +112,27 @@ fixup_refused
 
 # into HEAD: c staged while HEAD is amended, the amend goes back
 paused_fixup fixup:amend "$head"
+git add c
+fixup_refused
+
+# into HEAD: another git commits b as the amend begins, refused, and
+# HEAD stays at that commit
+printf 'b2\n' >b
+paused_fixup fixup:amend "$head"
+git add b
+git commit -q -m "drv: b outside"
+outside=$(git rev-parse HEAD)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$outside" ] || fail "HEAD moved from the outside commit"
+[ "$(head -n 1 a)" = A ] || fail "a lost its change"
+git reset -q --soft "$head"
+git reset -q
+git checkout -q -- b
+
+# into the older commit: c staged after the lines were staged, refused
+paused_fixup fixup:staged "$older"
 git add c
 fixup_refused
 

@@ -39,5 +39,11 @@ void txn_abort(struct repo *r, struct txn *t);
  * fails saying so.
  */
 int txn_revert(struct repo *r);
+/*
+ * The tree of the index the last kept transaction published, from a copy
+ * of it: the index itself is not written (a write-tree there would change
+ * its bytes). NULL without one.
+ */
+char *txn_made_tree(struct repo *r);
 
 #endif

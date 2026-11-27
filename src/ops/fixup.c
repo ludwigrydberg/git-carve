@@ -459,7 +459,9 @@ out:
 static int fixup_record(struct repo *r, const char *full, const char *head,
 			bool was_clean, const struct strbuf *patch)
 {
-	char *expect = git_line(r, "write-tree", NULL);
+	/* of exactly the staging the caller published, when it is known */
+	char *expect = r->txn_keep ? txn_made_tree(r) :
+				     git_line(r, "write-tree", NULL);
 	int rc = -1;
 
 	if (!expect || state_str_set(r, "op", "fixup") ||
@@ -489,6 +491,25 @@ static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
 }
 
 /*
+ * Whether the index is what the caller's staging published, when it was
+ * a transaction (txn_keep): else another git staged since, and that would
+ * go into the commit with the lines.
+ */
+static bool still_made(struct repo *r)
+{
+	struct index_copy made = INDEX_COPY_INIT;
+	bool same;
+
+	if (!r->txn_keep)
+		return true;
+	sb_add(&made.data, r->txn_made.buf, r->txn_made.len);
+	made.exists = true;
+	same = index_still(r, &made);
+	index_copy_release(&made);
+	return same;
+}
+
+/*
  * The last point where a fixup can be refused with nothing done: the
  * index must still be what the change was read from (seen). After it the
  * work tree is saved and the rebase begins, which abort takes back.
@@ -496,7 +517,7 @@ static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
 static int handoff(struct repo *r, const struct index_copy *seen)
 {
 	test_point("fixup:handoff");
-	if (!index_still(r, seen))
+	if (!index_still(r, seen) || !still_made(r))
 		return repo_err(r, INDEX_CHANGED_MSG);
 	return 0;
 }
@@ -522,6 +543,14 @@ static int amend_head(struct repo *r, const char *head)
 		return repo_err(r, INDEX_CHANGED_MSG);
 	}
 	test_point("fixup:amend");
+	/* the commit to amend is still HEAD: another git may have committed */
+	made = repo_rev(r, "HEAD");
+	if (!made || strcmp(made, head)) {
+		free(made);
+		txn_abort(r, &t);
+		return repo_err(r, "HEAD moved meanwhile: nothing done");
+	}
+	free(made);
 	if (git_quiet(r, "commit", "-q", "--amend", "--no-edit", NULL)) {
 		txn_abort(r, &t);
 		return -1;
@@ -571,6 +600,12 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 
 		free(t);
 		free(h);
+		if (below && !still_made(r)) {
+			repo_err(r, INDEX_CHANGED_MSG);
+			unstage_ours(r, &ours);
+			argv_clear(&ours);
+			return -1;
+		}
 		if (below && !split_amend_base(r)) {
 			argv_clear(&ours);
 			return 0;
