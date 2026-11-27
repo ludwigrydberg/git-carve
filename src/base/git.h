@@ -59,6 +59,8 @@ struct repo {
 		bool ita; /* intent-to-add in the index it began from */
 	} *txn_files;
 	size_t txn_nfiles;
+	/* the HEAD the operation made, for its undo entry, or NULL */
+	char *op_head;
 	/* what undo.c keeps between commands */
 	struct undo_cache *undo;
 	/*

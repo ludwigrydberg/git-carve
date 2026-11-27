@@ -4,6 +4,7 @@
  * rebase squashes it into its commit, checked against the tree the series
  * must end in.
  */
+#include "shared/commit.h"
 #include "base/testpoint.h"
 #include "change/txn.h"
 #include "ops/fixup.h"
@@ -522,57 +523,15 @@ static int handoff(struct repo *r, const struct index_copy *seen)
 	return 0;
 }
 
-/*
- * git commit --amend of what is staged, on the copy of a transaction: the
- * commit holds what was checked, and when the index cannot be published
- * since another git wrote it, HEAD goes back from the commit made.
- */
-static int amend_head(struct repo *r, const char *head)
+/* The staged change into HEAD (head), all or nothing. */
+static int amend_into(struct repo *r, const char *head)
 {
-	struct txn t = TXN_INIT;
 	char *made;
-	int rc;
 
-	if (txn_begin(r, &t))
+	if (commit_amend_owned(r, head, &made))
 		return -1;
-	/* the amend takes exactly what the caller's staging published */
-	if (r->txn_keep &&
-	    (t.start.data.len != r->txn_made.len ||
-	     memcmp(t.start.data.buf, r->txn_made.buf, r->txn_made.len))) {
-		txn_abort(r, &t);
-		return repo_err(r, INDEX_CHANGED_MSG);
-	}
-	test_point("fixup:amend");
-	/* the commit to amend is still HEAD: another git may have committed */
-	made = repo_rev(r, "HEAD");
-	if (!made || strcmp(made, head)) {
-		free(made);
-		txn_abort(r, &t);
-		return repo_err(r, "HEAD moved meanwhile: nothing done");
-	}
 	free(made);
-	if (git_quiet(r, "commit", "-q", "--amend", "--no-edit", NULL)) {
-		txn_abort(r, &t);
-		return -1;
-	}
-	made = repo_rev(r, "HEAD");
-	rc = txn_commit(r, &t);
-	if (rc && made) {
-		struct strbuf keep = STRBUF_INIT;
-
-		sb_add(&keep, sb_str(&r->err), r->err.len);
-		if (git_quiet(r, "update-ref", "-m",
-			      "carve: fixup-to taken back", "HEAD", head, made,
-			      NULL))
-			repo_warn(r,
-				  "warning: HEAD stays at the amended %.7s\n",
-				  made);
-		sb_reset(&r->err);
-		sb_add(&r->err, sb_str(&keep), keep.len);
-		sb_release(&keep);
-	}
-	free(made);
-	return rc;
+	return 0;
 }
 
 int fixup_to(struct repo *r, const char *commit, bool was_clean)
@@ -632,7 +591,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 			repo_err(r, NOTHING_TO_MOVE_MSG, full);
 			goto unstage;
 		}
-		if (amend_head(r, head))
+		if (amend_into(r, head))
 			goto unstage;
 		rc = 0;
 		goto out;

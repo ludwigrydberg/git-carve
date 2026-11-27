@@ -1001,6 +1001,11 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 				     before->head :
 				     NULL);
 	}
+	/* the HEAD the operation made, not one another git made since */
+	if (r->op_head) {
+		free(after->head);
+		after->head = xstrdup(r->op_head);
+	}
 	/* a state that cannot be captured is not recorded */
 	if (before && before->nfiles && capture_after_files(r, before, after)) {
 		free(after->index);

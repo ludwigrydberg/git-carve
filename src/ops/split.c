@@ -7,6 +7,7 @@
  * aborting and taking lines out all work on that saved state, and they
  * stay together.
  */
+#include "shared/commit.h"
 #include "ops/split.h"
 #include "shared/message.h"
 #include "read/status.h"
@@ -1217,8 +1218,8 @@ out:
 int split_amend_base(struct repo *r)
 {
 	struct strbuf mode = STRBUF_INIT;
+	char *head = NULL, *made = NULL;
 	char *orig = orig_commit(r);
-	char *head = NULL;
 	int rc = -1;
 
 	if (!orig)
@@ -1239,17 +1240,17 @@ int split_amend_base(struct repo *r)
 		repo_err(r, "nothing staged to move into the commit below");
 		goto out;
 	}
-	if (git_env(r, git_quiet_editor, NULL, "commit", "-q", "--amend",
-		    "--no-edit", NULL))
+	head = repo_rev(r, "HEAD");
+	if (!head || commit_amend_owned(r, head, &made))
 		goto out;
 	/* the split now starts from the amended commit */
-	head = repo_rev(r, "HEAD");
-	if (!head || state_write(r, "base", head, strlen(head)))
+	if (state_write(r, "base", made, strlen(made)))
 		goto out;
 	rc = 0;
 out:
 	free(orig);
 	free(head);
+	free(made);
 	sb_release(&mode);
 	return rc;
 }

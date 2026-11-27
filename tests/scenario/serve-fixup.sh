@@ -163,4 +163,42 @@ git reset -q
 echo '{"op":"absorb","range":"HEAD~2..HEAD"}' | "$SERVE" >"$tmp/out" 2>"$tmp/err"
 grep -qF '"ok":true' "$tmp/out" || fail "absorb: $(cat "$tmp/out")"
 git log -p -3 | grep -q '^+TWO!$' || fail "TWO! not absorbed"
+
+# a fixup into HEAD, and another git commits b before its undo entry:
+# undo refuses, the outside commit stays
+git reset -q --hard
+head=$(git rev-parse HEAD)
+printf 'A2\n2\n3\n' >a
+pause_at undo:record
+fixup_req "$head" | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'b9\n' >b
+git add b
+git commit -q -m "drv: b outside"
+outside=$(git rev-parse HEAD)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":true' "$tmp/out" || fail "fixup into HEAD: $(cat "$tmp/out")"
+must_fail carve undo
+[ "$(git rev-parse HEAD)" = "$outside" ] || fail "undo rewound the outside commit"
+git reset -q --hard "$head"
+
+# below a split, another git stages b as the commit below is amended:
+# refused, b stays staged and out of that commit
+serve_one '{"op":"split"}'
+grep -qF '"ok":true' "$tmp/out" || fail "split: $(cat "$tmp/out")"
+below=$(git rev-parse HEAD)
+printf 'A3\n2\n3\n' >a
+printf 'b10\n' >b
+paused_fixup fixup:amend "$below"
+git add b
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$below" ] || fail "the commit below was amended"
+[ "$(staged_names)" = "b " ] || fail "staged: $(staged_names)"
+git reset -q
+git checkout -q -- a b
+serve_one '{"op":"split-abort"}'
 exit 0

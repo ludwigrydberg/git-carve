@@ -22,6 +22,10 @@ lists them.
 git carve runs the
 .B git
 binary for everything, and your configuration, hooks and filters apply.
+Commit hooks run for the commits you make. A change moved into an
+existing commit (fixup-to, also into HEAD or the commit below a split)
+keeps that commit's message and author and runs no commit hook, as a
+rebase does.
 Output it parses is protected against configuration that would change
 it, such as diff prefixes, colors, external diff drivers, textconv and
 quoting. Staging uses

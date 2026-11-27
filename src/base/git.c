@@ -495,6 +495,8 @@ void repo_txn_forget(struct repo *r)
 	}
 	free(r->txn_files);
 	r->txn_files = NULL;
+	free(r->op_head);
+	r->op_head = NULL;
 }
 
 void repo_txn_unkeep(struct repo *r)
