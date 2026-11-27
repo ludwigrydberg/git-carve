@@ -292,14 +292,25 @@ static int checkout_prepared(struct repo *r, const char *path,
 			     const struct saved_file *was,
 			     struct saved_file *wrote, bool *written)
 {
-	struct strbuf prefix = STRBUF_INIT, file = STRBUF_INIT;
-	char dir[64], *made_dir = NULL;
+	struct strbuf prefix = STRBUF_INIT, file = STRBUF_INIT,
+		      tmpl = STRBUF_INIT;
 	struct argv dirs = ARGV_INIT;
+	char *made_dir = NULL, *dir;
+	struct stat top, state;
 	int rc = -1;
 	size_t i;
 
-	snprintf(dir, sizeof(dir), ".carve-checkout-%ld-XXXXXX",
-		 (long)getpid());
+	/*
+	 * in the state directory, out of the way of git add, where it is on
+	 * the work tree's file system for the rename, else at the top
+	 */
+	if ((mkdir(r->carve_dir, 0777) && errno != EEXIST) || stat(".", &top) ||
+	    stat(r->carve_dir, &state) || top.st_dev != state.st_dev)
+		sb_addf(&tmpl, ".carve-checkout-%ld-XXXXXX", (long)getpid());
+	else
+		sb_addf(&tmpl, "%s/checkout-%ld-XXXXXX", r->carve_dir,
+			(long)getpid());
+	dir = tmpl.buf;
 	made_dir = mkdtemp(dir);
 	if (!made_dir) {
 		repo_err(r, "cannot make a directory to check %s out", path);
@@ -332,6 +343,7 @@ out:
 	argv_clear(&dirs);
 	sb_release(&prefix);
 	sb_release(&file);
+	sb_release(&tmpl);
 	return rc;
 }
 
