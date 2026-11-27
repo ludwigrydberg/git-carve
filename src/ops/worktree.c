@@ -162,6 +162,22 @@ static bool is_saved(const char *path, const struct saved_file *f)
 	return same;
 }
 
+/* Write the saved image was at path (or remove path, when there was none). */
+static void write_saved(struct repo *r, const char *path,
+			const struct saved_file *was)
+{
+	unlink(path);
+	if (!was->exists)
+		return;
+	if (S_ISLNK(was->mode)) {
+		if (symlink(sb_str(&was->data), path))
+			repo_warn(r, "warning: cannot put back %s\n", path);
+		return;
+	}
+	if (!write_file(path, was->data.buf, was->data.len))
+		chmod(path, was->mode & 07777);
+}
+
 /*
  * Put the file back as it was, when it still has what the discard wrote:
  * a save of another program since stays.
@@ -177,16 +193,7 @@ static void put_back(struct repo *r, const char *path,
 			  path);
 		return;
 	}
-	unlink(path);
-	if (!was->exists)
-		return;
-	if (S_ISLNK(was->mode)) {
-		if (symlink(sb_str(&was->data), path))
-			repo_warn(r, "warning: cannot put back %s\n", path);
-		return;
-	}
-	if (!write_file(path, was->data.buf, was->data.len))
-		chmod(path, was->mode & 07777);
+	write_saved(r, path, was);
 }
 
 /* The target of a split as it was: had or not, with its text target. */
@@ -306,7 +313,8 @@ static int checkout_prepared(struct repo *r, const char *path,
 	 * the work tree's file system for the rename: else (1) git checkout
 	 * writes the file in place, as before
 	 */
-	if ((mkdir(r->carve_dir, 0777) && errno != EEXIST) || stat(".", &top) ||
+	if (test_flag("other-fs") ||
+	    (mkdir(r->carve_dir, 0777) && errno != EEXIST) || stat(".", &top) ||
 	    stat(r->carve_dir, &state) || top.st_dev != state.st_dev)
 		return 1;
 	sb_addf(&tmpl, "%s/checkout-%ld-XXXXXX", r->carve_dir, (long)getpid());
@@ -383,7 +391,12 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 	if (sel ? discard_lines(r, s->path, sel, NULL) :
 		  discard_file(r, s->path)) {
 		split_take_release(&t);
-		/* git apply writes all of it or nothing */
+		/*
+		 * a git that failed after it removed the file (git checkout
+		 * of a symlink it cannot make): the saved image goes back
+		 */
+		if (!is_saved(s->path, was))
+			write_saved(r, s->path, was);
 		return -1;
 	}
 	*written = true;

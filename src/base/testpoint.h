@@ -2,6 +2,8 @@
 #ifndef CARVE_TESTPOINT_H
 #define CARVE_TESTPOINT_H
 
+#include <stdbool.h>
+
 /*
  * A point where a test stops git carve at an exact step, to run another
  * process in between: with GIT_CARVE_PAUSE set to "<name>:<dir>", or
@@ -10,5 +12,12 @@
  * <dir>/go. Nothing happens otherwise, and it costs one getenv.
  */
 void test_point(const char *name);
+/*
+ * Whether a test set name in GIT_CARVE_TEST_FLAGS (names separated by
+ * commas), to take a path a test cannot bring about otherwise, such as
+ * other-fs: the state directory on another file system than the work
+ * tree. False otherwise.
+ */
+bool test_flag(const char *name);
 
 #endif

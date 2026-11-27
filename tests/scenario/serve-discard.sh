@@ -205,6 +205,14 @@ serve_one '{"op":"discard-file","paths":["toolong"]}'
 grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ ! -L toolong ] && [ "$(cat toolong)" = mine ] || fail "the file in place of toolong lost"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry"
+# the same where the state directory is on another file system: git
+# checkout in place fails, and the file goes back
+# (straight to the server: an assignment before a function stays in sh)
+echo '{"op":"discard-file","paths":["toolong"]}' |
+	GIT_CARVE_TEST_FLAGS=other-fs "$SERVE" >"$tmp/out" 2>"$tmp/err"
+grep -qF '"ok":false' "$tmp/out" || fail "went through in place: $(cat "$tmp/out")"
+[ ! -L toolong ] && [ "$(cat toolong)" = mine ] || fail "the file in place lost"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry in place"
 rm toolong
 git rm -q --cached toolong
 git commit -q -m "drv: no long symlink"
