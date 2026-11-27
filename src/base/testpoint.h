@@ -4,8 +4,8 @@
 
 /*
  * A point where a test stops git carve at an exact step, to run another
- * process in between: with GIT_CARVE_PAUSE set to "<name>:<dir>",
- * test_point(name) writes to the fifo <dir>/at (the test, reading it,
+ * process in between: with GIT_CARVE_PAUSE set to "<name>:<dir>", or
+ * several names joined by +, test_point(name) writes to the fifo <dir>/at (the test, reading it,
  * knows git carve is there) and waits until the test writes to the fifo
  * <dir>/go. Nothing happens otherwise, and it costs one getenv.
  */

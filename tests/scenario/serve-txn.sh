@@ -57,6 +57,15 @@ carve undo --force >/dev/null || fail "undo --force"
 git reset -q
 [ "$(git ls-files -s | git hash-object --stdin)" = "$start" ] || fail "reset"
 
+# another git stages c right after undo took its before state: undo of
+# the batch keeps c
+paused undo:captured
+git add c
+finish
+carve undo >/dev/null || fail "undo of the batch"
+[ "$(staged_names)" = "c " ] || fail "undo lost c staged after the capture: $(staged_names)"
+git reset -q
+
 # another git stages c before the batch began: undo keeps c
 paused undo:begun
 git add c

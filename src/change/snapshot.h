@@ -26,6 +26,12 @@ int index_save(struct repo *r, struct index_copy *c);
 int index_publish(struct repo *r, const struct index_copy *c,
 		  const struct index_copy *expect);
 void index_copy_release(struct index_copy *c);
+/*
+ * The root tree of the tree cache in c (hashlen bytes, 20 or 32), as hex
+ * in hex (2 * hashlen + 1 bytes), when the cache has a valid root: then it
+ * is the tree of c's entries, as write-tree would write it.
+ */
+bool index_root_tree(const struct index_copy *c, size_t hashlen, char *hex);
 /* Whether the index is still c, byte for byte. */
 bool index_still(struct repo *r, const struct index_copy *c);
 

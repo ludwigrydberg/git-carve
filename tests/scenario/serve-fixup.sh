@@ -54,12 +54,38 @@ paused_fixup fixup:staging "$other"
 git add c
 fixup_refused
 
+# refused, with c staged after the staging and a newer a while the
+# staging is taken back path by path: both stay
+pause_at "fixup:staged+txn:revert"
+fixup_req "$other" | GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git add c
+pause_release
+pause_reached $pid
+cp a "$tmp/a"
+printf 'A\n2\n3\nnewer\n' >a
+git add a
+newer=$(git rev-parse :a)
+cp "$tmp/a" a
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse :a)" = "$newer" ] || fail "the newer a was unstaged"
+[ "$(staged_names)" = "a c " ] || fail "staged: $(staged_names)"
+git reset -q
+
 # into an older commit: c staged at the hand-off, refused before the rebase
 paused_fixup fixup:handoff "$older"
 git add c
 fixup_refused
 grep -qF 'changed by another git meanwhile' "$tmp/out" ||
 	fail "why: $(cat "$tmp/out")"
+
+# into HEAD: c staged as the fixup begins to stage, refused
+paused_fixup fixup:staging "$head"
+git add c
+fixup_refused
 
 # into HEAD: c staged while HEAD is amended, the amend goes back
 paused_fixup fixup:amend "$head"

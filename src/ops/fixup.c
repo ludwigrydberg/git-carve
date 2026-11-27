@@ -514,6 +514,13 @@ static int amend_head(struct repo *r, const char *head)
 
 	if (txn_begin(r, &t))
 		return -1;
+	/* the amend takes exactly what the caller's staging published */
+	if (r->txn_keep &&
+	    (t.start.data.len != r->txn_made.len ||
+	     memcmp(t.start.data.buf, r->txn_made.buf, r->txn_made.len))) {
+		txn_abort(r, &t);
+		return repo_err(r, INDEX_CHANGED_MSG);
+	}
 	test_point("fixup:amend");
 	if (git_quiet(r, "commit", "-q", "--amend", "--no-edit", NULL)) {
 		txn_abort(r, &t);
@@ -775,11 +782,16 @@ out:
 int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 		   size_t n)
 {
+	struct index_copy clean = INDEX_COPY_INIT;
 	int rc;
 
 	if (!n)
 		return repo_err(r, "no lines to move");
+	/* the index checked as clean, read before the check */
+	if (index_save(r, &clean))
+		return -1;
 	if (have_staged(r)) {
+		index_copy_release(&clean);
 		r->untouched = true;
 		return repo_err(r, "the index already has staged changes; "
 				   "commit them, unstage them, or move what "
@@ -789,6 +801,20 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 	/* the index before the lines, to take back if the fixup fails */
 	r->txn_keep = true;
 	rc = stage_batch(r, v, n, PATCH_STAGE);
+	/*
+	 * staged onto another index than the one checked: what another git
+	 * staged would go into the commit with the lines
+	 */
+	if (!rc && (r->txn_had_index != clean.exists ||
+		    r->txn_was.len != clean.data.len ||
+		    memcmp(r->txn_was.buf, clean.data.buf, clean.data.len))) {
+		struct argv none = ARGV_INIT;
+
+		rc = repo_err(r, INDEX_CHANGED_MSG);
+		unstage_ours(r, &none);
+	}
+	index_copy_release(&clean);
+	test_point("fixup:staged");
 	if (!rc)
 		rc = fixup_to(r, commit, true);
 	repo_txn_unkeep(r);

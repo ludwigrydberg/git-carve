@@ -3,6 +3,7 @@
 #include "change/txn.h"
 #include "base/testpoint.h"
 #include "base/spawn.h"
+#include "base/revs.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -78,7 +79,6 @@ static char *copy_tree(struct repo *r)
 int txn_begin(struct repo *r, struct txn *t)
 {
 	const char *env = getenv("GIT_INDEX_FILE");
-	char *stamp;
 
 	if (index_save(r, &t->start))
 		return -1;
@@ -94,17 +94,21 @@ int txn_begin(struct repo *r, struct txn *t)
 	repo_prefetch_drop(r);
 	setenv("GIT_INDEX_FILE", t->priv, 1);
 	/*
-	 * undo's before state (txn_expect set by undo_run) is good when it
-	 * saw this index, else the entry starts from the tree of this one
+	 * the undo entry (txn_expect set by undo_txn_expect) starts from the
+	 * tree of exactly this copy: the root of its tree cache when that is
+	 * valid, as it is after undo's write-tree, else write-tree of it
 	 */
-	stamp = t->start.exists ?
-			index_stamp_of(t->start.data.buf, t->start.data.len) :
-			NULL;
 	free(r->txn_before);
 	r->txn_before = NULL;
-	if (r->txn_expect && (!stamp || strcmp(stamp, r->txn_expect)))
-		r->txn_before = copy_tree(r);
-	free(stamp);
+	if (r->txn_expect) {
+		char hex[65];
+
+		if (index_root_tree(&t->start, strlen(repo_empty_tree(r)) / 2,
+				    hex))
+			r->txn_before = xstrdup(hex);
+		else
+			r->txn_before = copy_tree(r);
+	}
 	return 0;
 }
 
@@ -260,6 +264,7 @@ static int revert_paths(struct repo *r, const struct index_copy *was,
 		rc = 0;
 		goto out;
 	}
+	/* the index now, on this transaction's copy (GIT_INDEX_FILE) */
 	if (ls_index(r, NULL, &paths, &lc))
 		goto out;
 	nc = ls_entries(&lc, &vc);
@@ -292,6 +297,7 @@ static int revert_paths(struct repo *r, const struct index_copy *was,
 				m->meta + strcspn(m->meta, " ") + 1, p);
 		sb_addch(&info, '\0');
 	}
+	test_point("txn:revert");
 	rc = info.len ? git_in(r, info.buf, info.len, NULL, "update-index",
 			       "-z", "--index-info", NULL) :
 			0;
@@ -307,6 +313,25 @@ out:
 	return rc;
 }
 
+/*
+ * revert_paths on the copy of a transaction of its own, published only
+ * when nobody wrote the index meanwhile either: an entry is never
+ * compared in one index and written in another.
+ */
+static int revert_on_copy(struct repo *r, const struct index_copy *was,
+			  const struct index_copy *made, size_t *kept)
+{
+	struct txn t = TXN_INIT;
+
+	if (txn_begin(r, &t))
+		return -1;
+	if (revert_paths(r, was, made, kept)) {
+		txn_abort(r, &t);
+		return -1;
+	}
+	return txn_commit(r, &t);
+}
+
 int txn_revert(struct repo *r)
 {
 	struct index_copy was = INDEX_COPY_INIT, made = INDEX_COPY_INIT;
@@ -320,13 +345,15 @@ int txn_revert(struct repo *r)
 	was.exists = r->txn_had_index;
 	sb_add(&made.data, r->txn_made.buf, r->txn_made.len);
 	made.exists = true;
+	/* the transactions below are no ones to keep */
+	repo_txn_unkeep(r);
 	sb_add(&keep, sb_str(&r->err), r->err.len);
 	rc = index_publish(r, &was, &made);
 	if (rc) {
 		/* another git wrote the index since: path by path */
 		sb_reset(&r->err);
 		sb_add(&r->err, sb_str(&keep), keep.len);
-		rc = revert_paths(r, &was, &made, &kept);
+		rc = revert_on_copy(r, &was, &made, &kept);
 		if (!rc && kept)
 			repo_warn(r,
 				  "warning: %zu path%s that another git "
@@ -338,6 +365,5 @@ int txn_revert(struct repo *r)
 	sb_release(&keep);
 	index_copy_release(&was);
 	index_copy_release(&made);
-	repo_txn_unkeep(r);
 	return rc;
 }

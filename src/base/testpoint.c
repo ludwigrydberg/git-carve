@@ -10,15 +10,28 @@
 
 void test_point(const char *name)
 {
-	const char *env = getenv("GIT_CARVE_PAUSE"), *colon;
+	const char *env = getenv("GIT_CARVE_PAUSE"), *colon, *p;
 	struct strbuf path = STRBUF_INIT;
 	size_t len = strlen(name);
+	bool named = false;
 	char c = '\n';
 	int fd;
 
-	if (!env || strncmp(env, name, len) || env[len] != ':')
+	if (!env)
 		return;
-	colon = env + len;
+	/* "<name>+<name>...:<dir>", names with a colon of their own */
+	colon = strrchr(env, ':');
+	if (!colon)
+		return;
+	for (p = env; p < colon && !named;) {
+		const char *plus = memchr(p, '+', (size_t)(colon - p));
+		const char *end = plus ? plus : colon;
+
+		named = (size_t)(end - p) == len && !strncmp(p, name, len);
+		p = end + 1;
+	}
+	if (!named)
+		return;
 	/* here: the open blocks until the test reads */
 	sb_addf(&path, "%s/at", colon + 1);
 	fd = open(path.buf, O_WRONLY);
