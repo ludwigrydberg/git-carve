@@ -229,13 +229,17 @@ gits must hold these guarantees itself.
    Taking back a published transaction (`txn_revert`) goes path by path
    and leaves a path that another git changed.
 4. A work-tree file is written only while it holds the bytes that were
-   checked. A save in the instant between the check and the write is the
-   one race accepted, as git has it too.
-5. An undo entry holds the operation's own states, from its transaction,
-   not the repository as it is afterwards. Undo runs its check and its
-   index on a transaction and moves HEAD only from the HEAD it checked.
-   It refuses when the repository moved on, and never takes back what
-   another git did.
+   checked, and what was written is read back once, for the put back,
+   the split's target and the undo entry. A save in the instant between
+   the check and the write, or between git writing the file and that
+   read, is the one race accepted, as git has it too.
+5. An undo entry holds the operation's own states, from its transaction
+   and the files it wrote, not the repository as it is afterwards. Undo runs its check and its
+   index on a transaction, writes each file only while it is as the
+   entry left it, and moves HEAD (and drops the entry) last, only from
+   the HEAD it checked. It refuses when the repository moved on, puts
+   back what it did when a step fails, and never takes back what another
+   git did.
 6. An operation that rewrites history (fixup-to, move, defer, squash,
    split of an older commit) names its last point of refusal before it
    saves the work tree and starts the rebase. Past that point its own
