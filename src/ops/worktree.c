@@ -179,6 +179,32 @@ static void write_saved(struct repo *r, const char *path,
 }
 
 /*
+ * Whether path is what a git checkout of it left: gone, or the index's
+ * version (hash-object applies the same filters).
+ */
+static bool checkout_left(struct repo *r, const char *path)
+{
+	struct strbuf entry = STRBUF_INIT, now = STRBUF_INIT;
+	bool left = false;
+	const char *sha;
+	struct stat st;
+
+	if (lstat(path, &st))
+		return errno == ENOENT;
+	/* the entry is "<mode> <sha> <stage>\t<path>" */
+	if (index_entry_of(r, path, &entry) > 0 &&
+	    !git_out(r, &now, "hash-object", "--", path, NULL)) {
+		sb_rtrim(&now);
+		sha = strchr(sb_str(&entry), ' ');
+		left = sha && now.len && !strncmp(sha + 1, now.buf, now.len) &&
+		       sha[1 + now.len] == ' ';
+	}
+	sb_release(&entry);
+	sb_release(&now);
+	return left;
+}
+
+/*
  * Put the file back as it was, when it still has what the discard wrote:
  * a save of another program since stays.
  */
@@ -376,6 +402,7 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 		return repo_err(r, FILE_CHANGED_MSG, s->path);
 	if (split_take_begin(r, s->path, &t))
 		return -1;
+	test_point("discard:apply");
 	if (kind == DISCARD_CHECKOUT) {
 		/* the bytes written are known without reading the file */
 		rc = checkout_prepared(r, s->path, was, wrote, written);
@@ -392,10 +419,13 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 		  discard_file(r, s->path)) {
 		split_take_release(&t);
 		/*
-		 * a git that failed after it removed the file (git checkout
-		 * of a symlink it cannot make): the saved image goes back
+		 * git checkout in place that failed after it removed or
+		 * wrote the file (a symlink it cannot make, a failing hook):
+		 * the saved image goes back, but only over what that checkout
+		 * left, never over a save of another program
 		 */
-		if (!is_saved(s->path, was))
+		if (kind == DISCARD_CHECKOUT && !is_saved(s->path, was) &&
+		    checkout_left(r, s->path))
 			write_saved(r, s->path, was);
 		return -1;
 	}

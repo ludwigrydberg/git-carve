@@ -271,4 +271,29 @@ pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
 ! git ls-files | grep -q carve || fail "staged: $(git ls-files | grep carve)"
 git reset -q
+
+# f saved while a discard of a line it does not have is at work: kept
+git reset -q --hard
+printf '1\nZ\n' >f
+pause_at discard:apply
+echo '{"op":"discard","paths":["f"],"sels":["n99"]}' |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'saved now\n' >f
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(cat f)" = "saved now" ] || fail "the save of f lost: $(cat f)"
+
+# in place, a post-checkout hook saves f and fails: the save stays
+printf '1\nZ\n' >f
+printf '#!/bin/sh\nprintf "hook save\\n" >f\nexit 1\n' >.git/hooks/post-checkout
+chmod +x .git/hooks/post-checkout
+echo '{"op":"discard-file","paths":["f"]}' |
+	GIT_CARVE_TEST_FLAGS=other-fs "$SERVE" >"$tmp/out" 2>"$tmp/err"
+rm .git/hooks/post-checkout
+grep -qF '"ok":false' "$tmp/out" || fail "went through with the hook: $(cat "$tmp/out")"
+[ "$(cat f)" = "hook save" ] || fail "the hook's save lost: $(cat f)"
+git checkout -q -- f
 exit 0
