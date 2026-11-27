@@ -228,11 +228,15 @@ gits must hold these guarantees itself.
    file goes back only while it holds what the operation wrote.
    Taking back a published transaction (`txn_revert`) goes path by path
    and leaves a path that another git changed.
-4. A work-tree file is written only while it holds the bytes that were
-   checked, and what was written is read back once, for the put back,
-   the split's target and the undo entry. A save in the instant between
-   the check and the write, or between git writing the file and that
-   read, is the one race accepted, as git has it too.
+4. A work-tree file is written only while it is still the very file that
+   was saved (the same bytes, and its change time and inode, so that a
+   write and a write back show too). A whole file git checks out to a
+   file of its own, and a rename puts it in place, so what was written is
+   known without reading it. Lines git apply writes in place, and they are
+   read back once, for the put back, the split's target and the undo
+   entry. A save in the instant between the last check and the write, or
+   between git apply and that read, is the one race accepted: POSIX has
+   no compare and swap of a file, and git has the same window.
 5. An undo entry holds the operation's own states, from its transaction
    and the files it wrote, not the repository as it is afterwards. Undo runs its check and its
    index on a transaction, writes each file only while it is as the
