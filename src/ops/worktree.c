@@ -282,11 +282,12 @@ static int make_dirs(const char *path, struct argv *made)
 /*
  * The index's version of path, which git checks out as git checkout does
  * (its permissions, core.symlinks, filters) into a directory of its own
- * at the top of the work tree, put in place of path by a rename only
- * after a last check that path is still was: what is owned is then
- * exactly what was written (wrote), with no read of path after it, and a
- * checkout that fails (a symlink this system cannot make) touches
- * nothing.
+ * in the state directory, put in place of path by a rename only after a
+ * last check that path is still was: what is owned is then exactly what
+ * was written (wrote), with no read of path after it, and a checkout
+ * that fails (a symlink this system cannot make) touches nothing. 1, with
+ * nothing done, when the state directory is on another file system than
+ * the work tree.
  */
 static int checkout_prepared(struct repo *r, const char *path,
 			     const struct saved_file *was,
@@ -301,15 +302,14 @@ static int checkout_prepared(struct repo *r, const char *path,
 	size_t i;
 
 	/*
-	 * in the state directory, out of the way of git add, where it is on
-	 * the work tree's file system for the rename, else at the top
+	 * in the state directory, out of the way of git add, when it is on
+	 * the work tree's file system for the rename: else (1) git checkout
+	 * writes the file in place, as before
 	 */
 	if ((mkdir(r->carve_dir, 0777) && errno != EEXIST) || stat(".", &top) ||
 	    stat(r->carve_dir, &state) || top.st_dev != state.st_dev)
-		sb_addf(&tmpl, ".carve-checkout-%ld-XXXXXX", (long)getpid());
-	else
-		sb_addf(&tmpl, "%s/checkout-%ld-XXXXXX", r->carve_dir,
-			(long)getpid());
+		return 1;
+	sb_addf(&tmpl, "%s/checkout-%ld-XXXXXX", r->carve_dir, (long)getpid());
 	dir = tmpl.buf;
 	made_dir = mkdtemp(dir);
 	if (!made_dir) {
@@ -371,12 +371,14 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 	if (kind == DISCARD_CHECKOUT) {
 		/* the bytes written are known without reading the file */
 		rc = checkout_prepared(r, s->path, was, wrote, written);
-		if (rc) {
+		if (rc < 0) {
 			split_take_release(&t);
 			return -1;
 		}
-		return split_take_end_as(r, &t, wrote->data.buf,
-					 wrote->data.len, wrote->exists);
+		if (!rc)
+			return split_take_end_as(r, &t, wrote->data.buf,
+						 wrote->data.len,
+						 wrote->exists);
 	}
 	if (sel ? discard_lines(r, s->path, sel, NULL) :
 		  discard_file(r, s->path)) {

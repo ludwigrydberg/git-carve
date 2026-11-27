@@ -826,42 +826,40 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 
 int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
 {
-	struct index_copy before = INDEX_COPY_INIT, after = INDEX_COPY_INIT;
-	int rc;
+	bool untouched = r->untouched;
+	struct txn t = TXN_INIT;
+	int rc = 0;
 
-	if (index_save(r, &before))
+	/*
+	 * The id checked on a copy of the index, and that copy's bytes what
+	 * the amend must start from (shared/commit.h, handoff): the check and
+	 * what is moved are one index, whatever another git writes meanwhile.
+	 */
+	if (txn_begin(r, &t))
 		return -1;
+	test_point("fixup:checking");
 	if (expect) {
 		struct diff_opts o = DIFF_OPTS_INIT;
 		char id[FDIFF_ID_LEN + 1];
 		struct fdiff *fds = NULL;
 		size_t n = 0;
+
 		rc = load_diff_all(r, true, &o, &fds, &n);
 		if (!rc)
 			fdiffs_id(fds, n, id);
 		fdiff_free_array(fds, n);
-		if (rc || strcmp(id, expect)) {
-			index_copy_release(&before);
-			return rc ? -1 :
-				    repo_err(r,
-					     "what is staged: " STALE_DIFF_MSG);
-		}
+		if (!rc && strcmp(id, expect))
+			rc = repo_err(r, "what is staged: " STALE_DIFF_MSG);
 	}
-	/*
-	 * the index as it was checked, the same before and after the check:
-	 * what is moved is exactly that, and another git's stage since is
-	 * refused (shared/commit.h, handoff)
-	 */
-	if (index_save(r, &after) || after.data.len != before.data.len ||
-	    memcmp(after.data.buf, before.data.buf, after.data.len)) {
-		index_copy_release(&before);
-		index_copy_release(&after);
-		return repo_err(r, INDEX_CHANGED_MSG);
+	if (!rc) {
+		sb_add(&r->index_bound, t.start.data.buf, t.start.data.len);
+		r->index_bound_set = true;
 	}
-	sb_add(&r->index_bound, after.data.buf, after.data.len);
-	r->index_bound_set = true;
-	index_copy_release(&before);
-	index_copy_release(&after);
+	/* the copy only served the check */
+	txn_abort(r, &t);
+	r->untouched = untouched;
+	if (rc)
+		return -1;
 	rc = fixup_to(r, commit, false);
 	repo_txn_unkeep(r);
 	return rc;

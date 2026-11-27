@@ -205,7 +205,7 @@ int commit_amend_owned(struct repo *r, const char *head,
 		       void *ctx, char **made)
 {
 	const struct strbuf *bound = repo_index_bound(r);
-	char *now = NULL, *m = NULL;
+	char *now = NULL, *m = NULL, *expect;
 	struct txn t = TXN_INIT;
 	int rc = -1;
 
@@ -235,21 +235,15 @@ int commit_amend_owned(struct repo *r, const char *head,
 	if (!m)
 		goto abort;
 	/*
-	 * another git committed between the check and the amend, which
-	 * then amended that commit: it goes back, as that git made it
+	 * another git moved HEAD during the amend: HEAD may not be the
+	 * commit made here, so it is not touched, only told (CONTRIBUTING,
+	 * other writers)
 	 */
 	if (!same_parents(r, m, head)) {
-		char *theirs = repo_rev(r, "HEAD@{1}");
-
-		repo_err(r, HEAD_MOVED_NOTHING_MSG);
-		if (theirs)
-			head_back(r, theirs, m);
-		else
-			repo_warn(r,
-				  "warning: HEAD is the amend %.7s of "
-				  "another git's commit\n",
-				  m);
-		free(theirs);
+		repo_err(r,
+			 "HEAD moved while it was amended and is now %.7s, "
+			 "which git carve leaves as it is: check it",
+			 m);
 		repo_txn_unkeep(r);
 		goto abort;
 	}
@@ -258,7 +252,16 @@ int commit_amend_owned(struct repo *r, const char *head,
 		head_back(r, head, m);
 		goto abort;
 	}
-	if (txn_commit(r, &t)) {
+	/*
+	 * the tree and stamp of the index as published, with what a hook of
+	 * the amend staged, for the undo entry: txn_expect asks for them
+	 */
+	expect = r->txn_expect;
+	r->txn_expect = xstrdup("-");
+	rc = txn_commit(r, &t);
+	free(r->txn_expect);
+	r->txn_expect = expect;
+	if (rc) {
 		head_back(r, head, m);
 		goto out;
 	}
@@ -267,17 +270,10 @@ int commit_amend_owned(struct repo *r, const char *head,
 	free(r->op_index);
 	free(r->op_stamp);
 	r->op_head = xstrdup(m);
-	{
-		struct strbuf tree = STRBUF_INIT;
-
-		sb_addf(&tree, "%s^{tree}", m);
-		r->op_index = repo_rev(r, tree.buf);
-		sb_release(&tree);
-	}
+	r->op_index = r->txn_after ? xstrdup(r->txn_after) : NULL;
 	r->op_stamp = r->txn_after_stamp ? xstrdup(r->txn_after_stamp) : NULL;
 	*made = m;
 	m = NULL;
-	rc = 0;
 	goto out;
 abort:
 	txn_abort(r, &t);

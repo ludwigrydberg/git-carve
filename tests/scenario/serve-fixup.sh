@@ -228,4 +228,60 @@ grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry"
 git checkout -q -- a
 serve_one '{"op":"split-abort"}'
+
+# a post-commit hook that stages a file: an undo right after takes all back
+git reset -q --hard
+head=$(git rev-parse HEAD)
+index=$(git write-tree)
+printf '#!/bin/sh\nprintf "b hook\\n" >b\ngit add b\n' >.git/hooks/post-commit
+chmod +x .git/hooks/post-commit
+printf 'A6\n2\n3\n' >a
+serve_one "$(fixup_req "$head")"
+rm .git/hooks/post-commit
+grep -qF '"ok":true' "$tmp/out" || fail "fixup with the hook: $(cat "$tmp/out")"
+carve undo >/dev/null || fail "undo after the hook staged"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
+[ "$(git write-tree)" = "$index" ] || fail "undo left the index"
+git checkout -q -- a b
+
+# a cached fixup whose index another git switches while its id is
+# checked: the id is of the index it copied, refused, HEAD as it was
+printf 'A7\n2\n3\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+ida=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+git reset -q
+printf 'b7\n' >b
+git add b
+pause_at fixup:checking
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$head" "$ida" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+git reset -q
+git add a
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "cached fixup went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
+git reset -q
+git checkout -q -- a b
+
+# A, B, C, split of C, and another git resets HEAD to A: a fixup into A
+# is refused, HEAD stays A and the split's base B
+printf 'B8\n' >b
+git commit -qam "drv: B"
+printf 'C8\n' >c
+git commit -qam "drv: C"
+serve_one '{"op":"split"}'
+grep -qF '"ok":true' "$tmp/out" || fail "split: $(cat "$tmp/out")"
+base=$(cat .git/carve/base)
+git reset -q --mixed HEAD^
+outside=$(git rev-parse HEAD)
+printf 'A8\n2\n3\n' >a
+serve_one "$(fixup_req "$outside")"
+grep -qF 'no longer the commit below the split' "$tmp/out" ||
+	fail "fixup after the reset: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$outside" ] || fail "HEAD moved"
+[ "$(cat .git/carve/base)" = "$base" ] || fail "base: $(cat .git/carve/base)"
 exit 0

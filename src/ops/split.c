@@ -1210,18 +1210,28 @@ out:
 	return rc;
 }
 
+/* The split's base as this request wrote it, to put back only then. */
+struct base_write {
+	bool wrote;
+};
+
 /* The split's new base, the amended commit, before the index is published. */
 static int base_state(struct repo *r, const char *made, void *ctx)
 {
-	(void)ctx;
-	return state_write(r, "base", made, strlen(made));
+	struct base_write *w = ctx;
+
+	if (state_write(r, "base", made, strlen(made)))
+		return -1;
+	w->wrote = true;
+	return 0;
 }
 
 int split_amend_base(struct repo *r, const char *base)
 {
-	struct strbuf mode = STRBUF_INIT;
+	struct strbuf mode = STRBUF_INIT, stored = STRBUF_INIT;
+	struct base_write w = { false };
 	char *orig = orig_commit(r);
-	char *made = NULL;
+	char *made = NULL, *head;
 	int rc = -1;
 
 	if (!orig)
@@ -1238,24 +1248,34 @@ int split_amend_base(struct repo *r, const char *base)
 			    "the first one");
 		goto out;
 	}
+	/*
+	 * the base the split recorded, the commit asked for and HEAD are one
+	 * commit before anything starts: else another git moved HEAD
+	 */
+	state_read(r, "base", &stored);
+	sb_rtrim(&stored);
+	head = repo_rev(r, "HEAD");
+	if (!head || strcmp(sb_str(&stored), base) || strcmp(head, base)) {
+		free(head);
+		repo_err(r, "HEAD is no longer the commit below the split: "
+			    "nothing done");
+		goto out;
+	}
+	free(head);
 	if (!have_staged(r)) {
 		repo_err(r, "nothing staged to move into the commit below");
 		goto out;
 	}
 	/* the split now starts from the amended commit, or nothing is done */
-	rc = commit_amend_owned(r, base, base_state, NULL, &made);
-	if (rc) {
-		struct strbuf now = STRBUF_INIT;
-
-		/* a base written before the index could not be published */
-		if (!state_read(r, "base", &now) && strcmp(sb_str(&now), base))
-			state_write(r, "base", base, strlen(base));
-		sb_release(&now);
-	}
+	rc = commit_amend_owned(r, base, base_state, &w, &made);
+	/* a base this request wrote before the index could not be published */
+	if (rc && w.wrote)
+		state_write(r, "base", sb_str(&stored), stored.len);
 out:
 	free(orig);
 	free(made);
 	sb_release(&mode);
+	sb_release(&stored);
 	return rc;
 }
 
