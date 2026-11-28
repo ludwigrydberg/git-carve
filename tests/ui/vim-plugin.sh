@@ -191,5 +191,5 @@ wait_screen "staged big o100000,n100000"
 [ "$(git show :big | sed -n 100000p)" = X ] || fail "line 100000 not staged: $(git diff --cached | tail -5) | $(screen | tail -3)"
 
 keys '?'
-wait_screen "git carve keys"
+wait_screen "Keys in the "
 exit 0

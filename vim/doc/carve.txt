@@ -102,7 +102,9 @@ conflicts with a later commit.
 ==============================================================================
 KEYS							*carve-keys*
 
-The TUI's keys, in the carve buffers only; ? shows those in effect.
+The TUI's keys, in the carve buffers only. ? shows those of the pane, as
+the TUI's help: ? again all keys, / a filter, Enter runs the action of
+the row, Esc closes.
 Movement, search (/ n N), visual ranges (v V), windows (CTRL-W) and the
 rest stay Vim's own. The Message pane is Vim's for writing: there only
 <Tab> and <S-Tab> are carve's.
@@ -175,7 +177,7 @@ series-pane		gS	hide or show Series
 message-pane		gc	hide or show Message
 zoom			o	the pane on the whole tab, or back
 quit			q	close the view
-help			?	the keys in effect
+help			?	the keys of the pane, again all keys
 
 ==============================================================================
 COLOURS							*carve-colours*

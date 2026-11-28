@@ -190,10 +190,125 @@ def Done(top: string, op: string, a: dict<any>)
   endif
 enddef
 
+# ?: the help as the TUI has it, the keys of the pane first. In it j k
+# (and the arrows, CTRL-D CTRL-U, g G) move, Enter runs the action, ?
+# shows all keys or the pane's again, / types a filter, Esc and q close.
+var help = {id: 0, pane: 'd', from: 0, all: false, filter: '', typing: false,
+  rows: []}
+
+const PANE_LETTER = {files: 'f', diff: 'd', series: 's', message: 'm'}
+const PANE_TITLE = {f: 'Keys in the Files pane', d: 'Keys in the diff',
+  s: 'Keys in the Series pane', m: 'Keys in the message pane'}
+
 export def Help()
-  popup_dialog(keys.HelpLines(), extend(edit.TextPopup(),
-    {title: ' git carve keys ', filter: (id, key) => ClosePopup(id),
-    maxheight: &lines - 6}))
+  var st = state.S()
+  help.pane = 'd'
+  for [name, id] in items(st.wins)
+    if id == win_getid()
+      help.pane = get(PANE_LETTER, name, 'd')
+    endif
+  endfor
+  help.from = win_getid()
+  help.all = false
+  help.filter = ''
+  help.typing = false
+  help.id = popup_create([], extend(edit.TextPopup(), {
+    filter: (id, key) => HelpKey(key), mapping: false, cursorline: true,
+    wrap: false, minwidth: 72, maxwidth: &columns - 4,
+    minheight: 3, maxheight: &lines - 6}))
+  HelpDraw()
+enddef
+
+def HelpDraw()
+  var st = state.S()
+  var conflicts = !empty(filter(copy(st.rows), (_, r) => get(r, 'kind', '') == 'conflict'))
+  help.rows = keys.HelpRows(help.pane, help.all, help.filter, state.InProgress(), conflicts)
+  if empty(help.rows)
+    help.rows = [{text: '  (no key matches)', name: '', title: false}]
+  endif
+  popup_settext(help.id, mapnew(copy(help.rows), (_, r) => r.text))
+  # the keys of the help in its title, which does not scroll away
+  var head = help.filter != '' && !help.typing ? 'Keys that match /' .. help.filter
+    : help.all ? 'All keys' : PANE_TITLE[help.pane]
+  var foot = help.typing ? '/' .. help.filter .. '_  Enter: run  Esc: stop searching'
+    : 'Enter: run  /: search  ?: ' .. (help.all ? 'this pane' : 'all keys') .. '  Esc: close'
+  popup_setoptions(help.id, {title: ' ' .. head .. '   ' .. foot .. ' '})
+  # the cursor on the first row that runs an action
+  HelpMove(0, 1)
+enddef
+
+# The cursor n rows on (from the top with n 0), then on to the next row
+# in direction dir that runs an action.
+def HelpMove(n: number, dir: number)
+  var last = len(help.rows)
+  var at = n == 0 ? 1 : line('.', help.id) + n
+  at = max([1, min([last, at])])
+  var k = at
+  while k >= 1 && k <= last && help.rows[k - 1].name == ''
+    k += dir
+  endwhile
+  if k < 1 || k > last
+    k = at
+    while k >= 1 && k <= last && help.rows[k - 1].name == ''
+      k -= dir
+    endwhile
+  endif
+  win_execute(help.id, 'normal! ' .. max([1, min([last, k])]) .. 'G')
+enddef
+
+def HelpKey(key: string): bool
+  if help.typing
+    if key == "\<Esc>"
+      help.typing = false
+      help.filter = ''
+    elseif key == "\<CR>"
+      help.typing = false
+      return HelpKey(key)
+    elseif key == "\<BS>" || key == "\<C-H>"
+      help.filter = help.filter[: -2]
+    elseif key =~ '^[[:print:]]$'
+      help.filter ..= key
+    endif
+    HelpDraw()
+    return true
+  endif
+  var page = max([1, popup_getpos(help.id).core_height / 2])
+  if key == 'j' || key == "\<Down>"
+    HelpMove(1, 1)
+  elseif key == 'k' || key == "\<Up>"
+    HelpMove(-1, -1)
+  elseif key == "\<C-D>" || key == "\<PageDown>" || key == "\<C-F>"
+    HelpMove(page, 1)
+  elseif key == "\<C-U>" || key == "\<PageUp>" || key == "\<C-B>"
+    HelpMove(-page, -1)
+  elseif key == 'g' || key == "\<Home>"
+    HelpMove(0, 1)
+  elseif key == 'G' || key == "\<End>"
+    HelpMove(len(help.rows), -1)
+  elseif key == '?'
+    help.all = !help.all
+    HelpDraw()
+  elseif key == '/'
+    help.typing = true
+    help.filter = ''
+    HelpDraw()
+  elseif key == "\<CR>"
+    var n = line('.', help.id)
+    var name = n >= 1 && n <= len(help.rows) ? help.rows[n - 1].name : ''
+    popup_close(help.id)
+    win_gotoid(help.from)
+    if name != ''
+      # as the key would, in the pane the help was asked in
+      var cmd = 'call ' .. keys.Call(name)
+      if help.pane == 's'
+        cmd = 'call carve#pane#SyncSeries() | ' .. cmd
+      endif
+      timer_start(0, (_) => execute(cmd))
+    endif
+  elseif key == "\<Esc>" || key == 'q' || key == "\<C-C>"
+    popup_close(help.id)
+  endif
+  return true
 enddef
 
 export def Close()
@@ -216,10 +331,4 @@ export def Close()
     endif
   endfor
   server.Stop(top)
-enddef
-
-# Any key closes the popup.
-def ClosePopup(id: number): bool
-  popup_close(id)
-  return true
 enddef

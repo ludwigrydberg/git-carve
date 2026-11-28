@@ -58,7 +58,7 @@ const TABLE = [
   ['message-pane', 'gc', 'fds', V .. 'Toggle("message")', '', 'hide or show the Message pane'],
   ['zoom', 'o', 'fds', V .. 'Zoom()', '', 'the pane on the whole tab, or back'],
   ['quit', 'q', 'fds', V .. 'Close()', '', 'close the view'],
-  ['help', '?', 'fds', A .. 'Help()', '', 'these keys'],
+  ['help', '?', 'fds', A .. 'Help()', '', 'the keys of this pane, again for all keys'],
 ]
 
 # The keys of action name, after g:carve_keys.
@@ -109,15 +109,165 @@ export def Expand(msg: string): string
   return out
 enddef
 
-# The lines of the help: the keys in effect.
-export def HelpLines(): list<string>
-  var out: list<string> = []
-  for [name, ks, panes, _, _, desc] in TABLE
-    var k = join(KeysOf(name, ks), ' ')
-    add(out, printf('%-10s %-18s %s', k == '' ? '(none)' : k, name, desc))
+# The TUI's help: its sections in order, the panes each action is listed
+# in (f Files, d diff, s Series, m Message, o only while something is in
+# progress, c only with conflicts, none: among all keys only) and its
+# short description. tests/ui/vim-help.sh checks it against the TUI.
+const SECTIONS = [
+  ['Staging and editing', 'stage', 'fd', 'stage or unstage the line, range or hunk'],
+  ['Staging and editing', 'stage-file', 'f', 'stage or unstage the whole file'],
+  ['Staging and editing', 'edit', 'fdsm', 'edit the file at the line, or the message'],
+  ['Staging and editing', 'discard', 'fd', 'throw the unstaged lines away'],
+  ['Staging and editing', 'remove', 'f', 'delete the file and stage it (git rm)'],
+  ['Staging and editing', 'ignore', 'f', 'never list this untracked file again'],
+  ['Staging and editing', 'take-ours', 'fdc', 'take our side of the conflict'],
+  ['Staging and editing', 'take-theirs', 'fdc', 'take their side of the conflict'],
+  ['Staging and editing', 'undo', 'fdsm', 'undo the last change to the index or HEAD'],
+  ['Selecting lines', 'mark', 'd', 'mark or unmark a line'],
+  ['Selecting lines', 'mark-pair', 'd', 'mark a changed line and its pair'],
+  ['Selecting lines', 'select-hunk', 'd', 'select the whole hunk'],
+  ['Selecting lines', 'clear', 'fd', 'clear the range, the marks or the filter'],
+  ['Committing', 'commit', 'fdm', 'commit what is staged'],
+  ['Committing', 'amend', 'fdm', 'amend HEAD with what is staged'],
+  ['Committing', 'fixup', 'fds', 'a fixup! commit for an older commit'],
+  ['Committing', 'amend-fixup', 'fds', 'an amend! commit, a new message for a commit'],
+  ['Committing', 'squash', 'fs', 'squash the fixup! commits into their commits'],
+  ['Committing', 'reword', 'sm', 'a new message for the commit shown'],
+  ['Committing', 'signoff', '', 'sign off commits on or off'],
+  ['Committing', 'message-pane', 'm', 'hide or show the message pane'],
+  ['Splitting and moving changes', 'split', 'fs', 'split HEAD, or the commit shown'],
+  ['Splitting and moving changes', 'fixup-to', 'fd', 'move the lines into an older commit now'],
+  ['Splitting and moving changes', 'absorb', 'fd', 'move every change into the commit it belongs to'],
+  ['Splitting and moving changes', 'finish', 'fdsmo', 'finish the split or move in progress'],
+  ['Splitting and moving changes', 'abort', 'fdsmo', 'give up the operation in progress'],
+  ['The Series pane', 'next-commit', 'fdsm', 'show the next older commit'],
+  ['The Series pane', 'prev-commit', 'fdsm', 'show the next newer commit'],
+  ['The Series pane', 'series-pane', 's', 'hide or show the Series pane'],
+  ['Going through the changes', 'next-hunk', 'd', 'next hunk'],
+  ['Going through the changes', 'prev-hunk', 'd', 'previous hunk'],
+  ['Going through the changes', 'next-change', 'd', 'next change'],
+  ['Going through the changes', 'prev-change', 'd', 'previous change'],
+  ['Going through the changes', 'next-file', 'd', 'next file'],
+  ['Going through the changes', 'prev-file', 'd', 'previous file'],
+  ['Going through the changes', 'search-list', 'd', 'list every search hit'],
+  ['Panes and the view', 'show-commit', 'fdsm', 'the whole commit: message, stat and full diff'],
+  ['Panes and the view', 'all-files', 'fd', 'one file at a time, or the diffs of all files'],
+  ['Panes and the view', 'next-pane', 'fdsm', 'next pane'],
+  ['Panes and the view', 'prev-pane', 'fdsm', 'previous pane'],
+  ['Panes and the view', 'zoom', 'fdsm', 'this pane on the whole screen, or back'],
+  ['Panes and the view', 'more-context', 'd', 'more context lines'],
+  ['Panes and the view', 'less-context', 'd', 'fewer context lines'],
+  ['Panes and the view', 'function-context', 'd', 'whole functions on or off'],
+  ['Panes and the view', 'ignore-whitespace', 'd', 'ignore whitespace on or off, a view only'],
+  ['Panes and the view', 'refresh', 'fdsm', 'read the status and the diffs again'],
+  ['General', 'help', 'fdsm', 'the keys of this pane, again for all keys'],
+  ['General', 'quit', 'fdsm', 'quit'],
+]
+
+# What an action does in the help: its call in normal mode.
+export def Call(name: string): string
+  for [n, _, _, ncall, _, _] in TABLE
+    if n == name
+      return ncall
+    endif
   endfor
-  return out + ['', 'In the Message pane Vim writes: :w keeps the draft (or rewords',
-    'the commit shown), c in another pane commits. :CarveLine n12 goes to',
-    'a line, :''<,''>CarveSubstitute s/a/b/ replaces in the work tree.',
-    ':help carve for more.']
+  return ''
+enddef
+
+# Whether the help of pane p (f, d, s or m) lists the action: the TUI
+# lists it there and it has a key there.
+def Here(name: string, panes: string, p: string, busy: bool,
+    conflicts: bool): bool
+  if stridx(panes, p) < 0 || (stridx(panes, 'o') >= 0 && !busy)
+      || (stridx(panes, 'c') >= 0 && !conflicts)
+    return false
+  endif
+  if p == 'm'
+    return index(MESSAGE_KEYS, name) >= 0
+  endif
+  for [n, _, bound, _, _, _] in TABLE
+    if n == name
+      return stridx(bound, p) >= 0
+    endif
+  endfor
+  return false
+enddef
+
+# The long description of an action.
+def Long(name: string): string
+  for [n, _, _, _, _, desc] in TABLE
+    if n == name
+      return desc
+    endif
+  endfor
+  return ''
+enddef
+
+# Text wrapped at width columns.
+def Wrap(text: string, width: number): list<string>
+  var out: list<string> = []
+  var rest = text
+  while strchars(rest) > width
+    var cut = strridx(rest[: width], ' ')
+    cut = cut > 0 ? cut : width
+    add(out, rest[: cut - 1])
+    rest = trim(rest[cut :], ' ', 1)
+  endwhile
+  return out + [rest]
+enddef
+
+# The rows of the help as the TUI has them: with a filter the actions
+# that match it, with all every action with its long description, else
+# those of pane p (f, d, s or m). A row is {text, name (the action it
+# runs, '' for none), title}.
+export def HelpRows(p: string, all: bool, filter: string, busy: bool,
+    conflicts: bool): list<dict<any>>
+  var out: list<dict<any>> = []
+  if all && filter == ''
+    add(out, {text: 'Bind keys with g:carve_keys (:help carve-keys).', name: '', title: false})
+  endif
+  var ic = filter !~ '\u'
+  var sec = ''
+  for [title, name, panes, brief] in SECTIONS
+    var ks = join(mapnew(copy(TABLE), (_, e) => e[0] == name ? join(KeysOf(name, e[1]), ' ') : '')->filter((_, k) => k != ''))
+    ks = ks == '' ? '(none)' : ks
+    if filter != ''
+      var hay = ks .. ' ' .. name .. ' ' .. brief
+      if (ic ? stridx(tolower(hay), filter) : stridx(hay, filter)) < 0
+        continue
+      endif
+    elseif !all && !Here(name, panes, p, busy, conflicts)
+      continue
+    endif
+    if title != sec
+      if !empty(out)
+        add(out, {text: '', name: '', title: false})
+      endif
+      add(out, {text: title, name: '', title: true})
+      sec = title
+    endif
+    if !all
+      add(out, {text: printf('  %-14s %s', ks, brief), name: name, title: false})
+      continue
+    endif
+    var first = true
+    for l in Wrap(Long(name), 52)
+      add(out, {text: printf('  %-18s %s', first ? ks : '', l), name: first ? name : '', title: false})
+      first = false
+    endfor
+  endfor
+  if all && filter == ''
+    out += mapnew(['', 'Vim''s own', '  Moving, search (/ n N), ranges (v V), windows (CTRL-W)',
+      '  and the rest are Vim''s.', '', 'In the Message pane',
+      '  Vim writes: :w keeps the draft (or rewords the commit shown),',
+      '  c in another pane commits.', '', 'Commands',
+      '  :CarveLine n12 goes to a line, :''<,''>CarveSubstitute s/a/b/',
+      '  replaces in the work tree. :help carve for more.', '',
+      'After a conflict in fixup-to',
+      '  resolve (' .. join(KeysOf('edit', 'e')) .. '), stage the file, then '
+      .. join(KeysOf('finish', 'ZZ')) .. ' continues and',
+      '  ' .. join(KeysOf('abort', 'X')) .. ' gives up.'],
+      (k, t) => ({text: t, name: '', title: t != '' && t[0] != ' '}))
+  endif
+  return out
 enddef
