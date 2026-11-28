@@ -7,6 +7,7 @@ import autoload 'carve/server.vim'
 import autoload 'carve/state.vim'
 import autoload 'carve/pane.vim'
 import autoload 'carve/keys.vim'
+import autoload 'carve/edit.vim'
 
 const ORDER = ['files', 'diff', 'series', 'message']
 
@@ -190,8 +191,9 @@ def Done(top: string, op: string, a: dict<any>)
 enddef
 
 export def Help()
-  popup_dialog(keys.HelpLines(), {title: ' git carve keys ', padding: [0, 1, 0, 1],
-    filter: (id, key) => ClosePopup(id), maxheight: &lines - 4})
+  popup_dialog(keys.HelpLines(), extend(edit.TextPopup(),
+    {title: ' git carve keys ', filter: (id, key) => ClosePopup(id),
+    maxheight: &lines - 6}))
 enddef
 
 export def Close()
