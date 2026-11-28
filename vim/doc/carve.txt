@@ -100,6 +100,9 @@ it again:
 	carve.diffLimit		the diffs not loaded, which gd loads
 	carve.maxFileSize	whole files not loaded
 	carve.skipDiff		files whose diff is not loaded
+	carve.seriesPane	whether Series is shown at the start
+	carve.messagePane	whether Message is shown at the start
+	carve.startPane		the pane the view starts in
 	carve.seriesStep	how many older commits J loads past the series
 
 						*:CarveLine*

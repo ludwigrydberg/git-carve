@@ -55,6 +55,28 @@ export def Open(dir: string)
     autocmd TabEnter,FocusGained * if exists('t:carve') | call carve#pane#Refresh() | endif
   augroup END
   pane.Refresh()
+  # the view as the TUI starts it: carve.seriesPane, carve.messagePane
+  # and carve.startPane
+  if !get(hello, 'seriesPane', true)
+    Toggle('series')
+  endif
+  if !get(hello, 'messagePane', true)
+    Toggle('message')
+  endif
+  StartPane(get(hello, 'startPane', 'files'))
+enddef
+
+# The pane carve.startPane names, Files when it is not shown or has
+# nothing (the Series pane without commits, the diff without a file).
+def StartPane(want: string)
+  var st = state.S()
+  var ok = index(['files', 'diff', 'series', 'message'], want) >= 0
+  if !ok
+    state.Error('carve: carve.startPane = ' .. want .. ' is not files, diff, series or message')
+  endif
+  var empty_pane = (want == 'series' && empty(st.series.commits))
+    || (want == 'diff' && st.cur.path == '' && !st.all)
+  win_gotoid(st.wins[ok && Shown(want) && !empty_pane ? want : 'files'])
 enddef
 
 # The tab line: a carve tab says what the TUI's top bar says (git-carve,
