@@ -891,8 +891,13 @@ enddef
 # J and K: the next (older) or previous commit of the series.
 export def NextCommit(dir: number)
   var st = state.S()
-  var ids = [''] + mapnew(copy(st.series.commits), (_, c) => c.id)
+  var ids = [''] + mapnew(model.SeriesAll(st.series), (_, c) => c.id)
   var i = index(ids, st.commit) + dir
+  if i >= len(ids) && (st.series.more || (st.below == 0 && st.series.base != ''))
+    # past the last commit: older ones, as the TUI loads them
+    pane.Older()
+    ids = [''] + mapnew(model.SeriesAll(st.series), (_, c) => c.id)
+  endif
   if i >= 0 && i < len(ids)
     pane.Show(ids[i])
   endif

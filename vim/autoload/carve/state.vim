@@ -12,7 +12,9 @@ export def New(hello: dict<any>): dict<any>
   return {
     top: hello.top,
     files: [], tracked: [], rows: [], cur: {kind: '', path: ''},
-    series: {base: '', commits: []},
+    series: {base: '', commits: [], older: [], more: false},
+    # commits under the series shown, carve.seriesStep more each time
+    below: 0, step: get(hello, 'seriesStep', 5),
     commit: '', label: '', cfiles: [],
     diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
     all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
@@ -90,11 +92,13 @@ export def LoadAll(): string
   endif
   st.files = WithUntracked(st.tracked, st.untracked)
   var old = st.commit
-  var at = index(mapnew(st.series.commits, (_, c) => c.id), old)
-  var s = Quiet({op: 'series'})
-  st.series = s.ok ? model.Series(s) : {base: '', commits: []}
-  if old != '' && index(mapnew(st.series.commits, (_, c) => c.id), old) < 0
-    st.commit = at >= 0 && at < len(st.series.commits) ? st.series.commits[at].id : ''
+  var was = model.SeriesAll(st.series)
+  var at = index(mapnew(was, (_, c) => c.id), old)
+  var s = Quiet(st.below > 0 ? {op: 'series', below: string(st.below)} : {op: 'series'})
+  st.series = s.ok ? model.Series(s, st.below) : {base: '', commits: [], older: [], more: false}
+  var all = model.SeriesAll(st.series)
+  if old != '' && index(mapnew(copy(all), (_, c) => c.id), old) < 0
+    st.commit = at >= 0 && at < len(all) ? all[at].id : ''
   endif
   LoadCommit()
   var o = Quiet({op: 'status'})
@@ -128,7 +132,7 @@ export def LoadCommit()
   var st = S()
   st.label = ''
   st.cfiles = []
-  for c in st.series.commits
+  for c in model.SeriesAll(st.series)
     if c.id == st.commit
       st.label = c.label
     endif

@@ -316,22 +316,59 @@ enddef
 # --- the series ----------------------------------------------------------
 
 # The series from the answer to series: {base, commits: [{id, short,
-# subject, label}]}, newest first. The labels are HEAD, ~1, ~2 as in the
-# TUI.
-export def Series(a: dict<any>): dict<any>
-  var s = {base: a.base, commits: []}
-  for c in a.commits
-    var k = len(s.commits)
-    add(s.commits, extend(copy(c), {label: k == 0 ? 'HEAD' : '~' .. k}))
+# subject, label}], older}, newest first, older the commits under it that
+# were asked for (below). The labels are HEAD, ~1, ~2 as in the TUI, on
+# into older, and more is whether git may have more of them.
+export def Series(a: dict<any>, below: number): dict<any>
+  var s = {base: a.base, commits: [], older: [],
+    more: below > 0 && len(get(a, 'older', [])) >= below}
+  var k = 0
+  for c in a.commits + get(a, 'older', [])
+    add(k < len(a.commits) ? s.commits : s.older,
+      extend(copy(c), {label: k == 0 ? 'HEAD' : '~' .. k}))
+    k += 1
   endfor
   return s
 enddef
 
+# Every commit of the Series pane, those under the series too.
+export def SeriesAll(s: dict<any>): list<dict<any>>
+  return s.commits + s.older
+enddef
+
+# What each row of the Series pane is, as the TUI has them: '' the work
+# tree, a commit's id, '-' the row where the series ends (-- up --) and
+# '...' the row past which older commits load.
+export def SeriesIds(s: dict<any>): list<string>
+  var ids = [''] + mapnew(copy(s.commits), (_, c) => c.id)
+  if s.base != '' || !empty(s.older)
+    add(ids, '-')
+  endif
+  ids += mapnew(copy(s.older), (_, c) => c.id)
+  if s.more || (empty(s.older) && s.base != '')
+    add(ids, '...')
+  endif
+  return ids
+enddef
+
 # The rows of the Series pane: the work tree first, * on the one shown.
 export def SeriesRows(s: dict<any>, shown: string): list<string>
-  var rows = [(shown == '' ? '* ' : '  ') .. ' work tree']
-  for c in s.commits
-    add(rows, (c.id == shown ? '* ' : '  ') .. printf('%-5s %s %s', c.label, c.short, c.subject))
+  var by: dict<dict<any>> = {}
+  for c in SeriesAll(s)
+    by[c.id] = c
+  endfor
+  var rows: list<string> = []
+  for id in SeriesIds(s)
+    if id == ''
+      add(rows, (shown == '' ? '* ' : '  ') .. ' work tree')
+    elseif id == '-'
+      add(rows, ' -- ' .. (s.base != '' ? s.base : 'series') .. ' --')
+    elseif id == '...'
+      add(rows, ' ...')
+    else
+      var c = by[id]
+      add(rows, (c.id == shown ? '* ' : '  ') .. printf('%-5s %s %s', c.label, c.short, c.subject))
+    endif
   endfor
   return rows
 enddef

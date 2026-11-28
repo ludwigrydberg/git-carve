@@ -100,6 +100,7 @@ it again:
 	carve.diffLimit		the diffs not loaded, which gd loads
 	carve.maxFileSize	whole files not loaded
 	carve.skipDiff		files whose diff is not loaded
+	carve.seriesStep	how many older commits J loads past the series
 
 						*:CarveLine*
 :CarveLine {line}	In the diff: go to line n12 (new side), o12 (old
@@ -177,7 +178,9 @@ finish			ZZ	finish what is in progress (a split, a move
 abort			X	give up what is in progress
 undo			u	undo the last change to the index or HEAD
 refresh			<F5>	read everything again, the configuration too
-next-commit prev-commit	J K	show the next (older) or previous commit
+next-commit prev-commit	J K	show the next (older) or previous commit; past
+				the last one carve.seriesStep older ones load,
+				under -- up --, as moving onto ... does
 show-commit		D	the commit shown (or HEAD) with message, stat
 				and diff in a tab
 more-context less-context  + -	context lines

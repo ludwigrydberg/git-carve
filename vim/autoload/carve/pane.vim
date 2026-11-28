@@ -252,12 +252,7 @@ enddef
 def DrawSeries()
   var st = state.S()
   SetLines(Buf('series'), model.SeriesRows(st.series, st.commit))
-  var n = 1
-  for i in range(len(st.series.commits))
-    if st.series.commits[i].id == st.commit
-      n = i + 2
-    endif
-  endfor
+  var n = max([index(model.SeriesIds(st.series), st.commit) + 1, 1])
   following = true
   InWin('series', 'call cursor(' .. n .. ', 1)')
   following = false
@@ -307,7 +302,32 @@ def ShowRow(n: number)
     return
   endif
   var st = state.S()
-  Show(n >= 2 && n - 2 < len(st.series.commits) ? st.series.commits[n - 2].id : '')
+  var ids = model.SeriesIds(st.series)
+  var id = n >= 1 && n <= len(ids) ? ids[n - 1] : ''
+  if id == '...'
+    # past the last commit: older ones, as the TUI loads them
+    Older()
+  elseif id != '-'
+    Show(id)
+  endif
+enddef
+
+# carve.seriesStep more commits under the series in the Series pane.
+export def Older()
+  var st = state.S()
+  if st.below > 0 && !st.series.more
+    return
+  endif
+  st.below += st.step
+  var s = state.Quiet({op: 'series', below: string(st.below)})
+  if s.ok
+    st.series = model.Series(s, st.below)
+  endif
+  var keep = line('.', Win('series'))
+  DrawSeries()
+  following = true
+  InWin('series', 'call cursor(' .. keep .. ', 1)')
+  following = false
 enddef
 
 # Show commit (its files and diff), '' for the work tree.
@@ -423,7 +443,7 @@ export def StatusLines()
   var titles = {
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
     diff: ' ' .. dname .. ': ' .. st.cur.path .. dall .. flags,
-    series: ' Series: ' .. where .. (st.series.base != '' ? '  (from ' .. st.series.base .. ')' : ''),
+    series: ' Series: ' .. where,
     message: getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
       ? ' Message of ' .. getbufvar(Buf('message'), 'carve_shown', '')[: 6] .. ', not saved  (:w tries again)'
       : st.commit == '' ? ' Message  (c commits it, :w keeps it)'
