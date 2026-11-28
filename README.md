@@ -6,7 +6,8 @@ thing.**
 git-carve is a terminal UI for editing a patch series before review. It
 stages single lines and splits commits. It moves changes into the commit
 they belong in anywhere in the branch. You see the whole series while
-you edit it.
+you edit it. The same view runs inside Vim 9 as a plugin
+([In Vim](#in-vim)).
 
 ![git carve showing the file list, commit message and diff for a driver change](docs/images/screenshot.png)
 
@@ -197,6 +198,13 @@ Plug 'ludwigrydberg/git-carve', {'rtp': 'vim', 'do': 'make vim-plugin'}
 `:PlugUpdate` then updates both. The plugin talks to `git-carve-serve`,
 git carve for editors, which another editor can use too: `make
 install-serve` puts it and `man git-carve-serve` into `PREFIX`.
+
+Vim, the TUI and plain git can work on one repository at the same time.
+git carve runs one operation at a time and refuses a second while the
+first runs. When you save a file in Vim while a change moves into an
+older commit, your save is kept: the warning then names the files from
+before, which `git stash apply refs/worktree/carve/worktree` brings back
+(and `git update-ref -d refs/worktree/carve/worktree` drops after).
 
 ## Performance
 
