@@ -8,6 +8,7 @@
 #include "read/untracked.h"
 #include "read/difflimits.h"
 #include "base/catfile.h"
+#include "base/config.h"
 #include "read/diffscan.h"
 #include "read/diffjson.h"
 #include "change/pathdiff.h"
@@ -53,6 +54,8 @@ int req_files(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	struct file_status *fs = NULL;
 	size_t n = 0;
 
+	if (json_get_bool(q, "reread"))
+		repo_config_drop(r);
 	if (load_status_mode(r, !tracked, &fs, &n))
 		return -1;
 	add_files(out, fs, n);
