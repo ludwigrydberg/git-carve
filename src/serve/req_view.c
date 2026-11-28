@@ -44,16 +44,24 @@ int req_files(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	return 0;
 }
 
-/* status: what is in progress, "split" when it is a split. */
+/*
+ * status: what is in progress, "split" when it is a split, and the
+ * branch HEAD is on (from the HEAD file, empty when detached or unknown).
+ */
 int req_status(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
 	struct strbuf line = STRBUF_INIT;
 	struct split_state st;
+	bool known;
+	char *branch = repo_head_branch(r, &known);
 
 	split_state_load(r, &st);
 	op_status_line(r, &line);
 	sb_addf(out, ",\"split\":%s", st.active ? "true" : "false");
 	json_add_field(out, "line", sb_str(&line), line.len);
+	json_add_field(out, "branch", branch ? branch : "",
+		       branch ? strlen(branch) : 0);
+	free(branch);
 	split_state_release(&st);
 	sb_release(&line);
 	return 0;
