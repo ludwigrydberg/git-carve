@@ -10,6 +10,7 @@ import autoload 'carve/model.vim'
 import autoload 'carve/pane.vim'
 import autoload 'carve/edit.vim'
 import autoload 'carve/view.vim'
+import autoload 'carve/keys.vim' as keymap
 
 const STALE = 'the diff changed since it was shown'
 
@@ -63,6 +64,19 @@ enddef
 def Err(msg: string)
   state.Error('carve: ' .. msg)
 enddef
+
+# A commit as the TUI's questions name it: 1a2b3c4 "subject".
+def CommitLine(id: string): string
+  for c in state.S().series.commits
+    if c.id == id
+      return printf('%s "%s"', c.short, c.subject)
+    endif
+  endfor
+  return id[: 6]
+enddef
+
+# More files than this are staged or unstaged only after asking.
+const BULK_ASK = 100
 
 # --- what an action acts on ----------------------------------------------
 
@@ -242,6 +256,11 @@ export def StageFile(visual: bool)
     endif
   endfor
   var verb = files[0].kind == 'staged' ? 'unstaged ' : files[0].kind == 'commit' ? 'taken out of the commit: ' : 'staged '
+  if len(files) > BULK_ASK && files[0].kind != 'commit'
+      && !edit.Ask((files[0].kind == 'staged' ? 'Unstage ' : 'Stage ') .. len(files) .. ' files?')
+    state.Say('nothing ' .. trim(verb))
+    return
+  endif
   Run(reqs, verb .. (len(files) == 1 ? files[0].path : len(files) .. ' files'))
 enddef
 
@@ -287,7 +306,12 @@ export def TakeSide(theirs: bool)
     Err('O and T take a side of a conflicted file')
     return
   endif
-  Run([{op: 'resolve', path: p, side: theirs ? 'theirs' : 'ours'}])
+  var side = theirs ? 'theirs' : 'ours'
+  if !edit.Ask('Take ' .. side .. ' for all of ' .. p .. '? Resolutions already made in it are lost')
+    state.Say('not resolved')
+    return
+  endif
+  Run([{op: 'resolve', path: p, side: side}])
 enddef
 
 # R: delete the file and stage its deletion.
@@ -303,6 +327,13 @@ export def Ignore()
   var r = pane.FileRow()
   if get(r, 'kind', '') != 'untracked' || !has_key(r, 'path')
     Err('gi takes an untracked file')
+    return
+  endif
+  # the line git carve writes: anchored, globs taken literally
+  var pat = '/' .. substitute(r.path, '\v([*?[\\])', '\\\1', 'g')
+  pat = substitute(pat, '\v^/([#!])', '/\\\1', '')
+  if !edit.Ask('Add ' .. pat .. ' to .git/info/exclude?')
+    state.Say('not ignored')
     return
   endif
   Run([{op: 'ignore', paths: [r.path]}])
@@ -579,6 +610,11 @@ export def Split()
     Err('no commit to split')
     return
   endif
+  var older = !empty(st.series.commits) && c != st.series.commits[0].id
+  if !edit.Ask(older ? 'Split ' .. CommitLine(c) .. ' (the commits above it are replayed when it is finished)?'
+      : 'Split HEAD ' .. CommitLine(c) .. '?')
+    return
+  endif
   if Run([{op: 'split', commit: c}])
     pane.Show('')
     pane.SetDraft(state.Template())
@@ -603,8 +639,13 @@ export def Abort()
   var st = state.S()
   if !state.InProgress()
     Err('nothing in progress')
-  elseif edit.Ask('Give up ' .. st.status .. '?')
-    Run([{op: st.splitting ? 'split-abort' : 'abort'}])
+  elseif st.splitting
+    var orig = matchstr(st.status, '\vSPLIT \zs\x+')
+    if edit.Ask('Abort the split and restore ' .. orig[: 6] .. '?')
+      Run([{op: 'split-abort'}])
+    endif
+  elseif edit.Ask('Abort and restore the series as it was?')
+    Run([{op: 'abort'}])
   endif
 enddef
 
@@ -655,6 +696,14 @@ export def FixupTo(visual: bool)
     return
   endif
   var req = Lines('fixup-to', sel)
+  if st.splitting && !empty(st.series.commits)
+    # the one commit a change can go into during a split
+    var head = st.series.commits[0].id
+    if edit.Ask('Move it into ' .. CommitLine(head) .. ', the commit below the split?')
+      Run([extend(copy(req), {commit: head})])
+    endif
+    return
+  endif
   PickCommit('Move the lines into', (id) => {
     Run([extend(copy(req), {commit: id})])
   })
@@ -688,7 +737,7 @@ def MoveTo(visual: bool)
     if how == 'into' && to == commit
       Err('the lines are in that commit already')
     elseif how == 'into'
-      Run([req])
+      Moved(Run([req]))
     else
       # the new commit's message, as the TUI asks the editor for it
       edit.Buffer('carve://new commit', state.Template(), 'gitcommit', (lines) => {
@@ -697,10 +746,25 @@ def MoveTo(visual: bool)
           Err('the message is empty')
           return false
         endif
-        return Run([extend(req, {message: join(text, "\n")})])
+        var ok = Run([extend(req, {message: join(text, "\n")})])
+        Moved(ok)
+        return ok || state.InProgress()
       })
     endif
   })
+enddef
+
+# After a move that stopped on a conflict with a later commit: resolve it
+# now, or give it up with nothing changed.
+def Moved(ok: bool)
+  if ok || !state.InProgress()
+    return
+  endif
+  if edit.Ask('The change conflicts with a later commit. Resolve it now? (n: give it up, nothing changes)')
+    state.Say(keymap.Expand('resolve the conflict, stage it, then {finish} goes on ({abort} gives up)'))
+  elseif Run([{op: 'abort'}])
+    state.Say('given up: nothing changed')
+  endif
 enddef
 
 # f: a fixup! commit of what is staged (else of the lines, staged first)
@@ -758,8 +822,26 @@ export def Absorb()
   endif
 enddef
 
+# u: undo the last entry, and when things moved on since, ask to anyway.
 export def Undo()
-  Run([{op: 'undo'}])
+  var a = state.Quiet({op: 'undo'})
+  var err = get(a, 'err', '')
+  if !a.ok && err =~ '--force'
+    var why = substitute(err, '\v \(use --force.*', '', '')
+    if edit.Ask(why .. '. Undo anyway?')
+      Run([{op: 'undo', force: true}])
+    else
+      state.Say('not undone')
+    endif
+  else
+    pane.Refresh()
+    redraw
+    if a.ok
+      state.Say(get(split(get(a, 'msg', ''), "\n"), 0, ''))
+    else
+      state.Error(err)
+    endif
+  endif
   pane.DrawMessage(false)
 enddef
 

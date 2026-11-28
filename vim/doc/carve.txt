@@ -85,7 +85,10 @@ none.
 The TUI's prompts are Vim's own here: a commit to move lines into is a
 menu, the lines of a commit to edit and the message of a new or amend!
 commit are buffers that :w applies, and questions are |confirm()|. The
-lines of a commit are edited one file at a time, in a buffer.
+lines of a commit are edited one file at a time, in a buffer. It asks
+what the TUI asks, before a split, gi, Enter on more than 100 files, O
+and T, t during a split, u when things moved on since, and when a move
+conflicts with a later commit.
 
 						*:CarveLine*
 :CarveLine {line}	In the diff: go to line n12 (new side), o12 (old

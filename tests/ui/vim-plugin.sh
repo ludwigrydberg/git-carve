@@ -138,7 +138,10 @@ git checkout -q n.c
 git checkout -q f.c
 keys F5
 wait_screen "(no unstaged changes)"
+# s asks first, as the TUI does
 keys s
+wait_screen "Split HEAD "
+keys y
 wait_screen "SPLIT"
 wait_screen "Untracked (1)"
 keys BTab

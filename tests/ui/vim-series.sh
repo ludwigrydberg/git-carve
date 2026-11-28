@@ -176,11 +176,13 @@ keys Tab Tab
 wait_screen "Series: work tree"
 one=$(git rev-parse HEAD~1)
 keys 3G s
+wait_screen "(the commits above it are replayed when it is finished)?"
+keys y
 wait_screen "SPLIT"
 [ "$(git rev-parse refs/worktree/carve/orig)" = "$one" ] ||
 	fail "3Gs split $(git rev-parse refs/worktree/carve/orig), not ~1 $one"
 keys X
-wait_screen "Give up"
+wait_screen "Abort the split and restore "
 keys y
 wait_screen "split aborted"
 wait_screen "Series: work tree"
@@ -192,11 +194,13 @@ wait_screen "Series: HEAD"
 selected=$(git rev-parse HEAD)
 git commit -q --allow-empty -m "drv: made outside"
 keys s
+wait_screen "Split HEAD "
+keys y
 wait_screen "SPLIT"
 [ "$(git rev-parse refs/worktree/carve/orig)" = "$selected" ] ||
 	fail "s split $(git rev-parse refs/worktree/carve/orig), not the selected $selected"
 keys X
-wait_screen "Give up"
+wait_screen "Abort the split and restore "
 keys y
 wait_screen "split aborted"
 
