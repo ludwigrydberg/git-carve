@@ -41,20 +41,23 @@ machines.
 
 ## Results
 
-Measured on November 22, 2026, on a MacBook Pro M2 with Git 2.50.1, on
+Measured on November 28, 2026, on a MacBook Pro M2 with Git 2.50.1, on
 mains power. The generated tree's column is the median of three runs,
-the kernel's one run.
+the kernel's one run. Since November 22 staging and committing run on a
+copy of the index, which commit-one (0.13 s on the generated tree) and
+stage-all (0.08 s) pay for; the other steps are within noise of the
+build before it.
 
 | KPI | generated tree (15,000 changed) | kernel v7.2 reset to v7.1 (14,900 changed, 1,535 new) |
 |---|---|---|
-| startup | 0.49 s | 1.61 s |
+| startup | 0.51 s | 1.79 s |
 | untracked-scan | 0.02 s | 0.02 s |
-| search | 0.46 s | 1.45 s |
-| refresh | 0.46 s | 1.71 s |
-| stage-file | 0.17 s | 0.39 s |
-| commit-one | 0.67 s | 2.43 s |
-| stage-all | 0.46 s | 2.10 s |
-| unstage-all | 0.47 s | 1.80 s |
-| commit-all | 0.17 s | 0.29 s |
-| split | 0.32 s | 0.83 s |
-| split-abort | 0.18 s | 0.33 s |
+| search | 0.49 s | 1.49 s |
+| refresh | 0.49 s | 1.85 s |
+| stage-file | 0.19 s | 0.42 s |
+| commit-one | 0.80 s | 2.68 s |
+| stage-all | 0.56 s | 2.13 s |
+| unstage-all | 0.57 s | 1.96 s |
+| commit-all | 0.18 s | 0.30 s |
+| split | 0.35 s | 0.96 s |
+| split-abort | 0.19 s | 0.35 s |

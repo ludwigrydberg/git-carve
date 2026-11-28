@@ -75,6 +75,16 @@ make install PREFIX="$HOME/.local"
 With `$HOME/.local/bin` in your `PATH`, `git carve` works, and
 `git carve --help` opens the man page.
 
+For Vim 9, from the same checkout:
+
+```sh
+make install-vim
+```
+
+That installs the plugin with its own server into
+`~/.vim/pack/git-carve/start/carve`. `git pull && make install-vim`
+updates it. See [In Vim](#in-vim) for plugin managers and the rest.
+
 | Platform | Packages |
 |---|---|
 | Debian, Ubuntu | `build-essential pkg-config libncurses-dev` |
