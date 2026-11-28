@@ -941,11 +941,19 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		      m->how == MOVE_EDIT			? 2 :
 								  0,
 		      &expect);
-	if (state_write(r, "expect", expect.buf, expect.len))
-		goto fail;
+	/*
+	 * before the work tree is saved nothing was changed: only the state
+	 * of this request goes, never a reset that would take your edits
+	 */
+	if (state_write(r, "expect", expect.buf, expect.len) ||
+	    (dirty && save_worktree(r) < 0)) {
+		state_remove(r);
+		r->untouched = true;
+		rc = -1;
+		goto out;
+	}
 	/* your changes out of the way, put back at the end */
-	if (dirty && (save_worktree(r) < 0 ||
-		      git_quiet(r, "reset", "-q", "--hard", NULL)))
+	if (dirty && git_quiet(r, "reset", "-q", "--hard", NULL))
 		goto fail;
 	if (start_rebase(r, base, todo.buf))
 		goto fail;
