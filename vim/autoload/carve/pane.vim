@@ -7,6 +7,7 @@ vim9script
 
 import autoload 'carve/state.vim'
 import autoload 'carve/model.vim'
+import autoload 'carve/keys.vim' as keymap
 
 # --- buffers -------------------------------------------------------------
 
@@ -78,12 +79,27 @@ var following = false
 
 def DrawFiles()
   var st = state.S()
-  SetLines(Buf('files'), mapnew(st.rows, (_, r) => model.FileRowText(r)))
+  SetLines(Buf('files'), mapnew(st.rows, (_, r) => model.FileRowText(r)) + Hint())
   var n = model.FindRow(st.rows, st.cur)
   following = true
   InWin('files', 'call cursor(' .. n .. ', 1)')
   following = false
   SetCur(n)
+enddef
+
+# Below the Files rows when the work tree has no changes, as in the TUI:
+# what to do instead.
+def Hint(): list<string>
+  var st = state.S()
+  if !empty(filter(copy(st.rows), (_, r) => has_key(r, 'path') && r.kind != 'commit'))
+    return []
+  endif
+  if st.splitting
+    return ['', 'Split complete -', keymap.Expand('`{finish}` to finish')]
+  elseif state.InProgress()
+    return ['', 'Nothing to stage']
+  endif
+  return ['', 'Nothing to stage -', keymap.Expand('`{split}` to split ' .. (st.commit == '' ? 'HEAD' : st.label))]
 enddef
 
 def SetCur(n: number)
@@ -365,7 +381,8 @@ enddef
 
 export def StatusLines()
   var st = state.S()
-  var op = state.InProgress() ? '  ' .. st.status : ''
+  # what is in progress, unless the tab line says it
+  var op = state.InProgress() && &tabline !~ 'carve#view#TabLine' ? '  ' .. st.status : ''
   var flags = (st.signoff ? '  [sign-off]' : '') .. (st.ignore_ws ? '  [-w: view only]' : '')
     .. (st.fctx ? '  [-W]' : '') .. (st.ctx != 3 ? '  [-U' .. st.ctx .. ']' : '')
   var where = st.commit == '' ? 'work tree' : st.label
@@ -386,4 +403,6 @@ export def StatusLines()
       setwinvar(Win(name), '&statusline', Esc(title) .. '%=')
     endif
   endfor
+  # the tab line has what is in progress
+  redrawtabline
 enddef

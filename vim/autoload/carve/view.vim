@@ -31,6 +31,10 @@ export def Open(dir: string)
     endif
   endfor
   tabnew
+  # the tab line of the TUI's top bar, unless the vimrc has one
+  if &tabline == ''
+    set tabline=%!carve#view#TabLine()
+  endif
   t:carve = state.New(hello)
   server.WhenDone(hello.top, (op, a) => Done(hello.top, op, a))
   t:carve.wins = {}
@@ -51,6 +55,33 @@ export def Open(dir: string)
     autocmd TabEnter,FocusGained * if exists('t:carve') | call carve#pane#Refresh() | endif
   augroup END
   pane.Refresh()
+enddef
+
+# The tab line: a carve tab says what the TUI's top bar says (git-carve,
+# the branch, HEAD) and what is in progress, as its status line does.
+# Other tabs have the name of their file.
+export def TabLine(): string
+  var out = ''
+  for t in range(1, tabpagenr('$'))
+    out ..= (t == tabpagenr() ? '%#TabLineSel#' : '%#TabLine#') .. '%' .. t .. 'T '
+    var cv = gettabvar(t, 'carve', {})
+    if !empty(cv)
+      var head = get(cv.series, 'commits', [])
+      var at = empty(head) ? '' : '  ' .. head[0].short .. ' ' .. head[0].subject
+      out ..= TabEsc('git-carve' .. (cv.branch != '' ? '  ' .. cv.branch : '') .. at
+        .. (cv.status != '' ? '  ' .. cv.status : ''))
+    else
+      var b = tabpagebuflist(t)[tabpagewinnr(t) - 1]
+      var n = fnamemodify(bufname(b), ':t')
+      out ..= TabEsc(n == '' ? '[No Name]' : n) .. (getbufvar(b, '&modified') ? ' +' : '')
+    endif
+    out ..= ' '
+  endfor
+  return out .. '%#TabLineFill#%T'
+enddef
+
+def TabEsc(s: string): string
+  return substitute(s, '%', '%%', 'g')
 enddef
 
 def Name(what: string): string

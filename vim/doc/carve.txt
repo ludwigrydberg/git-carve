@@ -90,6 +90,10 @@ what the TUI asks, before a split, gi, Enter on more than 100 files, O
 and T, t during a split, u when things moved on since, and when a move
 conflicts with a later commit.
 
+The tab line says what the TUI's top bar says: git-carve, the branch and
+HEAD, and what is in progress (a split, a move stopped on a conflict).
+A 'tabline' of your own is kept, and the Files status line has it then.
+
 						*:CarveLine*
 :CarveLine {line}	In the diff: go to line n12 (new side), o12 (old
 			side) or 12 of the file there.

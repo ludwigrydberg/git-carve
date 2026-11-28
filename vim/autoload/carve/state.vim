@@ -17,7 +17,7 @@ export def New(hello: dict<any>): dict<any>
     diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
     all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
     signoff: get(hello, 'signoff', false),
-    status: '', splitting: false, marks: {}, zoom: '',
+    status: '', splitting: false, branch: '', marks: {}, zoom: '',
   }
 enddef
 
@@ -87,6 +87,7 @@ export def LoadAll(): string
   var o = Quiet({op: 'status'})
   st.status = o.ok ? o.line : ''
   st.splitting = o.ok && o.split
+  st.branch = o.ok ? get(o, 'branch', '') : ''
   st.dkey = ''
   return ''
 enddef
