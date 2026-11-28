@@ -91,8 +91,9 @@ and T, t during a split, u when things moved on since, and when a move
 conflicts with a later commit.
 
 The tab line says what the TUI's top bar says: git-carve, the branch and
-HEAD, and what is in progress (a split, a move stopped on a conflict).
-A 'tabline' of your own is kept, and the Files status line has it then.
+HEAD, and what is in progress (a split, a move stopped on a conflict)
+with its keys. A 'tabline' of your own is kept. The Files status line
+has what is in progress too, also when no tab line is shown.
 
 The view reads git carve's configuration as the TUI does, and <F5> reads
 it again:

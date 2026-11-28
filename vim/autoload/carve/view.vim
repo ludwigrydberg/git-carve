@@ -91,7 +91,8 @@ export def TabLine(): string
       var head = get(cv.series, 'commits', [])
       var at = empty(head) ? '' : '  ' .. head[0].short .. ' ' .. head[0].subject
       out ..= TabEsc('git-carve' .. (cv.branch != '' ? '  ' .. cv.branch : '') .. at
-        .. (cv.status != '' ? '  ' .. cv.status : ''))
+        .. (cv.status != '' ? '  ' .. cv.status : '')
+        .. (get(cv, 'opkeys', '') != '' ? '  ' .. cv.opkeys : ''))
     else
       var b = tabpagebuflist(t)[tabpagewinnr(t) - 1]
       var n = fnamemodify(bufname(b), ':t')

@@ -432,8 +432,8 @@ enddef
 
 export def StatusLines()
   var st = state.S()
-  # what is in progress, unless the tab line says it
-  var op = state.InProgress() && &tabline !~ 'carve#view#TabLine' ? '  ' .. st.status : ''
+  # what is in progress also here: the tab line is not always shown
+  var op = state.InProgress() ? '  ' .. st.status : ''
   var flags = (st.signoff ? '  [sign-off]' : '') .. (st.ignore_ws ? '  [-w: view only]' : '')
     .. (st.fctx ? '  [-W]' : '') .. (st.ctx != 3 ? '  [-U' .. st.ctx .. ']' : '')
   var where = st.commit == '' ? 'work tree' : st.label

@@ -23,6 +23,7 @@ export def New(hello: dict<any>): dict<any>
     untracked: [], scan: 0, scanning: false,
     force: '',
     filter: '',
+    opkeys: '',
   }
 enddef
 
@@ -105,6 +106,8 @@ export def LoadAll(): string
   st.status = o.ok ? o.line : ''
   st.splitting = o.ok && o.split
   st.branch = o.ok ? get(o, 'branch', '') : ''
+  # the keys of what is in progress, as the TUI's status line has them
+  st.opkeys = o.ok ? keys.Expand(get(o, 'keys', '')) : ''
   st.dkey = ''
   return ''
 enddef
