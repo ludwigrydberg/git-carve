@@ -1911,6 +1911,11 @@ bool undo_txn_take(struct repo *r, struct undo_state *before)
 	 * an amend published an index without a tree (a hook left conflict
 	 * entries): no entry, rather than one with the tree of a later index
 	 */
+	if (r->op_lost) {
+		repo_warn(r, "not recorded for undo: its end state could not "
+			     "be read");
+		return false;
+	}
 	if (r->op_head && !r->op_index) {
 		repo_warn(r, NOT_RECORDED_CONFLICTS_MSG);
 		return false;

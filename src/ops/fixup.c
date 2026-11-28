@@ -354,11 +354,11 @@ static void unstage_ours(struct repo *r, const struct argv *ours)
 }
 
 /*
- * HEAD and the index as the rewrite leaves them, for the undo entry
- * (op_head, op_index): fixup_finish checked HEAD's tree and resets the
- * index to it, so the index is HEAD's tree, known without reading the
- * index, which a hook of the cleanup may have changed since. No stamp:
- * undo compares the trees.
+ * HEAD and its tree as the rewrite ended, read before the cleanup of
+ * fixup_finish (whose hooks may change the index or make HEAD unreadable
+ * for a moment), for the undo entry (op_head, op_index): fixup_finish
+ * checks that tree and resets the index to it. No stamp: undo compares the
+ * trees. Unreadable, the operation records no entry (op_lost).
  */
 static void own_end_state(struct repo *r)
 {
@@ -368,6 +368,7 @@ static void own_end_state(struct repo *r)
 	r->op_stamp = NULL;
 	r->op_head = repo_rev(r, "HEAD");
 	r->op_index = r->op_head ? repo_rev(r, "HEAD^{tree}") : NULL;
+	r->op_lost = !r->op_head || !r->op_index;
 }
 
 static int fixup_ran(struct repo *r, int rc)
@@ -378,10 +379,16 @@ static int fixup_ran(struct repo *r, int rc)
 		series_abort(r);
 		return -1;
 	}
-	rc = fixup_finish(r);
 	/* the states the undo entry holds, taken as the rewrite ends */
-	if (!rc)
-		own_end_state(r);
+	own_end_state(r);
+	rc = fixup_finish(r);
+	/* a rollback in it: no end state of the rewrite to hold */
+	if (rc) {
+		free(r->op_head);
+		free(r->op_index);
+		r->op_head = r->op_index = NULL;
+		r->op_lost = false;
+	}
 	return rc;
 }
 

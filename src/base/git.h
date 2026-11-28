@@ -66,6 +66,8 @@ struct repo {
 	char *op_head, *op_index, *op_stamp;
 	/* the index tree the operation began from, when not undo's own */
 	char *op_before;
+	/* its end state could not be read: it records no undo entry */
+	bool op_lost;
 	/*
 	 * The index image an operation checked (a staged diff's id), which
 	 * it must still be when HEAD is amended with it (shared/commit.h).

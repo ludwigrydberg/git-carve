@@ -134,24 +134,41 @@ git add a
 serve_one '{"op":"diff","all":true,"cached":true}'
 id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
 target=$(git rev-parse HEAD~2)
-cat >.git/hooks/reference-transaction <<'EOF2'
+# (the hook also makes HEAD unreadable for a moment, until undo:after)
+cat >.git/hooks/reference-transaction <<EOF2
 #!/bin/sh
-[ "$1" = committed ] || exit 0
+[ "\$1" = committed ] || exit 0
 while read -r old new ref; do
-	case $ref in
+	case \$ref in
 	refs/worktree/carve/worktree)
-		case $new in *[!0]*) ;; *) printf 'b hook\n' >b && git add b ;; esac ;;
+		case \$new in *[!0]*) ;; *)
+			printf 'b hook\\n' >b && git add b && : >"$tmp/hook-ran"
+			chmod a-r .git/HEAD ;;
+		esac ;;
 	esac
 done
 EOF2
 chmod +x .git/hooks/reference-transaction
-serve_one "$(printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}' "$target" "$id")"
+rm -f "$tmp/hook-ran"
+pause_at undo:after
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$target" "$id" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+chmod u+r .git/HEAD
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
 rm .git/hooks/reference-transaction
 grep -qF '"ok":true' "$tmp/out" || fail "fixup with the hook: $(cat "$tmp/out")"
-if [ "$(git show :b 2>/dev/null)" = "b hook" ]; then
+if [ -e "$tmp/hook-ran" ]; then
+	[ "$(git show :b)" = "b hook" ] || fail "the hook's b is not staged"
 	staged_b=$(git rev-parse :b)
-	must_fail carve undo
+	carve undo >/dev/null 2>&1
 	[ "$(git rev-parse :b)" = "$staged_b" ] || fail "undo unstaged the hook's b"
+elif git version | awk '{ split($3, v, "."); exit !(v[1] > 2 || (v[1] == 2 && v[2] >= 28)) }'; then
+	fail "the reference-transaction hook did not run"
+else
+	echo "SKIP: no reference-transaction hook before git 2.28"
 fi
 git reset -q
 git checkout -q -- b
