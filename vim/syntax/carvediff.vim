@@ -8,6 +8,12 @@ syntax match carveHunk /^@@ .*/
 syntax match carveFile /^[A-Z?] .*  +\d\+ -\d\+$/
 syntax match carveNote /^# .*/
 syntax match carveNote /^(no .*)$/
+# a conflicted file as the TUI shows it: ours red, theirs green
+syntax match carveHunk /^conflict \d\+ of \d\+, line .*/
+syntax match carveDel /^< .*/
+syntax match carveAdd /^> .*/
+syntax match carveNote /^| .*/
+syntax match carveNote /^(unmerged.*)$/
 syntax match carveNote /^\(new file\|deleted file\|old mode\|new mode\|similarity\|rename \|copy \|Binary \).*/
 # green and red text as in the TUI, a colour scheme or vimrc can change them
 highlight default carveAdd ctermfg=2 guifg=#2da44e

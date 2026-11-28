@@ -144,7 +144,9 @@ edit			e	the file at the line, in a tab; on a commit's
 discard			d	throw the unstaged lines (Files: the file's
 				changes) away, a commit's lines out of it and
 				the work tree; after asking, u undoes it
-take-ours take-theirs	O T	conflicts: our or their side of the file
+take-ours take-theirs	O T	conflicts: on a conflict's rows in the diff
+				our or their side of that one, else of the
+				whole file after asking
 remove			R	delete the file and stage its deletion
 ignore			gi	never list the untracked file again
 commit			c	commit what is staged with the message of the

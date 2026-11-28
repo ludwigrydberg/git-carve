@@ -308,11 +308,14 @@ export def TakeSide(theirs: bool)
     return
   endif
   var side = theirs ? 'theirs' : 'ours'
-  if !edit.Ask('Take ' .. side .. ' for all of ' .. p .. '? Resolutions already made in it are lost')
+  var st = state.S()
+  # on a conflict's rows in the diff that conflict, else the whole file
+  var n = Pane() == 'diff' && line('.') <= len(st.diff.rows) ? get(st.diff.rows[line('.') - 1], 'conflict', 0) : 0
+  if n == 0 && !edit.Ask('Take ' .. side .. ' for all of ' .. p .. '? Resolutions already made in it are lost')
     state.Say('not resolved')
     return
   endif
-  Run([{op: 'resolve', path: p, side: side}])
+  Run([n > 0 ? {op: 'resolve', path: p, side: side, n: string(n)} : {op: 'resolve', path: p, side: side}])
 enddef
 
 # R: delete the file and stage its deletion.

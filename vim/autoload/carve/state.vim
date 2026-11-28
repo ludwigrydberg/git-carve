@@ -180,6 +180,10 @@ def DiffRequest(kind: string, path: string): dict<any>
   if !many && path == ''
     return {}
   endif
+  if kind == 'conflict'
+    # its conflicts as the TUI shows them, which O and T take one by one
+    return {op: 'conflicts', path: path}
+  endif
   var req: dict<any> = many ? {all: true} : {path: path}
   # gd: loaded although it is big or skipped, until another file is
   if st.force != '' && st.force == kind .. ':' .. (many ? '' : path)
@@ -234,6 +238,10 @@ export def LoadDiff(force: bool = false): bool
   endif
   if get(a, 'not_loaded', '') != ''
     st.diff = model.NoteRows([keys.Expand(a.not_loaded)])
+    return true
+  endif
+  if has_key(a, 'rows')
+    st.diff = model.ConflictRows(st.cur.path, mapnew(a.rows, (_, r) => r[0] == 'note' ? [r[0], r[1], keys.Expand(r[2])] : r))
     return true
   endif
   # the notes name the keys as the TUI's ({load-diff}), these are ours

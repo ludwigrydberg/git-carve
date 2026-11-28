@@ -162,6 +162,17 @@ export def NoteRows(lines: list<string>): dict<any>
     starts: {}, ids: {}, width: 4}
 enddef
 
+# The rows of a conflicted file from the answer to conflicts, each
+# [style, conflict, text]: a row's conflict is its place in the file (0
+# for the note), which O and T take.
+export def ConflictRows(path: string, rows: list<list<any>>): dict<any>
+  var lines = mapnew(copy(rows), (_, r) => r[2])
+  return {lines: lines, paths: mapnew(copy(rows), (_, r) => path),
+    kinds: mapnew(copy(rows), (_, r) => 'conflict-' .. r[0]),
+    rows: mapnew(copy(rows), (_, r) => ({conflict: r[1]})),
+    starts: {}, ids: {}, width: 4}
+enddef
+
 # The selection of rows: n12 for an added line, o7 for a removed one.
 export def Selection(rows: list<dict<any>>): string
   var items: list<string> = []
