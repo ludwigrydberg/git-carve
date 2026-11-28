@@ -70,11 +70,11 @@ static int next_key(void)
 		 * repeats faster (macOS's default is 11 a second), and
 		 * nothing loads meanwhile.
 		 */
-		wait = ui.diff_stale || ui.sv.stale	   ? SETTLE_MS :
-		       bg_running(&ui.bg) || dcache_busy() ? 50 :
-		       undo_wait > 0			   ? (int)undo_wait :
-		       dcache_wanted()			   ? 300 :
-							     -1;
+		wait = ui.diff_stale || ui.sv.stale ? SETTLE_MS :
+		       untracked_scan_running(&ui.uscan) || dcache_busy() ? 50 :
+		       undo_wait > 0   ? (int)undo_wait :
+		       dcache_wanted() ? 300 :
+					 -1;
 		timeout(wait);
 		/* nothing pending, only a key wakes us */
 		if (wait < 0)
@@ -119,7 +119,8 @@ static int next_key(void)
 				draw();
 			}
 		}
-		if (bg_running(&ui.bg) && bg_pump(&ui.bg) != 0) {
+		if (untracked_scan_running(&ui.uscan) &&
+		    untracked_scan_pump(&ui.uscan) != 0) {
 			scan_done();
 			draw();
 		}
@@ -145,7 +146,7 @@ static void cleanup(void)
 	if (undo_flush(ui.r))
 		fprintf(stderr, "git-carve: " UNDO_FAILED_MSG "\n",
 			sb_str(&ui.r->err));
-	bg_stop(&ui.bg);
+	untracked_scan_stop(&ui.uscan);
 	dcache_drop();
 	free(ui.status_stamp);
 	free_status(ui.fs, ui.nfs);
@@ -525,7 +526,7 @@ int ui_main(struct repo *r, const char *range)
 		set_escdelay(ms < 0 ? 0 : ms > 1000 ? 1000 : (int)ms);
 	}
 #endif
-	ui.bg.fd = -1;
+	ui.uscan = (struct untracked_scan)UNTRACKED_SCAN_INIT;
 	ui.series_hidden = !repo_config_bool(r, "carve.seriesPane", true);
 	ui.lay.msg_on = repo_config_bool(r, "carve.messagePane", true);
 	ui.all_files = repo_config_bool(r, "carve.allFiles", true);

@@ -26,6 +26,7 @@
 #include "ops/series.h"
 #include "ops/split.h"
 #include "read/status.h"
+#include "read/untracked.h"
 #include "ui/base/keys.h"
 #include "shared/cdiff.h"
 #include "base/spawn.h"
@@ -356,7 +357,7 @@ struct ui {
 	struct rename *rv;
 	size_t nrv;
 	bool keep_renames;
-	struct bg_proc bg;
+	struct untracked_scan uscan; /* the scan for untracked files */
 	bool untracked_async;
 	bool diff_stale; /* diff panes wait for the cursor to settle */
 	/*
@@ -387,7 +388,6 @@ struct ui {
 	size_t scur, stop;  /* its cursor and first row shown */
 	bool series_hidden; /* gS, carve.seriesPane = false */
 	struct ui_config cfg;
-	bool scan_lsfiles; /* the scan is git ls-files -o (no cache) */
 	bool after_commit; /* the next reload follows a commit */
 	bool after_split;  /* the next reload follows a split of HEAD */
 	bool freveal;	   /* the list was rebuilt, show the rows above */

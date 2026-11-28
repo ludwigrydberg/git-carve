@@ -48,11 +48,11 @@ void draw(void)
 	i = 9;
 	if (ui.signoff && COLS > 50)
 		i = 19;
-	if (bg_running(&ui.bg) && COLS > 40)
+	if (untracked_scan_running(&ui.uscan) && COLS > 40)
 		i = 39;
 	draw_header(COLS - 1 - i);
 	attron(A_DIM);
-	if (bg_running(&ui.bg) && COLS > 40)
+	if (untracked_scan_running(&ui.uscan) && COLS > 40)
 		puts_at(0, COLS - 38, 19, "scanning untracked");
 	if (ui.signoff && COLS > 50)
 		puts_at(0, COLS - 18, 9, "sign-off");

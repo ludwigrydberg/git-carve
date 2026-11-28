@@ -791,7 +791,5 @@ void read_view_config(void)
 	ui.lay.narrow_width = (int)repo_config_int(r, "carve.narrowWidth", 100);
 	u = repo_config(r, "carve.layout");
 	ui.lay.one = !u || strcmp(u, "two");
-	/* async, the default, scans in the background, and no never scans */
-	u = repo_config(r, "carve.untrackedFiles");
-	ui.untracked_async = !u || strcmp(u, "no");
+	ui.untracked_async = untracked_wanted(r);
 }

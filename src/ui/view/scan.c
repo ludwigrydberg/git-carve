@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The scan for untracked files, in the background, merged in when it ends. */
 #include "ui/view/scan.h"
+#include "read/untracked.h"
 #include "ui/ui_int.h"
 #include "ui/view/sview.h"
 #include "change/index.h"
@@ -191,20 +192,19 @@ void scan_done(void)
 	sec_was = on_sec ? ui.items[ui.fcur].sec : SEC_STAGED;
 	sec_untracked = on_sec && ui.items[ui.fcur].untracked;
 
-	if (ui.bg.status != 0) {
-		/* the scan failed or was cut short, keep the old list */
-		bg_stop(&ui.bg);
-		free(keep);
-		return;
+	{
+		struct file_status *found;
+		size_t nfound;
+
+		if (untracked_scan_take(&ui.uscan, &found, &nfound)) {
+			/* the scan failed or was cut short, keep the old list */
+			free(keep);
+			return;
+		}
+		free_status(ui.scan, ui.nscan);
+		ui.scan = found;
+		ui.nscan = nfound;
 	}
-	free_status(ui.scan, ui.nscan);
-	if (ui.scan_lsfiles)
-		ui.nscan = parse_untracked(sb_str(&ui.bg.out), ui.bg.out.len,
-					   &ui.scan);
-	else
-		ui.nscan = parse_status(sb_str(&ui.bg.out), ui.bg.out.len,
-					&ui.scan);
-	bg_stop(&ui.bg);
 	{
 		/*
 		 * with untracked files, show the work tree if the pane
@@ -239,37 +239,8 @@ void scan_done(void)
 	free(keep);
 }
 
-/*
- * Whether git's status has a cache for untracked files to use here
- * (core.untrackedCache, or core.fsmonitor, which keeps it fresh). Without
- * one, status walks the same directories as ls-files and also refreshes
- * the index, which after a reset of a kernel tree is 1.5 s more.
- */
-static bool untracked_cached(void)
-{
-	const char *uc = repo_config(ui.r, "core.untrackedCache");
-	const char *fm = repo_config(ui.r, "core.fsmonitor");
-
-	return (uc && strcasecmp(uc, "false") && strcasecmp(uc, "no") &&
-		strcmp(uc, "0") && strcasecmp(uc, "off")) ||
-	       (fm && *fm && strcasecmp(fm, "false") && strcasecmp(fm, "no") &&
-		strcmp(fm, "0") && strcasecmp(fm, "off"));
-}
-
 void start_scan(void)
 {
-	struct argv a = ARGV_INIT;
-
-	if (!ui.untracked_async)
-		return;
-	ui.scan_lsfiles = !untracked_cached();
-	if (ui.scan_lsfiles)
-		/* the untracked files only, as status lists them */
-		argv_pushl(&a, "--no-optional-locks", GIT_PLAIN, "ls-files",
-			   "-z", "-o", "--exclude-standard", NULL);
-	else
-		status_args(&a, true);
-	if (bg_start(&ui.bg, &a))
-		set_msg(true, "cannot start the untracked-file scan");
-	argv_clear(&a);
+	if (ui.untracked_async && untracked_scan_start(ui.r, &ui.uscan))
+		set_msg(true, "%s", sb_str(&ui.r->err));
 }
