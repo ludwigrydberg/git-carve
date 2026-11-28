@@ -42,7 +42,14 @@ var done: list<string> = []
 server.WhenDone(top, (op, a) => add(done, op .. ' ' .. get(a, 'msg', '')))
 var a = server.Request(top, {op: 'stage', paths: ['f'], sels: ['n1']})
 var b = server.Request(top, {op: 'status'})
-sleep 3
+# until the late answer came, at most a minute (no fixed time)
+var n = 0
+while empty(done) && n < 600
+  sleep 100m
+  n += 1
+endwhile
+# the short timeout was for the first request only
+g:carve_timeout = 60000
 var c = server.Request(top, {op: 'status'})
 writefile([string(get(a, 'lost', false)), string(get(b, 'busy', false)),
   join(done), get(c, 'msg', '')], '$tmp/out')
@@ -50,7 +57,7 @@ writefile(split(execute('messages'), "\n"), '$tmp/messages')
 qa!
 EOF2
 vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/stub.vim" ||
-	fail "vim: $(cat "$tmp/out" "$tmp/messages" 2>/dev/null)"
+	fail "vim exited with $?: $(cat "$tmp/out" "$tmp/messages" 2>/dev/null)"
 [ "$(sed -n 1p "$tmp/out")" = true ] || fail "no timeout: $(cat "$tmp/out")"
 [ "$(sed -n 2p "$tmp/out")" = true ] || fail "not busy while pending: $(cat "$tmp/out")"
 [ "$(sed -n 3p "$tmp/out")" = "stage LATE" ] || fail "the late answer: $(cat "$tmp/out")"
@@ -73,14 +80,22 @@ var a = server.Request(top, {op: 'stage', paths: ['f'], sels: ['n1']})
 server.Stop(top)
 top = server.Open('$PWD').top
 var b = server.Request(top, {op: 'stage', paths: ['g'], sels: ['n1']})
-sleep 3
+# asked again while the late answer is pending (a busy request is not
+# sent), at most a minute, with the normal timeout
+g:carve_timeout = 60000
 var c = server.Request(top, {op: 'status'})
+var n = 0
+while get(c, 'busy', false) && n < 600
+  sleep 100m
+  n += 1
+  c = server.Request(top, {op: 'status'})
+endwhile
 writefile([string(get(a, 'lost', false)), string(get(b, 'busy', false)),
   get(c, 'msg', '')], '$tmp/out')
 qa!
 EOF2
 vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/reopen.vim" ||
-	fail "vim: $(cat "$tmp/out" 2>/dev/null)"
+	fail "vim exited with $?: $(cat "$tmp/out" 2>/dev/null)"
 [ "$(sed -n 1p "$tmp/out")" = true ] || fail "reopen, no timeout: $(cat "$tmp/out")"
 [ "$(sed -n 2p "$tmp/out")" = true ] ||
 	fail "reopened, a second change was not refused: $(cat "$tmp/out")"
@@ -108,13 +123,18 @@ var done: list<string> = []
 server.WhenDone(top, (op, a) => add(done, op .. ' ' .. string(get(a, 'ok', false))))
 var a = server.Request(top, {op: 'commit', message: 'drv: b'})
 var b = server.Request(top, {op: 'stage-file', paths: ['f']})
-sleep 4
+# until the late answer came, at most a minute (no fixed time)
+var n = 0
+while empty(done) && n < 600
+  sleep 100m
+  n += 1
+endwhile
 writefile([string(get(a, 'lost', false)), string(get(b, 'busy', false)),
   join(done)], '$tmp/out')
 qa!
 EOF2
 vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/real.vim" ||
-	fail "vim: $(cat "$tmp/out" 2>/dev/null)"
+	fail "vim exited with $?: $(cat "$tmp/out" 2>/dev/null)"
 [ "$(sed -n 1p "$tmp/out")" = true ] || fail "the commit did not time out: $(cat "$tmp/out")"
 [ "$(sed -n 2p "$tmp/out")" = true ] || fail "not busy while committing: $(cat "$tmp/out")"
 [ "$(sed -n 3p "$tmp/out")" = "commit true" ] || fail "the commit's answer: $(cat "$tmp/out")"
@@ -143,7 +163,7 @@ writefile([string(get(a, 'lost', false))], '$tmp/out')
 qa!
 EOF2
 vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/quit.vim" ||
-	fail "vim: $(cat "$tmp/out" 2>/dev/null)"
+	fail "vim exited with $?: $(cat "$tmp/out" 2>/dev/null)"
 [ "$(cat "$tmp/out")" = true ] || fail "the commit did not time out"
 # the hook goes on (a killed one never reads, so not waited for), and the
 # server ends once it gave back the lock
