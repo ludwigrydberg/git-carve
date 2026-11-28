@@ -231,7 +231,8 @@ void dp_load(struct dpane *dp, const char *path, bool cached)
 	lo.lim.max_lines = ui.cfg.diff_limit > 0 && !forced ?
 				   (size_t)ui.cfg.diff_limit :
 				   0;
-	lo.lim.cancel_on_tty = true;
+	/* a key stops a load moved to, not the reload of an action */
+	lo.lim.cancel_on_tty = !ui.in_action;
 	lo.lim.progress = load_progress;
 	lo.lim.progress_ctx = (void *)path;
 	lo.lim.stopped = &stop;

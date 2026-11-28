@@ -338,6 +338,11 @@ struct ui {
 	 */
 	char *status_stamp;
 	bool dc_vouched; /* reload_path forgot its one file for this key */
+	/*
+	 * An action that changes the repository runs: its reload of the diff
+	 * is part of it, and no key stops it (keys typed ahead wait for it)
+	 */
+	bool in_action;
 	struct status_line st; /* split or series op in progress */
 	struct split_state split;
 	/*

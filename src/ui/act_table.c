@@ -814,7 +814,9 @@ bool handle_action(enum action act, int c)
 			 !confirm("An operation is in progress; quit anyway? "
 				  "(it stays in progress) [y/N] "));
 	} else if (act < NACTIONS && action_fn[act]) {
+		ui.in_action = locked;
 		action_fn[act]();
+		ui.in_action = false;
 	} else if (c == KEY_DOWN || c == KEY_UP) {
 		/* arrows always move, whatever the key map says */
 		move_cursor(c == KEY_DOWN ? 1 : -1);
