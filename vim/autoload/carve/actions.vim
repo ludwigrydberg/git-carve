@@ -879,6 +879,8 @@ enddef
 # --- the view ------------------------------------------------------------
 
 export def Refresh()
+  var st = state.S()
+  st.reread = true
   pane.Refresh()
   state.Say('read again')
 enddef

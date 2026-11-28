@@ -11,13 +11,14 @@ import autoload 'carve/keys.vim'
 export def New(hello: dict<any>): dict<any>
   return {
     top: hello.top,
-    files: [], rows: [], cur: {kind: '', path: ''},
+    files: [], tracked: [], rows: [], cur: {kind: '', path: ''},
     series: {base: '', commits: []},
     commit: '', label: '', cfiles: [],
     diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
     all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
     signoff: get(hello, 'signoff', false),
     status: '', splitting: false, branch: '', marks: {}, zoom: '',
+    untracked: [], scan: 0, scanning: false,
     filter: '',
   }
 enddef
@@ -72,11 +73,21 @@ enddef
 # gone (rewritten) is followed by its place in the series.
 export def LoadAll(): string
   var st = S()
-  var a = Quiet({op: 'files'})
+  # the tracked files now, the untracked ones of the last scan until the
+  # one this starts is done (TakeUntracked), as the TUI does
+  # F5 reads the configuration again, as the TUI's does
+  var a = Quiet({op: 'files', untracked: 'later', reread: get(st, 'reread', false)})
+  st.reread = false
   if !a.ok
     return get(a, 'err', 'carve: no answer')
   endif
-  st.files = a.files
+  st.tracked = a.files
+  st.scan += 1
+  st.scanning = get(a, 'scan', false)
+  if !get(a, 'scan', false)
+    st.untracked = []
+  endif
+  st.files = WithUntracked(st.tracked, st.untracked)
   var old = st.commit
   var at = index(mapnew(st.series.commits, (_, c) => c.id), old)
   var s = Quiet({op: 'series'})
@@ -126,6 +137,39 @@ export def LoadCommit()
     st.cfiles = a.ok ? a.files : []
   endif
   MakeRows()
+enddef
+
+# The tracked files and those untracked files that git does not track by
+# now, by path.
+def WithUntracked(tracked: list<dict<any>>, untracked: list<dict<any>>): list<dict<any>>
+  var known: dict<bool> = {}
+  for f in tracked
+    known[f.path] = true
+  endfor
+  var out = tracked + filter(copy(untracked), (_, f) => !has_key(known, f.path))
+  return sort(out, (x, y) => x.path < y.path ? -1 : x.path > y.path ? 1 : 0)
+enddef
+
+# The untracked files of the scan that load scan started, once it is done:
+# 'wait' while it runs, 'gone' when a newer load or another view took its
+# place, 'done' when they are in the files and rows.
+export def TakeUntracked(scan: number): string
+  var st = S()
+  if scan != st.scan || !st.scanning
+    return 'gone'
+  endif
+  var a = Quiet({op: 'untracked'})
+  if get(a, 'busy', false) || (a.ok && !a.ready)
+    return 'wait'
+  endif
+  st.scanning = false
+  if !a.ok
+    return 'gone'
+  endif
+  st.untracked = a.files
+  st.files = WithUntracked(st.tracked, st.untracked)
+  MakeRows()
+  return 'done'
 enddef
 
 # The request of the diff the pane shows for kind and path, {} for none.

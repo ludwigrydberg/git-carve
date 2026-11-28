@@ -94,6 +94,10 @@ The tab line says what the TUI's top bar says: git-carve, the branch and
 HEAD, and what is in progress (a split, a move stopped on a conflict).
 A 'tabline' of your own is kept, and the Files status line has it then.
 
+The view reads git carve's configuration as the TUI does, and <F5> reads
+it again:
+	carve.untrackedFiles	untracked files after the tracked ones
+
 						*:CarveLine*
 :CarveLine {line}	In the diff: go to line n12 (new side), o12 (old
 			side) or 12 of the file there.
@@ -167,7 +171,7 @@ finish			ZZ	finish what is in progress (a split, a move
 				after its conflict)
 abort			X	give up what is in progress
 undo			u	undo the last change to the index or HEAD
-refresh			<F5>	read everything again
+refresh			<F5>	read everything again, the configuration too
 next-commit prev-commit	J K	show the next (older) or previous commit
 show-commit		D	the commit shown (or HEAD) with message, stat
 				and diff in a tab

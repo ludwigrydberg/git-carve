@@ -71,6 +71,37 @@ export def Refresh()
   DrawDiff(st.cur.path)
   DrawMessage(false)
   StatusLines()
+  if st.scanning
+    var top = st.top
+    var scan = st.scan
+    timer_start(50, (t) => Untracked(top, scan, t), {repeat: -1})
+  endif
+enddef
+
+# The untracked files into Files once their scan is done, in the view of
+# top. It waits while another tab is the current one.
+def Untracked(top: string, scan: number, timer: number)
+  if !exists('t:carve') || t:carve.top != top
+    if empty(filter(gettabinfo(), (_, t) => get(t.variables, 'carve', {})->get('top', '') == top))
+      timer_stop(timer)
+    endif
+    return
+  endif
+  var st = state.S()
+  var was = st.cur.path
+  var got = state.TakeUntracked(scan)
+  if got == 'wait'
+    return
+  endif
+  timer_stop(timer)
+  if got == 'done'
+    DrawFiles()
+    # the file under the cursor gone (an untracked one deleted): its diff
+    if st.cur.path != was && state.LoadDiff()
+      DrawDiff(st.cur.path)
+    endif
+    StatusLines()
+  endif
 enddef
 
 # --- Files ---------------------------------------------------------------
