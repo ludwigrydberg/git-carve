@@ -213,8 +213,11 @@ export def Stage(visual: bool)
     : Lines('stage', sel)]
   var verb = st.dkind == 'staged' ? 'unstaged' : st.dkind == 'commit' ? 'taken out of the commit:' : 'staged'
   var at = line('.')
-  if Run(reqs, verb .. ' ' .. join(mapnew(sel, (_, e) => e[0] .. ' ' .. e[1]), ', '))
+  var ok = Run(reqs, verb .. ' ' .. join(mapnew(sel, (_, e) => e[0] .. ' ' .. e[1]), ', '))
+  if ok
     ToChange(at)
+  elseif st.dkind == 'commit'
+    Moved(ok)
   endif
 enddef
 
@@ -262,7 +265,10 @@ export def StageFile(visual: bool)
     state.Say('nothing ' .. trim(verb))
     return
   endif
-  Run(reqs, verb .. (len(files) == 1 ? files[0].path : len(files) .. ' files'))
+  var ok = Run(reqs, verb .. (len(files) == 1 ? files[0].path : len(files) .. ' files'))
+  if files[0].kind == 'commit'
+    Moved(ok)
+  endif
 enddef
 
 # d: throw the unstaged lines (in a commit: take them out of it and of
@@ -544,8 +550,10 @@ def EditCommitLines(visual: bool)
   var commit = st.commit
   var name = 'carve://' .. st.top .. '/' .. st.label .. '/' .. p .. ' ' .. s
   edit.Buffer(name, model.NewText(st.diff, mine), &filetype, (lines) => {
-    return Run([{op: 'edit', commit: commit, path: p, sel: s,
+    var ok = Run([{op: 'edit', commit: commit, path: p, sel: s,
       text: join(lines, "\n") .. "\n"}])
+    Moved(ok)
+    return ok || state.InProgress()
   })
 enddef
 
