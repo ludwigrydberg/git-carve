@@ -77,7 +77,7 @@ enddef
 
 var following = false
 
-def DrawFiles()
+export def DrawFiles()
   var st = state.S()
   SetLines(Buf('files'), mapnew(st.rows, (_, r) => model.FileRowText(r)) + Hint())
   var n = model.FindRow(st.rows, st.cur)
@@ -390,7 +390,7 @@ export def StatusLines()
     : st.dkind == 'staged' ? 'Diff (staged)' : 'Diff (unstaged)'
   var dall = st.all && st.dkind != 'untracked' && st.dkind != 'conflict' ? '  [all files]' : ''
   var titles = {
-    files: ' Files' .. op,
+    files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
     diff: ' ' .. dname .. ': ' .. st.cur.path .. dall .. flags,
     series: ' Series: ' .. where .. (st.series.base != '' ? '  (from ' .. st.series.base .. ')' : ''),
     message: getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit

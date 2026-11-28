@@ -257,7 +257,8 @@ export def StageFile(visual: bool)
   endfor
   var verb = files[0].kind == 'staged' ? 'unstaged ' : files[0].kind == 'commit' ? 'taken out of the commit: ' : 'staged '
   if len(files) > BULK_ASK && files[0].kind != 'commit'
-      && !edit.Ask((files[0].kind == 'staged' ? 'Unstage ' : 'Stage ') .. len(files) .. ' files?')
+      && !edit.Ask((files[0].kind == 'staged' ? 'Unstage ' : 'Stage ') .. len(files) .. ' files'
+        .. (st.filter != '' ? ' that match the filter' : '') .. '?')
     state.Say('nothing ' .. trim(verb))
     return
   endif
@@ -379,8 +380,38 @@ enddef
 
 export def Clear()
   var st = state.S()
+  if Pane() == 'files'
+    if st.filter != ''
+      st.filter = ''
+      state.MakeRows()
+      pane.DrawFiles()
+      pane.StatusLines()
+      state.Say('filter cleared')
+    endif
+    return
+  endif
   st.marks = {}
   pane.DrawMarks()
+enddef
+
+# g/ in Files: only the files whose path matches, as the TUI's / there.
+# Empty clears it.
+export def Filter()
+  var st = state.S()
+  var pat = input('filter files: ')
+  st.filter = pat
+  state.MakeRows()
+  pane.DrawFiles()
+  # the diff of the row the cursor is on now, before the message: the
+  # cursor's autocommand would load it after it and draw over it
+  pane.FilesMoved()
+  redraw
+  if pat == ''
+    state.Say('filter cleared')
+    return
+  endif
+  var n = len(filter(copy(st.rows), (_, r) => has_key(r, 'path')))
+  state.Say(keymap.Expand(printf('%d file%s match%s /%s ({clear} clears it)', n, n == 1 ? '' : 's', n == 1 ? 'es' : '', pat)))
 enddef
 
 export def SelectHunk()

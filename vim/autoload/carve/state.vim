@@ -18,6 +18,7 @@ export def New(hello: dict<any>): dict<any>
     all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
     signoff: get(hello, 'signoff', false),
     status: '', splitting: false, branch: '', marks: {}, zoom: '',
+    filter: '',
   }
 enddef
 
@@ -92,6 +93,24 @@ export def LoadAll(): string
   return ''
 enddef
 
+# The Files rows of the files, those the filter (g/ in Files) keeps.
+export def MakeRows()
+  var st = S()
+  st.rows = model.FileRows(Kept(st.files), st.commit == '' ? {} : {id: st.commit, label: st.label}, Kept(st.cfiles))
+enddef
+
+# The files whose path (or a rename's old one) matches the filter, as the
+# TUI matches: smart case, anywhere in the path.
+def Kept(files: list<dict<any>>): list<dict<any>>
+  var st = S()
+  if st.filter == ''
+    return files
+  endif
+  var ic = st.filter !~ '\u'
+  var Has = (p: string) => (ic ? stridx(tolower(p), tolower(st.filter)) : stridx(p, st.filter)) >= 0
+  return filter(copy(files), (_, f) => Has(f.path) || Has(get(f, 'from', '')))
+enddef
+
 # The Files rows, with the files of the commit shown.
 export def LoadCommit()
   var st = S()
@@ -106,7 +125,7 @@ export def LoadCommit()
     var a = Quiet({op: 'commit-files', commit: st.commit})
     st.cfiles = a.ok ? a.files : []
   endif
-  st.rows = model.FileRows(st.files, st.commit == '' ? {} : {id: st.commit, label: st.label}, st.cfiles)
+  MakeRows()
 enddef
 
 # The request of the diff the pane shows for kind and path, {} for none.
