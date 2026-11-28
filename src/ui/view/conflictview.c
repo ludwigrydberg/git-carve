@@ -1,16 +1,10 @@
 // SPDX-License-Identifier: MIT
-/* A conflicted file as its regions, ours and theirs, for the diff pane. */
+/* A conflicted file in the diff pane, its rows from the core. */
 #include "ui/view/conflictview.h"
 #include "ui/ui_int.h"
-#include "change/conflict.h"
 #include "ui/view/dprows.h"
 
-#include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
-#include <time.h>
-#include <unistd.h>
 
 const char *ctext_add(struct dpane *dp, char *s)
 {
@@ -19,183 +13,26 @@ const char *ctext_add(struct dpane *dp, char *s)
 	return s;
 }
 
-static void crow_add(struct crow **v, size_t *n, size_t *alloc, char *text,
-		     int style, size_t num)
-{
-	ALLOC_GROW(*v, *n + 1, *alloc);
-	(*v)[*n].text = text;
-	(*v)[*n].style = style;
-	(*v)[*n].num = num;
-	(*n)++;
-}
-
-/* One side of a conflict, a row per line prefixed with mark. */
-static void conflict_side(struct crow **v, size_t *n, size_t *alloc, size_t num,
-			  int style, char mark, const char *s, size_t len)
-{
-	const char *pos = s, *end = s + len, *l;
-	size_t ll;
-
-	while ((l = next_line(&pos, end, &ll))) {
-		struct strbuf sb = STRBUF_INIT;
-
-		if (ll && l[ll - 1] == '\r')
-			ll--;
-		sb_addf(&sb, "%c %.*s", mark, (int)ll, l);
-		crow_add(v, n, alloc, sb_detach(&sb), style, num);
-	}
-}
-
-/*
- * The numbers conflicts had when the file was first shown. Resolving
- * conflict 1 of 2 leaves the other one "conflict 2 of 2", not a new
- * "conflict 1 of 1". They are kept while the file's count matches what O
- * and T left, and any other change, such as an editor or a new merge,
- * starts afresh.
- */
-static struct cnum *cnum_get(const char *path, size_t nc)
-{
-	struct cnum *c = NULL;
-	size_t i, left;
-
-	for (i = 0; i < ui.ncnums; i++)
-		if (!strcmp(ui.cnums[i].path, path))
-			c = &ui.cnums[i];
-	if (!c) {
-		ui.cnums =
-			xrealloc(ui.cnums, (ui.ncnums + 1) * sizeof(*ui.cnums));
-		c = &ui.cnums[ui.ncnums++];
-		c->path = xstrdup(path);
-		c->total = 0;
-		c->done = NULL;
-	}
-	for (left = 0, i = 0; i < c->total; i++)
-		left += !c->done[i];
-	if (left != nc || !nc) {
-		free(c->done);
-		c->total = nc;
-		c->done = xcalloc(nc ? nc : 1, sizeof(*c->done));
-	}
-	return c;
-}
-
-size_t conflict_number(const char *path, size_t nc, size_t i, size_t *total)
-{
-	const struct cnum *c = cnum_get(path, nc);
-	size_t k, n = i;
-
-	*total = c->total;
-	for (k = 0; k < c->total; k++) {
-		if (c->done[k])
-			continue;
-		if (!n--)
-			return k + 1;
-	}
-	*total = nc;
-	return i + 1;
-}
-
-void conflict_resolved(const char *path, size_t nc, size_t i)
-{
-	struct cnum *c = cnum_get(path, nc);
-	size_t total;
-	size_t k;
-
-	k = conflict_number(path, nc, i, &total);
-
-	if (k && k <= c->total)
-		c->done[k - 1] = true;
-}
-
-void cnums_free(void)
-{
-	size_t i;
-
-	for (i = 0; i < ui.ncnums; i++) {
-		free(ui.cnums[i].path);
-		free(ui.cnums[i].done);
-	}
-	free(ui.cnums);
-	ui.cnums = NULL;
-	ui.ncnums = 0;
-}
-
-size_t conflict_view(const char *path, struct crow **out)
-{
-	struct strbuf data = STRBUF_INIT, sb = STRBUF_INIT;
-	size_t n = 0, nc = 0, alloc = 0, i, total, num;
-	struct conflict *c = NULL;
-
-	*out = NULL;
-	if (!read_file(path, &data))
-		nc = conflicts_parse(sb_str(&data), data.len, &c);
-	if (!nc) {
-		/* the keys as bound, since notes are drawn as they are */
-		keys_subst(
-			&ui.keys,
-			"(unmerged, no conflict markers in the "
-			"file: {take-ours} / {take-theirs} in the Files pane "
-			"take a whole side)",
-			&sb, false);
-		crow_add(out, &n, &alloc, sb_detach(&sb), CROW_NOTE, 0);
-		goto done;
-	}
-	conflict_number(path, nc, 0, &total);
-	if (total > nc)
-		sb_addf(&sb, "(unmerged: %zu of %zu conflicts left; ", nc,
-			total);
-	else
-		sb_addf(&sb, "(unmerged: %zu conflict%s; ", nc,
-			nc == 1 ? "" : "s");
-	keys_subst(&ui.keys,
-		   "{take-ours} / {take-theirs} take ours / theirs "
-		   "for the one under the cursor)",
-		   &sb, false);
-	crow_add(out, &n, &alloc, sb_detach(&sb), CROW_NOTE, 0);
-	for (i = 0; i < nc; i++) {
-		const struct conflict *k = &c[i];
-		const char *d = sb_str(&data);
-
-		num = conflict_number(path, nc, i, &total);
-		sb_addf(&sb,
-			"conflict %zu of %zu, line %d: < ours %s, > "
-			"theirs %s",
-			num, total, k->line, k->ours_label, k->theirs_label);
-		crow_add(out, &n, &alloc, sb_detach(&sb), CROW_HEAD, i + 1);
-		conflict_side(out, &n, &alloc, i + 1, CROW_OURS, '<',
-			      d + k->ours, k->ours_end - k->ours);
-		conflict_side(out, &n, &alloc, i + 1, CROW_BASE, '|',
-			      d + k->base, k->base_end - k->base);
-		conflict_side(out, &n, &alloc, i + 1, CROW_THEIRS, '>',
-			      d + k->theirs, k->theirs_end - k->theirs);
-	}
-done:
-	conflicts_free(c, nc);
-	sb_release(&data);
-	sb_release(&sb);
-	return n;
-}
-
-void crows_free(struct crow *v, size_t n)
-{
-	size_t i;
-
-	for (i = 0; i < n; i++)
-		free(v[i].text);
-	free(v);
-}
-
 void conflict_rows(struct dpane *dp, const char *path)
 {
 	struct crow *v;
 	size_t n;
 	size_t i;
 
-	n = conflict_view(path, &v);
+	n = conflict_view(&ui.cnums, path, &v);
 
 	/* the pane keeps the texts (ctext), and the array goes */
-	for (i = 0; i < n; i++)
+	for (i = 0; i < n; i++) {
+		if (v[i].style == CROW_NOTE) {
+			/* the keys as bound, since notes are drawn as they are */
+			struct strbuf t = STRBUF_INIT;
+
+			keys_subst(&ui.keys, v[i].text, &t, false);
+			free(v[i].text);
+			v[i].text = sb_detach(&t);
+		}
 		dp_push(dp, R_NOTE, v[i].num, (size_t)v[i].style,
 			ctext_add(dp, v[i].text));
+	}
 	free(v);
 }

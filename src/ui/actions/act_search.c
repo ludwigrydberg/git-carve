@@ -118,7 +118,7 @@ static void conflict_hits(void)
 
 		if (!ui.fs[f].unmerged)
 			continue;
-		n = conflict_view(ui.fs[f].path, &v);
+		n = conflict_view(&ui.cnums, ui.fs[f].path, &v);
 		for (i = 0; i < n; i++) {
 			struct hit *k;
 

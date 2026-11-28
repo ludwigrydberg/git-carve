@@ -384,7 +384,8 @@ void act_resolve(bool theirs)
 		for (i = 0; i < dp->nrows; i++)
 			nc += dp->rows[i].kind == R_NOTE &&
 			      dp->rows[i].j == CROW_HEAD;
-		num = conflict_number(ui.path, nc, (size_t)n - 1, &total);
+		num = conflict_number(&ui.cnums, ui.path, nc, (size_t)n - 1,
+				      &total);
 	}
 	if (undo_conflict_begin(ui.r, &ub, ui.path)) {
 		msg_repo_err();
@@ -394,24 +395,27 @@ void act_resolve(bool theirs)
 	undo_conflict_end(ui.r, &ub, ui.path);
 	if (rc) {
 		msg_repo_err();
-	} else if (n) {
-		/* numbered as first shown, not as what is left */
-		conflict_resolved(ui.path, nc, (size_t)n - 1);
-		set_msg(false, "took %s for conflict %zu of %zu in %s", side,
-			num, total, ui.path);
 	} else {
-		set_msg(false, "took %s for %s", side, ui.path);
+		struct strbuf m = STRBUF_INIT;
+		char *path = xstrdup(ui.path);
+
+		/* numbered as first shown, not as what is left */
+		if (n)
+			conflict_resolved(&ui.cnums, ui.path, nc,
+					  (size_t)n - 1);
+		reload();
+		/* the file is staged once resolved */
+		resolve_message(side, num, total, path,
+				ui.fcur < ui.nitems &&
+					!ui.fs[ui.items[ui.fcur].fi].unmerged &&
+					ui.path,
+				&m);
+		set_msg(false, "%s", m.buf);
+		sb_release(&m);
+		free(path);
+		return;
 	}
 	reload();
-	/* tell the user the file is staged once resolved */
-	if (!ui.msg.err && ui.fcur < ui.nitems &&
-	    !ui.fs[ui.items[ui.fcur].fi].unmerged && ui.path &&
-	    strlen(ui.msg.text) + 30 < sizeof(ui.msg.text)) {
-		size_t len = strlen(ui.msg.text);
-
-		snprintf(ui.msg.text + len, sizeof(ui.msg.text) - len,
-			 "; resolved and staged");
-	}
 }
 
 /* R runs git rm on the selected file, after asking. */

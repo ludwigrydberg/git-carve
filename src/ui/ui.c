@@ -173,7 +173,7 @@ static void cleanup(void)
 	free(ui.force_path);
 	free(ui.stopped_path);
 	hits_clear();
-	cnums_free();
+	conflict_numbers_free(&ui.cnums);
 	sv_release();
 	dp_clear(&ui.dp[0]);
 	dp_clear(&ui.dp[1]);

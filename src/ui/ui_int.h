@@ -28,6 +28,7 @@
 #include "read/status.h"
 #include "read/untracked.h"
 #include "read/difflimits.h"
+#include "change/conflictview.h"
 #include "ui/base/keys.h"
 #include "shared/cdiff.h"
 #include "base/spawn.h"
@@ -58,7 +59,6 @@ enum row_kind { R_NOTE, R_HUNK, R_LINE };
 enum sec { SEC_UNSTAGED, SEC_STAGED, SEC_COMMIT };
 
 /* The style of an R_NOTE row (its j). */
-enum { CROW_NOTE, CROW_HEAD, CROW_OURS, CROW_BASE, CROW_THEIRS };
 
 struct row {
 	enum row_kind kind;
@@ -107,13 +107,6 @@ struct dpane {
 	int y, x, h, w; /* body geometry */
 };
 
-/* A row of an unmerged file's conflict view (CROW_* style, conflict number). */
-struct crow {
-	char *text;
-	int style;
-	size_t num;
-};
-
 /*
  * A search hit, a line of a file's diff or a row of an unmerged file's
  * conflict view. conflict is its number, else 0, and seq its place among
@@ -132,11 +125,6 @@ struct hit {
  * An unmerged file's conflicts as first shown, and which of them O and T
  * resolved.
  */
-struct cnum {
-	char *path;
-	size_t total;
-	bool *done;
-};
 
 /*
  * Above this many changed files a commit's editor gets no git status. It
@@ -407,10 +395,9 @@ struct ui {
 	bool all_files; /* the diffs of all files one after another (gD) */
 	struct diff_opts
 		dopts; /* how the diff panes show diffs, set with + - W w */
-	struct keymap keys; /* default + carve.keys.* */
-	struct cnum *cnums; /* conflict numbers per unmerged file */
-	size_t ncnums;
-	struct sview sv; /* the Series pane */
+	struct keymap keys;	       /* default + carve.keys.* */
+	struct conflict_numbers cnums; /* per unmerged file */
+	struct sview sv;	       /* the Series pane */
 	/* the commit message being written (CARVE_MESSAGE) */
 	struct strbuf draft;
 	size_t draft_top; /* the message pane's first line shown */
