@@ -214,11 +214,11 @@ static void hits_build(enum sec sec)
 	if (sec != SEC_COMMIT &&
 	    dcache_each(sec == SEC_STAGED, file_hits, NULL))
 		goto done;
-	lo.exclude = ui.cfg.skip;
-	lo.nexclude = ui.cfg.nskip;
+	lo.exclude = ui.cfg.lim.skip;
+	lo.nexclude = ui.cfg.lim.nskip;
 	lo.lim.cancel_on_tty = true;
 	lo.lim.max_lines =
-		ui.cfg.diff_limit > 0 ? (size_t)ui.cfg.diff_limit * 10 : 0;
+		ui.cfg.lim.lines > 0 ? (size_t)ui.cfg.lim.lines * 10 : 0;
 	lo.lim.stopped = &stop;
 	/* this may take seconds, tell the user and how to stop it */
 	set_msg(false, "searching all %s diffs... (any key stops it)",
@@ -259,7 +259,7 @@ static void hits_build(enum sec sec)
 				 "not searched: the diffs are over %ld lines "
 				 "(10 x carve.diffLimit)" :
 				 "search stopped by a key",
-			 ui.cfg.diff_limit * 10);
+			 ui.cfg.lim.lines * 10);
 		goto out;
 	}
 	for (f = 0; f < n; f++)

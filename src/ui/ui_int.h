@@ -27,6 +27,7 @@
 #include "ops/split.h"
 #include "read/status.h"
 #include "read/untracked.h"
+#include "read/difflimits.h"
 #include "ui/base/keys.h"
 #include "shared/cdiff.h"
 #include "base/spawn.h"
@@ -274,11 +275,8 @@ struct ui_config {
 	bool color;	  /* colours in use (terminal has them, no NO_COLOR) */
 	bool ascii_lines; /* carve.asciiLines */
 	bool colors256;	  /* carve.colors = 256 */
-	long diff_limit;  /* carve.diffLimit, most diff lines a pane shows */
-	long max_file_size; /* carve.maxFileSize, larger whole-file diffs are not loaded */
-	char **skip; /* carve.skipDiff, patterns of files not loaded */
-	size_t nskip;
-	bool ws_trailing; /* core.whitespace, the errors to highlight */
+	struct diff_limits lim; /* the diffs not loaded as they are */
+	bool ws_trailing;	/* core.whitespace, the errors to highlight */
 	bool ws_space_tab;
 };
 

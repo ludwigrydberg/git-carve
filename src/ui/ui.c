@@ -141,8 +141,6 @@ static int next_key(void)
 
 static void cleanup(void)
 {
-	size_t i;
-
 	if (undo_flush(ui.r))
 		fprintf(stderr, "git-carve: " UNDO_FAILED_MSG "\n",
 			sb_str(&ui.r->err));
@@ -171,9 +169,7 @@ static void cleanup(void)
 	sb_release(&ui.cmsg);
 	sb_release(&ui.draft);
 	free(ui.search);
-	for (i = 0; i < ui.cfg.nskip; i++)
-		free(ui.cfg.skip[i]);
-	free(ui.cfg.skip);
+	diff_limits_release(&ui.cfg.lim);
 	free(ui.force_path);
 	free(ui.stopped_path);
 	hits_clear();

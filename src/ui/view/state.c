@@ -726,47 +726,6 @@ void sv_show(void)
 	reload_from(RL_VIEW);
 }
 
-/*
- * carve.skipDiff, patterns of files whose diff is not loaded. Unset, it is
- * the tag files editors and code browsers generate. An empty value clears
- * the list up to there, as for git's options with several values.
- */
-static void load_skip(struct repo *r)
-{
-	static const char *const defaults[] = {
-		"tags",	 "TAGS",   "cscope.out", "cscope.*.out",
-		"GTAGS", "GRTAGS", "GPATH",
-	};
-	struct strbuf out = STRBUF_INIT;
-	const char *pos, *end, *l;
-	size_t len, alloc = 0, i;
-
-	for (i = 0; i < ui.cfg.nskip; i++)
-		free(ui.cfg.skip[i]);
-	free(ui.cfg.skip);
-	ui.cfg.skip = NULL;
-	ui.cfg.nskip = 0;
-	if (!repo_config_all(r, "carve.skipDiff", true, &out)) {
-		for (i = 0; i < ARRAY_SIZE(defaults); i++) {
-			ALLOC_GROW(ui.cfg.skip, ui.cfg.nskip + 1, alloc);
-			ui.cfg.skip[ui.cfg.nskip++] = xstrdup(defaults[i]);
-		}
-		return;
-	}
-	pos = sb_str(&out);
-	end = pos + out.len;
-	while ((l = next_line(&pos, end, &len))) {
-		if (!len) {
-			while (ui.cfg.nskip)
-				free(ui.cfg.skip[--ui.cfg.nskip]);
-			continue;
-		}
-		ALLOC_GROW(ui.cfg.skip, ui.cfg.nskip + 1, alloc);
-		ui.cfg.skip[ui.cfg.nskip++] = xstrndup(l, len);
-	}
-	sb_release(&out);
-}
-
 /* The configuration of what is shown, read at the start and again on F5. */
 void read_view_config(void)
 {
@@ -776,10 +735,7 @@ void read_view_config(void)
 	ui.cfg.tabw = (int)repo_config_int(r, "carve.tabWidth", 8);
 	if (ui.cfg.tabw < 1 || ui.cfg.tabw > 16)
 		ui.cfg.tabw = 8;
-	ui.cfg.diff_limit = repo_config_int(r, "carve.diffLimit", 100000);
-	ui.cfg.max_file_size =
-		repo_config_int(r, "carve.maxFileSize", 5L << 20);
-	load_skip(r);
+	diff_limits_load(r, &ui.cfg.lim);
 	/* git's defaults, and "-name" turns one off, as in git */
 	ws = repo_config(r, "core.whitespace");
 	ui.cfg.ws_trailing = !(ws && (strstr(ws, "-trailing-space") ||

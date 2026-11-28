@@ -58,15 +58,6 @@ static void load_progress(void *ctx, size_t bytes)
 		ui.redraw();
 }
 
-/* "48.2 MB" */
-static void human_size(long n, char *buf, size_t len)
-{
-	if (n >= 1 << 20)
-		snprintf(buf, len, "%.1f MB", (double)n / (1 << 20));
-	else
-		snprintf(buf, len, "%ld KB", (n + 1023) / 1024);
-}
-
 /*
  * Why the diff of path is not loaded, as a note into buf, or false. Its
  * name matches carve.skipDiff, or the diff is a whole file (new,
@@ -75,55 +66,42 @@ static void human_size(long n, char *buf, size_t len)
  */
 static bool skip_note(const char *path, bool cached, char *buf, size_t len)
 {
-	struct strbuf t = STRBUF_INIT, spec = STRBUF_INIT;
+	struct strbuf t = STRBUF_INIT, note = STRBUF_INIT;
 	const struct file_status *f;
-	char size[32];
 	long n = -1;
 	size_t i;
 
 	if (ui.force_path && !strcmp(ui.force_path, path))
 		return false;
-	if (path_matches(path, ui.cfg.skip, ui.cfg.nskip)) {
-		keys_subst(&ui.keys,
-			   "(not loaded: carve.skipDiff names it; "
-			   "{load-diff} loads it, {ignore} ignores the file)",
-			   &t, false);
-		goto out;
-	}
-	if (ui.cfg.max_file_size <= 0)
+	if (path_matches(path, ui.cfg.lim.skip, ui.cfg.lim.nskip)) {
+		/* the name says it, no size needed */
+	} else if (ui.cfg.lim.file_size <= 0) {
 		return false;
-	if (ui.path_commit && !cached) {
+	} else if (ui.path_commit && !cached) {
 		for (i = 0; i < ui.ncfiles; i++) {
+			struct strbuf spec = STRBUF_INIT;
+
 			if (strcmp(ui.cfiles[i].path, path))
 				continue;
 			if (ui.cfiles[i].status == 'A')
 				sb_addf(&spec, "%s:%s", ui.ccommit, path);
 			else if (ui.cfiles[i].status == 'D')
 				sb_addf(&spec, "%s^:%s", ui.ccommit, path);
+			if (spec.len)
+				n = repo_size(ui.r, spec.buf);
+			sb_release(&spec);
 		}
 	} else if ((f = cur_fs())) {
-		if (!cached && (f->y == '?' || f->y == 'A'))
-			n = worktree_size(path);
-		else if ((!cached && f->y == 'D') || (cached && f->x == 'A'))
-			sb_addf(&spec, ":%s", path);
-		else if (cached && f->x == 'D')
-			sb_addf(&spec, "HEAD:%s", path);
+		n = whole_file_size(ui.r, path, f->x, f->y, cached);
 	}
-	if (spec.len)
-		n = repo_size(ui.r, spec.buf);
-	sb_release(&spec);
-	if (n <= ui.cfg.max_file_size)
+	if (!diff_skip_note(&ui.cfg.lim, path, n, &note)) {
+		sb_release(&note);
 		return false;
-	human_size(n, size, sizeof(size));
-	sb_addf(&spec,
-		"(a whole file of %s, over carve.maxFileSize: "
-		"{load-diff} loads it, {stage} takes the whole file)",
-		size);
-	keys_subst(&ui.keys, spec.buf, &t, false);
-	sb_release(&spec);
-out:
+	}
+	keys_subst(&ui.keys, note.buf, &t, false);
 	snprintf(buf, len, "%s", t.buf);
 	sb_release(&t);
+	sb_release(&note);
 	return true;
 }
 
@@ -134,11 +112,7 @@ static void stopped_note(struct dpane *dp, enum run_stop stop)
 
 	if (stop == RUN_LIMIT) {
 		dp->too_big = true;
-		sb_addf(&f,
-			"(diff of more than %ld lines, over "
-			"carve.diffLimit; {stage} takes the whole file, "
-			"{load-diff} loads it anyway)",
-			ui.cfg.diff_limit);
+		diff_limit_note(&ui.cfg.lim, &f);
 	} else {
 		dp->cancelled = true;
 		if (dp->fd == NULL && ui.path &&
@@ -228,9 +202,8 @@ void dp_load(struct dpane *dp, const char *path, bool cached)
 	size_t h;
 	int rc;
 
-	lo.lim.max_lines = ui.cfg.diff_limit > 0 && !forced ?
-				   (size_t)ui.cfg.diff_limit :
-				   0;
+	lo.lim.max_lines =
+		ui.cfg.lim.lines > 0 && !forced ? (size_t)ui.cfg.lim.lines : 0;
 	/* a key stops a load moved to, not the reload of an action */
 	lo.lim.cancel_on_tty = !ui.in_action;
 	lo.lim.progress = load_progress;
@@ -347,12 +320,12 @@ void dp_load(struct dpane *dp, const char *path, bool cached)
 		goto clamp;
 	}
 rows:
-	if (ui.cfg.diff_limit > 0 && !forced) {
+	if (ui.cfg.lim.lines > 0 && !forced) {
 		long total = 0;
 
 		for (h = 0; h < dp->fd->nhunks; h++)
 			total += (long)dp->fd->hunks[h].nlines;
-		if (total > ui.cfg.diff_limit) {
+		if (total > ui.cfg.lim.lines) {
 			fdiff_free(dp->fd);
 			free(dp->fd);
 			dp->fd = NULL;
