@@ -18,5 +18,7 @@ void op_status_line(struct repo *r, struct strbuf *out);
 /* The keys of a split and of a move as the status line names them. */
 #define SPLIT_KEYS "{finish}: finish  {abort}: abort"
 #define OP_KEYS "{finish}: continue  {abort}: abort"
+/* The keys of what is in progress, or NULL (nothing, a rebase not ours). */
+const char *op_status_keys(struct repo *r);
 
 #endif

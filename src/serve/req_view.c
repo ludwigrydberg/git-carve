@@ -77,6 +77,9 @@ int req_status(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	json_add_field(out, "line", sb_str(&line), line.len);
 	json_add_field(out, "branch", branch ? branch : "",
 		       branch ? strlen(branch) : 0);
+	if (op_status_keys(r))
+		json_add_field(out, "keys", op_status_keys(r),
+			       strlen(op_status_keys(r)));
 	free(branch);
 	split_state_release(&st);
 	sb_release(&line);

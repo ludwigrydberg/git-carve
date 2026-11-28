@@ -112,6 +112,25 @@ void op_status_line(struct repo *r, struct strbuf *out)
 	split_state_release(&sp);
 }
 
+const char *op_status_keys(struct repo *r)
+{
+	const char *keys = NULL;
+	struct series_state st;
+	struct split_state sp;
+
+	split_state_load(r, &sp);
+	if (sp.active) {
+		keys = SPLIT_KEYS;
+	} else {
+		series_state_load(r, &st);
+		if (st.op != OP_NONE && !st.foreign_rebase)
+			keys = OP_KEYS;
+		series_state_release(&st);
+	}
+	split_state_release(&sp);
+	return keys;
+}
+
 int op_continue(struct repo *r)
 {
 	const struct op_kind *k = op_current(r);

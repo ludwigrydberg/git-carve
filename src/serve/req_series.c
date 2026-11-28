@@ -62,8 +62,7 @@ int req_split(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	if (split_start(r, json_get(q, "commit")))
 		return -1;
 	split_state_load(r, &st);
-	snprintf(msg, sizeof(msg), "splitting %.7s \"%s\"", st.orig,
-		 st.subject);
+	snprintf(msg, sizeof(msg), "%s", SPLIT_STARTED_MSG);
 	add_msg(out, msg);
 	split_state_release(&st);
 	return 0;

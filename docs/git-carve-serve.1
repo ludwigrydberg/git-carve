@@ -134,7 +134,9 @@ the answer waits until the scan has ended.
 .B split
 (true while a split is in progress),
 .BR line ,
-what is in progress, empty for nothing, and
+what is in progress, empty for nothing,
+.BR keys ,
+its keys as the TUI's status line names them ({finish}: finish), and
 .BR branch ,
 the branch HEAD is on, empty when it is detached.
 .TP
@@ -341,6 +343,8 @@ to add Signed-off-by (by default as carve.signoff says).
 Split HEAD, or
 .BR commit :
 its changes become unstaged, to be committed piece by piece.
+.B msg
+says what to do next as the TUI does.
 .TP
 .BR split-finish ", " split-abort
 Finish the split, or give it up
