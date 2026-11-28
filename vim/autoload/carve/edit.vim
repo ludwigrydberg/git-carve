@@ -6,6 +6,8 @@ vim9script
 var writers: dict<func> = {}
 # the window each buffer was opened from, to go back to
 var backs: dict<number> = {}
+# the sizes of the windows before it opened, put back when it closes
+var layouts: dict<string> = {}
 
 # A buffer with lines to edit. :w calls Write with its lines, and the
 # buffer closes when Write returns true, the cursor back where it was. :q
@@ -13,7 +15,13 @@ var backs: dict<number> = {}
 export def Buffer(name: string, lines: list<string>, ft: string,
     Write: func)
   var back = win_getid()
-  botright new
+  var layout = winrestcmd()
+  # under the window it is opened from, which gives it the rows (its
+  # fixed height let go of for that): the other panes keep theirs
+  var fixed = &l:winfixheight
+  setlocal nowinfixheight
+  belowright :12new
+  win_execute(back, 'setlocal ' .. (fixed ? '' : 'no') .. 'winfixheight')
   execute 'silent file ' .. fnameescape(name)
   setlocal buftype=acwrite bufhidden=wipe noswapfile nobuflisted
   if ft != ''
@@ -23,9 +31,9 @@ export def Buffer(name: string, lines: list<string>, ft: string,
   setlocal nomodified
   writers[bufnr()] = Write
   backs[bufnr()] = back
+  layouts[bufnr()] = layout
   autocmd BufWriteCmd <buffer> call carve#edit#Written()
   autocmd BufWipeout <buffer> call carve#edit#Gone(str2nr(expand('<abuf>')))
-  resize 12
   setlocal statusline=\ %f\ \ (:w\ applies\ it,\ :q\ gives\ up)%=
 enddef
 
@@ -50,6 +58,11 @@ export def Gone(b: number)
   if has_key(backs, b)
     remove(backs, b)
   endif
+  if has_key(layouts, b)
+    # once its window is gone, the other windows get their sizes back
+    var layout = remove(layouts, b)
+    timer_start(0, (_) => execute(layout))
+  endif
 enddef
 
 # A choice among items in a popup menu, the cursor on row cur (1 based).
@@ -69,10 +82,18 @@ export def Ask(question: string): bool
   return confirm(question, "&Yes\n&No", 2) == 1
 enddef
 
+# The look of a popup of text to read: the colours of the text in a frame
+# (carvePopup, Normal unless set), not those of a menu.
+export def TextPopup(): dict<any>
+  highlight default link carvePopup Normal
+  return {highlight: 'carvePopup', border: [], borderhighlight: ['carvePopup'],
+    padding: [0, 1, 0, 1]}
+enddef
+
 # Lines in a popup to read, closed by any key.
 export def Show(title: string, lines: list<string>)
-  popup_dialog(lines, {title: ' ' .. title .. ' ', filter: (id, key) => Close(id),
-    padding: [0, 1, 0, 1], maxheight: &lines - 6})
+  popup_dialog(lines, extend(TextPopup(), {title: ' ' .. title .. ' ',
+    filter: (id, key) => Close(id), maxheight: &lines - 8}))
 enddef
 
 # Any key closes the popup.

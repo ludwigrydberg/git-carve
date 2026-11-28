@@ -86,11 +86,28 @@ git show HEAD | grep -q '^+NINE$' || fail "NINE not on top: $(git show HEAD)"
 # e on the commit's line: the buffer has it, :w applies the edit (the
 # cursor is back in the diff after the message of the new commit)
 wait_screen "Commit HEAD: a.c"
+# the heights of the Series and Message panes, written to $tmp/rows
+top_rows() {
+	rm -f "$tmp/rows"
+	keys ':call writefile([join(map(getwininfo(), "v:val.height"))], "'"$tmp/rows"'")' Enter
+	n=$WAIT_TRIES
+	while [ ! -s "$tmp/rows" ] && [ "$n" -gt 0 ]; do sleep 0.1; n=$((n - 1)); done
+	awk '{ print $2, $3 }' "$tmp/rows"
+}
+# g:carve_top_height, kept after the message buffer of the new commit
+top="6 6"
+r=$(top_rows)
+[ "$r" = "$top" ] || fail "the top panes, $top, are $r after a buffer closed"
 keys gg '/+NINE$' Enter e
 wait_screen "(:w applies it"
+# the buffer takes its rows from the diff, not from the panes above
+r=$(top_rows)
+[ "$r" = "$top" ] || fail "the top panes, $top, are $r while editing"
 keys S 'nine' Escape ':w' Enter
 wait_screen "has the lines as edited"
 git show HEAD | grep -q '^+nine$' || fail "not edited: $(git show HEAD)"
+r=$(top_rows)
+[ "$r" = "$top" ] || fail "the top panes, $top, are $r after the edit"
 
 # The waits below read the status without refreshing the index, which
 # would lock it under the plugin's feet.
