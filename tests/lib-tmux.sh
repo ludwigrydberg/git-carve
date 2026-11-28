@@ -299,3 +299,9 @@ wait_active() {
 	screen >&2
 	fail "active pane not '$1' (it is '$(active_title)')"
 }
+
+# vim_focus <pane>: the cursor into a pane of the Vim plugin's view
+# (files, diff, series, message)
+vim_focus() {
+	keys ":call carve#view#Focus(\"$1\")" Enter
+}

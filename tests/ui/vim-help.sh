@@ -55,7 +55,6 @@ trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 wait_screen "Series: work tree" 150
 # the tab line: git-carve, the branch, HEAD
 wait_screen "git-carve  main  $(git log -1 --format='%h %s')"
-focus() { keys ":call carve#view#Focus(\"$1\")" Enter; }
 
 # the help of Files: its keys, not those of the diff
 keys '?'
@@ -69,7 +68,7 @@ wait_screen "Bind keys with g:carve_keys"
 keys Escape
 wait_gone "All keys"
 # the diff's help, filtered, and Enter runs what it is on: gS hides Series
-focus diff
+vim_focus diff
 keys '?'
 wait_screen "Keys in the diff"
 wait_screen "next hunk"
@@ -81,7 +80,7 @@ keys gS
 wait_screen "Series: work tree"
 
 # gi asks, and n keeps the file listed
-focus files
+vim_focus files
 keys gg '/u0\.t$' Enter gi
 wait_screen "Add /u0.t to .git/info/exclude?"
 keys n
@@ -125,7 +124,7 @@ keys y
 # what is in progress in the tab line, as in the TUI's status line
 wait_screen "SPLIT $(git log -1 --format=%h refs/worktree/carve/orig)"
 # t during a split: only into the commit below, after asking
-focus diff
+vim_focus diff
 keys gg '/+l 20 P2$' Enter t
 wait_screen "Move it into $(git log -1 --format='%h "%s"' HEAD), the commit below the split?"
 keys n
@@ -145,7 +144,7 @@ git checkout -q main
 git merge -q theirs >/dev/null 2>&1
 keys F5
 wait_screen "U a.c"
-focus files
+vim_focus files
 keys gg '/U a\.c$' Enter O
 wait_screen "Take ours for all of a.c? Resolutions already made in it are lost"
 keys n

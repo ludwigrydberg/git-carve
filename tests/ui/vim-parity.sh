@@ -1,0 +1,141 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The Vim plugin as the TUI, past its help and questions (vim-help.sh):
+# untracked files come in after the tracked ones, a diff over
+# carve.diffLimit has the TUI's note and gd loads it, g/ in Files filters
+# the list and Esc clears it, O on a conflict's rows takes that conflict,
+# J past the series loads older commits under -- up --, a split has the
+# TUI's message and its keys in the tab line, a move that conflicts with
+# a later commit asks and n gives it up, and carve.seriesPane and
+# carve.startPane set the view as the TUI starts it.
+. "$(dirname "$0")/../lib-tmux.sh"
+command -v vim >/dev/null 2>&1 || skip "vim not installed"
+vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
+	skip "vim without Vim9 script"
+CARVE_TEST_LAYOUT=default
+SERVE=$TESTS_DIR/../git-carve-serve
+plugin=$(cd "$TESTS_DIR/../vim" && pwd)
+new_repo
+
+i=1; while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
+printf 'p\n' >b.c
+commit_all base
+edit "l 10" "l 10 P1"; commit_all "drv: P1"
+edit "l 20" "l 20 P2"; edit "l 30" "l 30 P2x"; commit_all "drv: P2"
+edit "l 30 P2x" "l 30 P4"; commit_all "drv: P4"
+git branch -q up HEAD~2
+git branch -q --set-upstream-to=up
+edit "l 5" "l 5 W"; edit "l 6" "l 6 W"; edit "l 7" "l 7 W"
+printf 'q\n' >b.c
+echo new >n.c
+
+vim_start() {
+	TMUX_SOCK="carve-test-$$"
+	unset TMUX
+	tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
+		"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
+		--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+		-c 'runtime plugin/carve.vim' -c Carve" ||
+		fail "tmux new-session"
+	trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
+}
+
+git config carve.diffLimit 4
+vim_start
+wait_screen "Series: work tree" 150
+# the untracked file comes in once its scan is done
+wait_screen "? n.c"
+# a.c's diff is over the limit: the TUI's note with the plugin's keys,
+# and gd loads it
+wait_screen "# (diff of more than 4 lines, over carve.diffLimit; <Space> takes"
+vim_focus diff
+keys gd
+wait_screen "+l 7 W"
+wait_gone "(diff of more than 4 lines"
+git config --unset carve.diffLimit
+
+# g/ in Files: only the files that match, Esc clears it
+vim_focus files
+keys g/ b.c Enter
+wait_screen "1 file matches /b.c (<Esc> clears it)"
+wait_screen "Files /b.c"
+screen | grep -q 'M a.c' && fail "a.c listed under the filter /b.c"
+keys Escape
+wait_screen "filter cleared"
+wait_screen "M a.c"
+
+# J past the series: older commits under -- up --
+git checkout -q -- a.c b.c
+rm n.c
+keys F5
+wait_screen "Nothing to stage"
+keys J J
+wait_screen "~1    "
+keys J
+wait_screen " -- up --"
+wait_screen "drv: P1"
+wait_screen "base"
+
+# a split: the TUI's message and its keys in the tab line
+keys K K K
+wait_screen "Series: work tree"
+keys s
+wait_screen "Split HEAD "
+keys y
+wait_screen "HEAD's changes are unstaged now: stage and commit them piece by piece, then ZZ to finish"
+wait_screen "ZZ: finish  X: abort"
+keys X
+wait_screen "Abort the split and restore "
+keys y
+wait_screen "split aborted"
+
+# a move that conflicts with a later commit: asked, and n gives it up
+head=$(git rev-parse HEAD)
+keys F5
+keys J J
+wait_screen "Commit ~1: a.c"
+vim_focus diff
+keys gg '/+l 30 P2x$' Enter Space
+wait_screen "The change conflicts with a later commit. Resolve it now? (n: give it up, nothing changes)"
+keys n
+wait_screen "given up: nothing changed"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved after n"
+carve status | grep -q 'nothing in progress' ||
+	fail "left in progress: $(carve status)"
+
+# O on a conflict's rows: that conflict only, and its number kept
+keys K K
+git checkout -q -b theirs HEAD~1
+edit "l 10 P1" "l 10 T"; edit "l 30 P2x" "l 30 T"; commit_all "drv: theirs"
+git checkout -q main
+edit "l 10 P1" "l 10 M"; commit_all "drv: M"
+git merge -q theirs >/dev/null 2>&1 && fail "the merge did not conflict"
+keys F5
+wait_screen "U a.c"
+vim_focus files
+keys gg '/U a\.c$' Enter
+wait_screen "conflict 1 of 2, line 10"
+vim_focus diff
+keys gg '/^< l 10 M$' Enter O
+wait_screen "took ours for conflict 1 of 2 in a.c"
+keys gg
+wait_screen "conflict 2 of 2, line 30"
+git ls-files -u | grep -q a.c || fail "the whole file was resolved"
+grep -q '^l 10 M$' a.c || fail "ours not taken for conflict 1: $(grep 'l 10' a.c)"
+keys ':qa!' Enter
+tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+git merge --abort
+
+# carve.seriesPane and carve.startPane: no Series pane, the cursor in the
+# diff
+git config carve.seriesPane false
+git config carve.startPane diff
+edit "l 5" "l 5 S"
+vim_start
+wait_screen "Diff (unstaged): a.c" 150
+screen | grep -q "Series: " && fail "the Series pane shown with carve.seriesPane = false"
+keys ':call writefile([bufname("%")], "'"$tmp/buf"'")' Enter
+n=$WAIT_TRIES
+while [ ! -s "$tmp/buf" ] && [ "$n" -gt 0 ]; do sleep 0.1; n=$((n - 1)); done
+grep -q '/diff$' "$tmp/buf" || fail "the cursor not in the diff: $(cat "$tmp/buf")"
+exit 0
