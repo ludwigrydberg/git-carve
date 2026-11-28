@@ -5,6 +5,7 @@
  */
 #include "serve/requests.h"
 #include "read/status.h"
+#include "read/untracked.h"
 #include "read/diffscan.h"
 #include "read/diffjson.h"
 #include "change/pathdiff.h"
@@ -18,14 +19,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* files: the status of every changed file. */
-int req_files(struct repo *r, const struct json_obj *q, struct strbuf *out)
+void add_files(struct strbuf *out, const struct file_status *fs, size_t n)
 {
-	struct file_status *fs = NULL;
-	size_t n = 0, i;
+	size_t i;
 
-	if (load_status(r, &fs, &n))
-		return -1;
 	sb_adds(out, ",\"files\":[");
 	for (i = 0; i < n; i++) {
 		const struct file_status *f = &fs[i];
@@ -40,6 +37,23 @@ int req_files(struct repo *r, const struct json_obj *q, struct strbuf *out)
 		sb_addch(out, '}');
 	}
 	sb_addch(out, ']');
+}
+
+/*
+ * files: the status of every changed file. With untracked "later" or "no"
+ * only the tracked ones (serve.c starts the scan for later).
+ * With reread the configuration is read again first, as the TUI's F5 does.
+ */
+int req_files(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	const char *u = json_get(q, "untracked");
+	bool tracked = u && (!strcmp(u, "later") || !strcmp(u, "no"));
+	struct file_status *fs = NULL;
+	size_t n = 0;
+
+	if (load_status_mode(r, !tracked, &fs, &n))
+		return -1;
+	add_files(out, fs, n);
 	free_status(fs, n);
 	return 0;
 }

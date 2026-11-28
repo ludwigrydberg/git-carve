@@ -49,7 +49,8 @@ serve '{"op":"hello","id":"7"}' '{"op":"files"}' '{"op":"diff","path":"f"}' \
 	'{"op":"discard-file","paths":["/etc/hosts"]}'
 line 1 | grep -q '^{"ok":true,"id":"7","carve":1,' || fail "hello: $(line 1)"
 line 1 | grep -qF "\"top\":\"$(pwd -P)\"" || fail "top: $(line 1)"
-line 1 | grep -qF '"ops":["hello","files",' || fail "ops: $(line 1)"
+line 1 | grep -qF '"ops":["hello",' || fail "ops: $(line 1)"
+line 1 | grep -qF '"files","status",' || fail "ops: $(line 1)"
 line 2 | grep -qF '{"path":"f","x":" ","y":"M","unmerged":false}' ||
 	fail "files: $(line 2)"
 line 3 | grep -qF '["+",0,3,"selected",0]' || fail "rows: $(line 3)"

@@ -5,6 +5,7 @@
  * of the operations is here.
  */
 #include "serve/serve.h"
+#include "read/untracked.h"
 #include "serve/requests.h"
 #include "ops/undo.h"
 #include "base/config.h"
@@ -12,6 +13,9 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
+#include <poll.h>
+#include <errno.h>
 
 struct op {
 	const char *name;
@@ -64,6 +68,12 @@ static const struct op ops[] = {
 
 /* --- running a request -------------------------------------------------- */
 
+/* The operations serve() answers itself, as they keep state of their own. */
+static const char *const own_ops[] = {
+	"hello",
+	"untracked", /* the scan a files request started */
+};
+
 /* hello: the protocol, the repository and the operations. */
 static int hello(struct repo *r, struct strbuf *out)
 {
@@ -75,7 +85,12 @@ static int hello(struct repo *r, struct strbuf *out)
 	sb_addf(out, ",\"allFiles\":%s,\"signoff\":%s",
 		repo_config_bool(r, "carve.allFiles", true) ? "true" : "false",
 		config_signoff(r) ? "true" : "false");
-	sb_adds(out, ",\"ops\":[\"hello\"");
+	sb_adds(out, ",\"ops\":[");
+	for (i = 0; i < ARRAY_SIZE(own_ops); i++) {
+		if (i)
+			sb_addch(out, ',');
+		json_add_str(out, own_ops[i], strlen(own_ops[i]));
+	}
 	for (i = 0; i < ARRAY_SIZE(ops); i++) {
 		sb_addch(out, ',');
 		json_add_str(out, ops[i].name, strlen(ops[i].name));
@@ -186,16 +201,114 @@ static void answer(struct repo *r, const struct json_obj *q, int rc,
 	sb_adds(out, "}\n");
 }
 
+/*
+ * untracked: the untracked files of the scan a files request started
+ * (untracked "later"), "ready" false while it runs (with wait once it
+ * ended). Nothing when none was started.
+ */
+static int req_untracked(struct repo *r, struct untracked_scan *s,
+			 const struct json_obj *q, struct strbuf *out)
+{
+	struct file_status *fs;
+	size_t n;
+	int rc;
+
+	if (s->started && untracked_scan_running(s) && json_get_bool(q, "wait"))
+		bg_wait(&s->bg);
+	if (s->started && untracked_scan_pump(s) == 0) {
+		sb_adds(out, ",\"ready\":false");
+		return 0;
+	}
+	if (!s->started) {
+		sb_adds(out, ",\"ready\":true,\"files\":[]");
+		return 0;
+	}
+	rc = untracked_scan_take(s, &fs, &n);
+	if (rc) {
+		free_status(fs, n);
+		return repo_err(r, "the untracked-file scan failed");
+	}
+	sb_adds(out, ",\"ready\":true");
+	add_files(out, fs, n);
+	free_status(fs, n);
+	return 0;
+}
+
+/* Whether the files request q leaves the untracked files for later. */
+static bool later(const struct json_obj *q)
+{
+	const char *u = json_get(q, "untracked");
+
+	return u && !strcmp(u, "later");
+}
+
+/*
+ * The next request line from fd into line, the scan read meanwhile so that
+ * it never waits for a full pipe. Returns false at the end of the input.
+ */
+static bool next_request(int fd, struct strbuf *in, struct strbuf *line,
+			 struct untracked_scan *s)
+{
+	for (;;) {
+		struct pollfd p[2] = { { .fd = fd, .events = POLLIN } };
+		const char *b = sb_str(in);
+		const char *nl = in->len ? memchr(b, '\n', in->len) : NULL;
+		char buf[65536];
+		ssize_t got;
+		int np = 1;
+
+		if (nl) {
+			size_t k = (size_t)(nl - b) + 1;
+
+			sb_reset(line);
+			sb_add(line, in->buf, k);
+			memmove(in->buf, in->buf + k, in->len - k);
+			in->len -= k;
+			in->buf[in->len] = '\0';
+			return true;
+		}
+		/*
+		 * While the scan runs it is read too, and the input looked at
+		 * every 50 ms, since poll on macOS does not see the end of a
+		 * FIFO. Else the read waits, as for a plain line reader.
+		 */
+		if (untracked_scan_running(s)) {
+			p[np++] = (struct pollfd){ .fd = s->bg.fd,
+						   .events = POLLIN };
+			if (poll(p, (nfds_t)np, 50) < 0 && errno != EINTR)
+				return false;
+			if (p[1].revents)
+				untracked_scan_pump(s);
+			if (!p[0].revents)
+				continue;
+		}
+		got = read(fd, buf, sizeof(buf));
+		if (got < 0 && (errno == EINTR || errno == EAGAIN))
+			continue;
+		if (got <= 0) {
+			/* a last line without its newline */
+			if (!in->len)
+				return false;
+			sb_reset(line);
+			sb_add(line, in->buf, in->len);
+			sb_reset(in);
+			return true;
+		}
+		sb_add(in, buf, (size_t)got);
+	}
+}
+
 int serve(struct repo *r, FILE *in, FILE *out)
 {
 	struct strbuf reply = STRBUF_INIT, fields = STRBUF_INIT;
-	char *line = NULL;
-	size_t cap = 0;
+	struct strbuf inbuf = STRBUF_INIT, req = STRBUF_INIT;
+	struct untracked_scan scan = UNTRACKED_SCAN_INIT;
 
-	while (getline(&line, &cap, in) > 0) {
+	while (next_request(fileno(in), &inbuf, &req, &scan)) {
+		const char *line = sb_str(&req);
+		const char *name = NULL;
 		const struct op *op;
 		struct json_obj q;
-		const char *name;
 		int rc;
 
 		sb_reset(&reply);
@@ -210,17 +323,32 @@ int serve(struct repo *r, FILE *in, FILE *out)
 			rc = -1;
 		else if (!strcmp(name, "hello"))
 			rc = hello(r, &fields);
+		else if (!strcmp(name, "untracked"))
+			rc = req_untracked(r, &scan, &q, &fields);
 		else if (!(op = find_op(name)))
 			rc = repo_err(r, "unknown op '%s' (hello lists them)",
 				      name);
 		else
 			rc = run_op(r, op, &q, &fields);
+		/*
+		 * the tracked files are out, the untracked ones come later:
+		 * scan says whether their scan started
+		 */
+		if (!rc && name && !strcmp(name, "files") && later(&q)) {
+			bool started = untracked_wanted(r) &&
+				       !untracked_scan_start(r, &scan);
+
+			sb_addf(&fields, ",\"scan\":%s",
+				started ? "true" : "false");
+		}
 		answer(r, &q, rc, &fields, &reply);
 		fwrite(reply.buf, 1, reply.len, out);
 		fflush(out);
 		json_obj_release(&q);
 	}
-	free(line);
+	untracked_scan_stop(&scan);
+	sb_release(&inbuf);
+	sb_release(&req);
 	sb_release(&reply);
 	sb_release(&fields);
 	return ferror(out) ? -1 : 0;

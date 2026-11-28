@@ -104,6 +104,31 @@ and the work tree
 .B unmerged
 and for a rename
 .BR from .
+With
+.B untracked
+set to
+.B no
+or
+.B later
+only the tracked files. With
+.B later
+the scan for the untracked files starts in the background, and
+.B scan
+says whether it did (not with carve.untrackedFiles set to no). A first
+screen need not wait for the scan, which takes the longest on a big tree.
+.TP
+.B untracked
+.B ready
+false while the scan that
+.B files
+started runs, else true and
+.BR files ,
+the untracked files it found, as
+.B files
+has them. Some of them may be tracked by now, and then the ones
+files lists win. With
+.B wait
+the answer waits until the scan has ended.
 .TP
 .B status
 .B split
