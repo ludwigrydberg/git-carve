@@ -343,58 +343,25 @@ out:
 }
 
 /*
- * After the rebase of a fixup-to ran (run_rebase's rc): stopped on a
- * conflict (1), not started (put back, -1), or done and checked.
+ * What the caller staged for the fixup (was_clean, always in a kept
+ * transaction, txn_keep) unstaged again, as if nothing had happened: the
+ * transaction taken back while the index is what it left.
  */
-/*
- * The paths the caller staged on a clean index (was_clean), both of a
- * rename, to unstage again on failure: only these, so that what another
- * git stages meanwhile stays staged.
- */
-static void ours_staged(struct repo *r, bool was_clean, struct argv *ours)
+static void unstage_ours(struct repo *r)
 {
-	struct strbuf out = STRBUF_INIT;
-	const char *p, *end;
+	struct strbuf keep = STRBUF_INIT;
 
-	/* a transaction of the caller knows exactly, and txn_revert uses it */
-	if (r->txn_keep)
+	if (!r->txn_keep)
 		return;
-	if (!was_clean || git_out(r, &out, "diff", "--cached", "--name-only",
-				  "--no-renames", "-z", NULL)) {
-		sb_release(&out);
-		return;
-	}
-	for (p = sb_str(&out), end = p + out.len; p < end; p += strlen(p) + 1)
-		if (*p)
-			argv_push(ours, p);
-	sb_release(&out);
-}
-
-/*
- * What the caller staged for the fixup unstaged again, as if nothing had
- * happened: its transaction taken back while the index is what it left,
- * else what ours_staged found.
- */
-static void unstage_ours(struct repo *r, const struct argv *ours)
-{
-	if (r->txn_keep) {
-		struct strbuf keep = STRBUF_INIT;
-
-		sb_add(&keep, sb_str(&r->err), r->err.len);
-		if (txn_revert(r))
-			repo_warn(r, "warning: the lines stay staged: %s\n",
-				  sb_str(&r->err));
-		else
-			r->untouched = true;
-		sb_reset(&r->err);
-		sb_add(&r->err, sb_str(&keep), keep.len);
-		sb_release(&keep);
-		return;
-	}
-	if (!ours->n)
-		return;
-	if (!unstage_files(r, (const char *const *)ours->v, ours->n))
+	sb_add(&keep, sb_str(&r->err), r->err.len);
+	if (txn_revert(r))
+		repo_warn(r, "warning: the lines stay staged: %s\n",
+			  sb_str(&r->err));
+	else
 		r->untouched = true;
+	sb_reset(&r->err);
+	sb_add(&r->err, sb_str(&keep), keep.len);
+	sb_release(&keep);
 }
 
 /*
@@ -415,6 +382,10 @@ static void own_end_state(struct repo *r)
 	r->op_lost = !r->op_head || !r->op_index;
 }
 
+/*
+ * After the rebase of a fixup-to ran (run_rebase's rc): stopped on a
+ * conflict (1), not started (put back, -1), or done and checked.
+ */
 static int fixup_ran(struct repo *r, int rc)
 {
 	if (rc == 1)
@@ -441,12 +412,11 @@ int fixup_commit(struct repo *r, const char *commit, const struct fixup_opts *o)
 	struct strbuf msg = STRBUF_INIT, body = STRBUF_INIT;
 	char *full = NULL, *subject = NULL, *path = NULL;
 	bool edit = o->amend && !o->message && !o->file;
-	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	struct run_opts ro = { .tty = true };
 	struct strbuf err = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
 	int rc = -1;
 
-	ours_staged(r, o->was_clean, &ours);
 	if (check_series_commit(r, commit, &full))
 		goto out;
 	if (!o->amend) {
@@ -511,11 +481,10 @@ run:
 out:
 	/* what the caller staged for it goes back */
 	if (rc)
-		unstage_ours(r, &ours);
+		unstage_ours(r);
 	if (path)
 		unlink(path);
 	argv_clear(&a);
-	argv_clear(&ours);
 	sb_release(&err);
 	sb_release(&msg);
 	sb_release(&body);
@@ -558,23 +527,23 @@ out:
  * it goes back, and with nothing staged by it, nothing was done, so it
  * records no undo entry.
  */
-static void refused(struct repo *r, const struct argv *ours)
+static void refused(struct repo *r)
 {
-	bool owned = r->txn_keep || ours->n;
+	bool owned = r->txn_keep;
 
-	unstage_ours(r, ours);
+	unstage_ours(r);
 	if (!owned)
 		r->untouched = true;
 }
 
-static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
+static void fixup_failed(struct repo *r, bool begun)
 {
 	if (begun) {
 		series_abort(r);
 		return;
 	}
 	state_remove(r);
-	refused(r, ours);
+	refused(r);
 }
 
 /*
@@ -639,8 +608,7 @@ static int amend_into(struct repo *r, const char *head)
  * (HEAD), a part of the split commit that belongs there. Older ones wait
  * until the split is finished.
  */
-static int into_split_base(struct repo *r, const char *commit,
-			   const struct argv *ours)
+static int into_split_base(struct repo *r, const char *commit)
 {
 	char *t = resolve_commit(r, commit);
 	char *h = repo_rev(r, "HEAD");
@@ -652,7 +620,7 @@ static int into_split_base(struct repo *r, const char *commit,
 	if (below && !still_made(r)) {
 		free(t);
 		repo_err(r, INDEX_CHANGED_MSG);
-		unstage_ours(r, ours);
+		unstage_ours(r);
 		return -1;
 	}
 	/* the commit asked for, which must still be HEAD */
@@ -665,7 +633,7 @@ static int into_split_base(struct repo *r, const char *commit,
 		repo_err(r, "while splitting, a change can only go into "
 			    "the commit below the split (HEAD); finish "
 			    "the split first");
-	unstage_ours(r, ours);
+	unstage_ours(r);
 	return -1;
 }
 
@@ -674,18 +642,14 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT, msg = STRBUF_INIT;
 	char *full = NULL, *head = NULL, *fix = NULL, *tree = NULL,
 	     *subject = NULL;
-	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	struct index_copy seen = INDEX_COPY_INIT;
 	bool begun = false, in_bound = false;
 	struct txn bound = TXN_INIT;
+	struct argv a = ARGV_INIT;
 	int rc = -1, bound_rc;
 
-	ours_staged(r, was_clean, &ours);
 	if (!repo_rev_status(r, SPLIT_REF)) {
-		int rc_split = into_split_base(r, commit, &ours);
-
-		argv_clear(&ours);
-		return rc_split;
+		return into_split_base(r, commit);
 	}
 	if (check_series_commit(r, commit, &full))
 		goto unstage;
@@ -787,12 +751,12 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	goto out;
 fail:
 	end_bound(r, &bound, &in_bound);
-	fixup_failed(r, begun, &ours);
+	fixup_failed(r, begun);
 	rc = -1;
 	goto out;
 unstage:
 	end_bound(r, &bound, &in_bound);
-	refused(r, &ours);
+	refused(r);
 out:
 	free(full);
 	free(head);
@@ -800,7 +764,6 @@ out:
 	free(tree);
 	free(subject);
 	argv_clear(&a);
-	argv_clear(&ours);
 	index_copy_release(&seen);
 	sb_release(&patch);
 	sb_release(&seq);
@@ -818,15 +781,14 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 {
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT,
 		      pairs = STRBUF_INIT;
-	struct argv a = ARGV_INIT, ours = ARGV_INIT;
 	struct index_copy seen = INDEX_COPY_INIT;
 	bool begun = false, in_bound = false;
 	char *full = NULL, *head = NULL;
 	struct txn bound = TXN_INIT;
+	struct argv a = ARGV_INIT;
 	int rc = -1, run_rc;
 	size_t i;
 
-	ours_staged(r, was_clean, &ours);
 	/* targets[0], the oldest, is where the rebase starts */
 	if (!n || check_series_commit(r, targets[0], &full))
 		goto unstage;
@@ -885,16 +847,15 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 	rc = fixup_ran(r, rc);
 	goto out;
 fail:
-	fixup_failed(r, begun, &ours);
+	fixup_failed(r, begun);
 	rc = -1;
 	goto out;
 unstage:
-	refused(r, &ours);
+	refused(r);
 out:
 	free(full);
 	free(head);
 	argv_clear(&a);
-	argv_clear(&ours);
 	index_copy_release(&seen);
 	sb_release(&patch);
 	sb_release(&seq);
@@ -931,10 +892,8 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 	if (!rc && (r->txn_had_index != clean.exists ||
 		    r->txn_was.len != clean.data.len ||
 		    memcmp(r->txn_was.buf, clean.data.buf, clean.data.len))) {
-		struct argv none = ARGV_INIT;
-
 		rc = repo_err(r, INDEX_CHANGED_MSG);
-		unstage_ours(r, &none);
+		unstage_ours(r);
 	}
 	index_copy_release(&clean);
 	test_point("fixup:staged");
