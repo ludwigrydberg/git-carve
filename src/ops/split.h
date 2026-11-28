@@ -27,6 +27,11 @@ int commit_template(struct repo *r, bool signoff, struct strbuf *out);
 int commit_draft(struct repo *r, const struct commit_opts *o);
 /* The scissors line and what it means, as comment lines c */
 
+/* What to do once a split has started, the keys as {finish}. */
+#define SPLIT_STARTED_MSG                                                  \
+	"HEAD's changes are unstaged now: stage and commit them piece by " \
+	"piece, then {finish} to finish"
+
 struct split_state {
 	bool active;
 	bool older; /* splitting a commit below HEAD (rebase) */

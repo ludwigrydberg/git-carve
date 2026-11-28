@@ -4,6 +4,7 @@
  * split and the Series pane.
  */
 #include "ui/view/state.h"
+#include "ops/ops.h"
 #include "base/carvelock.h"
 #include "ui/ui_int.h"
 #include "shared/message.h"
@@ -145,8 +146,7 @@ static void build_status(struct status_line *s)
 	memset(s, 0, sizeof(*s));
 	if (ui.split.active) {
 		snprintf(s->head, sizeof(s->head), "SPLIT");
-		snprintf(s->keys, sizeof(s->keys),
-			 "{finish}: finish  {abort}: abort");
+		snprintf(s->keys, sizeof(s->keys), "%s", SPLIT_KEYS);
 		if (ui.split.done)
 			snprintf(s->info, sizeof(s->info),
 				 "%d commit%s made, "
@@ -212,8 +212,7 @@ static void build_status(struct status_line *s)
 			 ui.series.op == OP_MOVE   ? "MOVE" :
 			 ui.series.op == OP_SQUASH ? "SQUASH" :
 						     "DEFER");
-		snprintf(s->keys, sizeof(s->keys),
-			 "{finish}: continue  {abort}: abort");
+		snprintf(s->keys, sizeof(s->keys), "%s", OP_KEYS);
 		if (ui.series.conflicts)
 			snprintf(s->info, sizeof(s->info),
 				 "%d conflicted "

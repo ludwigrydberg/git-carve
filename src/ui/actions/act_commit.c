@@ -124,8 +124,7 @@ void act_split(void)
 		msg_repo_err();
 		return;
 	}
-	set_msg(false, "HEAD's changes are unstaged now: stage and commit "
-		       "them piece by piece, then {finish} to finish");
+	set_msg(false, SPLIT_STARTED_MSG);
 	ui.after_split = true;
 	show_warnings();
 	ui.active = P_FILES;
