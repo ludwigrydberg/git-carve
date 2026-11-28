@@ -353,6 +353,32 @@ static void unstage_ours(struct repo *r, const struct argv *ours)
 		r->untouched = true;
 }
 
+/*
+ * HEAD and the index as the rewrite left them, from a copy of the index
+ * whose tree and stamp go together, for the undo entry (op_head,
+ * op_index): a stage of another git after it is no part of it. Without
+ * them (a conflict) no entry is recorded.
+ */
+static void own_end_state(struct repo *r)
+{
+	bool untouched = r->untouched;
+	struct txn t = TXN_INIT;
+
+	free(r->op_head);
+	free(r->op_index);
+	free(r->op_stamp);
+	r->op_head = repo_rev(r, "HEAD");
+	r->op_index = r->op_stamp = NULL;
+	if (txn_begin(r, &t))
+		return;
+	r->op_index = txn_start_tree(r, &t);
+	r->op_stamp = t.start.exists ? index_stamp_of(t.start.data.buf,
+						      t.start.data.len) :
+				       NULL;
+	txn_abort(r, &t);
+	r->untouched = untouched;
+}
+
 static int fixup_ran(struct repo *r, int rc)
 {
 	if (rc == 1)
@@ -361,7 +387,11 @@ static int fixup_ran(struct repo *r, int rc)
 		series_abort(r);
 		return -1;
 	}
-	return fixup_finish(r);
+	rc = fixup_finish(r);
+	/* the states the undo entry holds, taken as the rewrite ends */
+	if (!rc)
+		own_end_state(r);
+	return rc;
 }
 
 int fixup_commit(struct repo *r, const char *commit, const struct fixup_opts *o)
@@ -481,19 +511,28 @@ out:
  * A fixup that failed. Once the work tree is saved (begun) abort undoes
  * it all, before that only its files and what the caller staged go.
  */
-static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
+/*
+ * A fixup refused before it changed anything: what the caller staged for
+ * it goes back, and with nothing staged by it, nothing was done, so it
+ * records no undo entry.
+ */
+static void refused(struct repo *r, const struct argv *ours)
 {
 	bool owned = r->txn_keep || ours->n;
 
+	unstage_ours(r, ours);
+	if (!owned)
+		r->untouched = true;
+}
+
+static void fixup_failed(struct repo *r, bool begun, const struct argv *ours)
+{
 	if (begun) {
 		series_abort(r);
 		return;
 	}
 	state_remove(r);
-	unstage_ours(r, ours);
-	/* nothing staged by it, nothing done: no undo entry */
-	if (!owned)
-		r->untouched = true;
+	refused(r, ours);
 }
 
 /*
@@ -711,7 +750,7 @@ fail:
 	goto out;
 unstage:
 	end_bound(r, &bound, &in_bound);
-	unstage_ours(r, &ours);
+	refused(r, &ours);
 out:
 	free(full);
 	free(head);
@@ -808,7 +847,7 @@ fail:
 	rc = -1;
 	goto out;
 unstage:
-	unstage_ours(r, &ours);
+	refused(r, &ours);
 out:
 	free(full);
 	free(head);

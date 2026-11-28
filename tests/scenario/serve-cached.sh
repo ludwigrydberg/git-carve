@@ -88,11 +88,40 @@ grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 git reset -q b
 git checkout -q -- b
 
-# no private copy of the bound index: refused, nothing read from the
-# live one
+# no private copy of the bound index, and another git stages b while
+# the fixup checks: refused, nothing read from the live index, no undo
+# entry, b staged as that git left it
+pause_at fixup:checking
 echo "{\"op\":\"fixup-to\",\"commit\":\"$target\",\"cached\":true,\"expect\":\"$id\"}" |
-	GIT_CARVE_TEST_FLAGS=bound-copy-fails "$SERVE" >"$tmp/out" 2>"$tmp/err"
+	GIT_CARVE_TEST_FLAGS=bound-copy-fails GIT_CARVE_PAUSE="$PAUSE" "$SERVE" \
+	>"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'b10\n' >b
+git add b
+staged_b=$(git rev-parse :b)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
 grep -qF 'cannot copy the index' "$tmp/out" || fail "without the copy: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved without the copy"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry without the copy"
+[ "$(git rev-parse :b)" = "$staged_b" ] || fail "b not staged as left"
+git reset -q b
+git checkout -q -- b
+
+# a cached fixup into the older commit that goes through, and another git
+# stages b before its undo entry: undo refuses, b stays staged
+pause_at undo:record
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$target" "$id" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'b11\n' >b
+git add b
+staged_b=$(git rev-parse :b)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":true' "$tmp/out" || fail "cached fixup: $(cat "$tmp/out")"
+must_fail carve undo
+[ "$(git rev-parse :b)" = "$staged_b" ] || fail "undo unstaged b"
 exit 0

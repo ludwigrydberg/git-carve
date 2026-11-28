@@ -1098,6 +1098,8 @@ static int record(struct repo *r, const struct undo_state *before,
 
 int undo_begin(struct repo *r, struct undo_state *before, const char *op)
 {
+	/* what an operation before this one owned is no part of it */
+	repo_txn_forget(r);
 	/* a patch from a command before this one is no part of it */
 	sb_reset(&r->last_patch);
 	free(r->last_patch_from);
