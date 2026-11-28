@@ -3,6 +3,8 @@
  * The state of an operation in progress, as files in $GIT_DIR/carve, the
  * per-worktree refs, and the work tree saved while a rebase runs.
  */
+#include "change/txn.h"
+#include "base/testpoint.h"
 #include "shared/opstate.h"
 #include "base/catfile.h"
 
@@ -13,7 +15,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-char *worktree_snapshot(struct repo *r)
+/*
+ * The work-tree snapshot (WT_REF) when it is this operation's own (saved
+ * by its save_worktree), else NULL: one an earlier operation left to put
+ * back is no one's to restore.
+ */
+static char *worktree_snapshot(struct repo *r)
 {
 	struct strbuf mine = STRBUF_INIT;
 	char *s = repo_rev(r, WT_REF);
@@ -81,15 +88,40 @@ int save_worktree(struct repo *r)
  * HEAD, or with staged to the index as it was. Nothing is merged, and the
  * rebase never rewrites the user's files.
  */
-int restore_worktree(struct repo *r, bool staged)
+int restore_worktree_checked(struct repo *r, bool staged, bool check,
+			     char **first)
 {
-	struct strbuf idx = STRBUF_INIT;
+	struct strbuf idx = STRBUF_INIT, out = STRBUF_INIT;
 	/* only this operation's snapshot: an earlier one stays pending */
 	char *s = worktree_snapshot(r);
+	struct txn t = TXN_INIT;
 	int rc = 0;
 
+	if (first)
+		*first = NULL;
 	if (!s)
 		return 0;
+	/*
+	 * the index copied once, and checked and put back on that copy: it
+	 * becomes the index only when no other git wrote it since
+	 */
+	if (txn_begin(r, &t)) {
+		free(s);
+		return -1;
+	}
+	if (check) {
+		/* a status that cannot be read is no proof that nothing changed */
+		if (git_out(r, &out, "--no-optional-locks", "status",
+			    "--porcelain", "-z", "--untracked-files=no", NULL))
+			rc = 1,
+			*first = xstrdup("(git status failed, so unknown)");
+		else if (out.len > 3)
+			rc = 1, *first = xstrdup(out.buf + 3);
+		if (rc) {
+			txn_abort(r, &t);
+			goto out;
+		}
+	}
 	if (git_quiet(r, "restore", "--source", s, "--worktree", "--", ".",
 		      NULL))
 		rc = -1;
@@ -98,23 +130,54 @@ int restore_worktree(struct repo *r, bool staged)
 		rc = git_quiet(r, "read-tree", idx.buf, NULL) ? -1 : 0;
 	else if (!rc)
 		rc = git_quiet(r, "reset", "-q", NULL) ? -1 : 0;
-	if (!rc && git_quiet(r, "update-ref", "-d", WT_REF, s, NULL)) {
+	if (rc) {
+		txn_abort(r, &t);
+		repo_warn(r,
+			  "warning: your work tree state is saved in %s "
+			  "(%.7s); restore it with git restore --source=%s "
+			  "--worktree -- .",
+			  WT_REF, s, WT_REF);
+		goto out;
+	}
+	test_point("restore:publish");
+	if (txn_commit(r, &t)) {
+		/* the files are back, the index as the other git left it */
+		sb_reset(&r->err);
+		rc = 1;
+		if (first)
+			*first = xstrdup("the index");
+		goto out;
+	}
+	if (git_quiet(r, "update-ref", "-d", WT_REF, s, NULL)) {
 		/* the files are back, only the ref that saved them stays */
 		repo_warn(r,
 			  "warning: your files are back, but %s could not be "
 			  "removed (%s); git update-ref -d %s removes it",
 			  WT_REF, sb_str(&r->err), WT_REF);
 		sb_reset(&r->err);
-	} else if (rc) {
-		repo_warn(r,
-			  "warning: your work tree state is saved in %s "
-			  "(%.7s); restore it with git restore --source=%s "
-			  "--worktree -- .",
-			  WT_REF, s, WT_REF);
 	}
+out:
 	free(s);
 	sb_release(&idx);
+	sb_release(&out);
 	return rc;
+}
+
+int restore_worktree(struct repo *r, bool staged)
+{
+	char *first = NULL;
+	int rc = restore_worktree_checked(r, staged, false, &first);
+
+	/* another git wrote the index meanwhile: the snapshot stays */
+	if (rc > 0)
+		repo_warn(r,
+			  "warning: your files are back, but another git "
+			  "changed %s meanwhile, so it stays as that git left "
+			  "it and your files from before stay saved in " WT_REF
+			  "\n",
+			  first);
+	free(first);
+	return rc < 0 ? -1 : 0;
 }
 
 int state_read(struct repo *r, const char *name, struct strbuf *out)

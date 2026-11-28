@@ -210,36 +210,6 @@ out:
 	return tree;
 }
 
-/*
- * Whether, with files saved to put back (WT_REF), a tracked file or the
- * index is no longer HEAD's: another program wrote it while the rebase
- * ran. *first is the first such path.
- */
-static bool changed_meanwhile(struct repo *r, char **first)
-{
-	char *saved = worktree_snapshot(r);
-	struct strbuf out = STRBUF_INIT;
-	bool changed = false;
-
-	*first = NULL;
-	if (!saved) {
-		sb_release(&out);
-		return false;
-	}
-	/* a status that cannot be read is no proof that nothing changed */
-	if (git_out(r, &out, "--no-optional-locks", "status", "--porcelain",
-		    "-z", "--untracked-files=no", NULL)) {
-		changed = true;
-		*first = xstrdup("(git status failed, so unknown)");
-	} else if (out.len > 3) {
-		changed = true;
-		*first = xstrdup(out.buf + 3);
-	}
-	free(saved);
-	sb_release(&out);
-	return changed;
-}
-
 int fixup_finish(struct repo *r)
 {
 	char *target = state_str(r, "target"), *fixup = state_str(r, "fixup");
@@ -307,6 +277,7 @@ int fixup_finish(struct repo *r)
 		char *op = state_str(r, "op");
 		char *first = NULL;
 		bool squash;
+		int put;
 
 		squash = op && !strcmp(op, "squash");
 
@@ -317,7 +288,8 @@ int fixup_finish(struct repo *r)
 		 * stay saved for the user to put back
 		 */
 		test_point("fixup:restore");
-		if (changed_meanwhile(r, &first)) {
+		put = restore_worktree_checked(r, squash, true, &first);
+		if (put > 0)
 			repo_warn(
 				r,
 				"warning: the change is in the series, but %s "
@@ -326,15 +298,11 @@ int fixup_finish(struct repo *r)
 				" (git stash apply " WT_REF
 				" puts them back)\n",
 				first);
-			free(first);
-			state_remove(r);
-			goto out;
-		}
-		/* the series is done, and abort would undo it */
-		if (restore_worktree(r, squash))
+		else if (put < 0)
 			rc = repo_err(r, "the change is in the series, but "
 					 "your files could not be put back; "
 					 "they are saved in " WT_REF);
+		free(first);
 	}
 	state_remove(r);
 out:

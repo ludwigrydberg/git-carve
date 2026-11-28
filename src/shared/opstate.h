@@ -48,12 +48,6 @@ void state_remove(struct repo *r);
 int rollback_failed(struct repo *r, const char *tip, bool retry);
 
 /*
- * The work-tree snapshot (WT_REF) when it is this operation's own (saved
- * by its save_worktree), else NULL: one an earlier operation left to put
- * back is no one's to restore.
- */
-char *worktree_snapshot(struct repo *r);
-/*
  * The index and work tree are saved in WT_REF before a rebase cleans them,
  * and put back exactly afterwards. The files come back as they were and
  * the index as HEAD, or as it was with staged. Nothing is merged.
@@ -61,6 +55,16 @@ char *worktree_snapshot(struct repo *r);
  */
 int save_worktree(struct repo *r);
 int restore_worktree(struct repo *r, bool staged);
+/*
+ * restore_worktree, and with check first whether a tracked file or the
+ * index changed since the rebase (another program wrote it): then
+ * nothing is put back. 1 and *first, the first such path, when it is not
+ * put back (changed, or the index written by another git before it was
+ * published, when the files are back but the index stays as that git
+ * left it); the snapshot then stays saved. 0 when put back, -1 on errors.
+ */
+int restore_worktree_checked(struct repo *r, bool staged, bool check,
+			     char **first);
 
 /* Refused (-1, with the error) while git has a merge, cherry-pick or revert. */
 int refuse_git_op(struct repo *r);

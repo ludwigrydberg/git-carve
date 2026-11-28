@@ -308,4 +308,31 @@ grep -qF '"ok":true' "$tmp/out" || fail "fixup after: $(cat "$tmp/out")"
 [ "$(cat x)" = local ] || fail "x not put back by the fixup"
 ! git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null ||
 	fail "the fixup's own snapshot was not released"
+
+# another git stages b after the check and before the index is put back:
+# its blob stays staged, and the files from before stay saved
+git reset -q
+git checkout -q -- .
+printf 'local again\n' >x
+printf 'At\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+pause_at restore:publish
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' \
+	"$(git rev-parse HEAD~2)" "$id" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'b late\n' >b
+git add b
+staged_b=$(git rev-parse :b)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":true' "$tmp/out" || fail "fixup: $(cat "$tmp/out")"
+grep -qF 'stay saved in refs/worktree/carve/worktree' "$tmp/out" ||
+	fail "no word of the saved files: $(cat "$tmp/out")"
+[ "$(git rev-parse :b)" = "$staged_b" ] || fail "the late stage of b was lost"
+git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null ||
+	fail "the saved files are gone"
 exit 0
