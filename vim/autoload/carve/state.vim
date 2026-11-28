@@ -19,6 +19,7 @@ export def New(hello: dict<any>): dict<any>
     signoff: get(hello, 'signoff', false),
     status: '', splitting: false, branch: '', marks: {}, zoom: '',
     untracked: [], scan: 0, scanning: false,
+    force: '',
     filter: '',
   }
 enddef
@@ -180,11 +181,33 @@ def DiffRequest(kind: string, path: string): dict<any>
     return {}
   endif
   var req: dict<any> = many ? {all: true} : {path: path}
+  # gd: loaded although it is big or skipped, until another file is
+  if st.force != '' && st.force == kind .. ':' .. (many ? '' : path)
+    req.force = true
+  endif
   if kind == 'commit'
+    # the status tells the server a whole file to measure
+    for f in st.cfiles
+      if !many && f.path == path
+        req.status = f.status
+      endif
+    endfor
     return extend(req, {op: 'show', commit: st.commit})
   endif
+  for f in st.files
+    if !many && f.path == path
+      extend(req, {x: f.x, y: f.y})
+    endif
+  endfor
   return extend(req, {op: 'diff', cached: kind == 'staged', context: st.ctx,
     function_context: st.fctx, ignore_ws: st.ignore_ws})
+enddef
+
+# gd: the diff shown loaded although it is big or skipped.
+export def ForceDiff()
+  var st = S()
+  var many = st.all && (st.dkind == 'unstaged' || st.dkind == 'staged' || st.dkind == 'commit')
+  st.force = st.dkind .. ':' .. (many ? '' : st.cur.path)
 enddef
 
 # The diff for the Files row under the cursor, unless it is loaded.
@@ -209,6 +232,16 @@ export def LoadDiff(force: bool = false): bool
     st.diff = model.NoteRows(split(get(a, 'err', 'carve: no answer'), "\n"))
     return true
   endif
+  if get(a, 'not_loaded', '') != ''
+    st.diff = model.NoteRows([keys.Expand(a.not_loaded)])
+    return true
+  endif
+  # the notes name the keys as the TUI's ({load-diff}), these are ours
+  for f in a.files
+    if has_key(f, 'note')
+      f.note = keys.Expand(f.note)
+    endif
+  endfor
   var status: dict<string> = {}
   for r in st.rows
     if r.kind == kind && has_key(r, 'path')

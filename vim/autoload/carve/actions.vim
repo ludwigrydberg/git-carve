@@ -913,6 +913,15 @@ export def ShowCommit()
   nnoremap <buffer> <silent> q <Cmd>tabclose<CR>
 enddef
 
+# gd: the diff loaded although it is big or skipped, as the TUI does.
+export def LoadDiff()
+  var st = state.S()
+  state.ForceDiff()
+  state.LoadDiff(true)
+  pane.DrawDiff(st.cur.path)
+  pane.StatusLines()
+enddef
+
 export def AllFiles()
   var st = state.S()
   st.all = !st.all

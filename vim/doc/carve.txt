@@ -97,6 +97,9 @@ A 'tabline' of your own is kept, and the Files status line has it then.
 The view reads git carve's configuration as the TUI does, and <F5> reads
 it again:
 	carve.untrackedFiles	untracked files after the tracked ones
+	carve.diffLimit		the diffs not loaded, which gd loads
+	carve.maxFileSize	whole files not loaded
+	carve.skipDiff		files whose diff is not loaded
 
 						*:CarveLine*
 :CarveLine {line}	In the diff: go to line n12 (new side), o12 (old
@@ -183,6 +186,9 @@ search			g/	Files: only the files whose path matches (smart
 search-list		g/	every line of the diff matching a pattern, in
 				the location list
 all-files		gD	all files of the section in the diff, or one
+load-diff		gd	load a diff that is not loaded: over
+				carve.diffLimit lines, a whole file over
+				carve.maxFileSize, or one carve.skipDiff names
 series-pane		gS	hide or show Series
 message-pane		gc	hide or show Message
 zoom			o	the pane on the whole tab, or back

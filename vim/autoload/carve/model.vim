@@ -124,8 +124,9 @@ export def DiffRows(files: list<dict<any>>, status: dict<string>): dict<any>
     endfor
     d.starts[f.path] = len(d.lines) + 1
     d.ids[f.path] = f.id
+    # no counts for a file whose rows were left out (carve.diffLimit)
     Add(f.path, 'file', get(status, f.path, 'M') .. ' ' .. f.path
-      .. '  +' .. adds .. ' -' .. dels, {})
+      .. (get(f, 'limited', false) ? '' : '  +' .. adds .. ' -' .. dels), {})
     if has_key(f, 'note')
       Add(f.path, 'note', '# ' .. f.note, {})
     endif
@@ -134,7 +135,8 @@ export def DiffRows(files: list<dict<any>>, status: dict<string>): dict<any>
         Add(f.path, 'note', l, {})
       endif
     endfor
-    if !f.lineops
+    # a file over carve.diffLimit has its note instead of its rows
+    if !f.lineops && !get(f, 'limited', false)
       Add(f.path, 'note', '# ' .. get(f, 'why', 'whole-file operations only'), {})
     endif
     for h in f.hunks
