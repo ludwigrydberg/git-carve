@@ -33,6 +33,7 @@ struct repo {
 	/* how often this process holds the lock of git carve (carvelock.h) */
 	int lock_depth;
 	int lock_taken; /* how often it was taken, nesting not counted */
+	int lock_fd; /* the lock file while lock_depth, its fcntl lock held */
 	/*
 	 * The undo entry of an operation from its transaction (change/txn.h):
 	 * txn_expect the index's stamp when undo looked before it, txn_before

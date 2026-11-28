@@ -3,7 +3,10 @@
 # One operation of git carve at a time across processes: a second
 # git-carve-serve and gc --force are refused while a batch is stopped
 # before it publishes, nothing of the index outside the batch changes, and
-# two servers that take turns keep both their undo entries.
+# two servers that take turns keep both their undo entries. The lock of a
+# git carve that crashed is taken over, also when another process has its
+# pid by now, and that of an older git carve (no fcntl) still running is
+# not.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -72,4 +75,25 @@ wait $apid
 carve undo >/dev/null || fail "first undo"
 carve undo >/dev/null || fail "second undo"
 [ "$(git write-tree)" = "$start" ] || fail "after two undos: $(git status --short)"
+# the lock of a crashed git carve whose pid another process has by now
+# (pids wrap): its fcntl lock went with it, so it is taken over
+sleep 30 &
+alive=$!
+mkdir -p .git/carve
+echo "$alive $(hostname) defer fcntl" >.git/carve/lock
+carve gc --force >"$tmp/gc" 2>&1 || fail "a crashed holder's lock not taken over: $(cat "$tmp/gc")"
+grep -qF 'took over the lock of git carve at defer' "$tmp/gc" ||
+	fail "no warning on the take-over: $(cat "$tmp/gc")"
+[ ! -e .git/carve/lock ] || fail "lock left behind after the take-over"
+# an older git carve holds no fcntl lock: its pid still runs, so refused
+mkdir -p .git/carve
+echo "$alive $(hostname) defer" >.git/carve/lock
+carve gc --force >"$tmp/gc" 2>&1 && fail "an older git carve's lock taken over"
+grep -qF 'another git carve is at defer' "$tmp/gc" || fail "gc: $(cat "$tmp/gc")"
+kill "$alive"
+wait "$alive" 2>/dev/null
+# and once it is gone, taken over
+carve gc --force >"$tmp/gc" 2>&1 || fail "a gone older holder's lock: $(cat "$tmp/gc")"
+grep -qF 'took over the lock of git carve at defer' "$tmp/gc" ||
+	fail "no warning for the older holder: $(cat "$tmp/gc")"
 exit 0

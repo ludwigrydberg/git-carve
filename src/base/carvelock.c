@@ -17,44 +17,54 @@
 #define LOCK_TRIES 6
 #define LOCK_PAUSE_MS 50
 
-/* The holder written in the lock: "<pid> <host> <op>". */
+/*
+ * The holder written in the lock: "<pid> <host> <op> fcntl". fcntl says
+ * the holder also holds an fcntl lock on the file, which the system gives
+ * back when its process ends however it ends: a pid that another process
+ * took over since cannot fool it. A line without it is from an older git
+ * carve, whose process is looked for by its pid.
+ */
 struct holder {
 	long pid;
 	char host[256];
 	char op[64];
+	bool fcntl;
 };
 
-static int read_holder(const char *path, struct holder *h)
+static void parse_holder(const char *s, struct holder *h)
 {
-	struct strbuf sb = STRBUF_INIT;
 	const char *p;
 	char *end;
 	size_t n;
 
 	memset(h, 0, sizeof(*h));
-	if (read_file(path, &sb)) {
-		sb_release(&sb);
-		return -1;
-	}
-	h->pid = strtol(sb_str(&sb), &end, 10);
+	h->pid = strtol(s, &end, 10);
 	p = end;
-	if (end == sb_str(&sb) || *p++ != ' ') {
-		sb_release(&sb);
-		return -1;
-	}
+	if (end == s || *p++ != ' ')
+		return;
 	n = strcspn(p, " \n");
 	snprintf(h->host, sizeof(h->host), "%.*s", (int)n, p);
 	p += n;
-	if (*p == ' ') {
-		p++;
-		n = strcspn(p, " \n");
-		snprintf(h->op, sizeof(h->op), "%.*s", (int)n, p);
-	}
-	sb_release(&sb);
-	return 0;
+	if (*p != ' ')
+		return;
+	p++;
+	n = strcspn(p, " \n");
+	snprintf(h->op, sizeof(h->op), "%.*s", (int)n, p);
+	p += n;
+	h->fcntl = !strncmp(p, " fcntl", 6);
 }
 
-/* Whether the holder's process is gone: on this host, and no such pid. */
+/* The holder from fd, the file read from its start. */
+static void read_holder(int fd, struct holder *h)
+{
+	char buf[400];
+	ssize_t n = pread(fd, buf, sizeof(buf) - 1, 0);
+
+	buf[n > 0 ? n : 0] = '\0';
+	parse_holder(buf, h);
+}
+
+/* Whether an older holder's process is gone: on this host, and no such pid. */
 static bool holder_gone(const struct holder *h)
 {
 	char host[256] = "";
@@ -65,24 +75,54 @@ static bool holder_gone(const struct holder *h)
 	return kill((pid_t)h->pid, 0) && errno == ESRCH;
 }
 
-/* 0 when made, else the errno of the failure */
-static int try_create(const char *path, const char *op)
+/*
+ * Take the lock file path for op: 0 and *fdp holding it, EAGAIN when a
+ * running git carve holds it (h says who), else an errno. A holder that
+ * ended without giving it back is taken over, *was saying who it was.
+ */
+static int try_take(const char *path, const char *op, int *fdp,
+		    struct holder *h, struct holder *was)
 {
+	struct flock fl = { .l_type = F_WRLCK, .l_whence = SEEK_SET };
 	char host[256] = "", line[400];
+	struct stat a, b;
 	int fd, n;
 
-	fd = open(path, O_WRONLY | O_CREAT | O_EXCL, 0666);
+	memset(was, 0, sizeof(*was));
+	fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0666);
 	if (fd < 0)
 		return errno;
-	gethostname(host, sizeof(host) - 1);
-	n = snprintf(line, sizeof(line), "%ld %s %s\n", (long)getpid(),
-		     *host ? host : "-", op);
-	if (n < 0 || write(fd, line, (size_t)n) != n) {
+	read_holder(fd, h);
+	if (fcntl(fd, F_SETLK, &fl)) {
+		int e = errno;
+
 		close(fd);
-		unlink(path);
+		/* no locks here (some network file systems): its pid then */
+		if (e != EAGAIN && e != EACCES)
+			return h->pid && !holder_gone(h) ? EAGAIN : e;
+		return EAGAIN;
+	}
+	/* the file it locked is still the lock, not one given back since */
+	if (fstat(fd, &a) || stat(path, &b) || a.st_ino != b.st_ino ||
+	    a.st_dev != b.st_dev) {
+		close(fd);
+		return EINTR;
+	}
+	/* an older git carve that still runs holds no fcntl lock */
+	if (h->pid && !h->fcntl && !holder_gone(h)) {
+		close(fd);
+		return EAGAIN;
+	}
+	if (h->pid)
+		*was = *h;
+	gethostname(host, sizeof(host) - 1);
+	n = snprintf(line, sizeof(line), "%ld %s %s fcntl\n", (long)getpid(),
+		     *host ? host : "-", op);
+	if (n < 0 || ftruncate(fd, 0) || pwrite(fd, line, (size_t)n, 0) != n) {
+		close(fd);
 		return EIO;
 	}
-	close(fd);
+	*fdp = fd;
 	return 0;
 }
 
@@ -100,25 +140,27 @@ int carve_lock(struct repo *r, const char *op)
 	path = carve_path(r, "lock");
 	for (i = 0; i < LOCK_TRIES && rc; i++) {
 		struct timespec ts = { 0, LOCK_PAUSE_MS * 1000000L };
-		int e = try_create(path, op);
-		struct holder h;
+		struct holder h, was;
+		int e = try_take(path, op, &r->lock_fd, &h, &was);
 
 		if (!e) {
+			if (was.pid)
+				repo_warn(r,
+					  "warning: took over the lock of git "
+					  "carve at %s (pid %ld), which ended "
+					  "without giving it back\n",
+					  was.op, was.pid);
 			rc = 0;
 			break;
 		}
-		if (e != EEXIST) {
+		if (e == EINTR) {
+			/* given back meanwhile: the new one, at once */
+			i--;
+			continue;
+		}
+		if (e != EAGAIN) {
 			repo_err(r, "cannot take %s: %s", path, strerror(e));
 			break;
-		}
-		if (!read_holder(path, &h) && holder_gone(&h)) {
-			repo_warn(r,
-				  "warning: took over the lock of git carve "
-				  "at %s (pid %ld), which ended without "
-				  "giving it back\n",
-				  h.op, h.pid);
-			unlink(path);
-			continue;
 		}
 		if (i + 1 == LOCK_TRIES) {
 			repo_err(r, CARVE_LOCKED_MSG, *h.op ? h.op : "work",
@@ -146,9 +188,15 @@ void carve_unlock(struct repo *r)
 	r->lock_depth--;
 	if (r->lock_depth)
 		return;
+	/*
+	 * Removed before its fcntl lock is given back: one that waits for it
+	 * then finds it is no longer the lock (try_take) and takes the next.
+	 */
 	path = carve_path(r, "lock");
 	unlink(path);
 	free(path);
+	close(r->lock_fd);
+	r->lock_fd = -1;
 	/* the state of git carve goes with its last file, as the ops leave it */
 	rmdir(r->carve_dir);
 }
