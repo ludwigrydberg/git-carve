@@ -179,32 +179,6 @@ static void write_saved(struct repo *r, const char *path,
 }
 
 /*
- * Whether path is what a git checkout of it left: gone, or the index's
- * version (hash-object applies the same filters).
- */
-static bool checkout_left(struct repo *r, const char *path)
-{
-	struct strbuf entry = STRBUF_INIT, now = STRBUF_INIT;
-	bool left = false;
-	const char *sha;
-	struct stat st;
-
-	if (lstat(path, &st))
-		return errno == ENOENT;
-	/* the entry is "<mode> <sha> <stage>\t<path>" */
-	if (index_entry_of(r, path, &entry) > 0 &&
-	    !git_out(r, &now, "hash-object", "--", path, NULL)) {
-		sb_rtrim(&now);
-		sha = strchr(sb_str(&entry), ' ');
-		left = sha && now.len && !strncmp(sha + 1, now.buf, now.len) &&
-		       sha[1 + now.len] == ' ';
-	}
-	sb_release(&entry);
-	sb_release(&now);
-	return left;
-}
-
-/*
  * Put the file back as it was, when it still has what the discard wrote:
  * a save of another program since stays.
  */
@@ -320,7 +294,7 @@ static int make_dirs(const char *path, struct argv *made)
  * was written (wrote), with no read of path after it, and a checkout
  * that fails (a symlink this system cannot make) touches nothing. 1, with
  * nothing done, when the state directory is on another file system than
- * the work tree.
+ * the work tree, where it is refused.
  */
 static int checkout_prepared(struct repo *r, const char *path,
 			     const struct saved_file *was,
@@ -406,27 +380,28 @@ static int discard_one(struct repo *r, const struct line_sel *s,
 	if (kind == DISCARD_CHECKOUT) {
 		/* the bytes written are known without reading the file */
 		rc = checkout_prepared(r, s->path, was, wrote, written);
-		if (rc < 0) {
+		/*
+		 * no file of its own on the work tree's file system: git
+		 * checkout in place cannot be told from a hook after it, so
+		 * nothing is done
+		 */
+		if (rc > 0)
+			repo_err(
+				r,
+				"%s: a whole file is thrown away only with the "
+				"git directory on the work tree's file system "
+				"(git checkout -- %s does it here)",
+				s->path, s->path);
+		if (rc) {
 			split_take_release(&t);
 			return -1;
 		}
-		if (!rc)
-			return split_take_end_as(r, &t, wrote->data.buf,
-						 wrote->data.len,
-						 wrote->exists);
+		return split_take_end_as(r, &t, wrote->data.buf,
+					 wrote->data.len, wrote->exists);
 	}
 	if (sel ? discard_lines(r, s->path, sel, NULL) :
 		  discard_file(r, s->path)) {
 		split_take_release(&t);
-		/*
-		 * git checkout in place that failed after it removed or
-		 * wrote the file (a symlink it cannot make, a failing hook):
-		 * the saved image goes back, but only over what that checkout
-		 * left, never over a save of another program
-		 */
-		if (kind == DISCARD_CHECKOUT && !is_saved(s->path, was) &&
-		    checkout_left(r, s->path))
-			write_saved(r, s->path, was);
 		return -1;
 	}
 	*written = true;

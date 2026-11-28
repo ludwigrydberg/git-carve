@@ -205,12 +205,13 @@ serve_one '{"op":"discard-file","paths":["toolong"]}'
 grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ ! -L toolong ] && [ "$(cat toolong)" = mine ] || fail "the file in place of toolong lost"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry"
-# the same where the state directory is on another file system: git
-# checkout in place fails, and the file goes back
+# the same where the state directory is on another file system: refused
+# before anything is touched
 # (straight to the server: an assignment before a function stays in sh)
 echo '{"op":"discard-file","paths":["toolong"]}' |
 	GIT_CARVE_TEST_FLAGS=other-fs "$SERVE" >"$tmp/out" 2>"$tmp/err"
-grep -qF '"ok":false' "$tmp/out" || fail "went through in place: $(cat "$tmp/out")"
+grep -qF 'only with the git directory on the work tree' "$tmp/out" ||
+	fail "in place: $(cat "$tmp/out")"
 [ ! -L toolong ] && [ "$(cat toolong)" = mine ] || fail "the file in place lost"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "an undo entry in place"
 rm toolong
@@ -286,7 +287,8 @@ wait $pid || fail "server: $(cat "$tmp/err")"
 grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(cat f)" = "saved now" ] || fail "the save of f lost: $(cat f)"
 
-# in place, a post-checkout hook saves f and fails: the save stays
+# on another file system with a post-checkout hook: refused before git
+# checkout, so neither f nor the hook is touched
 printf '1\nZ\n' >f
 printf '#!/bin/sh\nprintf "hook save\\n" >f\nexit 1\n' >.git/hooks/post-checkout
 chmod +x .git/hooks/post-checkout
@@ -294,6 +296,6 @@ echo '{"op":"discard-file","paths":["f"]}' |
 	GIT_CARVE_TEST_FLAGS=other-fs "$SERVE" >"$tmp/out" 2>"$tmp/err"
 rm .git/hooks/post-checkout
 grep -qF '"ok":false' "$tmp/out" || fail "went through with the hook: $(cat "$tmp/out")"
-[ "$(cat f)" = "hook save" ] || fail "the hook's save lost: $(cat f)"
+[ "$(cat f)" = "$(printf '1\nZ')" ] || fail "f changed: $(cat f)"
 git checkout -q -- f
 exit 0
