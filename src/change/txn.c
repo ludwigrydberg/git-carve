@@ -18,7 +18,7 @@ static char *private_index(struct repo *r, const struct index_copy *c)
 	struct strbuf path = STRBUF_INIT;
 	int fd;
 
-	if (!idx)
+	if (!idx || test_flag("index-copy-fails"))
 		return NULL;
 	/* the pid tells git carve gc whether its owner still runs */
 	sb_addf(&path, "%s.carve-%ld-XXXXXX", idx, (long)getpid());

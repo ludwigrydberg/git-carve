@@ -354,29 +354,20 @@ static void unstage_ours(struct repo *r, const struct argv *ours)
 }
 
 /*
- * HEAD and the index as the rewrite left them, from a copy of the index
- * whose tree and stamp go together, for the undo entry (op_head,
- * op_index): a stage of another git after it is no part of it. Without
- * them (a conflict) no entry is recorded.
+ * HEAD and the index as the rewrite leaves them, for the undo entry
+ * (op_head, op_index): fixup_finish checked HEAD's tree and resets the
+ * index to it, so the index is HEAD's tree, known without reading the
+ * index, which a hook of the cleanup may have changed since. No stamp:
+ * undo compares the trees.
  */
 static void own_end_state(struct repo *r)
 {
-	bool untouched = r->untouched;
-	struct txn t = TXN_INIT;
-
 	free(r->op_head);
 	free(r->op_index);
 	free(r->op_stamp);
+	r->op_stamp = NULL;
 	r->op_head = repo_rev(r, "HEAD");
-	r->op_index = r->op_stamp = NULL;
-	if (txn_begin(r, &t))
-		return;
-	r->op_index = txn_start_tree(r, &t);
-	r->op_stamp = t.start.exists ? index_stamp_of(t.start.data.buf,
-						      t.start.data.len) :
-				       NULL;
-	txn_abort(r, &t);
-	r->untouched = untouched;
+	r->op_index = r->op_head ? repo_rev(r, "HEAD^{tree}") : NULL;
 }
 
 static int fixup_ran(struct repo *r, int rc)
@@ -913,8 +904,11 @@ int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
 	 * the amend must start from (shared/commit.h, handoff): the check and
 	 * what is moved are one index, whatever another git writes meanwhile.
 	 */
-	if (txn_begin(r, &t))
+	/* no copy of the index, nothing done: no undo entry */
+	if (txn_begin(r, &t)) {
+		r->untouched = true;
 		return -1;
+	}
 	test_point("fixup:checking");
 	if (expect) {
 		struct diff_opts o = DIFF_OPTS_INIT;

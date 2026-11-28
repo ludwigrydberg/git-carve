@@ -124,4 +124,60 @@ wait $pid || fail "server: $(cat "$tmp/err")"
 grep -qF '"ok":true' "$tmp/out" || fail "cached fixup: $(cat "$tmp/out")"
 must_fail carve undo
 [ "$(git rev-parse :b)" = "$staged_b" ] || fail "undo unstaged b"
+
+# a hook stages b as the fixup cleans up after the rewrite: the undo entry
+# holds HEAD's tree, so undo refuses, and b stays staged
+git reset -q
+git checkout -q -- a b
+printf 'A3\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+target=$(git rev-parse HEAD~2)
+cat >.git/hooks/reference-transaction <<'EOF2'
+#!/bin/sh
+[ "$1" = committed ] || exit 0
+while read -r old new ref; do
+	case $ref in
+	refs/worktree/carve/worktree)
+		case $new in *[!0]*) ;; *) printf 'b hook\n' >b && git add b ;; esac ;;
+	esac
+done
+EOF2
+chmod +x .git/hooks/reference-transaction
+serve_one "$(printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}' "$target" "$id")"
+rm .git/hooks/reference-transaction
+grep -qF '"ok":true' "$tmp/out" || fail "fixup with the hook: $(cat "$tmp/out")"
+if [ "$(git show :b 2>/dev/null)" = "b hook" ]; then
+	staged_b=$(git rev-parse :b)
+	must_fail carve undo
+	[ "$(git rev-parse :b)" = "$staged_b" ] || fail "undo unstaged the hook's b"
+fi
+git reset -q
+git checkout -q -- b
+
+# the first copy of the index cannot be made, and another git staged b:
+# refused, no undo entry, b as that git left it
+printf 'A4\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+target=$(git rev-parse HEAD~2)
+head=$(git rev-parse HEAD)
+n=$(carve undo --list | wc -l)
+pause_at undo:begun
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$target" "$id" |
+	GIT_CARVE_TEST_FLAGS=index-copy-fails GIT_CARVE_PAUSE="$PAUSE" "$SERVE" \
+	>"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'b12\n' >b
+git add b
+staged_b=$(git rev-parse :b)
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "the refusal has an undo entry"
+[ "$(git rev-parse :b)" = "$staged_b" ] || fail "b not staged as left"
 exit 0
