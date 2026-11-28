@@ -261,6 +261,27 @@ gits must hold these guarantees itself.
    finds that another git changed the index meanwhile and refuses to
    publish it.
 
+These rules hold against the writers of a normal workflow: another git
+carve (the TUI, the CLI, an editor's git-carve-serve), another git
+command (a shell, an IDE, fugitive), a program that saves files (an
+editor, a formatter) and the ordinary use of git's hooks (one that
+checks, formats or stages what a commit takes). A report of a break
+names that writer and what a user loses or gets wrong. Out of scope, and
+no reason to add a special case:
+
+- changing the permissions of `.git` or of git's own files while git
+  carve runs, or a file system that fails partway (full, read only);
+- hooks that react to git carve's own refs or state files
+  (`refs/worktree/carve/*`, `$GIT_DIR/carve/`), or that change the index
+  or HEAD from a hook git carve's internal gits run;
+- another git moving HEAD or a ref during a history rewrite (rule 6),
+  and the side effects of git's own amend (rule 7);
+- the instant between the last check of a file and its write (rule 4).
+
+Where one of these leads to a wrong result, git carve should at least
+refuse or record no undo entry rather than claim what it did not do, but
+a fix for it must not make the code for the normal case harder to read.
+
 A test of a race stops git carve at a named point (`test_point`, and
 `pause_at` / `pause_reached` / `pause_release` in `tests/lib.sh`) and
 runs the other writer there. No sleeps.
