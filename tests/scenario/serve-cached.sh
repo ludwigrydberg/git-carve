@@ -197,4 +197,39 @@ grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "the refusal has an undo entry"
 [ "$(git rev-parse :b)" = "$staged_b" ] || fail "b not staged as left"
+
+# b saved by another program (and in the second run staged too) as the
+# rebase ends, before git carve puts the files back: both stay, and the
+# files from before stay saved in the ref the warning names
+for stage in no yes; do
+	git reset -q
+	git checkout -q -- a b
+	printf 'local\n' >x
+	printf 'A%s\n2\n3\nt\n' "$stage" >a
+	git add a
+	serve_one '{"op":"diff","all":true,"cached":true}'
+	id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+	target=$(git rev-parse HEAD~2)
+	pause_at fixup:restore
+	printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$target" "$id" |
+		GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+	pid=$!
+	pause_reached $pid
+	printf 'saved %s\n' "$stage" >b
+	[ $stage = yes ] && git add b
+	staged_b=$(git rev-parse :b)
+	pause_release
+	wait $pid || fail "server: $(cat "$tmp/err")"
+	grep -qF '"ok":true' "$tmp/out" || fail "fixup: $(cat "$tmp/out")"
+	grep -qF 'stay saved in refs/worktree/carve/worktree' "$tmp/out" ||
+		fail "no word of the saved files: $(cat "$tmp/out")"
+	[ "$(cat b)" = "saved $stage" ] || fail "the save of b lost ($stage): $(cat b)"
+	[ "$(git rev-parse :b)" = "$staged_b" ] || fail "the stage of b lost ($stage)"
+	[ "$(git show HEAD~2:a | head -n 1)" = "A$stage" ] || fail "a not in T ($stage)"
+	git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null ||
+		fail "the saved files are gone ($stage)"
+	git stash apply -q refs/worktree/carve/worktree 2>/dev/null
+	[ "$(cat x)" = local ] || fail "x not back from the saved files ($stage)"
+	git update-ref -d refs/worktree/carve/worktree
+done
 exit 0

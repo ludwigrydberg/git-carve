@@ -210,6 +210,30 @@ out:
 	return tree;
 }
 
+/*
+ * Whether, with files saved to put back (WT_REF), a tracked file or the
+ * index is no longer HEAD's: another program wrote it while the rebase
+ * ran. *first is the first such path.
+ */
+static bool changed_meanwhile(struct repo *r, char **first)
+{
+	char *saved = repo_rev(r, WT_REF);
+	struct strbuf out = STRBUF_INIT;
+	bool changed = false;
+
+	*first = NULL;
+	if (saved &&
+	    !git_out(r, &out, "--no-optional-locks", "status", "--porcelain",
+		     "-z", "--untracked-files=no", NULL) &&
+	    out.len > 3) {
+		changed = true;
+		*first = xstrdup(out.buf + 3);
+	}
+	free(saved);
+	sb_release(&out);
+	return changed;
+}
+
 int fixup_finish(struct repo *r)
 {
 	char *target = state_str(r, "target"), *fixup = state_str(r, "fixup");
@@ -275,11 +299,31 @@ int fixup_finish(struct repo *r)
 	 */
 	{
 		char *op = state_str(r, "op");
+		char *first = NULL;
 		bool squash;
 
 		squash = op && !strcmp(op, "squash");
 
 		free(op);
+		/*
+		 * a file saved or a stage made by another program while the
+		 * rebase ran: putting the files back would lose it, so they
+		 * stay saved for the user to put back
+		 */
+		test_point("fixup:restore");
+		if (changed_meanwhile(r, &first)) {
+			repo_warn(
+				r,
+				"warning: the change is in the series, but %s "
+				"changed while it ran, so your files from "
+				"before stay saved in " WT_REF
+				" (git stash apply " WT_REF
+				" puts them back)\n",
+				first);
+			free(first);
+			state_remove(r);
+			goto out;
+		}
 		/* the series is done, and abort would undo it */
 		if (restore_worktree(r, squash))
 			rc = repo_err(r, "the change is in the series, but "
