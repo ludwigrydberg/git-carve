@@ -289,7 +289,22 @@ of conflict
 .B n
 of
 .B path
-(none: all of them).
+(none: all of them), and
+.B msg
+says it as the TUI does, conflict
+.B n
+with the number it had when the file was first shown.
+.TP
+.B conflicts
+.BR rows :
+the conflicted work-tree file
+.B path
+as the TUI shows it, each [style, conflict, text]: a note, then for each
+conflict a head, its ours, base and theirs lines, the conflict's place
+from 1 (0 for the note), which
+.B resolve
+takes as
+.BR n .
 .TP
 .B substitute
 .B expr

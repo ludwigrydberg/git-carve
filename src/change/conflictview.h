@@ -46,6 +46,8 @@ size_t conflict_number(struct conflict_numbers *nums, const char *path,
 void conflict_resolved(struct conflict_numbers *nums, const char *path,
 		       size_t nc, size_t i);
 void conflict_numbers_free(struct conflict_numbers *nums);
+/* How many conflicts the work-tree file path has. */
+size_t conflicts_in(const char *path);
 /*
  * What taking side did: conflict num of total (num 0: the whole file),
  * and whether that resolved the file, which is then staged.

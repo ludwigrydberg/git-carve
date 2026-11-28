@@ -170,6 +170,19 @@ void crows_free(struct crow *v, size_t n)
 	free(v);
 }
 
+size_t conflicts_in(const char *path)
+{
+	struct strbuf data = STRBUF_INIT;
+	struct conflict *c = NULL;
+	size_t nc = 0;
+
+	if (!read_file(path, &data))
+		nc = conflicts_parse(sb_str(&data), data.len, &c);
+	conflicts_free(c, nc);
+	sb_release(&data);
+	return nc;
+}
+
 void resolve_message(const char *side, size_t num, size_t total,
 		     const char *path, bool staged, struct strbuf *out)
 {

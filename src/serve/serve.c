@@ -6,6 +6,7 @@
  */
 #include "serve/serve.h"
 #include "read/untracked.h"
+#include "change/conflictview.h"
 #include "serve/requests.h"
 #include "ops/undo.h"
 #include "base/config.h"
@@ -72,6 +73,7 @@ static const struct op ops[] = {
 static const char *const own_ops[] = {
 	"hello",
 	"untracked", /* the scan a files request started */
+	"conflicts", /* with the numbers of the conflicts */
 };
 
 /* hello: the protocol, the repository and the operations. */
@@ -234,6 +236,65 @@ static int req_untracked(struct repo *r, struct untracked_scan *s,
 	return 0;
 }
 
+/*
+ * conflicts: the rows of the conflicted file path as the TUI shows them,
+ * each [style, conflict, text] (note, head, ours, base or theirs, the
+ * conflict's place from 1 or 0).
+ */
+static int req_conflicts(struct repo *r, struct conflict_numbers *nums,
+			 const struct json_obj *q, struct strbuf *out)
+{
+	static const char *const styles[] = { "note", "head", "ours", "base",
+					      "theirs" };
+	const char *path = need_path(r, q, "path");
+	struct crow *v;
+	size_t n, i;
+
+	if (!path)
+		return -1;
+	n = conflict_view(nums, path, &v);
+	sb_adds(out, ",\"rows\":[");
+	for (i = 0; i < n; i++) {
+		sb_addf(out, "%s[\"%s\",%zu,", i ? "," : "", styles[v[i].style],
+			v[i].num);
+		json_add_str(out, v[i].text, strlen(v[i].text));
+		sb_addch(out, ']');
+	}
+	sb_addch(out, ']');
+	crows_free(v, n);
+	return 0;
+}
+
+/*
+ * resolve, with the numbers of the conflicts as first shown: conflict n
+ * keeps its number when the others are left, and the answer says it as
+ * the TUI does.
+ */
+static int run_resolve(struct repo *r, const struct op *op,
+		       struct conflict_numbers *nums, const struct json_obj *q,
+		       struct strbuf *out)
+{
+	const char *path = json_get(q, "path"), *side = json_get(q, "side");
+	const char *num = json_get(q, "n");
+	size_t nc = 0, k = 0, total = 0;
+	struct strbuf m = STRBUF_INIT;
+	int n = 0, rc;
+
+	if (path && num && !parse_int(num, NULL, &n) && n > 0) {
+		nc = conflicts_in(path);
+		k = conflict_number(nums, path, nc, (size_t)n - 1, &total);
+	}
+	rc = run_op(r, op, q, out);
+	if (rc || !path || !side)
+		return rc;
+	if (k)
+		conflict_resolved(nums, path, nc, (size_t)n - 1);
+	resolve_message(side, k, total, path, !conflicts_in(path), &m);
+	json_add_field(out, "msg", m.buf, m.len);
+	sb_release(&m);
+	return 0;
+}
+
 /* Whether the files request q leaves the untracked files for later. */
 static bool later(const struct json_obj *q)
 {
@@ -303,6 +364,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 	struct strbuf reply = STRBUF_INIT, fields = STRBUF_INIT;
 	struct strbuf inbuf = STRBUF_INIT, req = STRBUF_INIT;
 	struct untracked_scan scan = UNTRACKED_SCAN_INIT;
+	struct conflict_numbers nums = { 0 };
 
 	while (next_request(fileno(in), &inbuf, &req, &scan)) {
 		const char *line = sb_str(&req);
@@ -325,9 +387,13 @@ int serve(struct repo *r, FILE *in, FILE *out)
 			rc = hello(r, &fields);
 		else if (!strcmp(name, "untracked"))
 			rc = req_untracked(r, &scan, &q, &fields);
+		else if (!strcmp(name, "conflicts"))
+			rc = req_conflicts(r, &nums, &q, &fields);
 		else if (!(op = find_op(name)))
 			rc = repo_err(r, "unknown op '%s' (hello lists them)",
 				      name);
+		else if (!strcmp(name, "resolve"))
+			rc = run_resolve(r, op, &nums, &q, &fields);
 		else
 			rc = run_op(r, op, &q, &fields);
 		/*
@@ -347,6 +413,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 		json_obj_release(&q);
 	}
 	untracked_scan_stop(&scan);
+	conflict_numbers_free(&nums);
 	sb_release(&inbuf);
 	sb_release(&req);
 	sb_release(&reply);
