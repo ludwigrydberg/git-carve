@@ -6,6 +6,8 @@
 #include "serve/requests.h"
 #include "read/status.h"
 #include "read/untracked.h"
+#include "read/difflimits.h"
+#include "base/catfile.h"
 #include "read/diffscan.h"
 #include "read/diffjson.h"
 #include "change/pathdiff.h"
@@ -172,23 +174,6 @@ static int view_opts(struct repo *r, const struct json_obj *q,
 	return 0;
 }
 
-/* The diffs fds (n of them) as "files", each with its id and rows. */
-static void add_diffs(const struct fdiff *fds, size_t n, struct strbuf *out)
-{
-	size_t i;
-
-	sb_adds(out, ",\"files\":[");
-	for (i = 0; i < n; i++) {
-		const struct fdiff *fd = &fds[i];
-
-		if (i)
-			sb_addch(out, ',');
-		diff_json(fd, fd->new_path ? fd->new_path : fd->old_path, NULL,
-			  out);
-	}
-	sb_addch(out, ']');
-}
-
 /* One file's diff as "files", with its note. */
 static void add_diff(const struct fdiff *fd, const char *path,
 		     const struct strbuf *note, struct strbuf *out)
@@ -200,75 +185,216 @@ static void add_diff(const struct fdiff *fd, const char *path,
 }
 
 /*
+ * The limits of a diff request: none with force (load-diff), else those
+ * of the configuration, git stopped at their line limit (ten times that
+ * for all files, whose files then get their own limit).
+ */
+static void request_limits(struct repo *r, const struct json_obj *q, bool all,
+			   struct diff_limits *l, struct diff_opts *o,
+			   enum run_stop *stop)
+{
+	if (json_get_bool(q, "force"))
+		return;
+	diff_limits_load(r, l);
+	if (l->lines > 0)
+		o->lim.max_lines = (size_t)l->lines * (all ? 10 : 1);
+	o->lim.stopped = stop;
+	if (all) {
+		o->exclude = l->skip;
+		o->nexclude = l->nskip;
+	}
+}
+
+/*
+ * Why a diff is not loaded as "not_loaded" (with "files" empty): its file
+ * is skipped, or git was stopped at the line limit.
+ */
+static bool not_loaded(const struct diff_limits *l, enum run_stop stop,
+		       bool all, struct strbuf *out)
+{
+	struct strbuf t = STRBUF_INIT;
+
+	if (stop != RUN_LIMIT)
+		return false;
+	if (all)
+		sb_addf(&t,
+			"(the diffs of all files are more than %ld lines, over "
+			"10 x carve.diffLimit: {all-files} shows one file "
+			"at a time)",
+			l->lines);
+	else
+		diff_limit_note(l, &t);
+	sb_adds(out, ",\"files\":[]");
+	json_add_field(out, "not_loaded", t.buf, t.len);
+	sb_release(&t);
+	return true;
+}
+
+/*
+ * The diffs fds of all files, each over the line limit as a note, without
+ * its rows and with "limited".
+ */
+static void add_limited(const struct diff_limits *l, const struct fdiff *fds,
+			size_t n, struct strbuf *out)
+{
+	struct strbuf note = STRBUF_INIT;
+	size_t i, h;
+
+	sb_adds(out, ",\"files\":[");
+	for (i = 0; i < n; i++) {
+		struct fdiff fd = fds[i];
+		long total = 0;
+
+		for (h = 0; h < fd.nhunks; h++)
+			total += (long)fd.hunks[h].nlines;
+		sb_reset(&note);
+		if (l->lines > 0 && total > l->lines) {
+			/* the file without its rows, the note instead */
+			diff_limit_note(l, &note);
+			fd.nhunks = 0;
+		}
+		if (i)
+			sb_addch(out, ',');
+		diff_json(&fd, fd.new_path ? fd.new_path : fd.old_path,
+			  note.len ? note.buf : NULL, out);
+		if (note.len) {
+			/* in the object diff_json just closed */
+			out->len--;
+			sb_adds(out, ",\"limited\":true}");
+		}
+	}
+	sb_addch(out, ']');
+	sb_release(&note);
+}
+
+/* A diff skipped, by its name or as a whole file over the size limit. */
+static bool skipped(const struct diff_limits *l, const char *path, long size,
+		    struct strbuf *out)
+{
+	struct strbuf t = STRBUF_INIT;
+
+	if (!diff_skip_note(l, path, size, &t)) {
+		sb_release(&t);
+		return false;
+	}
+	sb_adds(out, ",\"files\":[]");
+	json_add_field(out, "not_loaded", t.buf, t.len);
+	sb_release(&t);
+	return true;
+}
+
+static char letter(const struct json_obj *q, const char *key)
+{
+	const char *v = json_get(q, key);
+
+	return v && *v ? *v : ' ';
+}
+
+/*
  * diff: the unstaged (with cached the staged) diff of path, or with all
- * of every changed file, as the line operations see it.
+ * of every changed file, as the line operations see it. x and y, the
+ * file's status, tell a whole file to measure. Unless force, a diff over
+ * the limits of the configuration comes as not_loaded.
  */
 int req_diff(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
 	bool cached = json_get_bool(q, "cached");
+	bool force = json_get_bool(q, "force");
 	struct diff_opts o = DIFF_OPTS_INIT;
+	bool all = json_get_bool(q, "all");
 	struct strbuf note = STRBUF_INIT;
+	struct diff_limits lim = { 0 };
+	enum run_stop stop = RUN_DONE;
 	struct fdiff *fd = NULL;
-	const char *path;
+	const char *path = NULL;
+	long size = -1;
 	size_t n = 0;
 	int rc;
 
 	if (view_opts(r, q, &o))
 		return -1;
-	if (json_get_bool(q, "all")) {
+	request_limits(r, q, all, &lim, &o, &stop);
+	if (all) {
 		char id[FDIFF_ID_LEN + 1];
 
 		rc = load_diff_all(r, cached, &o, &fd, &n);
-		if (!rc) {
+		if (!rc && !not_loaded(&lim, stop, true, out)) {
 			/* the id of all of it, for fixup-to of what is staged */
 			fdiffs_id(fd, n, id);
 			json_add_field(out, "all_id", id, FDIFF_ID_LEN);
-			add_diffs(fd, n, out);
+			add_limited(&lim, fd, n, out);
 		}
 		fdiff_free_array(fd, n);
+		diff_limits_release(&lim);
 		return rc;
 	}
 	path = need_path(r, q, "path");
-	if (!path)
-		return -1;
-	rc = load_path_diff(r, path, cached, &o, &fd, &note);
-	if (!rc)
-		add_diff(fd, path, &note, out);
+	rc = path ? 0 : -1;
+	if (!rc && !force && lim.file_size > 0)
+		size = whole_file_size(r, path, letter(q, "x"), letter(q, "y"),
+				       cached);
+	if (!rc && (force || !skipped(&lim, path, size, out))) {
+		rc = load_path_diff(r, path, cached, &o, &fd, &note);
+		if (!rc && !not_loaded(&lim, stop, false, out))
+			add_diff(fd, path, &note, out);
+	}
 	if (fd)
 		fdiff_free(fd);
 	free(fd);
 	sb_release(&note);
+	diff_limits_release(&lim);
 	return rc;
 }
 
-/* show: the diff of path in commit, or with all of every file it changes. */
+/*
+ * show: the diff of path in commit, or with all of every file it changes,
+ * with the limits of diff (status, A or D, tells a whole file).
+ */
 int req_show(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
+	struct strbuf note = STRBUF_INIT, spec = STRBUF_INIT;
 	const char *c = need_str(r, q, "commit"), *path;
-	struct strbuf note = STRBUF_INIT;
+	bool force = json_get_bool(q, "force");
+	struct diff_opts o = DIFF_OPTS_INIT;
+	bool all = json_get_bool(q, "all");
+	struct diff_limits lim = { 0 };
+	enum run_stop stop = RUN_DONE;
 	struct fdiff *fd = NULL;
+	long size = -1;
 	size_t n = 0;
 	int rc;
 
 	if (!c)
 		return -1;
-	if (json_get_bool(q, "all")) {
-		rc = load_commit_diff_all(r, c, NULL, &fd, &n);
-		if (!rc)
-			add_diffs(fd, n, out);
+	request_limits(r, q, all, &lim, &o, &stop);
+	if (all) {
+		rc = load_commit_diff_all(r, c, &o, &fd, &n);
+		if (!rc && !not_loaded(&lim, stop, true, out))
+			add_limited(&lim, fd, n, out);
 		fdiff_free_array(fd, n);
+		diff_limits_release(&lim);
 		return rc;
 	}
 	path = need_path(r, q, "path");
-	if (!path)
-		return -1;
-	rc = load_commit_path_diff(r, c, path, NULL, &fd, &note);
-	if (!rc)
-		add_diff(fd, path, &note, out);
+	rc = path ? 0 : -1;
+	if (!rc && !force && lim.file_size > 0 && letter(q, "status") == 'A')
+		sb_addf(&spec, "%s:%s", c, path);
+	else if (!rc && !force && lim.file_size > 0 &&
+		 letter(q, "status") == 'D')
+		sb_addf(&spec, "%s^:%s", c, path);
+	if (spec.len)
+		size = repo_size(r, spec.buf);
+	if (!rc && (force || !skipped(&lim, path, size, out))) {
+		rc = load_commit_path_diff(r, c, path, &o, &fd, &note);
+		if (!rc && !not_loaded(&lim, stop, false, out))
+			add_diff(fd, path, &note, out);
+	}
 	if (fd)
 		fdiff_free(fd);
 	free(fd);
 	sb_release(&note);
+	sb_release(&spec);
+	diff_limits_release(&lim);
 	return rc;
 }
 

@@ -204,6 +204,24 @@ and
 .BR rows ,
 each [op, old line, new line, text, no newline at the end] with 0 for a
 side the row is not on.
+As in the TUI, a diff is not loaded when carve.skipDiff names its file,
+when it is a whole file over carve.maxFileSize (the file's status in
+.BR x " and " y
+tells which: new, untracked or deleted; only its size is read), or
+when it has more lines than carve.diffLimit: then
+.B files
+is empty and
+.B not_loaded
+says why, naming the keys as the TUI does ({load-diff}).
+With
+.B all
+the files carve.skipDiff names are left out, a file over the line
+limit has the note and
+.B limited
+instead of its hunks, and more than ten times the limit in all is
+.BR not_loaded .
+.B force
+loads the diff anyway.
 .TP
 .B show
 .BR files :
@@ -214,7 +232,10 @@ in
 or with
 .B all
 of every file it changes, as
-.BR diff .
+.BR diff ,
+with its limits
+.RB ( status ,
+A or D, tells a whole file).
 .TP
 .B message
 .BR text :
