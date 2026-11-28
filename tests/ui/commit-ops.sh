@@ -30,6 +30,8 @@ wait_screen 'Commit HEAD (1)'
 # Space takes P2's l 30, both halves, out of it into the work tree
 keys J
 wait_screen 'Commit ~1 (1)'
+# the commit's diff loaded, since a key would stop the load it moved to
+wait_screen 'l 30 P2x'
 keys Tab / 'l 30 P2x' Enter v k Space
 wait_screen 'taken out of '
 [ "$(changes HEAD~1)" = "-l 20 +l 20 P2 " ] || fail "out: $(changes HEAD~1)"
