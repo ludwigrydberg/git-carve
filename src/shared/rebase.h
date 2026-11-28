@@ -91,6 +91,12 @@ int series_revs(struct repo *r, struct argv *a, char **name);
  * series_revs names its end, or NULL for the whole history.
  */
 int series_list(struct repo *r, struct strbuf *out, char **base);
+/*
+ * n first-parent commits under the series that series_list gave as log,
+ * as its lines into out (none under a root commit). One git log.
+ */
+int series_older(struct repo *r, const struct strbuf *log, int n,
+		 struct strbuf *out);
 
 /*
  * How many first-parent commits of tip are not in base, or in no

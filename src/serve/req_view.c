@@ -86,23 +86,15 @@ int req_status(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	return 0;
 }
 
-/* series: the commits of the series, newest first, and its base. */
-int req_series(struct repo *r, const struct json_obj *q, struct strbuf *out)
+/* The commits of a git log --format="%H %h %s" as the JSON list key. */
+static void add_commits(const char *key, const struct strbuf *log,
+			struct strbuf *out)
 {
-	struct strbuf log = STRBUF_INIT;
-	const char *p, *end, *l;
+	const char *p = sb_str(log), *end = p + log->len, *l;
 	bool first = true;
-	char *base = NULL;
 	size_t len;
 
-	if (have_head(r) && series_list(r, &log, &base)) {
-		sb_release(&log);
-		return -1;
-	}
-	json_add_field(out, "base", base ? base : "", base ? strlen(base) : 0);
-	sb_adds(out, ",\"commits\":[");
-	p = sb_str(&log);
-	end = p + log.len;
+	sb_addf(out, ",\"%s\":[", key);
 	while ((l = next_line(&p, end, &len))) {
 		const char *s1 = memchr(l, ' ', len), *s2;
 
@@ -118,8 +110,36 @@ int req_series(struct repo *r, const struct json_obj *q, struct strbuf *out)
 		sb_addch(out, '}');
 	}
 	sb_addch(out, ']');
+}
+
+/*
+ * series: the commits of the series, newest first, and with below that
+ * many first-parent commits under it as older, as the TUI loads them a
+ * step at a time past the range.
+ */
+int req_series(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	struct strbuf log = STRBUF_INIT, older = STRBUF_INIT;
+	const char *below = json_get(q, "below");
+	char *base = NULL;
+	int n = 0;
+
+	if (below && (parse_int(below, NULL, &n) || n < 0))
+		return repo_err(r, "below is a number of commits, not '%s'",
+				below);
+	if (have_head(r) && series_list(r, &log, &base)) {
+		sb_release(&log);
+		return -1;
+	}
+	if (n > 0 && have_head(r))
+		series_older(r, &log, n, &older);
+	json_add_field(out, "base", base ? base : "", base ? strlen(base) : 0);
+	add_commits("commits", &log, out);
+	if (n > 0)
+		add_commits("older", &older, out);
 	free(base);
 	sb_release(&log);
+	sb_release(&older);
 	return 0;
 }
 

@@ -472,6 +472,32 @@ int series_list(struct repo *r, struct strbuf *out, char **base)
 	return rc ? repo_err(r, "cannot list the series") : 0;
 }
 
+int series_older(struct repo *r, const struct strbuf *log, int n,
+		 struct strbuf *out)
+{
+	const char *last = NULL, *p = sb_str(log), *end = p + log->len, *l;
+	struct strbuf from = STRBUF_INIT;
+	char num[32];
+	size_t len;
+
+	/* under the last commit of the series, or HEAD for none */
+	while ((l = next_line(&p, end, &len)))
+		last = l;
+	if (last)
+		sb_addf(&from, "%.*s^", (int)strcspn(last, " "), last);
+	else
+		sb_adds(&from, "HEAD");
+	snprintf(num, sizeof(num), "-n%d", n);
+	if (git_out(r, out, "log", "--first-parent", "--format=%H %h %s", num,
+		    from.buf, "--", NULL)) {
+		/* a root commit has nothing under it */
+		sb_reset(out);
+		sb_reset(&r->err);
+	}
+	sb_release(&from);
+	return 0;
+}
+
 long series_count(struct repo *r, const char *tip, const char *base)
 {
 	struct strbuf spec = STRBUF_INIT;
