@@ -232,4 +232,80 @@ for stage in no yes; do
 	[ "$(cat x)" = local ] || fail "x not back from the saved files ($stage)"
 	git update-ref -d refs/worktree/carve/worktree
 done
+
+# files left saved by a fixup (as above, b saved while it ran), then:
+git reset -q
+git checkout -q -- a b x
+printf 'local\n' >x
+printf 'Ap\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+pause_at fixup:restore
+printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' \
+	"$(git rev-parse HEAD~2)" "$id" |
+	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+pid=$!
+pause_reached $pid
+printf 'saved p\n' >b
+pause_release
+wait $pid || fail "server: $(cat "$tmp/err")"
+grep -qF 'stay saved in refs/worktree/carve/worktree' "$tmp/out" ||
+	fail "not left saved: $(cat "$tmp/out")"
+pending=$(git rev-parse refs/worktree/carve/worktree)
+[ "$(git show "$pending:x")" = local ] || fail "x not in the saved files"
+
+# a second fixup that has files to save is refused, nothing changed
+printf 'Aq\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+head=$(git rev-parse HEAD)
+index=$(git ls-files -s | git hash-object --stdin)
+n=$(carve undo --list | wc -l)
+serve_one "$(printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}' "$(git rev-parse HEAD~2)" "$id")"
+grep -qF 'still saved in refs/worktree/carve/worktree' "$tmp/out" ||
+	fail "second fixup: $(cat "$tmp/out")"
+[ "$(git rev-parse refs/worktree/carve/worktree)" = "$pending" ] ||
+	fail "the saved files were replaced"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved on the refusal"
+[ "$(git ls-files -s | git hash-object --stdin)" = "$index" ] || fail "the index changed"
+[ "$(cat b)" = "saved p" ] || fail "b changed on the refusal"
+[ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "the refusal has an undo entry"
+
+# staging and committing go on, and so does a squash with nothing to
+# save (the clean branch of save_worktree): the saved files stay
+git reset -q
+git checkout -q -- .
+printf 'c2\n' >c
+serve_one '{"op":"stage-file","paths":["c"]}'
+grep -qF '"ok":true' "$tmp/out" || fail "stage-file: $(cat "$tmp/out")"
+serve_one '{"op":"commit","message":"drv: c2"}'
+grep -qF '"ok":true' "$tmp/out" || fail "commit: $(cat "$tmp/out")"
+printf 'c3\n' >c
+git add c
+git commit -q --fixup HEAD
+serve_one '{"op":"squash"}'
+grep -qF '"ok":true' "$tmp/out" || fail "squash: $(cat "$tmp/out")"
+[ "$(git rev-parse refs/worktree/carve/worktree)" = "$pending" ] ||
+	fail "an operation with nothing to save took the saved files"
+
+# gc keeps them and says so
+carve gc --force >"$tmp/gc" 2>&1 || fail "gc: $(cat "$tmp/gc")"
+grep -qF "kept refs/worktree/carve/worktree" "$tmp/gc" || fail "gc: $(cat "$tmp/gc")"
+[ "$(git rev-parse refs/worktree/carve/worktree)" = "$pending" ] || fail "gc dropped them"
+
+# put back and dropped: the next fixup saves and puts back its own
+git stash apply -q refs/worktree/carve/worktree
+[ "$(cat x)" = local ] || fail "x not back"
+git update-ref -d refs/worktree/carve/worktree
+printf 'As\n2\n3\nt\n' >a
+git add a
+serve_one '{"op":"diff","all":true,"cached":true}'
+id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+serve_one "$(printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}' "$(git rev-parse HEAD~2)" "$id")"
+grep -qF '"ok":true' "$tmp/out" || fail "fixup after: $(cat "$tmp/out")"
+[ "$(cat x)" = local ] || fail "x not put back by the fixup"
+! git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null ||
+	fail "the fixup's own snapshot was not released"
 exit 0

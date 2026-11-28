@@ -101,8 +101,9 @@ carve abort >/dev/null || fail "defer: abort"
 carve status | grep -q 'nothing in progress' || fail "defer: state left"
 
 # --- the snapshot ref cannot be removed after a fixup that worked --------
-# The files are back, the fixup is done, a warning names the ref, and the
-# next fixup replaces it.
+# The files are back, the fixup is done, and a warning names the ref. It
+# counts as files still to put back: the next fixup that saves files is
+# refused, saying so, until the ref is dropped.
 printf 'z\n' >>f.c
 cp f.c "$tmp/f.c"
 printf 'ONE\ntwo\nthree\n' >m.c
@@ -116,6 +117,13 @@ cmp -s f.c "$tmp/f.c" || fail "ref: your edit is gone"
 git show HEAD~1:m.c | grep -q '^ONE$' || fail "ref: the fixup is not in"
 carve status | grep -q 'nothing in progress' || fail "ref: state left"
 printf 'ONE again\ntwo\nthree\n' >m.c
+kept=$(git rev-parse refs/worktree/carve/worktree)
+must_fail carve fixup-to HEAD~1 m.c o1,n1
+grep -qF 'still saved in refs/worktree/carve/worktree' "$tmp/must_fail.out" ||
+	fail "ref: the next fixup: $(cat "$tmp/must_fail.out")"
+[ "$(git rev-parse refs/worktree/carve/worktree)" = "$kept" ] ||
+	fail "ref: the next fixup replaced the saved files"
+git update-ref -d refs/worktree/carve/worktree
 carve fixup-to HEAD~1 m.c o1,n1 >/dev/null || fail "ref: the next fixup"
 cmp -s f.c "$tmp/f.c" || fail "ref: the next fixup lost your edit"
 git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null &&

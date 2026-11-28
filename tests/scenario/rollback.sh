@@ -65,9 +65,18 @@ check() {
 		[ "$_ran" -lt "$_n" ] && break
 		_now=$(state)
 		if [ $_rc = 0 ]; then
+			# done, as before with the failure said, or done with
+			# the files from before still saved to put back
 			[ "$_now" = "$_done" ] ||
 				{ [ "$_now" = "$_before" ] &&
 				  grep -q failed "$_w/err"; } ||
+				{ grep -q 'stay saved in refs/worktree/carve/worktree' \
+					"$_w/err" &&
+				  git restore --source=refs/worktree/carve/worktree \
+					--worktree -- . &&
+				  git reset -q &&
+				  git update-ref -d refs/worktree/carve/worktree &&
+				  [ "$(state)" = "$_done" ]; } ||
 				fail "$_name, git $_n failing: succeeded, but not done
 $(cat "$_w/err")"
 		elif grep -q 'restore it with git restore' "$_w/err"; then

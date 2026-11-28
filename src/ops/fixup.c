@@ -217,15 +217,21 @@ out:
  */
 static bool changed_meanwhile(struct repo *r, char **first)
 {
-	char *saved = repo_rev(r, WT_REF);
+	char *saved = worktree_snapshot(r);
 	struct strbuf out = STRBUF_INIT;
 	bool changed = false;
 
 	*first = NULL;
-	if (saved &&
-	    !git_out(r, &out, "--no-optional-locks", "status", "--porcelain",
-		     "-z", "--untracked-files=no", NULL) &&
-	    out.len > 3) {
+	if (!saved) {
+		sb_release(&out);
+		return false;
+	}
+	/* a status that cannot be read is no proof that nothing changed */
+	if (git_out(r, &out, "--no-optional-locks", "status", "--porcelain",
+		    "-z", "--untracked-files=no", NULL)) {
+		changed = true;
+		*first = xstrdup("(git status failed, so unknown)");
+	} else if (out.len > 3) {
 		changed = true;
 		*first = xstrdup(out.buf + 3);
 	}

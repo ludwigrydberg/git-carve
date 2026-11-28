@@ -48,6 +48,12 @@ void state_remove(struct repo *r);
 int rollback_failed(struct repo *r, const char *tip, bool retry);
 
 /*
+ * The work-tree snapshot (WT_REF) when it is this operation's own (saved
+ * by its save_worktree), else NULL: one an earlier operation left to put
+ * back is no one's to restore.
+ */
+char *worktree_snapshot(struct repo *r);
+/*
  * The index and work tree are saved in WT_REF before a rebase cleans them,
  * and put back exactly afterwards. The files come back as they were and
  * the index as HEAD, or as it was with staged. Nothing is merged.

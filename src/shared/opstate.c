@@ -13,37 +13,64 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+char *worktree_snapshot(struct repo *r)
+{
+	struct strbuf mine = STRBUF_INIT;
+	char *s = repo_rev(r, WT_REF);
+
+	if (s && (state_read(r, "snapshot", &mine) ||
+		  (sb_rtrim(&mine), strcmp(sb_str(&mine), s)))) {
+		free(s);
+		s = NULL;
+	}
+	sb_release(&mine);
+	return s;
+}
+
 /*
  * Snapshot the index and work tree with git stash create, which makes a
  * commit whose tree is the work tree and whose second parent is the index,
- * and keep it in a ref. The caller then cleans the work tree for the
- * rebase.
+ * and keep it in a ref, as this operation's (state "snapshot"). The caller
+ * then cleans the work tree for the rebase. A snapshot that is not this
+ * operation's (one an earlier operation left to put back) is never
+ * replaced or dropped: with changes to save, that is refused.
  */
 int save_worktree(struct repo *r)
 {
+	char *pending = repo_rev(r, WT_REF);
 	struct strbuf out = STRBUF_INIT;
 	int rc = 0;
 
 	if (git_out(r, &out, "stash", "create", "git carve", NULL)) {
+		free(pending);
 		sb_release(&out);
 		return repo_err(r, "cannot save the work tree state (git "
 				   "stash create failed)");
 	}
 	sb_rtrim(&out);
 	/*
-	 * nothing changed (a squash on a clean tree): nothing to put back;
-	 * an old snapshot (a crash) must not come back then
+	 * nothing changed (a squash on a clean tree): nothing to put back,
+	 * and a snapshot left from before stays as it is (it is no one's of
+	 * this operation, so nothing restores it)
 	 */
 	if (!out.len) {
-		char *old = repo_rev(r, WT_REF);
-
-		if (old && git_quiet(r, "update-ref", "-d", WT_REF, NULL))
-			rc = -1;
-		free(old);
+		free(pending);
 		sb_release(&out);
-		return rc ? rc : 1;
+		return 1;
 	}
-	if (git_quiet(r, "update-ref", WT_REF, out.buf, NULL))
+	if (pending) {
+		repo_err(r,
+			 "your files from an earlier operation are still saved "
+			 "in " WT_REF " (%.7s): git stash apply " WT_REF
+			 " puts them back, then git update-ref -d " WT_REF
+			 " drops it; nothing done",
+			 pending);
+		free(pending);
+		sb_release(&out);
+		return -1;
+	}
+	if (git_quiet(r, "update-ref", WT_REF, out.buf, "", NULL) ||
+	    state_write(r, "snapshot", out.buf, out.len))
 		rc = -1;
 	sb_release(&out);
 	return rc;
@@ -57,7 +84,8 @@ int save_worktree(struct repo *r)
 int restore_worktree(struct repo *r, bool staged)
 {
 	struct strbuf idx = STRBUF_INIT;
-	char *s = repo_rev(r, WT_REF);
+	/* only this operation's snapshot: an earlier one stays pending */
+	char *s = worktree_snapshot(r);
 	int rc = 0;
 
 	if (!s)
@@ -70,7 +98,7 @@ int restore_worktree(struct repo *r, bool staged)
 		rc = git_quiet(r, "read-tree", idx.buf, NULL) ? -1 : 0;
 	else if (!rc)
 		rc = git_quiet(r, "reset", "-q", NULL) ? -1 : 0;
-	if (!rc && git_quiet(r, "update-ref", "-d", WT_REF, NULL)) {
+	if (!rc && git_quiet(r, "update-ref", "-d", WT_REF, s, NULL)) {
 		/* the files are back, only the ref that saved them stays */
 		repo_warn(r,
 			  "warning: your files are back, but %s could not be "
@@ -170,6 +198,7 @@ void state_remove(struct repo *r)
 		"expect-tree",
 		"rebase",
 		"rollback",
+		"snapshot",
 		/* a move's */
 		"how",
 		"steps",
