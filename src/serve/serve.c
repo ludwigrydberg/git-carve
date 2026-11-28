@@ -79,14 +79,27 @@ static const char *const own_ops[] = {
 /* hello: the protocol, the repository and the operations. */
 static int hello(struct repo *r, struct strbuf *out)
 {
+	const char *start = repo_config(r, "carve.startPane");
 	size_t i;
 
+	start = start ? start : "files";
 	sb_addf(out, ",\"carve\":%d", SERVE_VERSION);
 	json_add_field(out, "version", CARVE_VERSION, strlen(CARVE_VERSION));
 	json_add_field(out, "top", r->top, strlen(r->top));
 	sb_addf(out, ",\"allFiles\":%s,\"signoff\":%s",
 		repo_config_bool(r, "carve.allFiles", true) ? "true" : "false",
 		config_signoff(r) ? "true" : "false");
+	/* the view as the TUI starts it */
+	sb_addf(out, ",\"seriesPane\":%s,\"messagePane\":%s",
+		repo_config_bool(r, "carve.seriesPane", true) ? "true" :
+								"false",
+		repo_config_bool(r, "carve.messagePane", true) ? "true" :
+								 "false");
+	json_add_field(out, "startPane", start, strlen(start));
+	sb_addf(out, ",\"seriesStep\":%ld",
+		repo_config_int(r, "carve.seriesStep", 0) > 0 ?
+			repo_config_int(r, "carve.seriesStep", 0) :
+			5);
 	sb_adds(out, ",\"ops\":[");
 	for (i = 0; i < ARRAY_SIZE(own_ops); i++) {
 		if (i)
