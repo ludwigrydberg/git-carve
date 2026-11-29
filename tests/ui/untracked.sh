@@ -29,7 +29,8 @@ touch "$tmp/hold"
 tui_start
 wait_screen "M tracked.c"
 screen | grep -q 'new.c' && fail "untracked file before the scan finished"
-screen | grep -q 'scanning untracked' || fail "no scanning indicator"
+# the scan starts after the first screen, and is held: it shows
+wait_screen "scanning untracked"
 rm "$tmp/hold"
 # folded under Untracked, and l on its row, the last, unfolds it
 wait_screen "Untracked (1) [+]"
