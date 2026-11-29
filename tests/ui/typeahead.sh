@@ -30,5 +30,7 @@ done
 	fail "typed ahead, staged: $(git diff --cached | grep -c '^+LINE') of 2: $(screen | tail -2)"
 screen | grep -q 'loading stopped by a key' && fail "a key typed ahead stopped a load"
 rm "$tmp/bin/git"
+# the reload after the last stage takes its seconds: quit once it is done
+wait_idle
 tui_quit
 exit 0
