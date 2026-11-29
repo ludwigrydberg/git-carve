@@ -157,10 +157,7 @@ if command -v ssh-keygen >/dev/null 2>&1 &&
 		serve_one "$(fixup_head)"
 		grep -qF '"ok":true' "$tmp/out" ||
 			fail "signed fixup: $(cat "$tmp/out")
-a: $(od -c a | head -n 2)
-index: $(git ls-files -s --debug a)
-diff: $(git diff -- a)
-status: $(git status --porcelain)"
+$(index_debug a)"
 		git cat-file commit HEAD | grep -q '^gpgsig ' ||
 			fail "the amend is not signed"
 	fi

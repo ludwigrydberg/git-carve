@@ -102,6 +102,18 @@ tui_cmd() {
 }
 
 # Run a command that must fail.
+# index_debug <path>: what git knows of path, for a failure that says a
+# change was not seen: the file, its index entry with its stat data, the
+# index file's time and git's diff of it
+index_debug() {
+	echo "file: $(od -c "$1" | head -n 3)"
+	echo "entry: $(git ls-files -s --debug -- "$1")"
+	echo "index: $(ls -l --time-style=full-iso "$(git rev-parse --git-path index)" 2>/dev/null ||
+		ls -lT "$(git rev-parse --git-path index)")"
+	echo "file time: $(ls -l --time-style=full-iso "$1" 2>/dev/null || ls -lT "$1")"
+	echo "diff: $(git diff -- "$1")"
+}
+
 must_fail() {
 	if "$@" >"$tmp/must_fail.out" 2>&1; then
 		cat "$tmp/must_fail.out" >&2

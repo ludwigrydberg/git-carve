@@ -70,7 +70,7 @@ assert_index_text eol2.c 'x\ny\nz'
 printf 'x\ntimeout = 100;\nprobed devcie\ny\n' >pair.c
 commit_all pair
 printf 'x\ntimeout = 500;\nprobed device\ny\n' >pair.c
-carve stage pair.c o2,n2 || fail "stage pair"
+carve stage pair.c o2,n2 || fail "stage pair: $(index_debug pair.c)"
 assert_index_text pair.c 'x\ntimeout = 500;\nprobed devcie\ny\n'
 carve stage pair.c o3,n3 || fail "stage second pair"
 assert_index pair.c pair.c
