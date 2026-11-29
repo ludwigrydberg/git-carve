@@ -27,7 +27,8 @@ other=$(git commit-tree "$(git write-tree)" -m other </dev/null)
 printf 'drv: root\n\nparent %s\n' "$other" | git commit -q -F -
 printf 'A\n2\n' >a
 serve_one "$(fixup_head)"
-grep -qF '"ok":true' "$tmp/out" || fail "fixup into the root: $(cat "$tmp/out")"
+grep -qF '"ok":true' "$tmp/out" || fail "fixup into the root: $(cat "$tmp/out")
+$(index_debug a)"
 [ -z "$(parents HEAD)" ] || fail "the root has parents: $(parents HEAD)"
 [ "$(git show HEAD:a | head -n 1)" = A ] || fail "not amended"
 
@@ -41,7 +42,8 @@ git -c i18n.commitEncoding=SHIFT-JIS commit -q -F "$tmp/msg"
 git notes add -m "the c note" HEAD
 printf 'AA\n2\n' >a
 serve_one "$(fixup_head)"
-grep -qF '"ok":true' "$tmp/out" || fail "fixup: $(cat "$tmp/out")"
+grep -qF '"ok":true' "$tmp/out" || fail "fixup: $(cat "$tmp/out")
+$(index_debug a)"
 [ "$(git notes show HEAD)" = "the c note" ] || fail "the note lost"
 [ "$(git log -1 --format=%B HEAD)" = "日本語" ] ||
 	fail "the message: $(git log -1 --format=%B HEAD)"
@@ -76,7 +78,8 @@ git commit -q -m "drv: outside"
 outside=$(git rev-parse HEAD)
 pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
-grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
+grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")
+$(index_debug a)"
 [ "$(git rev-parse HEAD)" = "$outside" ] || fail "HEAD not at the outside commit"
 git diff --cached --quiet || fail "a reversal staged: $(git diff --cached --stat)"
 
@@ -91,7 +94,8 @@ git add b
 staged_b=$(git rev-parse :b)
 pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
-grep -qF '"ok":true' "$tmp/out" || fail "fixup: $(cat "$tmp/out")"
+grep -qF '"ok":true' "$tmp/out" || fail "fixup: $(cat "$tmp/out")
+$(index_debug a)"
 must_fail carve undo
 [ "$(git rev-parse :b)" = "$staged_b" ] || fail "undo unstaged b"
 git reset -q
@@ -111,7 +115,8 @@ printf 'b4\n' >b
 git add b
 pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
-grep -qF '"ok":false' "$tmp/out" || fail "cached fixup went through: $(cat "$tmp/out")"
+grep -qF '"ok":false' "$tmp/out" || fail "cached fixup went through: $(cat "$tmp/out")
+$(index_debug a)"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
 [ "$(git show HEAD:b)" != b4 ] || fail "b was moved into HEAD"
 [ "$(staged_names)" = "a b " ] || fail "staged: $(staged_names)"
@@ -137,7 +142,8 @@ git reset -q
 git add a
 pause_release
 wait $pid || fail "server: $(cat "$tmp/err")"
-grep -qF '"ok":true' "$tmp/out" || fail "cached fixup: $(cat "$tmp/out")"
+grep -qF '"ok":true' "$tmp/out" || fail "cached fixup: $(cat "$tmp/out")
+$(index_debug a)"
 carve undo >/dev/null || fail "undo of the cached fixup"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
 [ "$(staged_names)" = "a " ] || fail "undo staged: $(staged_names)"
