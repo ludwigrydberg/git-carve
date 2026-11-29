@@ -10,6 +10,7 @@
 #include "ui/view/state.h"
 #include "ui/base/term.h"
 #include "shared/opstate.h"
+#include "ops/ask.h"
 #include "ops/undo.h"
 #include "ui/actions/act_stage.h"
 #include "ui/actions/act_edit.h"
@@ -811,8 +812,7 @@ bool handle_action(enum action act, int c)
 	}
 	if (act == ACT_QUIT) {
 		quit = !((ui.split.active || ui.series.op != OP_NONE) &&
-			 !confirm("An operation is in progress; quit anyway? "
-				  "(it stays in progress) [y/N] "));
+			 !confirm(ASK_QUIT_IN_PROGRESS " [y/N] "));
 	} else if (act < NACTIONS && action_fn[act]) {
 		ui.in_action = locked;
 		action_fn[act]();

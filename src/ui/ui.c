@@ -7,6 +7,7 @@
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
 #include "ui/base/term.h"
+#include "ops/ask.h"
 #include "ops/gc.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
@@ -367,8 +368,7 @@ static void offer_cleanup(void)
 
 	if (gc_leftovers(ui.r)) {
 		draw();
-		if (confirm("An interrupted operation left files behind. Clean "
-			    "them up? [y/N] ")) {
+		if (confirm(ASK_CLEAN_LEFTOVERS " [y/N] ")) {
 			if (carve_gc(ui.r, true, &out))
 				msg_repo_err();
 			else

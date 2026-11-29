@@ -55,6 +55,13 @@ void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q);
 	"resolve the conflict, stage it, then {finish} goes on ({abort} gives up)"
 #define MOVE_CONFLICT_GIVEN_UP "given up: nothing changed"
 
+/* Files left behind by an interrupted operation (ops/gc.h). */
+#define ASK_CLEAN_LEFTOVERS \
+	"An interrupted operation left files behind. Clean them up?"
+/* Quit while something is in progress. */
+#define ASK_QUIT_IN_PROGRESS \
+	"An operation is in progress; quit anyway? (it stays in progress)"
+
 /* How many changed lines a selection (n12,o7,n20-22) names. */
 size_t sel_lines(const char *spec);
 
