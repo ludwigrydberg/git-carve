@@ -115,6 +115,8 @@ keys s
 wait_screen "Split HEAD "
 keys y
 # what is in progress in the tab line, as in the TUI's status line
+# the split's ref is there once the status shows it
+wait_screen "SPLIT "
 wait_screen "SPLIT $(git log -1 --format=%h refs/worktree/carve/orig)"
 # t during a split: only into the commit below, after asking
 vim_focus diff
