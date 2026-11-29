@@ -30,6 +30,14 @@ export def Open(dir: string)
       return
     endif
   endfor
+  # the buffers of a view closed window by window (:q) are left with
+  # their autocommands, which would run before this view knows its own
+  for what in ORDER
+    var b = bufnr('^' .. escape('carve://' .. hello.top .. '/' .. what, '\\/.*~[]') .. '$')
+    if b > 0
+      execute 'silent! bwipeout! ' .. b
+    endif
+  endfor
   tabnew
   # the tab line of the TUI's top bar, unless the vimrc has one
   if &tabline == ''
