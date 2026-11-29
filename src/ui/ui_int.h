@@ -387,9 +387,10 @@ struct ui {
 	char *force_path; /* this path loads regardless, after load-diff */
 	/*
 	 * its loading was stopped by a key, and it does not load again
-	 * until another file is selected or load-diff
+	 * until another file is selected or load-diff, in the commit
+	 * stopped_in ("" for the work tree) only
 	 */
-	char *stopped_path;
+	char *stopped_path, *stopped_in;
 	bool signoff;	/* commits get Signed-off-by (Ctrl-S) */
 	bool help_quit; /* quit was chosen in the help */
 	bool all_files; /* the diffs of all files one after another (gD) */

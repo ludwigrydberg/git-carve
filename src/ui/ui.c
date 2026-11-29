@@ -172,7 +172,7 @@ static void cleanup(void)
 	free(ui.search);
 	diff_limits_release(&ui.cfg.lim);
 	free(ui.force_path);
-	free(ui.stopped_path);
+	dp_unstop();
 	hits_clear();
 	conflict_numbers_free(&ui.cnums);
 	sv_release();

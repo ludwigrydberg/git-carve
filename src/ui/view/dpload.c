@@ -107,6 +107,28 @@ static bool skip_note(const char *path, bool cached, char *buf, size_t len)
 	return true;
 }
 
+/* The commit whose diff the pane shows, "" for the work tree. */
+static const char *view_of(bool cached)
+{
+	if (!ui.path_commit || cached)
+		return "";
+	return ui.ccommit ? ui.ccommit : "HEAD";
+}
+
+/* Whether a key stopped the loading of path in this view. */
+static bool stopped_here(const char *path, bool cached)
+{
+	return ui.stopped_path && !strcmp(ui.stopped_path, path) &&
+	       !strcmp(ui.stopped_in, view_of(cached));
+}
+
+void dp_unstop(void)
+{
+	free(ui.stopped_path);
+	free(ui.stopped_in);
+	ui.stopped_path = ui.stopped_in = NULL;
+}
+
 /* The note for a load stopped early. */
 static void stopped_note(struct dpane *dp, enum run_stop stop)
 {
@@ -117,10 +139,12 @@ static void stopped_note(struct dpane *dp, enum run_stop stop)
 		diff_limit_note(&ui.cfg.lim, &f);
 	} else {
 		dp->cancelled = true;
-		if (dp->fd == NULL && ui.path &&
-		    (!ui.stopped_path || strcmp(ui.stopped_path, ui.path))) {
-			free(ui.stopped_path);
-			ui.stopped_path = xstrdup(ui.path);
+		if (dp->fd == NULL && ui.path) {
+			char *p = xstrdup(ui.path);
+
+			dp_unstop();
+			ui.stopped_path = p;
+			ui.stopped_in = xstrdup(view_of(dp->cached));
 		}
 		sb_adds(&f, "(loading stopped by a key: {load-diff} loads it)");
 		ui.stopped_by_key = true;
@@ -222,7 +246,7 @@ void dp_load(struct dpane *dp, const char *path, bool cached)
 		dp_push(dp, R_NOTE, 0, 0, "(no file selected)");
 		goto clamp;
 	}
-	if (!forced && ui.stopped_path && !strcmp(ui.stopped_path, path)) {
+	if (!forced && stopped_here(path, cached)) {
 		stopped_note(dp, RUN_CANCELLED);
 		goto clamp;
 	}

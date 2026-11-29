@@ -287,8 +287,7 @@ void select_item(void)
 		 * a file whose loading was stopped is tried again when it
 		 * is back
 		 */
-		free(ui.stopped_path);
-		ui.stopped_path = NULL;
+		dp_unstop();
 	}
 	free(old);
 }

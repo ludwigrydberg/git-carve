@@ -142,8 +142,7 @@ void act_load_diff(void)
 	}
 	free(ui.force_path);
 	ui.force_path = xstrdup(ui.path);
-	free(ui.stopped_path);
-	ui.stopped_path = NULL;
+	dp_unstop();
 	diffs_stale();
 	diffs_load();
 }

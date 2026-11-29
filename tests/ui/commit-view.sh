@@ -3,6 +3,7 @@
 # A commit of the Series pane is a section of the Files pane with its diff
 # in the upper pane. } and { move through its files, / searches them, E
 # opens the work-tree line of a commit line, and J and K show the next.
+# J stops a slow load of a commit's file for that commit only.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -69,5 +70,15 @@ keys C-l K
 wait_screen 'Commit HEAD (1)'
 wait_screen '+l 20 P2'
 screen | grep -q -F ' b.c' && fail "b.c is not in P2: $(screen)"
+tui_quit
+
+# J stops the slow load of a.c in HEAD, and a.c of the next commit loads
+git_shim "case \"\$*\" in *\" $(git rev-parse HEAD~1) $(git rev-parse HEAD) -- a.c\"*) sleep 30 ;; esac"
+tui_start
+wait_screen 'loading the diff of a.c'
+keys J
+wait_screen 'Commit ~1: a.c'
+wait_screen '+l 10 P1'
+rm "$tmp/bin/git"
 tui_quit
 exit 0

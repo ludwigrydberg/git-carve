@@ -10,6 +10,8 @@
 void diffs_stale(void);
 /* The unstaged (or cached) diff of path into the pane, up to the limit. */
 void dp_load(struct dpane *dp, const char *path, bool cached);
+/* Forget the file whose loading a key stopped, to load it again. */
+void dp_unstop(void);
 /*
  * A file's diff for the view of all files, from the diff cache only, and
  * no git. False when the cache does not have it.
