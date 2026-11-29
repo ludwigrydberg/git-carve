@@ -117,6 +117,7 @@ wait_screen '`s` to split HEAD'
 keys s
 wait_screen "Split HEAD $(git log -1 --format='%h "%s"')?"
 keys n
+wait_gone "Split HEAD "
 [ -z "$(git for-each-ref refs/worktree/carve/orig)" ] || fail "split after n"
 keys s
 wait_screen "Split HEAD "
@@ -126,7 +127,7 @@ wait_screen "SPLIT $(git log -1 --format=%h refs/worktree/carve/orig)"
 # t during a split: only into the commit below, after asking
 vim_focus diff
 keys gg '/+l 20 P2$' Enter t
-wait_screen "Move it into $(git log -1 --format='%h "%s"' HEAD), the commit below the split?"
+wait_screen "Move it into $(git log -1 --format='%h %s' HEAD), the commit below the split?"
 keys n
 [ "$(git rev-parse HEAD)" = "$(git rev-parse up)" ] || :
 git diff --name-only | grep -q '^a.c$' || fail "the lines moved after n"

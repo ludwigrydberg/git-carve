@@ -85,10 +85,11 @@ none.
 The TUI's prompts are Vim's own here: a commit to move lines into is a
 menu, the lines of a commit to edit and the message of a new or amend!
 commit are buffers that :w applies, and questions are |confirm()|. The
-lines of a commit are edited one file at a time, in a buffer. It asks
-what the TUI asks, before a split, gi, Enter on more than 100 files, O
-and T, t during a split, u when things moved on since, and when a move
-conflicts with a later commit.
+lines of a commit are edited one file at a time, in a buffer. The
+server asks what the TUI asks, with its words (before a split, gi, Enter
+on more than 100 files, O and T on a whole file, t during a split, u when
+things moved on since, and after a move that conflicts with a later
+commit), and the plugin puts the questions to you.
 
 The tab line says what the TUI's top bar says: git-carve, the branch and
 HEAD, and what is in progress (a split, a move stopped on a conflict)

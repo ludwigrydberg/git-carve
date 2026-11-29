@@ -140,7 +140,8 @@ export def Open(dir: string): dict<any>
     throw 'carve: cannot start ' .. Serve()
   endif
   queues[Key(job_getchannel(j))] = []
-  var hello = Send('', j, {op: 'hello'})
+  # the plugin asks the server's questions (ask in an answer)
+  var hello = Send('', j, {op: 'hello', asks: true})
   if get(hello, 'lost', false)
     job_stop(j, 'kill')
     remove(pending, '')

@@ -141,7 +141,7 @@ keys Enter
 wait_screen "made a fixup! commit"
 git log -1 --format=%s | grep -q '^fixup! ' || fail "no fixup!: $(git log --oneline)"
 keys S
-wait_screen "Squash them?"
+wait_screen "Squash 1 fixup into 1 commit, from"
 keys y
 wait_screen "squashed 1 fixup"
 ! git log --format=%s | grep -q '^fixup! ' || fail "not squashed: $(git log --oneline)"
@@ -194,7 +194,9 @@ wait_screen "Series: HEAD"
 selected=$(git rev-parse HEAD)
 git commit -q --allow-empty -m "drv: made outside"
 keys s
-wait_screen "Split HEAD "
+# no longer HEAD: the question says the commits above it are replayed
+wait_screen "Split $(git rev-parse --short "$selected") "
+wait_screen "(the commits above it are replayed when it is finished)?"
 keys y
 wait_screen "SPLIT"
 [ "$(git rev-parse refs/worktree/carve/orig)" = "$selected" ] ||
