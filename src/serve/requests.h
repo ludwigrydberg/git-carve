@@ -10,7 +10,7 @@
 
 /* req_view.c, what only reads */
 serve_fn req_files, req_status, req_series, req_commit_files, req_diff,
-	req_show, req_message, req_template, req_commit_message;
+	req_show, req_message, req_template, req_commit_message, req_help;
 /* fs as the "files" field of an answer. */
 void add_files(struct strbuf *out, const struct file_status *fs, size_t n);
 

@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # The Vim plugin as the TUI: its help has the TUI's sections, panes and
-# short descriptions (checked against the TUI's sources), shows the keys
+# short descriptions (checked against git-carve-serve's), shows the keys
 # of the pane, all keys with ?, a filter with / and runs an action with
 # Enter. It asks what the TUI asks before gi, Enter on many files, u when
 # things moved on, s, t during a split and O, and a no changes nothing.
@@ -15,10 +15,24 @@ SERVE=$TESTS_DIR/../git-carve-serve
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
 new_repo
 
-# The help data: the plugin's SECTIONS are the TUI's for every action the
-# plugin has, and every action of the plugin is in them.
-sh "$TESTS_DIR/tui-help.sh" "$TESTS_DIR/../src" >"$tmp/tui" ||
-	fail "tui-help.sh"
+# The help data: the plugin's SECTIONS are the help of git-carve-serve
+# (ops/help.c) for every action the plugin has, and every action of the
+# plugin is in them.
+echo '{"op":"help"}' | "$SERVE" | awk '{
+	n = split($0, a, /\},\{/)
+	for (i = 1; i <= n; i++) {
+		split("section name panes brief", k, " ")
+		for (j = 1; j <= 4; j++) {
+			v[j] = ""
+			if (match(a[i], "\"" k[j] "\":\"[^\"]*\"")) {
+				v[j] = substr(a[i], RSTART + length(k[j]) + 4,
+					RLENGTH - length(k[j]) - 5)
+			}
+		}
+		print v[1] "\t" v[2] "\t" v[3] "\t" v[4]
+	}
+}' >"$tmp/tui"
+[ -s "$tmp/tui" ] || fail "no help from git-carve-serve"
 grep -oE "^  \['[a-z-]+'" "$plugin/autoload/carve/keys.vim" | tr -d " ['" |
 	sort >"$tmp/names"
 awk '/^const SECTIONS = \[/ { on = 1; next } on && /^\]/ { on = 0 }

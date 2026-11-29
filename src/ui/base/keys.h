@@ -95,11 +95,10 @@ enum action {
 	NACTIONS
 };
 
+/* An action's help is in ops/help.h, by its name. */
 struct action_info {
-	const char *name;  /* for git config, carve.keys.<name> */
-	const char *keys;  /* default keys, space separated */
-	const char *brief; /* one line for the help of a pane */
-	const char *help;
+	const char *name; /* for git config, carve.keys.<name> */
+	const char *keys; /* default keys, space separated */
 };
 
 extern const struct action_info actions[NACTIONS];
@@ -124,6 +123,8 @@ int key_parse(const char *s, int codes[4]);
 const char *key_label(int code);
 
 void keymap_defaults(struct keymap *km);
+/* The action of the first len characters of name, or ACT_NONE. */
+enum action action_by_name(const char *name, size_t len);
 /*
  * Apply user bindings given as "carve.keys.<action> <keys>" lines, the
  * output of git config --get-regexp. A configured action loses its default

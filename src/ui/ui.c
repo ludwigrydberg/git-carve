@@ -27,6 +27,7 @@
 #include "ui/view/dpload.h"
 #include "ui/view/scan.h"
 #include "ui/base/input.h"
+#include "ops/help.h"
 #include "ui/view/focus.h"
 #include "ui/view/dprows.h"
 
@@ -262,6 +263,7 @@ int ui_print_keys(struct repo *r)
 {
 	struct strbuf warn = STRBUF_INIT, keys = STRBUF_INIT,
 		      help = STRBUF_INIT;
+	const struct help_action *h;
 	struct keymap km;
 	int a;
 
@@ -273,7 +275,8 @@ int ui_print_keys(struct repo *r)
 		sb_reset(&keys);
 		sb_reset(&help);
 		keymap_describe(&km, (enum action)a, &keys);
-		keys_subst(&km, actions[a].help, &help, false);
+		h = help_of(actions[a].name);
+		keys_subst(&km, h ? h->help : "", &help, false);
 		printf("%-20s %-18s %s\n", actions[a].name, keys.buf,
 		       sb_str(&help));
 	}

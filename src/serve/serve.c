@@ -39,6 +39,7 @@ static const struct op ops[] = {
 	{ "show", req_show, OPER_NONE, NULL, NULL, NULL },
 	{ "message", req_message, OPER_NONE, NULL, NULL, NULL },
 	{ "template", req_template, OPER_NONE, NULL, NULL, NULL },
+	{ "help", req_help, OPER_NONE, NULL, NULL, NULL },
 	{ "set-message", req_set_message, OPER_NONE, NULL, NULL, NULL },
 	{ "clear-message", req_clear_message, OPER_NONE, NULL, NULL, NULL },
 	{ "stage", req_stage, OPER_STAGE, NULL, NULL, NULL },

@@ -2,6 +2,7 @@
 #include <curses.h>
 
 #include "ui/base/keys.h"
+#include "ops/help.h"
 #include "unit.h"
 
 static void test_names(void)
@@ -74,14 +75,15 @@ static void test_defaults(void)
 	CHECK_STR(sb_str(&sb), "Home, gg");
 	sb_reset(&sb);
 	/*
-	 * every action has a name, help and a default key (not the
-	 * internal prefix marker)
+	 * every action has a name, help in the core's table and a default
+	 * key (not the internal prefix marker)
 	 */
 	for (a = 1; a < NACTIONS; a++) {
 		if (a == ACT_PREFIX)
 			continue;
 		CHECK(actions[a].name && *actions[a].name);
-		CHECK(actions[a].help && *actions[a].help);
+		CHECK(help_of(actions[a].name) &&
+		      *help_of(actions[a].name)->help);
 		sb_reset(&sb);
 		keymap_describe(&km, (enum action)a, &sb);
 		CHECK(strcmp(sb_str(&sb), "(none)") != 0);

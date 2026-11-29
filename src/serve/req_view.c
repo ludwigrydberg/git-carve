@@ -13,6 +13,7 @@
 #include "read/diffjson.h"
 #include "change/pathdiff.h"
 #include "shared/cdiff.h"
+#include "ops/help.h"
 #include "shared/rebase.h"
 #include "shared/message.h"
 #include "ops/ops.h"
@@ -446,4 +447,35 @@ int req_template(struct repo *r, const struct json_obj *q, struct strbuf *out)
 		json_add_field(out, "text", sb_str(&t), t.len);
 	sb_release(&t);
 	return rc;
+}
+
+/*
+ * help: the help of every action (ops/help.h) in its order, with the long
+ * description an editor has, and the text after the sections.
+ */
+int req_help(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	size_t i;
+
+	sb_adds(out, ",\"actions\":[");
+	for (i = 0; i < help_nactions; i++) {
+		const struct help_action *h = &help_actions[i];
+		const char *d = h->editor ? h->editor : h->help;
+		char panes[7];
+
+		help_panes(h->where, panes);
+		sb_adds(out, i ? ",{\"section\":" : "{\"section\":");
+		json_add_str(out, h->section, strlen(h->section));
+		json_add_field(out, "name", h->name, strlen(h->name));
+		json_add_field(out, "brief", h->brief, strlen(h->brief));
+		json_add_field(out, "help", d, strlen(d));
+		json_add_field(out, "panes", panes, strlen(panes));
+		sb_addch(out, '}');
+	}
+	sb_addch(out, ']');
+	json_add_field(out, "after_title", HELP_AFTER_CONFLICT_TITLE,
+		       strlen(HELP_AFTER_CONFLICT_TITLE));
+	json_add_field(out, "after", HELP_AFTER_CONFLICT,
+		       strlen(HELP_AFTER_CONFLICT));
+	return 0;
 }

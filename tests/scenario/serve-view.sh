@@ -5,8 +5,8 @@
 # (none with carve.untrackedFiles = no), the diffs it does not load
 # (carve.skipDiff, carve.maxFileSize, carve.diffLimit) unless forced, a
 # conflicted file's conflicts with their numbers kept as one is taken,
-# older commits under the series, the view settings in hello, and the
-# keys of a split in status.
+# older commits under the series, the view settings in hello, the keys
+# of a split in status, and the help of the TUI with an editor's words.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -117,4 +117,13 @@ has 3 '["head",1,"conflict 2 of 2, line 18:'
 has 4 '"msg":"took theirs for conflict 2 of 2 in a.c; resolved and staged"'
 [ -z "$(git ls-files -u)" ] || fail "still unmerged: $(git ls-files -u)"
 grep -q '^l 18 T$' a.c || fail "theirs not taken: $(cat a.c)"
+
+# help: every action in the TUI's order, with its panes, and an editor's
+# long description where the editor works another way
+serve_all '{"op":"help"}'
+has 1 '"actions":[{"section":"Staging and editing","name":"stage","brief":"stage or unstage the line, range or hunk",'
+has 1 '"name":"take-ours",'
+has 1 '"panes":"fdc"}'
+has 1 "\"help\":\"edit the file at the line, a commit's lines as the commit has them (:w applies), in Series its message\""
+has 1 '"after":"resolve ({edit}), stage the file, then {finish} continues and {abort} gives up."'
 exit 0

@@ -103,7 +103,7 @@ done
 screen | sed -n '/The Series pane/,/Going through/p' |
 	grep -q 'x   gS  *hide the Series pane' || fail "gS not under Series"
 keys G
-wait_screen 'X gives up.'	# the last line
+wait_screen 'gives up.'	# the last line
 screen | grep -q 'x Moving  *x ' || fail "Moving not at the end"
 screen | grep -q 'x Other  *x ' && fail "an action without a section"
 keys q

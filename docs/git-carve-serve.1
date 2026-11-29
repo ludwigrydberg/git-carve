@@ -289,6 +289,25 @@ the message being written for the next commit, which the TUI shows too.
 .BR text :
 how a new message starts, such as the original message during a split
 or the subsystem prefix of the staged files.
+.TP
+.B help
+.BR actions :
+the help of every action as the TUI has it, in its order, each with its
+.BR section ,
+.BR name ,
+.B brief
+(one line),
+.B help
+(at length, as it is in an editor) and
+.B panes
+whose help lists it: f Files, d diff, s Series, m Message, o only while
+something is in progress, c only with conflicts. Keys are named as
+.BR {undo} ,
+for the editor to put its own keys in.
+.B after_title
+and
+.B after
+are a last section, for the help of all keys.
 .SS The work tree and the index
 .TP
 .BR stage ", " unstage
