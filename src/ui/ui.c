@@ -77,6 +77,12 @@ static int next_key(void)
 		       undo_wait > 0   ? (int)undo_wait :
 		       dcache_wanted() ? 300 :
 					 -1;
+		/*
+		 * a Ctrl-Z while a git ran is handled at once, not after
+		 * the next key
+		 */
+		if (want_stop)
+			wait = 0;
 		timeout(wait);
 		/* nothing pending, only a key wakes us */
 		if (wait < 0)
