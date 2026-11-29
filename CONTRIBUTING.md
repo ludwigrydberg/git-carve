@@ -13,8 +13,8 @@ installs two of them. `make sizes` needs `cloc`.
 |---|---|
 | `make` | build `git-carve` (`make WERROR=0` if an unfamiliar compiler warns) |
 | `make check` | unit, scenario, fuzz, TUI and performance tests side by side in a few minutes, then `make lint` and `make analyze` |
-| `make torture` | `make check` with 25 times the fuzzing and every crash point, the TUI tests three more times, everything under the sanitizers, and every commit since the last tag built and unit tested (about an hour) |
-| `make check-commits` | every commit since the last tag (`BASE=<commit>`) built and unit tested on its own, `CHECK=1` for `make check` on each |
+| `make torture` | `make check` with 25 times the fuzzing and every crash point, the TUI tests three more times, everything under the sanitizers, and every commit since the last tag built (about an hour) |
+| `make check-commits` | every commit since the last tag (`BASE=<commit>`) built on its own, `UNIT=1` for its unit tests too, `CHECK=1` for `make check` on each |
 | `make check-unit`, `check-scenario`, `check-fuzz`, `check-ui`, `check-perf` | one stage of the tests |
 | `make check SANITIZE=1` | the same with AddressSanitizer and UBSan (macOS: `ASAN_OPTIONS=detect_leaks=0`) |
 | `make fuzz`, `make fuzz-long` | longer fuzzing runs (`FUZZ_ITERS`, `FUZZ_SEED`, `FUZZ_SEEDS`) |

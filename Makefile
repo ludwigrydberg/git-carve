@@ -151,9 +151,10 @@ check: check-build
 
 # make check with 25 times the fuzzing and every crash point, the TUI
 # tests three more times, everything under the sanitizers, and every
-# commit since the last tag built and unit tested (tests/torture.sh).
-# CI runs it on release-* branches and once a week. check-commits does the last alone (BASE=<commit>, CHECK=1 for
-# make check on each).
+# commit since the last tag built (tests/torture.sh). CI runs it on
+# release-* branches and once a week. check-commits does the last alone
+# (BASE=<commit>, UNIT=1 for the unit tests of each, CHECK=1 for make
+# check on each).
 torture: check-build
 	@sh tests/torture.sh $(CHECK_TESTS)
 

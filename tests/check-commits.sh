@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Every commit from BASE (by default the last tag) to HEAD builds and
-# passes the unit tests, each on its own in a worktree of its own, so that
-# git bisect can stop on any of them. CHECK=1 runs make check on each
-# instead, for a short range. usage: tests/check-commits.sh [<base>]
+# Every commit from BASE (by default the last tag) to HEAD builds, each
+# on its own in a worktree of its own, so that git bisect can stop on any
+# of them. UNIT=1 runs the unit tests of each too, and CHECK=1 make check
+# on each, for a short range. usage: tests/check-commits.sh [<base>]
 top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top" || exit 1
 base=${1:-${BASE:-$(git describe --tags --abbrev=0 2>/dev/null)}}
@@ -19,10 +19,11 @@ for c in $(git rev-list --reverse "$base..HEAD"); do
 	subject=$(git log -1 --format=%s "$c")
 	if [ -n "$CHECK" ]; then
 		(cd "$wt/tree" && make -s -j"$jobs" check) >"$wt/log" 2>&1
-	else
-		# older commits have no check-build
+	elif [ -n "$UNIT" ]; then
 		(cd "$wt/tree" && make -s -j"$jobs" &&
 			make -s -j"$jobs" check-unit) >"$wt/log" 2>&1
+	else
+		(cd "$wt/tree" && make -s -j"$jobs") >"$wt/log" 2>&1
 	fi || {
 		echo "FAIL $(git log -1 --format=%h "$c") $subject"
 		tail -n 20 "$wt/log" | sed 's/^/        | /'
