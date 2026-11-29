@@ -384,17 +384,18 @@ static void offer_cleanup(void)
 }
 
 /*
- * The pane git carve starts in (carve.startPane), once the first screen is
- * loaded. Files when the one asked for is not there: the Series pane
- * hidden or without commits, the Message pane hidden, no file to diff.
+ * The pane git carve starts in (carve.startPane, Series by default), once
+ * the first screen is loaded. Files when the one asked for is not there:
+ * the Series pane hidden or without commits, the Message pane hidden, no
+ * file to diff.
  */
 static int start_pane(void)
 {
 	const char *p = repo_config(ui.r, "carve.startPane");
 
-	if (!p || !strcmp(p, "files"))
+	if (p && !strcmp(p, "files"))
 		return P_FILES;
-	if (!strcmp(p, "series"))
+	if (!p || !strcmp(p, "series"))
 		return series_mode() && !ui.series_hidden ? P_SERIES : P_FILES;
 	if (!strcmp(p, "message"))
 		return ui.lay.msg_on ? P_MESSAGE : P_FILES;

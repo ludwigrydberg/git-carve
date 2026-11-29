@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Pane cycling, the old/new line-number gutter, :N jumps and search.
+# Pane cycling (Tab: Series, Message, the diffs, Files), the old/new
+# line-number gutter, :N jumps and search.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -22,16 +23,12 @@ screen | grep -q '     2       -line 2 *x$' || fail "gutter for removed line"
 screen | grep -q '           2 +TWO *x$' || fail "gutter for added line"
 screen | grep -q '     3     3  line 3 *x$' || fail "gutter for context"
 
-# pane cycling, Files, Unstaged, Staged, Series, Files, and back
-keys Tab
-wait_active "Unstaged: f.c"
-keys Tab
-wait_active "Staged: f.c"
-keys Tab
-wait_active "Series"
-keys Tab
-wait_active "Files"
-keys BTab BTab
+# pane cycling, Series, the diffs, Files (no Message pane here), and back
+for p in Series "Unstaged: f.c" "Staged: f.c" Files; do
+	keys Tab
+	wait_active "$p"
+done
+keys BTab
 wait_active "Staged: f.c"
 keys BTab
 wait_active "Unstaged: f.c"
@@ -53,8 +50,7 @@ cursor_row | grep -q 'sixty-one' || fail "search -> $(cursor_row)"
 
 # in the Files pane j goes to the folded Untracked row, l unfolds it, and j
 # selects the untracked file, whose diff is shown
-keys BTab
-wait_active "Files"
+tui_focus Files
 keys j l j
 wait_screen "Unstaged: new.c"
 inner | grep -q '^> ? new.c' || inner | grep -q '^>? new.c' ||

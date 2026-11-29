@@ -32,17 +32,23 @@ from altering staged content.
 .SH THE TERMINAL UI
 .B git carve
 .RI [ base ..]
-opens its panes, cycled with Tab and Shift-Tab:
+opens its panes, which Tab goes through in this order and Shift-Tab
+back:
 .BR Series ,
+.B Message
+(the commit message being written),
+.BR Diff ,
+the diff of the selected file, and
 .B Files
 (Staged, Unstaged and Untracked sections with status letters, in the
 order of
-.BR "git status" ),
-.B Message
-(the commit message being written) and
-.BR Diff ,
-the diff of the selected file. Diff lines show their old and new line
-numbers.
+.BR "git status" ).
+Diff lines show their old and new line numbers.
+.PP
+It starts in Series with a diff shown: the work tree's unstaged changes,
+else its staged ones, and when the work tree and the index have no
+changes HEAD with its diff and its message. Untracked files do not
+count. A refresh keeps the pane and the row.
 .PP
 Every pane has a frame with its title in the top line. The active pane's
 frame has heavy lines in colour and names the pane Tab goes to next.
@@ -923,7 +929,7 @@ shows both the Unstaged and the Staged diff.
 .TP
 .B carve.startPane
 The pane git carve starts in:
-.BR files " (the default), " diff ", " series " or " message .
+.BR series " (the default), " message ", " diff " or " files .
 .B diff
 is the diff of the section the Files cursor is in. A pane that is not
 shown, the Series pane without commits or the diff without a file to

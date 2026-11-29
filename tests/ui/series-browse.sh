@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 # The Series pane of git carve. The range (@{u}..HEAD) newest first under
 # the work tree, a divider at the upstream, and carve.seriesStep older
-# commits loaded as the cursor gets past the last one. Until a row is
-# chosen the work tree is shown while it has changes, and HEAD when it is
-# clean.
+# commits loaded as the cursor gets past the last one. At the start the
+# work tree is shown while it has changes, and HEAD when it is clean, and
+# a refresh keeps the row.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -40,11 +40,14 @@ wait_screen 'Unstaged (1)'
 screen | grep -q 'Commit ~4 (1)' || fail "chosen row moved: $(screen | head -n 12)"
 tui_quit
 
-# until a row is chosen, the work tree while it has changes
+# at the start the work tree while it has changes, and a refresh keeps
+# it when they are gone
 tui_start
 wait_screen '*  work tree'
 screen | grep -q 'Commit HEAD' && fail "HEAD shown with changes"
 git checkout -q a.c
 keys C-l
-wait_screen 'Commit HEAD (1)'
+wait_gone 'M a.c'
+screen | grep -q '\*  work tree' || fail "the row moved: $(screen | head -n 8)"
+screen | grep -q 'Commit HEAD' && fail "HEAD shown after the refresh"
 tui_quit

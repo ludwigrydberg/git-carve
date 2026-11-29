@@ -6,8 +6,6 @@
 
 /* The untracked scan. */
 
-/* Whether the last untracked scan found untracked files. */
-bool scan_untracked(void);
 /* ui.fs = tracked entries + untracked entries of the last scan */
 void merge_status(void);
 /*

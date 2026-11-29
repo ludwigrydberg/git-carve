@@ -468,11 +468,13 @@ void sv_follow(bool dirty)
 	struct sview *s = &ui.sv;
 
 	/*
-	 * until a row is chosen, the work tree while it has changes, else
-	 * HEAD
+	 * at the start, the work tree while it has changes, else HEAD. A
+	 * refresh keeps the row after that.
 	 */
-	if (s->own && s->follow)
+	if (s->own && s->follow) {
 		s->sel = dirty || sv_rows() < 2 ? 0 : 1;
+		s->follow = false;
+	}
 }
 
 /* Load the rest of the range (up to a chunk): a list of all of it. */

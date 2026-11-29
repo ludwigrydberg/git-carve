@@ -27,19 +27,17 @@ git add net/core/dev.c
 TUI_W=134 TUI_H=30 tui_start
 wait_screen "Unstaged (3)"
 wait_screen " drivers/net/ethernet/intel/ice/"
-# Staged first, as in git status, with the cursor on its file, and in
-# Unstaged the top-level file first
-inner | grep -q '^>M   dev.c' || fail "staged file first: $(screen)"
-inner | grep -q '^ M Makefile' || fail "top-level file first: $(screen)"
+# Staged first, as in git status, and in Unstaged the top-level file
+# first, with the cursor on it: the unstaged changes show at the start
+inner | grep -q '^ M   dev.c' || fail "staged file first: $(screen)"
+inner | grep -q '^>M Makefile' || fail "top-level file first: $(screen)"
 inner | grep -q '^ M   ice_main.c' || fail "name under its directory"
 inner | grep -q '^ Staged (1) *x' || fail "staged label: $(screen)"
 inner | grep -q '^ net/core/' || fail "staged directory row"
 [ "$(screen_row 'Series')" = 2 ] || fail "Series at the top"
 [ "$(screen_row 'Files')" -lt "$(screen_row 'Staged (1)')" ] ||
 	fail "layout"
-# j stops on the Unstaged section's row and skips directory rows, Makefile,
-# then ice_main.c
-keys j j
+# j skips directory rows: Makefile, then ice_main.c
 wait_screen "Unstaged: Makefile"
 keys j
 wait_screen "Unstaged: drivers/net/ethernet/intel/ice/ice_main.c"
@@ -65,7 +63,7 @@ tui_quit
 TUI_W=80 TUI_H=30 tui_start
 wait_screen "Unstaged (3)"
 files=$(screen_row 'Files')
-diff=$(screen_row 'Unstaged: net/core/dev.c')
+diff=$(screen_row 'Unstaged: Makefile')
 [ -n "$diff" ] && [ "$diff" -gt "$files" ] ||
 	fail "not stacked: $(screen)"
 screen | sed -n "${diff}p" | grep -q '^.. Unstaged' ||
@@ -74,7 +72,7 @@ screen | sed -n "${diff}p" | grep -q '^.. Unstaged' ||
 git config carve.narrowWidth 60
 keys F5
 wait_screen "refreshed"
-[ "$(screen_row 'Unstaged: net/core/dev.c')" -le "$files" ] ||
+[ "$(screen_row 'Unstaged: Makefile')" -le "$files" ] ||
 	fail "F5 did not read carve.narrowWidth: $(screen)"
 git config --unset carve.narrowWidth
 tui_quit

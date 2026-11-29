@@ -29,13 +29,11 @@ sed "s/z/Z/" z.c >z.new && mv z.new z.c
 
 tui_start
 wait_screen "M a.c"
-# c.c, staged, is first as in git status, and a.c is the first unstaged,
-# past the Unstaged section's row
-keys j j
+# c.c, staged, is first as in git status, and the cursor starts on a.c,
+# the first unstaged
 wait_screen "Unstaged: a.c"
 wait_screen "+FIVE"
-keys Tab
-wait_active "Unstaged: a.c"
+tui_focus "Unstaged: a.c"
 keys ')'
 wait_cursor '5       -line 5$'
 cursor_row | grep -q '5       -line 5$' || fail ") -> $(cursor_row)"
@@ -75,15 +73,13 @@ keys '{' '{' '{'
 wait_active "Unstaged: a.c"
 wait_screen "+FIVE"
 # in the Staged pane, } goes by the Staged section
-keys Tab
-wait_active "Staged: a.c"
+tui_focus "Staged: a.c"
 keys '}'
 wait_active "Staged: c.c"
 wait_screen "1 +C"
 
 # half pages, in z.c's 200-line diff
-keys BTab
-wait_active "Unstaged: c.c"
+tui_focus "Unstaged: c.c"
 keys '{'
 wait_active "Unstaged: z.c"
 wait_screen "1       -z 1"

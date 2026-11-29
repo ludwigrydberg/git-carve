@@ -26,10 +26,9 @@ cat "$tmp/msg" >"\$1"
 X
 chmod +x "$tmp/editor"
 export GIT_EDITOR="$tmp/editor"
+echo b >>f.c
 tui_start
 wait_screen "git-carve  a,b  $id ui: first"
-echo b >>f.c
-keys F5
 wait_screen "M f.c"
 keys Enter
 wait_screen "Staged (1)"

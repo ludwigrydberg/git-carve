@@ -31,28 +31,24 @@ tui_start
 wait_screen "M a.c"
 wait_screen "Message"
 wait_screen "No message yet."
-# the first file is the staged a.c, with its staged diff
-wait_screen "Diff (staged): a.c  [all files]"
-wait_screen "+l 5 staged"
-screen | grep -q "Diff (unstaged)" && fail "two diffs shown"
-# the unstaged a.c (past the Unstaged row): its unstaged diff
-keys j j
-wait_screen "Diff (unstaged): a.c"
-wait_screen "+l 25 unstaged"
-# Tab goes through Files, Message, Diff, then the Series pane and Files
-# again
-keys Tab
-wait_active "Message"
-keys Tab
-wait_active "Diff (unstaged): a.c"
-keys Tab
+# it starts in Series with the unstaged diff, of the unstaged a.c
 wait_active "Series"
-keys Tab
-wait_active "Files"
+wait_screen "Diff (unstaged): a.c  [all files]"
+wait_screen "+l 25 unstaged"
+screen | grep -q "Diff (staged)" && fail "two diffs shown"
+# the staged a.c (past the Unstaged row): its staged diff
+tui_focus Files
+keys k k
+wait_screen "Diff (staged): a.c"
+wait_screen "+l 5 staged"
+# Tab goes through Series, Message, Diff and Files
+for p in Series Message "Diff (staged): a.c" Files; do
+	keys Tab
+	wait_active "$p"
+done
 
 # e in the Message pane, left as it was, gives no message
-keys Tab
-wait_active "Message"
+tui_focus "Message"
 keys e
 wait_screen "no message written"
 [ -f .git/CARVE_MESSAGE ] && fail "an untouched template kept"
@@ -92,8 +88,7 @@ tui_quit
 # when narrow, the Message pane is a pane of its own, and Tab reaches it
 TUI_W=80 TUI_H=30 tui_start
 wait_screen "No message yet."
-keys Tab
-wait_active "Message"
+tui_focus "Message"
 tui_quit
 
 # carve.layout = two shows both diffs

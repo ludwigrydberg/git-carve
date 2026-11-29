@@ -29,7 +29,10 @@ bool head_shown(void);
  * changed). A step forward only adds rows.
  */
 void sv_refresh(bool full);
-/* Until a row is chosen, the cursor is on the work tree if dirty, else HEAD. */
+/*
+ * At the start the cursor goes on the work tree if it has tracked changes
+ * (dirty), else on HEAD. After that a refresh keeps the row.
+ */
 void sv_follow(bool dirty);
 /* Whether the Series pane is there (a repository with commits). */
 bool series_mode(void);

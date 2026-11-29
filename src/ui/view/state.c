@@ -513,6 +513,32 @@ void load_draft(void)
 }
 
 /*
+ * The Files cursor at the first load: on the unstaged changes (conflicts
+ * too), else the staged ones, for their diff to show at once.
+ */
+static void start_row(void)
+{
+	enum sec sec = SEC_UNSTAGED;
+	size_t *v = NULL;
+
+	if (ui.placed)
+		return;
+	ui.placed = true;
+	if (!section_files(SEC_UNSTAGED, false, &v)) {
+		free(v);
+		v = NULL;
+		sec = SEC_STAGED;
+		if (!section_files(SEC_STAGED, false, &v)) {
+			free(v);
+			return;
+		}
+	}
+	free(v);
+	if (section_row(sec, false) != (size_t)-1)
+		ui.fcur = section_row(sec, false);
+}
+
+/*
  * Reload (how says what), keeping the selected path (in the same section
  * if possible) and the diff cursors.
  */
@@ -586,7 +612,7 @@ static void reload_from(enum reload_how how)
 		 */
 		load_head();
 		sv_refresh(ui.full);
-		sv_follow(ui.ntracked > 0 || scan_untracked());
+		sv_follow(ui.ntracked > 0);
 	}
 	/* first, since the Commit section needs to know where HEAD is */
 	if (how != RL_PATH || status)
@@ -614,6 +640,7 @@ static void reload_from(enum reload_how how)
 		ui.fcur = other;
 	else
 		ui.fcur = old;
+	start_row();
 	if (!on_sec || !item_is_section(ui.fcur))
 		fcur_on_file();
 	if (ui.commit_changed) {

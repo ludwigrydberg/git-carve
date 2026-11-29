@@ -27,9 +27,9 @@ struct dpane *active_dp(void)
 }
 
 /*
- * The panes Tab goes through, in the order Series, Files, the message and
- * the diffs. Layout one has one diff pane, the one of the cursor's
- * section. Returns how many there are.
+ * The panes Tab goes through, in the order Series, the message, the diffs
+ * and Files, as the Vim plugin goes. Layout one has one diff pane, the
+ * one of the cursor's section. Returns how many there are.
  */
 static int pane_order(int order[NPANES])
 {
@@ -37,7 +37,6 @@ static int pane_order(int order[NPANES])
 
 	if (series_mode() && !ui.series_hidden)
 		order[n++] = P_SERIES;
-	order[n++] = P_FILES;
 	if (ui.lay.msg_on && ui.lay.msg_h)
 		order[n++] = P_MESSAGE;
 	if (ui.lay.one) {
@@ -46,6 +45,7 @@ static int pane_order(int order[NPANES])
 		order[n++] = P_UNSTAGED;
 		order[n++] = P_STAGED;
 	}
+	order[n++] = P_FILES;
 	return n;
 }
 

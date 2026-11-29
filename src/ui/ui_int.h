@@ -391,6 +391,8 @@ struct ui {
 	 * stopped_in ("" for the work tree) only
 	 */
 	char *stopped_path, *stopped_in;
+	/* the Files cursor was put where the start puts it */
+	bool placed;
 	bool signoff;	/* commits get Signed-off-by (Ctrl-S) */
 	bool help_quit; /* quit was chosen in the help */
 	bool all_files; /* the diffs of all files one after another (gD) */

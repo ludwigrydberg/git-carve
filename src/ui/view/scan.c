@@ -20,16 +20,6 @@
 #include <time.h>
 #include <unistd.h>
 
-bool scan_untracked(void)
-{
-	size_t i;
-
-	for (i = 0; i < ui.nscan; i++)
-		if (ui.scan[i].y == '?')
-			return true;
-	return false;
-}
-
 /*
  * A path the last scan found untracked that got tracked changes after it,
  * which were staged, may be in the index now. Once committed it must not
@@ -204,17 +194,6 @@ void scan_done(void)
 		free_status(ui.scan, ui.nscan);
 		ui.scan = found;
 		ui.nscan = nfound;
-	}
-	{
-		/*
-		 * with untracked files, show the work tree if the pane
-		 * follows it
-		 */
-		size_t sel = ui.sv.sel;
-
-		sv_follow(ui.ntracked > 0 || scan_untracked());
-		if (ui.sv.sel != sel)
-			ui.sv.stale = true;
 	}
 	merge_status();
 	for (k = 0; k < ui.nitems; k++) {

@@ -34,9 +34,10 @@ git add s.c
 
 tui_start
 wait_screen "M a.c"
-keys j j
+# the cursor starts on a.c, the first unstaged
 wait_screen "Unstaged: a.c"
-keys Tab / needle Enter
+tui_focus "Unstaged:"
+keys / needle Enter
 # added in a.c, context in k.c and removed in r.c
 wait_screen "3 matches in unstaged changes"
 cursor_row | grep -q '+needle add$' || fail "a: $(cursor_row)"
@@ -46,8 +47,7 @@ tui_quit
 # the staged side, from the Staged pane
 tui_start
 wait_screen "M s.c"
-keys Tab Tab
-wait_active "Staged: s.c"
+tui_focus "Staged:"
 keys / needle Enter
 wait_screen "1 match in staged changes"
 tui_quit

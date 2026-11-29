@@ -94,9 +94,11 @@ updates it. See [In Vim](#in-vim) for plugin managers and the rest.
 
 ## Quick start
 
-Run `git carve` in a repository with unstaged changes. Select a file in
-**Files** and use `Tab` to reach the diff. The active pane has a heavy
-frame, and its top line names the pane `Tab` goes to next. Put the
+Run `git carve` in a repository with unstaged changes. It starts in
+**Series** with the unstaged diff shown (else the staged one, and in a
+clean tree HEAD with its message). `Tab` goes from Series to Message,
+the diff and Files, and the active pane has a heavy frame whose top line
+names the pane `Tab` goes to next. Put the
 cursor on a changed line and press `Space` to stage it. For a replacement, press `gm` to
 mark both the old and new lines before pressing `Space`. The status bar
 shows the shortcut when the diff cursor is on a paired line. Select the
@@ -235,7 +237,7 @@ Set these with `git config [--global] carve.<name> <value>`.
 | `carve.untrackedFiles` | `async` | look for untracked files in the background, or `no` |
 | `carve.narrowWidth` | `100` | below this many columns the panes stack |
 | `carve.layout` | `one` | `one` shows one diff pane for the cursor's section, `two` shows the unstaged and the staged diff |
-| `carve.startPane` | `files` | the pane git carve starts in: `files`, `diff`, `series` or `message` |
+| `carve.startPane` | `series` | the pane git carve starts in: `series`, `message`, `diff` or `files` |
 | `carve.allFiles` | `true` | show the diffs of all files in one view at the start (`gD` toggles it) |
 | `carve.messagePane` | `true` | show the commit message pane at the start (`gc` toggles it) |
 | `carve.seriesPane` | `true` | set to `false` to start with the Series pane hidden |

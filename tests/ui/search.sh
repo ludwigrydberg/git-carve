@@ -17,11 +17,11 @@ printf 'one\ntwo x\nneedle c\n' >c.c	# staged: no needle; unstaged: one
 
 tui_start
 wait_screen "M a.c"
-# c.c, staged, is first as in git status, and a.c is the first unstaged,
-# past the Unstaged section's row
-keys j j
+# c.c, staged, is first as in git status, and the cursor starts on a.c,
+# the first unstaged
 wait_screen "Unstaged: a.c"
-keys Tab / needle Enter
+tui_focus "Unstaged:"
+keys / needle Enter
 wait_screen "5 matches in unstaged changes"
 wait_active "Unstaged: a.c"
 cursor_row | grep -q '+needle a$' || fail "a: $(cursor_row)"
@@ -72,7 +72,8 @@ wait_active "Unstaged: d.c"
 cursor_row | grep -q '+needle d2$' || fail "Ctrl-F: $(cursor_row)"
 
 # the Staged pane searches the staged diffs (c.c's "two x")
-keys Tab / "two x" Enter
+tui_focus "Staged:"
+keys / "two x" Enter
 wait_screen "1 match in staged changes"
 wait_active "Staged: c.c"
 tui_quit
