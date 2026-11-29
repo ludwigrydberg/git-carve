@@ -157,6 +157,10 @@ int parse_args(struct repo *r, int argc, char **argv, const struct opt *opts,
 		}
 		if (o->flag) {
 			*o->flag = true;
+		} else if (!o->arg) {
+			/* an option of neither kind, a mistake in its table */
+			repo_err(r, "option '%s' has no use", a);
+			return -1;
 		} else if (o->alias && !o->alias[2] && a[1] != '-' && a[2]) {
 			*o->arg = a + 2;
 		} else if (!strncmp(a, o->name, nl) && a[nl] == '=') {
