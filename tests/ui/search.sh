@@ -24,17 +24,17 @@ tui_focus "Unstaged:"
 keys / needle Enter
 wait_screen "5 matches in unstaged changes"
 wait_active "Unstaged: a.c"
-cursor_row | grep -q '+needle a$' || fail "a: $(cursor_row)"
+wait_cursor '+needle a$' || fail "a: $(cursor_row)"
 keys n
 wait_active "Unstaged: b.c"
-cursor_row | grep -q '+Needle b$' || fail "smart case: $(cursor_row)"
+wait_cursor '+Needle b$' || fail "smart case: $(cursor_row)"
 keys n
 wait_active "Unstaged: c.c"
 keys n
 wait_active "Unstaged: d.c"
-cursor_row | grep -q '+needle d1$' || fail "d1: $(cursor_row)"
+wait_cursor '+needle d1$' || fail "d1: $(cursor_row)"
 keys n
-cursor_row | grep -q '+needle d2$' || fail "d2: $(cursor_row)"
+wait_cursor '+needle d2$' || fail "d2: $(cursor_row)"
 keys n
 wait_screen "search wrapped to the top"
 wait_active "Unstaged: a.c"
@@ -42,8 +42,7 @@ keys N
 wait_screen "search wrapped to the bottom"
 wait_active "Unstaged: d.c"
 keys N
-wait_cursor '+needle d1$'
-cursor_row | grep -q '+needle d1$' || fail "N: $(cursor_row)"
+wait_cursor '+needle d1$' || fail "N: $(cursor_row)"
 
 # with an upper case letter the case is exact
 keys / Needle Enter
@@ -69,7 +68,7 @@ sgr_row "+needle d2" | grep -q "$esc\[[0-9;]*32m+needle d2" || fail "text"
 keys G Enter
 wait_gone "5 matches for"
 wait_active "Unstaged: d.c"
-cursor_row | grep -q '+needle d2$' || fail "Ctrl-F: $(cursor_row)"
+wait_cursor '+needle d2$' || fail "Ctrl-F: $(cursor_row)"
 
 # the Staged pane searches the staged diffs (c.c's "two x")
 tui_focus "Staged:"

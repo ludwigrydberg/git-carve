@@ -20,12 +20,13 @@ title_col() {
 staged_row() {
 	screen | awk '/Staged: a.c/ && !/Unstaged/ { print NR; exit }'
 }
-# wait until f (a function) prints something other than $1
-wait_change() {
-	_n=30
-	while [ "$($2)" = "$1" ]; do
+# wait_value <want> <f> <what>: until f (a function) prints want, since
+# keys sent at once can be drawn one after the other
+wait_value() {
+	_n=$WAIT_TRIES
+	while [ "$($2)" != "$1" ]; do
 		_n=$((_n - 1))
-		[ "$_n" -gt 0 ] || fail "$2 stayed $1: $(screen)"
+		[ "$_n" -gt 0 ] || fail "$3: $($2), not $1: $(screen)"
 		sleep 0.1
 	done
 }
@@ -40,17 +41,14 @@ row0=$(staged_row)
 keys C-w
 wait_screen "RESIZE"
 keys l l
-wait_change "$col0" title_col
-[ "$(title_col)" -eq $((col0 + 4)) ] || fail "l l: $(title_col), was $col0"
+wait_value $((col0 + 4)) title_col "l l"
 keys h
-wait_change "$((col0 + 4))" title_col
-[ "$(title_col)" -eq $((col0 + 2)) ] || fail "h: $(title_col)"
+wait_value $((col0 + 2)) title_col "h"
 
 # the diffs' divider, from the Unstaged pane j moves it down
 tui_focus "Unstaged: a.c"
 keys j j j
-wait_change "$row0" staged_row
-[ "$(staged_row)" -eq $((row0 + 3)) ] || fail "j j j: $(staged_row), was $row0"
+wait_value $((row0 + 3)) staged_row "j j j"
 # far beyond the screen it stops with a row of the Staged pane left
 step_keys j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
 [ "$(staged_row)" -lt 40 ] || fail "past the screen: $(staged_row)"
@@ -81,8 +79,7 @@ wait_screen "RESIZE"
 keys l
 wait_screen "the panes are stacked"
 keys j j
-wait_change "$r0" unstaged_row
-[ "$(unstaged_row)" -eq $((r0 + 2)) ] || fail "stacked j j: $(unstaged_row), was $r0"
+wait_value $((r0 + 2)) unstaged_row "stacked j j"
 keys Escape
 wait_gone "RESIZE"
 tui_quit
