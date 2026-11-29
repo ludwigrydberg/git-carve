@@ -28,7 +28,8 @@ keys Enter
 wait_gone "Can't split"
 [ -z "$(git diff --cached --name-only)" ] || fail "the key staged too"
 # a search that finds nothing uses the bottom line, no box
-keys Tab / nosuchtext Enter
+tui_focus "Unstaged:"
+keys / nosuchtext Enter
 wait_screen "not found in any unstaged diff: nosuchtext"
 screen | grep -q "key: close" && fail "a box for a search"
 tui_quit

@@ -17,7 +17,8 @@ wait_screen "old.c -> new.c"
 wait_gone "scanning untracked"
 wait_screen "Unstaged: "
 git_shim 'case " $* " in *" apply "*) exit 1 ;; esac'
-keys Tab G
+tui_focus "Unstaged:"
+keys G
 keys Space
 wait_screen "Can't"
 [ "$(git ls-files -s | git hash-object --stdin)" = "$before" ] ||

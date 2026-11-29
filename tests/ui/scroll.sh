@@ -23,8 +23,7 @@ tui_start
 wait_screen "M big.c"
 keys j
 wait_screen "Unstaged: long.c"
-keys Tab
-wait_active "Unstaged: long.c"
+tui_focus "Unstaged: long.c"
 wait_screen "+start-01-"
 screen | grep -q 'END' && fail "the end of the long line is visible"
 screen | grep -q -- '-[0-9]*>x$' || fail "no mark on the right: $(screen | grep start)"

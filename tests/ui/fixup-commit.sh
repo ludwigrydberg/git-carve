@@ -30,7 +30,8 @@ export GIT_EDITOR="$tmp/editor"
 tui_start
 wait_screen "M b.c"
 # Esc in the list stages and commits nothing
-keys Tab : n1 Enter f
+tui_focus "Unstaged:"
+keys : n1 Enter f
 wait_screen "A fixup! commit for which commit?"
 step_keys Escape
 [ -z "$(git diff --cached --name-only)" ] || fail "Esc staged something"
@@ -46,7 +47,8 @@ until active_title | grep -q '^Files'; do
 	step_keys Tab
 done
 # (past the Unstaged section's row)
-keys j j Tab
+keys j j
+tui_focus "Unstaged: b.c"
 wait_active "Unstaged: b.c"
 # one -> ONE, both halves
 keys : o1 Enter v j f

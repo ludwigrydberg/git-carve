@@ -25,7 +25,7 @@ check_mono() {
 	# cursor, active pane and change markers are characters
 	inner | grep -q '^>M f.c' || fail "$1: file cursor"
 	active_title | grep -q '^Files' || fail "$1: active pane"
-	keys Tab
+	tui_focus "Unstaged: f.c"
 	wait_active "Unstaged: f.c"
 	step_keys : 2 Enter
 	screen | cut -c33- | grep -q '^>  *2 +B' || fail "$1: diff cursor"

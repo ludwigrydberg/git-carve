@@ -21,7 +21,7 @@ git merge -q other >/dev/null 2>&1
 
 tui_start
 wait_screen "U f.c"
-keys Tab
+tui_focus "Unstaged:"
 wait_screen "(unmerged: 2 conflicts; O / T take ours / theirs"
 wait_screen "conflict 2 of 2, line 12: < ours HEAD, > theirs other"
 wait_screen "< b-ours"
@@ -38,7 +38,9 @@ wait_gone "3 matches for"
 keys n n
 wait_screen "Unstaged: g.c"
 wait_screen "> g-theirs"
-keys BTab g g Tab
+tui_focus Files
+keys g g
+tui_focus "Unstaged:"
 wait_screen "Unstaged: f.c"
 # ] and [ go from conflict to conflict
 keys g g ']'
@@ -64,8 +66,7 @@ grep -q '^b-theirs$' f.c || fail "T"
 [ -z "$(git diff --name-only --diff-filter=U -- f.c)" ] || fail "f.c unmerged"
 
 # in the Files pane, the whole file, after asking
-keys BTab
-wait_active "Files"
+tui_focus "Files"
 # f.c, resolved, is in Staged above, and g.c last
 keys G
 wait_screen ">U g.c"

@@ -33,7 +33,7 @@ for TUI_W in 100 120; do
 	wait_screen "\"fdrv: fix a typo in the probe message\""
 	screen | tail -n 2 | grep -q "^ ~1 " || fail "$TUI_W: status: $(screen | tail -n 2)"
 	# the pane with the cursor shows every subject whole
-	keys BTab
+	tui_focus Series
 	wait_active "Series"
 	inner | grep -q "^> ~1 .*fdrv: fix a typo in the probe message" ||
 		fail "$TUI_W: ~1 cut: $(screen | head -n 6)"
@@ -42,7 +42,7 @@ for TUI_W in 100 120; do
 	screen | grep -q '  ~2 .*fdrv: retry the probe on -EAGAIN' ||
 		fail "$TUI_W: ~2 cut: $(screen | head -n 6)"
 	# and narrow again when it loses the cursor
-	keys Tab
+	tui_focus Files
 	wait_active 'Files'
 	screen | grep -q '  HEAD .*busy-waiting' &&
 		fail "$TUI_W: still wide: $(screen | head -n 6)"

@@ -30,7 +30,8 @@ picked() {
 tui_start
 wait_screen "M b.c"
 # f on one -> ONE
-keys Tab : o1 Enter v j f
+tui_focus "Unstaged:"
+keys : o1 Enter v j f
 wait_screen "A fixup! commit for which commit?"
 wait_screen "b: blame"
 picked "drv: add d"

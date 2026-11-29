@@ -58,7 +58,8 @@ wait_screen "No file matches the filter"
 keys Escape
 wait_screen "README"
 # / in a diff pane searches the diffs, the list stays whole
-keys Tab / b Enter
+tui_focus "Unstaged:"
+keys / b Enter
 wait_screen "matches in unstaged changes"
 screen | grep -q 'Files: /' && fail "diff search filtered the list"
 tui_quit

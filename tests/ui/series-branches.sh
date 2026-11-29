@@ -45,8 +45,7 @@ for title in "git-carve" "Series: ~1 below HEAD"; do
 	row_sgr "$title" | grep -q "$esc\[[0-9;]*4[0-7]m" &&
 		fail "$title has a background"
 done
-keys BTab
-wait_active "Series: ~1 below HEAD"
+tui_focus "Series: ~1 below HEAD"
 row_sgr "Series: ~1" | grep -q "$esc\[[0-9;]*46m" ||
 	fail "active Series title has no cyan background"
 tui_quit

@@ -47,8 +47,7 @@ wait_change "$((col0 + 4))" title_col
 [ "$(title_col)" -eq $((col0 + 2)) ] || fail "h: $(title_col)"
 
 # the diffs' divider, from the Unstaged pane j moves it down
-keys Tab
-wait_active "Unstaged: a.c"
+tui_focus "Unstaged: a.c"
 keys j j j
 wait_change "$row0" staged_row
 [ "$(staged_row)" -eq $((row0 + 3)) ] || fail "j j j: $(staged_row), was $row0"

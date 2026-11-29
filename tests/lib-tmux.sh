@@ -300,6 +300,21 @@ wait_active() {
 	fail "active pane not '$1' (it is '$(active_title)')"
 }
 
+# tui_focus <title>: Tab until the active pane's title has title, so
+# that a test does not depend on the order Tab goes in (start-view.sh
+# checks that)
+tui_focus() {
+	_t=0
+	while ! active_title | grep -F -q -- "$1"; do
+		[ "$_t" -lt 8 ] || {
+			screen >&2
+			fail "Tab does not reach '$1' (at '$(active_title)')"
+		}
+		step_keys Tab
+		_t=$((_t + 1))
+	done
+}
+
 # vim_focus <pane>: the cursor into a pane of the Vim plugin's view
 # (files, diff, series, message)
 vim_focus() {

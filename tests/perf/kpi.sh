@@ -242,7 +242,7 @@ kpi_count hold-j-files
 step_keys g g
 
 # 3. the Series pane, 40 rows down
-step_keys BTab
+tui_focus Series
 start hold-j-series
 keys j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j j
 kpi_count hold-j-series
@@ -250,15 +250,16 @@ kpi_count hold-j-series
 # back to the work tree on top
 step_keys g g
 wait_gone "Commit ~"
-step_keys Tab
+tui_focus Files
 
 # 4. search all diffs for a line in the last changed file
-step_keys Tab
+tui_focus "Unstaged"
 start search
 keys / k p i _ n e e d l e Enter
 # found, or too much to search, as a kernel release is over the limit
 until_screen '\+int kpi_needle|not searched' re
-step_keys Escape BTab
+step_keys Escape
+tui_focus Files
 
 # 5. F5, then ? (shown once F5 is done)
 start refresh

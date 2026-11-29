@@ -15,7 +15,7 @@ carve split >/dev/null
 
 tui_start
 wait_screen "SPLIT"
-keys Tab
+tui_focus "Unstaged:"
 wait_screen "+l 5 P2 fixed"
 keys / "P2 fixed" Enter k v j t
 wait_screen "the commit below the split? [y/N]"

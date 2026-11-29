@@ -41,8 +41,7 @@ wait_args() {
 }
 
 tui_start
-keys Tab
-wait_active "Unstaged: drv.c"
+tui_focus "Unstaged: drv.c"
 keys : 3 Enter e
 wait_args e
 wait_active "Unstaged: drv.c"
@@ -53,7 +52,7 @@ tui_quit
 git add drv.c
 rm -f "$tmp/args"
 tui_start
-keys Tab Tab
+tui_focus "Staged: drv.c"
 wait_active "Staged: drv.c"
 keys : 3 Enter e
 wait_args e
@@ -69,7 +68,7 @@ git commit -q -m back
 rm drv.c
 rm -f "$tmp/args"
 tui_start
-keys Tab
+tui_focus "Unstaged: drv.c"
 wait_screen "Unstaged: drv.c"
 keys e
 wait_screen "drv.c is not in the work tree"
@@ -78,7 +77,7 @@ wait_screen "drv.c is not in the work tree"
 
 # in the Series pane e gives the commit under the cursor a new message,
 # as r does, and on the work tree row it writes the next commit's
-keys BTab BTab
+tui_focus Series
 wait_active "Series"
 keys j e
 n=0

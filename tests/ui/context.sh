@@ -14,7 +14,7 @@ sed 's/x6()/X6()/; s/x7();/x7(); /; s/x11()/X11()/' f.c >f.new && mv f.new f.c
 
 tui_start
 wait_screen "M f.c"
-keys Tab
+tui_focus "Unstaged:"
 wait_screen "x4();"
 keys - - -
 wait_screen "0 context lines"

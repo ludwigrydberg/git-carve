@@ -11,8 +11,7 @@ commit_all base
 printf 'x\ntimeout = 500;\nprobed device\ny\n' >f.c
 
 tui_start
-keys Tab
-wait_active "Unstaged: f.c"
+tui_focus "Unstaged: f.c"
 # -timeout (old 2) and +timeout (new 2) are rows 1 and 3 of the block
 keys : o 2 Enter m
 wait_screen "1 line marked"

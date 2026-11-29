@@ -24,7 +24,8 @@ git config carve.layout one
 : >"$tmp/trace"
 TUI_ENV="$TUI_ENV GIT_CARVE_TRACE=$tmp/trace" tui_start
 wait_screen "M a.c"
-keys g D Tab
+keys g D
+tui_focus "Diff (unstaged): a.c  [all files]"
 wait_active "Diff (unstaged): a.c  [all files]"
 # a.c, then b.c and c.c below it from the cache
 wait_screen "b line SIX"

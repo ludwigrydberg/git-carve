@@ -60,7 +60,8 @@ printf 'a\nreturn;\n' >a.c
 keys C-l
 wait_screen "Unstaged (1)"
 # the work tree's a.c, below the commit shown
-keys G Tab
+keys G
+tui_focus "Unstaged: a.c"
 wait_active "Unstaged: a.c"
 keys : o 2 Enter v j t
 wait_screen "Move the change into which commit?"

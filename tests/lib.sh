@@ -65,15 +65,18 @@ new_repo() {
 		GIT_CONFIG_COUNT GIT_OBJECT_DIRECTORY GIT_PREFIX \
 		GIT_ALTERNATE_OBJECT_DIRECTORIES
 	: >"$GIT_CONFIG_GLOBAL"
-	# The TUI tests were written for two diff panes, no message pane
-	# and one file at a time. CARVE_TEST_LAYOUT=default tests the TUI
-	# as it starts for users.
+	# The TUI tests were written for two diff panes, no message pane,
+	# one file at a time and the Files pane at the start. A test that
+	# needs a pane goes there by name (tui_focus, vim_focus), not by
+	# the order of Tab. CARVE_TEST_LAYOUT=default tests the TUI as it
+	# starts for users.
 	if [ "${CARVE_TEST_LAYOUT:-two}" = two ]; then
 		cat >"$GIT_CONFIG_GLOBAL" <<-EOF
 		[carve]
 			layout = two
 			messagePane = false
 			allFiles = false
+			startPane = files
 		EOF
 	fi
 	if [ -n "$CARVE_HOSTILE" ]; then

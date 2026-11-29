@@ -20,7 +20,8 @@ export GIT_EDITOR="$tmp/editor"
 
 tui_start
 wait_screen "M f.c"
-keys Tab : n4 Enter Space
+tui_focus "Unstaged:"
+keys : n4 Enter Space
 wait_index f.c 'a\nb\nc\nd\n'
 keys u
 wait_screen "undid stage f.c"
@@ -30,7 +31,8 @@ wait_screen "nothing to undo"
 close_box
 
 # a commit undone, HEAD back and the changes staged again
-keys BTab Enter c
+tui_focus Files
+keys Enter c
 wait_screen "committed"
 [ "$(git rev-list --count HEAD)" = 2 ] || fail "commit"
 keys u

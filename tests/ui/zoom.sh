@@ -24,15 +24,15 @@ wait_gone 'Unstaged: a.c'
 wait_active 'Files'
 keys o
 wait_screen 'Unstaged: a.c'
-keys Tab o
+tui_focus "Unstaged:"
+keys o
 wait_active 'Unstaged: a.c  [zoom]'
 screen | grep -q 'Files' && fail "Files pane still there: $(screen)"
 inner | grep -q '^>  *22 *22  l 22' || inner | grep -q '^  *22 *22  l 22' ||
 	fail "not from the left edge: $(screen | head -n 5)"
 wait_screen 'zoomed in: o zooms out, Tab goes to the next pane'
 # Tab goes to the other diff pane, zoomed
-keys Tab
-wait_active 'Staged: a.c  [zoom]'
+tui_focus 'Staged: a.c  [zoom]'
 screen | grep -q 'Unstaged: a.c' && fail "Unstaged still shown"
 # o again goes back to the panes
 keys o
@@ -49,7 +49,8 @@ tui_start
 wait_screen 'Commit HEAD'
 keys J
 wait_screen 'Commit ~1'
-keys Tab o
+tui_focus 'Commit ~1:'
+keys o
 wait_active 'Commit ~1: a.c  [zoom]'
 wait_screen '+l 10 P1'
 keys K

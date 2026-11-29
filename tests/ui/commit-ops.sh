@@ -32,7 +32,8 @@ keys J
 wait_screen 'Commit ~1 (1)'
 # the commit's diff loaded, since a key would stop the load it moved to
 wait_screen 'l 30 P2x'
-keys Tab / 'l 30 P2x' Enter v k Space
+tui_focus 'Commit ~1:'
+keys / 'l 30 P2x' Enter v k Space
 wait_screen 'taken out of '
 [ "$(changes HEAD~1)" = "-l 20 +l 20 P2 " ] || fail "out: $(changes HEAD~1)"
 git diff | grep -q '^+l 30 P2x$' || fail "not in the work tree: $(git diff)"
@@ -58,7 +59,8 @@ grep -q "rebas" "$tmp/template" && fail "git's status: $(cat "$tmp/template")"
 # d drops P3's l 38, from the work tree too
 keys K
 wait_screen 'Commit HEAD (1)'
-keys Tab / 'l 38 P3y' Enter v k d
+tui_focus 'Commit HEAD:'
+keys / 'l 38 P3y' Enter v k d
 wait_screen 'Drop the selected lines'
 keys y
 wait_screen 'dropped from '
@@ -90,7 +92,8 @@ tui_start
 keys J J
 wait_screen 'Commit ~2 (1)'
 printf 'l 10 EDITED\n' >"$tmp/msg"
-keys Tab / 'l 10 P1' Enter e
+tui_focus 'Commit ~2:'
+keys / 'l 10 P1' Enter e
 wait_screen 'has the lines as edited'
 git show HEAD~2 | grep -q '^+l 10 EDITED$' || fail "e: $(git show HEAD~2)"
 grep -q '^l 10 EDITED$' a.c || fail "e: the work tree"

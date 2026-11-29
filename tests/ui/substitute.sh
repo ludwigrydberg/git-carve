@@ -20,8 +20,7 @@ wait_screen 'Commit HEAD'
 keys J
 wait_screen 'Commit ~1'
 wait_screen '+l 10 timeout 100'
-keys Tab
-wait_active 'Commit ~1: a.c'
+tui_focus 'Commit ~1: a.c'
 # on the commit's line the work tree changes, the commit not yet
 keys / 'timeout 100' Enter : 's/100/500/' Enter
 wait_screen "replaced in 1 line of a.c (u undoes it)"
@@ -34,7 +33,8 @@ grep -q '^l 10 timeout 100$' a.c || fail "undo: $(grep 'l 10' a.c)"
 # again, then stage and amend, and HEAD has the new value
 keys : 's/100/500/' Enter
 wait_screen "replaced in 1 line"
-keys BTab G Enter
+tui_focus Files
+keys G Enter
 wait_screen 'Staged (1)'
 keys A
 wait_screen 'amended HEAD'
@@ -47,7 +47,8 @@ sed -e 's/^l 3$/l 3 x/' -e 's/^l 5$/l 5 x/' -e 's/^l 7$/l 7 x/' a.c >a.tmp &&
 keys C-l
 wait_screen 'Unstaged (1)'
 # the work tree's a.c is the last entry of the Files pane
-keys G Tab
+keys G
+tui_focus 'Unstaged: a.c'
 wait_active 'Unstaged: a.c'
 keys / 'l 3 x' Enter m
 keys / 'l 7 x' Enter m
@@ -60,7 +61,7 @@ keys : '%s/^l /L /' Enter
 wait_screen "replaced in 30 lines of a.c"
 [ "$(grep -c '^L ' a.c)" = 30 ] || fail "%s"
 # the Staged pane is the index, not the work tree
-keys Tab
+tui_focus "Staged:"
 keys : 's/L/M/' Enter
 wait_screen ':s changes the work tree'
 close_box

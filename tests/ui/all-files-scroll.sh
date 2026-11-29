@@ -24,7 +24,8 @@ git config carve.layout one
 
 tui_start
 wait_screen "M a.c"
-keys g D Tab
+keys g D
+tui_focus "Diff (unstaged): a.c  [all files]"
 wait_active "Diff (unstaged): a.c  [all files]"
 # while the cache reads them again they are loading, not left for later
 screen | grep -q "shown when the cursor" && fail "not loading: $(screen)"

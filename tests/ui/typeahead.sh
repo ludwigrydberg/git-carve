@@ -16,8 +16,7 @@ awk 'BEGIN { for (i = 1; i <= 30; i++)
 
 tui_start
 wait_screen "M f.c"
-keys Tab
-wait_active "Unstaged: f.c"
+tui_focus "Unstaged: f.c"
 wait_screen "+LINE 5"
 # from now on every diff takes a second
 git_shim 'case " $* " in *" diff "*) sleep 1 ;; esac'
@@ -35,12 +34,12 @@ wait_idle
 # Tab during a slow load moved to waits for its diff (of an untracked
 # file, which the background cache does not hold)
 echo N >n.t
-keys BTab C-l
+tui_focus Files
+keys C-l
 wait_screen "Untracked (1)"
 keys / n.t Enter
 wait_screen "loading the diff of n.t"
-keys Tab
-wait_active "Unstaged: n.t"
+tui_focus "Unstaged: n.t"
 wait_screen "+N"
 screen | grep -q 'loading stopped by a key' && fail "Tab stopped the load"
 rm "$tmp/bin/git"

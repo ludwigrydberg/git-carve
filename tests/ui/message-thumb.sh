@@ -39,7 +39,7 @@ frame_at "a: the subject" && fail "no thumb at the top: $(screen)"
 frame_at "body line 10" || fail "the thumb is too long: $(screen)"
 
 # at the end the thumb is at the bottom
-step_keys Tab
+tui_focus Message
 wait_active "Message"
 step_keys G
 wait_screen "body line 30"

@@ -12,8 +12,7 @@ printf 'n1\nn2\nn3\n' >new.c
 before="$(file_hash f.c) $(file_hash new.c)"
 
 tui_start
-keys Tab
-wait_active "Unstaged: f.c"
+tui_focus "Unstaged: f.c"
 
 # Space on +B (new line 2) stages only that line
 keys : 2 Enter Space
@@ -33,15 +32,14 @@ wait_index f.c 'a\nB\nc\nd\nE\nf\ng\n'
 wait_screen "(no unstaged changes)"
 
 # in the Staged pane Space unstages, and a hunk header unstages the hunk
-keys Tab
-wait_active "Staged: f.c"
+tui_focus "Staged: f.c"
 keys : 7 Enter Space
 wait_index f.c 'a\nB\nc\nd\nE\nf\n'
 keys g g Space
 wait_index f.c 'a\nb\nc\nd\ne\nf\n'
 
 # Enter on a file in the Files pane stages it whole
-keys Tab Tab
+tui_focus Files
 wait_active "Files"
 keys g g Enter
 wait_index f.c 'a\nB\nc\nd\nE\nf\ng\n'
@@ -55,7 +53,8 @@ wait_screen "Untracked (1) [+]"
 # it
 keys G l j
 wait_screen "Unstaged: new.c"
-keys Tab : 2 Enter Space
+tui_focus "Unstaged:"
+keys : 2 Enter Space
 wait_index new.c 'n2\n'
 [ "$(short_status | grep new.c)" = "AM new.c" ] || fail "new.c status"
 

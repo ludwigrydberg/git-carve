@@ -17,7 +17,8 @@ wait_screen "M f.c"
 wait_screen "Unstaged: f.c"
 wait_screen "Staged: f.c"
 [ "$(screen_row 'Tab: pane')" = 23 ] || fail "status line at 80x24"
-keys Tab : 2 Enter Space
+tui_focus "Unstaged:"
+keys : 2 Enter Space
 wait_index f.c 'one\ntwo\nTWO\nthree\n'
 keys '?'
 wait_screen "Keys in the diff"
@@ -31,12 +32,13 @@ wait_screen "All keys"
 keys q
 wait_gone "All keys"
 # a list to pick from at 80x24, f in the Staged pane
-keys Tab t
+tui_focus "Staged:"
+keys t
 wait_screen "Move the change into which commit?"
 wait_screen "Esc: cancel"
 keys Escape
 wait_gone "Move the change into which commit?"
-keys BTab
+tui_focus "Unstaged:"
 
 # wait_row <text> <row>: until text is on that row (after a resize the
 # old screen, with the text on its old row, can still be there)
