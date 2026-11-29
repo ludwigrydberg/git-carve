@@ -247,6 +247,7 @@ int req_absorb(struct repo *r, const struct json_obj *q, struct strbuf *out)
 			add_msg(out, msg);
 	}
 	absorb_plan_free(v, n);
+	sb_release(&plan);
 	return rc;
 }
 
