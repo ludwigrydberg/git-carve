@@ -124,7 +124,10 @@ Where code goes:
    sees the same.
    *checked*
 3. A whole operation (check, change, roll back on failure) lives in the
-   core, once. The frontends collect input and show results.
+   core, once. The frontends collect input and show results. The
+   questions before an operation (`ops/ask.h`) and the help of the
+   actions (`ops/help.c`) are the core's too, and the Vim plugin gets
+   them from git-carve-serve. *checked*
 4. Only `spawn.c` starts processes. *checked*
 
 Sharing instead of copying:

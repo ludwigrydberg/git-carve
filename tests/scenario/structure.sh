@@ -238,5 +238,27 @@ grep -rnI -iE 'carve review|carve check|checkCmd|checkDir|REVIEW [0-9]' \
 		-e '^tests/scenario/structure\.sh:' >"$tmp/dropped" &&
 	problem "a dropped feature is still named: $(cat "$tmp/dropped")"
 
+# --- the questions and the help have one source in the core, ops/ask.h
+# and ops/help.c, for every frontend. The TUI asks only those (confirm()
+# with an ASK_ text, or ask_yes() in term.c). The Vim plugin asks only
+# what git-carve-serve asks (Answered), its key table has no descriptions
+# and it has no help sections of its own. Allowed: Absorb, which asks
+# over its plan as the TUI shows its plan as a list.
+grep -rn 'confirm(' src --include=*.c | grep -v -e '^src/ui/base/term\.c:' \
+	-e 'confirm(ASK_' >"$tmp/asks" &&
+	problem "a question not from ops/ask.h: $(cat "$tmp/asks")"
+awk '/^(export )?def / { fn = $0; sub(/^(export )?def /, "", fn)
+	sub(/\(.*/, "", fn) }
+/confirm\(/ && FILENAME !~ /edit\.vim$/ { print FILENAME ":" FNR ": " $0 }
+/edit\.Ask\(/ && fn != "Answered" && fn != "Absorb" {
+	print FILENAME ":" FNR ": " $0 }' vim/autoload/carve/*.vim >"$tmp/vasks"
+[ -s "$tmp/vasks" ] &&
+	problem "the plugin asks a question of its own: $(cat "$tmp/vasks")"
+awk '/^const TABLE = \[/ { on = 1; next } on && /^\]/ { on = 0 }
+on && !/(\x27\x27|\)\x27)\],$/ { print FNR ": " $0 }
+/^const SECTIONS/ { print FNR ": " $0 }' vim/autoload/carve/keys.vim >"$tmp/vhelp"
+[ -s "$tmp/vhelp" ] &&
+	problem "help text of the plugin's own in keys.vim: $(cat "$tmp/vhelp")"
+
 [ "$bad" = 0 ] || fail "structure rules broken (CONTRIBUTING.md)"
 exit 0
