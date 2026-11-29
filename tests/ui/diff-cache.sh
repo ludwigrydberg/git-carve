@@ -6,7 +6,8 @@
 # stat, also when the edit keeps size and mtime), after a line was staged
 # (that file is read again), and after the index changed outside (all of it
 # is read again). A file changed within the last seconds is not trusted,
-# racy as in git, and the fixture's files are made older.
+# racy as in git, and the fixture's files are made older. A run whose
+# diff cannot be read is not run again until the index changes.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -104,5 +105,21 @@ wait_screen "Staged: c.c"
 wait_screen "(no unstaged changes)"
 git diff --cached c.c | grep -q '^+Xc 3' || fail "c.c not staged"
 screen | grep -q "+Xc 3" || fail "staged diff of c.c not shown"
+tui_quit
+
+# a staged diff that cannot be read (a line after a hunk): one run, and
+# the TUI waits for keys instead of running it again and again
+git_shim "case \"\$*\" in *--no-optional-locks*--cached)
+	echo run >>$tmp/bad
+	printf 'diff --git a/x b/x\\n@@ -1 +1 @@\\n-a\\n+b\\njunk\\n'
+	exit 0 ;;
+esac"
+: >"$tmp/bad"
+tui_start
+wait_screen "Staged (3)"
+wait_idle
+[ "$(wc -l <"$tmp/bad" | tr -d ' ')" = 1 ] ||
+	fail "the cache ran $(wc -l <"$tmp/bad" | tr -d ' ') times"
+rm "$tmp/bin/git"
 tui_quit
 exit 0

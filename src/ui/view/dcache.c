@@ -68,6 +68,7 @@ static struct {
 	time_t racy_at;	  /* when the files too new to trust no longer are */
 	bool too_big;	  /* over the cap, not again ... */
 	size_t too_big_n; /* ... until the changed files are half this */
+	char *failed;	  /* a run failed on this index file, not again */
 } dc = { .running = -1, .bg = { .fd = -1 } };
 
 static const char *dfile_path(const struct dfile *f)
@@ -100,7 +101,8 @@ void dcache_drop(void)
 	dc.running = -1;
 	free(dc.stamp);
 	free(dc.run_stamp);
-	dc.stamp = dc.run_stamp = NULL;
+	free(dc.failed);
+	dc.stamp = dc.run_stamp = dc.failed = NULL;
 	dc.racy_at = 0;
 	/*
 	 * over the cap once means over it again, unless the changes shrank
@@ -404,6 +406,14 @@ static void run_done(int k)
 	    strcmp(now, dc.run_stamp) ||
 	    (dc.stamp && strcmp(dc.stamp, dc.run_stamp)) ||
 	    diff_parse(sb_str(&dc.bg.out), dc.bg.out.len, &fds, &n, NULL)) {
+		/*
+		 * a failure on the same index file fails again, so not
+		 * before that changes
+		 */
+		if (now && dc.run_stamp && !strcmp(now, dc.run_stamp)) {
+			free(dc.failed);
+			dc.failed = xstrdup(now);
+		}
 		free(now);
 		bg_stop(&dc.bg);
 		if (dc.stamp && now && strcmp(dc.stamp, dc.run_stamp))
@@ -439,11 +449,30 @@ bool dcache_busy(void)
 	return dc.running >= 0;
 }
 
+/* Whether a run failed on the index file as it is now. */
+static bool failed_here(void)
+{
+	char *now;
+	bool same;
+
+	if (!dc.failed)
+		return false;
+	now = repo_index_stamp(ui.r);
+	same = now && !strcmp(now, dc.failed);
+	free(now);
+	if (!same) {
+		free(dc.failed);
+		dc.failed = NULL;
+	}
+	return same;
+}
+
 bool dcache_wanted(void)
 {
 	return !dc.too_big && default_view() &&
 	       ui.ntracked <= DCACHE_MAX_FILES &&
-	       (!dc.side[0].valid || !dc.side[1].valid || racy_wait());
+	       (!dc.side[0].valid || !dc.side[1].valid || racy_wait()) &&
+	       !failed_here();
 }
 
 void dcache_idle(void)
