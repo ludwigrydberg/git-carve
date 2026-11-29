@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# The Vim plugin as the TUI: its help has the TUI's sections, panes and
-# short descriptions (checked against git-carve-serve's), shows the keys
+# The Vim plugin as the TUI: its help is the one of git-carve-serve, with
+# the TUI's sections, panes and descriptions (ops/help.c), shows the keys
 # of the pane, all keys with ?, a filter with / and runs an action with
 # Enter. It asks what the TUI asks before gi, Enter on many files, u when
 # things moved on, s, t during a split and O, and a no changes nothing.
@@ -15,37 +15,13 @@ SERVE=$TESTS_DIR/../git-carve-serve
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
 new_repo
 
-# The help data: the plugin's SECTIONS are the help of git-carve-serve
-# (ops/help.c) for every action the plugin has, and every action of the
-# plugin is in them.
-echo '{"op":"help"}' | "$SERVE" | awk '{
-	n = split($0, a, /\},\{/)
-	for (i = 1; i <= n; i++) {
-		split("section name panes brief", k, " ")
-		for (j = 1; j <= 4; j++) {
-			v[j] = ""
-			if (match(a[i], "\"" k[j] "\":\"[^\"]*\"")) {
-				v[j] = substr(a[i], RSTART + length(k[j]) + 4,
-					RLENGTH - length(k[j]) - 5)
-			}
-		}
-		print v[1] "\t" v[2] "\t" v[3] "\t" v[4]
-	}
-}' >"$tmp/tui"
-[ -s "$tmp/tui" ] || fail "no help from git-carve-serve"
+# The help is the server's (ops/help.c): every action of the plugin is
+# in it.
 grep -oE "^  \['[a-z-]+'" "$plugin/autoload/carve/keys.vim" | tr -d " ['" |
 	sort >"$tmp/names"
-awk '/^const SECTIONS = \[/ { on = 1; next } on && /^\]/ { on = 0 }
-on {
-	sub(/^  \[\x27/, ""); sub(/\x27\],$/, "")
-	n = split($0, f, /\x27, \x27/)
-	for (i = 1; i <= n; i++) gsub(/\x27\x27/, "\x27", f[i])
-	print f[1] "\t" f[2] "\t" f[3] "\t" f[4]
-}' "$plugin/autoload/carve/keys.vim" >"$tmp/vim"
-awk -F '\t' 'NR == FNR { has[$1] = 1; next } $2 in has' "$tmp/names" "$tmp/tui" >"$tmp/want"
-diff "$tmp/want" "$tmp/vim" >"$tmp/d" ||
-	fail "the plugin's help is not the TUI's: $(cat "$tmp/d")"
-cut -f 2 "$tmp/vim" | sort >"$tmp/listed"
+echo '{"op":"help"}' | "$SERVE" | grep -oE '"name":"[a-z-]+"' |
+	sed 's/"name":"//; s/"$//' | sort >"$tmp/listed"
+[ -s "$tmp/listed" ] || fail "no help from git-carve-serve"
 [ -z "$(comm -23 "$tmp/names" "$tmp/listed")" ] ||
 	fail "not in the help: $(comm -23 "$tmp/names" "$tmp/listed")"
 
@@ -79,6 +55,8 @@ screen | grep -q "next hunk" && fail "the diff's keys in the help of Files"
 keys '?'
 wait_screen "All keys"
 wait_screen "Bind keys with g:carve_keys"
+# the keys a description names are those of the plugin
+screen | grep -q '{[a-z-]*}' && fail "a key name not filled in: $(screen | grep '{[a-z-]*}')"
 keys Escape
 wait_gone "All keys"
 # the diff's help, filtered, and Enter runs what it is on: gS hides Series

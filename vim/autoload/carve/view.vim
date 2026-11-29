@@ -276,7 +276,7 @@ enddef
 def HelpDraw()
   var st = state.S()
   var conflicts = !empty(filter(copy(st.rows), (_, r) => get(r, 'kind', '') == 'conflict'))
-  help.rows = keys.HelpRows(help.pane, help.all, help.filter, state.InProgress(), conflicts)
+  help.rows = keys.HelpRows(state.Help(), help.pane, help.all, help.filter, state.InProgress(), conflicts)
   if empty(help.rows)
     help.rows = [{text: '  (no key matches)', name: '', title: false}]
   endif

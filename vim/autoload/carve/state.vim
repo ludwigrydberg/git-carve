@@ -71,6 +71,16 @@ export def Ask(req: dict<any>): dict<any>
   return a
 enddef
 
+# The help of every action from the server (ops/help.c), asked once.
+export def Help(): dict<any>
+  var st = S()
+  if !has_key(st, 'help')
+    var a = Ask({op: 'help'})
+    st.help = a.ok ? a : {actions: [], after_title: '', after: ''}
+  endif
+  return st.help
+enddef
+
 # --- loading -------------------------------------------------------------
 
 # The files and the series, and the commit shown in them. A commit that is
