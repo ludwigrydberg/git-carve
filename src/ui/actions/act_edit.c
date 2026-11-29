@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Changing the work tree, in the editor or by discarding, resolving, removing. */
 #include "base/carvelock.h"
+#include "ops/ask.h"
 #include "ui/actions/act_edit.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
@@ -254,26 +255,12 @@ static int take_out(const char *path, const struct fdiff *fd)
 static void discard_whole(void)
 {
 	const struct file_status *f = cur_fs();
-	char q[600];
+	struct strbuf ask = STRBUF_INIT;
 	char *from;
 
 	from = f && f->from_y ? xstrdup(f->from_y) : NULL;
-
-	if (from)
-		snprintf(q, sizeof(q),
-			 "Discard the rename %.200s -> %.200s? "
-			 "(the new file is deleted, the old one back; u "
-			 "undoes it) [y/N] ",
-			 from, ui.path);
-	else
-		snprintf(q, sizeof(q),
-			 "Discard all unstaged changes of "
-			 "%.200s%s? ({undo} undoes it) [y/N] ",
-			 ui.path,
-			 ui.path_untracked ?
-				 " (an untracked file: it is deleted)" :
-				 "");
-	if (!confirm(q)) {
+	ask_discard_file(ui.path, from, ui.path_untracked, &ask);
+	if (!ask_yes(&ask)) {
 		set_msg(false, "not discarded");
 		free(from);
 		return;
@@ -292,9 +279,9 @@ static void discard_whole(void)
  */
 void act_discard(void)
 {
+	struct strbuf ask = STRBUF_INIT;
 	struct dpane *dp = active_dp();
 	size_t a, b, n;
-	char q[200];
 
 	if (!ui.path) {
 		set_msg(true, "no file selected");
@@ -326,11 +313,8 @@ void act_discard(void)
 		set_msg(true, "no changed line here");
 		return;
 	}
-	snprintf(q, sizeof(q),
-		 "Discard %zu changed line%s from the work tree? "
-		 "({undo} undoes it) [y/N] ",
-		 n, n == 1 ? "" : "s");
-	if (!confirm(q)) {
+	ask_discard_lines(n, &ask);
+	if (!ask_yes(&ask)) {
 		set_msg(false, "not discarded");
 		return;
 	}
@@ -367,13 +351,10 @@ void act_resolve(bool theirs)
 	if (dp == &ui.dp[0] && dp->nrows && dp->rows[dp->cur].kind == R_NOTE)
 		n = (int)dp->rows[dp->cur].h;
 	if (!n) {
-		char q[300];
+		struct strbuf ask = STRBUF_INIT;
 
-		snprintf(q, sizeof(q),
-			 "Take %s for all of %.200s? Resolutions "
-			 "already made in it are lost [y/N] ",
-			 side, ui.path);
-		if (!confirm(q)) {
+		ask_take_side(theirs, ui.path, &ask);
+		if (!ask_yes(&ask)) {
 			set_msg(false, "not resolved");
 			return;
 		}
@@ -421,7 +402,7 @@ void act_resolve(bool theirs)
 /* R runs git rm on the selected file, after asking. */
 void act_remove(void)
 {
-	char q[300];
+	struct strbuf ask = STRBUF_INIT;
 
 	if (ui.active != P_FILES || !ui.path || ui.path_commit) {
 		set_msg(false, "R removes a file: select it in the Files pane");
@@ -435,11 +416,8 @@ void act_remove(void)
 		set_msg(false, "%s is not tracked: d deletes it", ui.path);
 		return;
 	}
-	snprintf(q, sizeof(q),
-		 "Delete %.200s and stage its deletion? (u undoes "
-		 "it) [y/N] ",
-		 ui.path);
-	if (!confirm(q)) {
+	ask_remove(ui.path, &ask);
+	if (!ask_yes(&ask)) {
 		set_msg(false, "not removed");
 		return;
 	}
@@ -453,19 +431,15 @@ void act_remove(void)
 /* gi puts an untracked file into .git/info/exclude and out of the list. */
 void act_ignore(void)
 {
-	struct strbuf pat = STRBUF_INIT;
-	char q[400];
+	struct strbuf ask = STRBUF_INIT;
 
 	if (!ui.path || ui.path_commit || !ui.path_untracked) {
 		set_msg(false, "{ignore} is for untracked files (a tracked "
 			       "one: git rm --cached it first)");
 		return;
 	}
-	exclude_pattern(ui.path, &pat);
-	snprintf(q, sizeof(q), "Add %.200s to .git/info/exclude? [y/N] ",
-		 pat.buf);
-	sb_release(&pat);
-	if (!confirm(q)) {
+	ask_ignore(ui.path, &ask);
+	if (!ask_yes(&ask)) {
 		set_msg(false, "not ignored");
 		return;
 	}

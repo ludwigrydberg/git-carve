@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef CARVE_OPS_ASK_H
+#define CARVE_OPS_ASK_H
+/*
+ * The questions git carve asks before an operation that is not lightly
+ * taken back, and what it says when the answer is no. Every frontend asks
+ * these (the TUI in its status line, git-carve-serve in its answer for
+ * the editor to ask), so that they ask the same at the same time. Keys
+ * are named as {undo}, for the frontend to put its own keys in.
+ */
+#include "base/git.h"
+#include "ops/squash.h"
+
+#include <stdbool.h>
+
+/* More files than this are staged or unstaged only after asking. */
+#define BULK_ASK 100
+
+/*
+ * The commit rev as the questions name it, 1a2b3c4 "subject" (quote) with
+ * abbrev characters of its id, which a frontend may know (0: as git log
+ * abbreviates, which costs a git).
+ */
+char *ask_commit(struct repo *r, const char *rev, int abbrev, bool quote);
+/* Split HEAD, or the older commit with its commits above. */
+void ask_split(struct repo *r, const char *older, int abbrev, struct strbuf *q);
+/* Give up the split in progress. */
+void ask_split_abort(struct repo *r, struct strbuf *q);
+/* The abort refused (why): forget the split, or discard the changes. */
+void ask_split_abort_force(const char *why, struct strbuf *q);
+#define ASK_SERIES_ABORT "Abort and restore the series as it was?"
+/* Lines into a commit during a split: only the one below it. */
+void ask_split_fixup(struct repo *r, int abbrev, struct strbuf *q);
+/* Stage or unstage n files (filtered: those that match the filter). */
+bool ask_bulk(size_t n, bool unstage, bool filtered, struct strbuf *q);
+/* Throw away n changed lines, or all unstaged changes of a file. */
+void ask_discard_lines(size_t n, struct strbuf *q);
+void ask_discard_file(const char *path, const char *from, bool untracked,
+		      struct strbuf *q);
+void ask_remove(const char *path, struct strbuf *q);
+void ask_ignore(const char *path, struct strbuf *q);
+/* Take a side of every conflict of path. */
+void ask_take_side(bool theirs, const char *path, struct strbuf *q);
+/* Take lines out of a commit and the work tree (one: a single line). */
+void ask_drop(bool one, struct strbuf *q);
+/* Undo although things moved on since: why, as undo refused. */
+void ask_undo_force(const char *why, struct strbuf *q);
+/* Squash the fixups of the plan. */
+void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q);
+/* A move stopped on a conflict with a later commit: resolve it now? */
+#define ASK_MOVE_CONFLICT                                       \
+	"The change conflicts with a later commit. Resolve it " \
+	"now? (n: give it up, nothing changes)"
+#define MOVE_CONFLICT_KEPT \
+	"resolve the conflict, stage it, then {finish} goes on ({abort} gives up)"
+#define MOVE_CONFLICT_GIVEN_UP "given up: nothing changed"
+
+#endif

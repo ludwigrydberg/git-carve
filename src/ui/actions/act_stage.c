@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Staging and unstaging what the cursor or the marks select. */
 #include "change/txn.h"
+#include "ops/ask.h"
 #include "ui/actions/act_stage.h"
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"
@@ -138,7 +139,6 @@ static bool any_intent_to_add(void)
 }
 
 /* Above this many files a whole-section stage or unstage asks first. */
-#define BULK_ASK 100
 
 /*
  * Enter or Space on a section's row, or on a v range of files, takes all
@@ -152,9 +152,9 @@ static void act_files_bulk(void)
 	bool untracked = ui.items[ui.fcur].untracked;
 	enum sec sec = ui.items[ui.fcur].sec;
 	bool stage_tracked = !untracked && !ui.split.active;
+	struct strbuf ask = STRBUF_INIT;
 	bool staged = sec == SEC_STAGED;
 	const char **paths;
-	char q[200];
 	int rc;
 
 	if (ui.franging) {
@@ -199,10 +199,8 @@ static void act_files_bulk(void)
 			staged ? "unstage" : "stage");
 		goto out;
 	}
-	snprintf(q, sizeof(q), "%s %zu files%s? [y/N] ",
-		 staged ? "Unstage" : "Stage", nf,
-		 ui.filter && *ui.filter ? " that match the filter" : "");
-	if (nf > BULK_ASK && !confirm(q)) {
+	if (ask_bulk(nf, staged, ui.filter && *ui.filter, &ask) &&
+	    !ask_yes(&ask)) {
 		set_msg(false, "nothing %s", staged ? "unstaged" : "staged");
 		goto out;
 	}

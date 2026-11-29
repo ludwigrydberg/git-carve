@@ -8,6 +8,7 @@
 #include "ops/absorb.h"
 #include "shared/message.h"
 #include "ops/ops.h"
+#include "ops/ask.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
 #include "ops/undo.h"
@@ -63,9 +64,7 @@ void act_commit(bool amend)
 
 void act_split(void)
 {
-	struct strbuf ids = STRBUF_INIT;
-	char q[512];
-	char *head;
+	struct strbuf ids = STRBUF_INIT, ask = STRBUF_INIT;
 
 	if (ui.split.active) {
 		if (split_finish(ui.r, &ids)) {
@@ -97,13 +96,8 @@ void act_split(void)
 		char *c = xstrdup(ui.ccommit);
 
 		{
-			head = commit_line(c, true);
-			snprintf(q, sizeof(q),
-				 "Split %s (the commits above it "
-				 "are replayed when it is finished)? [y/N] ",
-				 head ? head : c);
-			free(head);
-			if (!confirm(q)) {
+			ask_split(ui.r, c, ui.head_abbrev, &ask);
+			if (!ask_yes(&ask)) {
 				free(c);
 				return;
 			}
@@ -115,10 +109,8 @@ void act_split(void)
 		free(c);
 		return;
 	}
-	head = commit_line("HEAD", true);
-	snprintf(q, sizeof(q), "Split HEAD %s? [y/N] ", head ? head : "(none)");
-	free(head);
-	if (!confirm(q))
+	ask_split(ui.r, NULL, ui.head_abbrev, &ask);
+	if (!ask_yes(&ask))
 		return;
 	if (split_start(ui.r, NULL)) {
 		msg_repo_err();
@@ -136,21 +128,18 @@ void act_split(void)
 
 void act_abort(void)
 {
-	char q[768];
+	struct strbuf ask = STRBUF_INIT;
 	int rc;
 
 	if (!ui.split.active) {
 		set_msg(true, "no split in progress");
 		return;
 	}
-	snprintf(q, sizeof(q), "Abort the split and restore %.7s? [y/N] ",
-		 ui.split.orig);
-	if (!confirm(q))
+	ask_split_abort(ui.r, &ask);
+	if (!ask_yes(&ask))
 		return;
 	rc = split_abort(ui.r, false);
 	if (rc) {
-		bool forget = strstr(sb_str(&ui.r->err), "forgets");
-
 		if (!strstr(sb_str(&ui.r->err), "--force")) {
 			msg_repo_err();
 			return;
@@ -159,10 +148,9 @@ void act_abort(void)
 		 * when the rebase moved on, forget the split, else changes
 		 * are in the way
 		 */
-		snprintf(q, sizeof(q), "%s \xe2\x80\x94 %s? [y/N] ",
-			 ui.r->err.buf, forget ? "forget it" : "discard them");
+		ask_split_abort_force(ui.r->err.buf, &ask);
 		sb_reset(&ui.r->err);
-		if (!confirm(q))
+		if (!ask_yes(&ask))
 			return;
 		rc = split_abort(ui.r, true);
 		if (rc < 0) {
@@ -221,14 +209,10 @@ void act_fixup(void)
 	}
 	if (ui.split.active) {
 		/* the one commit a change can go into during a split */
-		char q[300], *s = commit_line("HEAD", false);
+		struct strbuf ask = STRBUF_INIT;
 
-		snprintf(q, sizeof(q),
-			 "Move it into %.200s, the commit below "
-			 "the split? [y/N] ",
-			 s ? s : "HEAD");
-		free(s);
-		c = confirm(q) ? repo_rev(ui.r, "HEAD") : NULL;
+		ask_split_fixup(ui.r, ui.head_abbrev, &ask);
+		c = ask_yes(&ask) ? repo_rev(ui.r, "HEAD") : NULL;
 	} else {
 		c = pick_commit_sel("Move the change into which commit?",
 				    "HEAD", NULL, true);
@@ -346,8 +330,8 @@ void act_fixup_commit(bool amend)
  */
 void act_squash(void)
 {
+	struct strbuf ask = STRBUF_INIT;
 	struct squash_plan p;
-	char q[512], *subj;
 	int rc;
 
 	if (ui.split.active || ui.series.op != OP_NONE) {
@@ -358,17 +342,8 @@ void act_squash(void)
 		msg_repo_err();
 		return;
 	}
-	subj = repo_commit_subject(ui.r, p.c[p.first].id);
-	snprintf(q, sizeof(q),
-		 "Squash %d fixup%s into %d commit%s, from "
-		 "%.7s \"%.80s\" up%s? [y/N] ",
-		 p.nfix, p.nfix == 1 ? "" : "s", p.ntargets,
-		 p.ntargets == 1 ? "" : "s", p.c[p.first].id, subj ? subj : "",
-		 p.left.len ? " (some have no commit in the "
-			      "series: they stay)" :
-			      "");
-	free(subj);
-	if (!confirm(q)) {
+	ask_squash(ui.r, &p, &ask);
+	if (!ask_yes(&ask)) {
 		set_msg(false, "not squashed");
 		squash_plan_release(&p);
 		return;
@@ -402,7 +377,7 @@ static void act_series_continue(void)
 
 void act_series_abort(void)
 {
-	if (!confirm("Abort and restore the series as it was? [y/N] "))
+	if (!confirm(ASK_SERIES_ABORT " [y/N] "))
 		return;
 	if (op_abort(ui.r))
 		msg_repo_err();
@@ -434,15 +409,10 @@ void act_undo(void)
 	rc = undo_last(ui.r, false, &done);
 
 	if (rc && strstr(sb_str(&ui.r->err), "--force")) {
-		const char *why = sb_str(&ui.r->err);
-		const char *hint = strstr(why, " (use --force");
-		char q[200];
+		struct strbuf ask = STRBUF_INIT;
 
-		/* without the CLI hint */
-		snprintf(q, sizeof(q), "%.*s. Undo anyway? [y/N] ",
-			 (int)(hint && hint - why < 150 ? hint - why : 150),
-			 why);
-		if (confirm(q)) {
+		ask_undo_force(sb_str(&ui.r->err), &ask);
+		if (ask_yes(&ask)) {
 			rc = undo_last(ui.r, true, &done);
 		} else {
 			set_msg(false, "not undone");

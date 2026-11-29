@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The Series pane, showing its commits and changing them. */
 #include "ui/actions/act_series.h"
+#include "ops/ask.h"
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"
 #include "ui/view/state.h"
@@ -178,14 +179,12 @@ static void run_move(const struct move_req *req, bool editor, struct dpane *dp)
 	if (rc == 1) {
 		reload();
 		draw();
-		if (confirm("The change conflicts with a later commit. Resolve "
-			    "it now? (n: give it up, nothing changes) [y/N] ")) {
-			set_msg(true, "resolve the conflict, stage it, then "
-				      "{finish} goes on ({abort} gives up)");
+		if (confirm(ASK_MOVE_CONFLICT " [y/N] ")) {
+			set_msg(true, MOVE_CONFLICT_KEPT);
 		} else if (move_abort(ui.r)) {
 			msg_repo_err();
 		} else {
-			set_msg(false, "given up: nothing changed");
+			set_msg(false, MOVE_CONFLICT_GIVEN_UP);
 		}
 	} else if (rc) {
 		msg_repo_err();
@@ -258,24 +257,14 @@ void act_commit_out(void)
 void act_commit_drop(void)
 {
 	struct dpane *dp = ui.active == P_FILES ? NULL : active_dp();
-	struct strbuf spec = STRBUF_INIT;
-	char q[300];
+	struct strbuf ask = STRBUF_INIT;
 
 	if (!commit_ops_ok())
 		return;
-	if (dp && dp->fd && fdiff_line_ops(dp->fd, NULL) && dp->nmarked == 0 &&
-	    !dp->ranging)
-		snprintf(q, sizeof(q),
-			 "Drop the line from the commit (and "
-			 "the work tree)? ({undo} undoes it) [y/N] ");
-	else
-		snprintf(
-			q, sizeof(q),
-			"Drop the selected lines (or the file) "
-			"from the commit and the work tree? ({undo} undoes it) "
-			"[y/N] ");
-	sb_release(&spec);
-	if (!confirm(q)) {
+	ask_drop(dp && dp->fd && fdiff_line_ops(dp->fd, NULL) &&
+			 dp->nmarked == 0 && !dp->ranging,
+		 &ask);
+	if (!ask_yes(&ask)) {
 		set_msg(false, "not dropped");
 		return;
 	}

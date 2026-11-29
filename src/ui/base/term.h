@@ -6,6 +6,8 @@
 
 /* A question at the bottom line. Only y says yes. */
 bool confirm(const char *question);
+/* confirm with a question of ops/ask.h, which it releases. */
+bool ask_yes(struct strbuf *q);
 void show_warnings(void);
 /* Ctrl-Z handled by us (leaving curses first), or by the default. */
 void set_tstp(bool ours);

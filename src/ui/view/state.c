@@ -5,6 +5,7 @@
  */
 #include "ui/view/state.h"
 #include "ops/ops.h"
+#include "ops/ask.h"
 #include "base/carvelock.h"
 #include "ui/ui_int.h"
 #include "shared/message.h"
@@ -27,26 +28,7 @@
  */
 char *commit_line(const char *rev, bool quote)
 {
-	struct strbuf spec = STRBUF_INIT, l = STRBUF_INIT;
-	char *oid, *sub = NULL;
-
-	if (!ui.head_abbrev)
-		return repo_commit_oneline(ui.r, rev, quote);
-	sb_addf(&spec, "%s^{commit}", rev);
-	oid = repo_rev(ui.r, spec.buf);
-	if (oid)
-		sub = repo_commit_subject(ui.r, oid);
-	if (sub)
-		sb_addf(&l, quote ? "%.*s \"%s\"" : "%.*s %s", ui.head_abbrev,
-			oid, sub);
-	free(oid);
-	free(sub);
-	sb_release(&spec);
-	if (!l.len) {
-		sb_release(&l);
-		return NULL;
-	}
-	return sb_detach(&l);
+	return ask_commit(ui.r, rev, ui.head_abbrev, quote);
 }
 
 /*
