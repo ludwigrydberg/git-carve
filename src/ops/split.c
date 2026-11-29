@@ -16,6 +16,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/time.h>
 #include <strings.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -508,10 +509,27 @@ static void save_abort_index(struct repo *r)
 {
 	struct strbuf data = STRBUF_INIT;
 	char *idx = repo_index_path(r);
+	struct stat st;
 
-	if (idx && !read_file(idx, &data) &&
-	    state_write(r, "abort-index", data.buf, data.len))
+	if (!idx || stat(idx, &st) || read_file(idx, &data)) {
+		free(idx);
+		sb_release(&data);
+		return;
+	}
+	if (state_write(r, "abort-index", data.buf, data.len)) {
 		sb_reset(&r->err);
+	} else {
+		/*
+		 * the time of the index, for git to check the content of a
+		 * file changed in that second (as txn.c does for its copy)
+		 */
+		char *copy = carve_path(r, "abort-index");
+		struct timeval tv[2] = { { st.st_mtime, 0 },
+					 { st.st_mtime, 0 } };
+
+		utimes(copy, tv);
+		free(copy);
+	}
 	free(idx);
 	sb_release(&data);
 }
