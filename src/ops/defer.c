@@ -217,7 +217,7 @@ int defer_lines(struct repo *r, const char *commit, const char *path,
 		const char *spec, const char *after, const char *msg)
 {
 	char *full = NULL, *head = NULL, *aft = NULL, *ptree = NULL,
-	     *itree = NULL, *parent = NULL;
+	     *itree = NULL, *ctree = NULL, *parent = NULL;
 	struct strbuf err = STRBUF_INIT, patch = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
 	struct fdiff *fd = NULL;
@@ -289,6 +289,18 @@ int defer_lines(struct repo *r, const char *commit, const char *path,
 	ptree = parent ? repo_rev(r, "HEAD~1^{tree}") :
 			 xstrdup(repo_empty_tree(r));
 	itree = git_line(r, "write-tree", NULL);
+	ctree = repo_rev(r, "HEAD^{tree}");
+	/*
+	 * such as a last line without a newline paired with the same line
+	 * that gets one for a line added after it
+	 */
+	if (ctree && itree && !strcmp(ctree, itree)) {
+		repo_err(r,
+			 "taking the selection out changes nothing in %.7s; "
+			 "nothing to defer",
+			 full);
+		goto abort;
+	}
 	if (ptree && itree && !strcmp(ptree, itree)) {
 		repo_err(r,
 			 "the selection is all of %.7s; nothing would be "
@@ -333,6 +345,7 @@ out:
 	free(aft);
 	free(ptree);
 	free(itree);
+	free(ctree);
 	free(parent);
 	argv_clear(&a);
 	sb_release(&err);

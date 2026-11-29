@@ -3,6 +3,8 @@
 # Pull part of an older commit out into a new commit right
 # after it (or after a later commit). The new commit's tree equals the
 # original commit's tree, and the commits above keep their trees (I7).
+# A selection whose taking out changes nothing is refused, and nothing
+# changes.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -101,4 +103,17 @@ carve abort >/dev/null || fail "abort (HEAD)"
 carve defer HEAD z.c n2 -m "z: add z2" >/dev/null || fail "defer HEAD"
 [ "$(git log -1 --format=%s)" = "z: add z2" ] || fail "defer HEAD subject"
 [ "$(tree_of HEAD)" = "$(tree_of "$tip")" ] || fail "defer HEAD tree"
+
+# a last line without a newline that gets one for a line added after it:
+# the pair taken out leaves the same file, so there is nothing to defer
+printf 'a\nb' >n.txt
+commit_all "n: base"
+printf 'a\nb\nx y' >n.txt
+commit_all "n: x y"
+tip=$(git rev-parse HEAD)
+must_fail carve defer HEAD n.txt o2,n2
+grep -q "changes nothing" "$tmp/must_fail.out" || fail "refused for another reason: $(cat "$tmp/must_fail.out")"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "HEAD moved"
+carve status | grep -q '^DEFER' && fail "the defer is still in progress"
+[ -z "$(short_status)" ] || fail "left: $(short_status)"
 exit 0

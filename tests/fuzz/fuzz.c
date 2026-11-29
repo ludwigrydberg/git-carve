@@ -1176,7 +1176,8 @@ static bool series_iteration(unsigned long it, uint64_t seed)
 		fdiff_free(fd);
 		free(fd);
 		sb_release(&sel);
-		if (rc < 0 && strstr(repo.err.buf, "nothing would be left")) {
+		if (rc < 0 && (strstr(repo.err.buf, "nothing would be left") ||
+			       strstr(repo.err.buf, "nothing to defer"))) {
 			sb_reset(&repo.err);
 			goto done;
 		}
