@@ -14,7 +14,9 @@
  *   I9  undoing the steps one by one restores each earlier index
  *
  * FUZZ_SEED (default 1) and FUZZ_ITERS (default 300) control the run.
- * FUZZ_START skips to an iteration to reproduce a failure quickly.
+ * FUZZ_START skips to an iteration. A failure says how to reproduce it,
+ * from where the run started, since an iteration works on the files the
+ * ones before it left.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -36,6 +38,7 @@
 #include "ops/fixup.h"
 #include "ops/defer.h"
 #include "read/diffload.h"
+#include "change/pathdiff.h"
 
 static uint64_t rng_state;
 
@@ -306,15 +309,21 @@ static struct repo repo;
 static const char *cur_path;
 static bool cur_new_file; /* a file new in the index this iteration */
 static unsigned long cur_iter;
+/*
+ * where the run started: an iteration works on the files the ones before
+ * left, so a failure reproduces from there
+ */
+static unsigned long run_start;
 static uint64_t cur_seed;
 
 static void fatal(const char *what)
 {
 	fprintf(stderr,
 		"FUZZ FAILURE: %s\n  iteration %lu (seed %llu), path %s\n"
-		"  reproduce: FUZZ_SEED=%s FUZZ_START=%lu FUZZ_ITERS=1\n",
+		"  reproduce: FUZZ_SEED=%s FUZZ_START=%lu FUZZ_ITERS=%lu\n",
 		what, cur_iter, (unsigned long long)cur_seed, cur_path,
-		getenv("FUZZ_SEED") ? getenv("FUZZ_SEED") : "1", cur_iter);
+		getenv("FUZZ_SEED") ? getenv("FUZZ_SEED") : "1", run_start,
+		cur_iter - run_start + 1);
 	if (repo.err.len)
 		fprintf(stderr, "  last error: %s\n", repo.err.buf);
 	exit(1);
@@ -821,6 +830,20 @@ skip:
 }
 
 /*
+ * The unstaged diff of path as stage_lines sees it: a file that is the
+ * rename of a deleted one against that old file, not as a new one.
+ */
+static int line_diff(const char *path, struct fdiff **fd)
+{
+	struct diff_opts o = DIFF_OPTS_INIT;
+	struct strbuf note = STRBUF_INIT;
+	int rc = load_path_diff(&repo, path, false, &o, fd, &note);
+
+	sb_release(&note);
+	return rc;
+}
+
+/*
  * I6 and I8. Build a random commit of several files and split it. Either
  * carve it into random pieces and finish, where the tree must equal the
  * original, or abort at a random point, where HEAD, index and work tree
@@ -948,7 +971,7 @@ static bool split_iteration(unsigned long it, uint64_t seed)
 			if (!path_in_worktree(paths[f]) &&
 			    path_in_index(&repo, paths[f]) != 1)
 				continue;
-			if (load_diff(&repo, paths[f], false, &fd))
+			if (line_diff(paths[f], &fd))
 				fatal("split load_diff");
 			if (!fd)
 				continue;
@@ -1029,7 +1052,7 @@ static void carve_until_done(const char *what)
 			if (!fs_unstaged(&fs[i]) || rnd_n(3) == 0)
 				continue;
 			cur_path = fs[i].path;
-			if (load_diff(&repo, fs[i].path, false, &fd))
+			if (line_diff(fs[i].path, &fd))
 				fatal("carve load_diff");
 			if (fd && fdiff_line_ops(fd, NULL) && rnd_n(4)) {
 				random_selection(fd, &spec, false);
@@ -1302,6 +1325,7 @@ int main(void)
 		iters = strtoul(s, NULL, 10);
 	if ((s = getenv("FUZZ_START")))
 		start = strtoul(s, NULL, 10);
+	run_start = start;
 	if (repo_open(&repo)) {
 		fprintf(stderr, "fuzz: %s\n", repo.err.buf);
 		return 1;
