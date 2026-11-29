@@ -112,4 +112,21 @@ keys g g Enter
 wait_screen "Staged (1)"
 keys q
 wait_screen "SHELL>"
+
+# Ctrl-Z while a git runs (a slow diff of an untracked file) stops git
+# carve once that git is done, with no key after it
+echo N >n.t
+git_shim 'case "$*" in *--no-index*n.t*) sleep 2 ;; esac'
+keys "'$CARVE' 2>>'$tmp/tui.err'" Enter
+wait_screen "M f.c"
+keys / n.t Enter
+wait_screen "loading the diff of n.t"
+keys C-z
+wait_gone "Tab: pane"
+wait_screen "SHELL>"
+rm "$tmp/bin/git"
+keys fg Enter
+wait_screen "Tab: pane"
+keys q
+wait_screen "SHELL>"
 check_sanitizers
