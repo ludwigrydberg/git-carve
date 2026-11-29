@@ -130,18 +130,39 @@ lint() {
 	return $bad
 }
 
+# each_file <what>: tools/quality.sh <what> <file> for every source file,
+# as many at a time as there are CPUs, the outputs as they end
+each_file() {
+	# shellcheck disable=SC2086
+	printf '%s\n' $SRC_C |
+		xargs -n 1 -P "$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)" \
+			sh "$0" "$1"
+}
+
+# One file each, for each_file.
+tidy_one() {
+	# shellcheck disable=SC2046
+	clang-tidy --quiet "$1" -- $(cflags) 2>/dev/null
+}
+clang_one() {
+	# shellcheck disable=SC2046
+	clang --analyze $(cflags) -Xanalyzer \
+		-analyzer-disable-checker=security.insecureAPI.DeprecatedOrUnsafeBufferHandling \
+		-o /dev/null "$1" 2>&1
+}
+gcc_one() {
+	# shellcheck disable=SC2046
+	LC_ALL=C $CC -std=gnu11 -fanalyzer -O1 -Wall -Wextra \
+		-Wno-unused-parameter $(ncurses_cflags) -DCARVE_VERSION='"x"' \
+		-Isrc -c "$1" -o /dev/null 2>&1
+}
+
 # clang-tidy with .clang-tidy (its clang-analyzer checks are clang's
 # static analyzer), else clang --analyze alone.
 analyze_clang() {
-	fl=$(cflags)
 	if have clang-tidy; then
-		rc=0
-		for f in $SRC_C; do
-			# shellcheck disable=SC2086
-			clang-tidy --quiet "$f" -- $fl 2>/dev/null |
-				grep -E ': (error|warning):' && rc=1
-		done
-		return $rc
+		each_file tidy-one | grep -E ': (error|warning):' && return 1
+		return 0
 	fi
 	have clang || {
 		skip_part clang "neither clang-tidy nor clang is installed"
@@ -149,12 +170,7 @@ analyze_clang() {
 	}
 	skip_part clang-tidy "not installed (pip install clang-tidy); clang --analyze only"
 	out=$(mktemp) || exit 1
-	for f in $SRC_C; do
-		# shellcheck disable=SC2086
-		clang --analyze $fl -Xanalyzer \
-			-analyzer-disable-checker=security.insecureAPI.DeprecatedOrUnsafeBufferHandling \
-			-o /dev/null "$f" 2>&1 | grep 'warning:' >>"$out"
-	done
+	each_file clang-one | grep 'warning:' >"$out"
 	rc=0
 	[ -s "$out" ] && { sed 's/^/analyze: /' "$out"; rc=1; }
 	rm -f "$out"
@@ -163,15 +179,8 @@ analyze_clang() {
 
 analyze_gcc() {
 	$CC -fanalyzer -x c -c /dev/null -o /dev/null 2>/dev/null || return 0
-	nc=$(ncurses_cflags)
 	out=$(mktemp) || exit 1
-	for f in $SRC_C; do
-		# shellcheck disable=SC2086
-		LC_ALL=C $CC -std=gnu11 -fanalyzer -O1 -Wall -Wextra \
-			-Wno-unused-parameter $nc -DCARVE_VERSION='"x"' \
-			-Isrc -c "$f" -o /dev/null 2>&1 |
-			grep 'warning:' >>"$out"
-	done
+	each_file gcc-one | grep 'warning:' >"$out"
 	# drop the checked findings of tools/analyzer.supp (LC_ALL=C above
 	# quotes names as they are written there)
 	awk 'BEGIN { n = 0 }
@@ -278,6 +287,9 @@ sizes() {
 }
 
 case ${1:-} in
+tidy-one) tidy_one "$2" ;;
+clang-one) clang_one "$2" ;;
+gcc-one) gcc_one "$2" ;;
 lint) lint ;;
 analyze) analyze ;;
 coverage) coverage ;;
