@@ -5,7 +5,8 @@
 # fresh start then finds the repository as it was or as done, or the
 # operation in progress, and abort brings it back. No work is lost.
 # CRASH_ITERS more runs pick an operation, a point and a signal at random
-# (CRASH_SEED).
+# (CRASH_SEED), in chains side by side. CRASH_MODES=before leaves out the
+# kills while a git runs (make check, make torture has both).
 . "$(dirname "$0")/../lib.sh"
 new_repo tmpl
 
@@ -104,7 +105,7 @@ crash_check() {
 	fresh "$_prep"
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a crash"
 	_done=$(state)
-	for _mode in before after; do
+	for _mode in ${CRASH_MODES:-before after}; do
 		_n=1
 		while :; do
 			fresh "$_prep"
@@ -117,7 +118,7 @@ crash_check() {
 			[ $_n -le 80 ] || fail "$_name: more than 80 gits"
 		done
 	done
-	echo "$_name: killed at $((_n - 1)) points, before and while git ran"
+	echo "$_name: killed at $((_n - 1)) points (${CRASH_MODES:-before after})"
 }
 
 # the operations, as names, preparations and commands
@@ -165,18 +166,23 @@ while [ $i -lt $OPS ]; do
 	i=$((i + 1))
 done
 
-# random runs: an operation, a git, a mode and a signal, from the seed
+# random runs: an operation, a git, a mode and a signal, from the seed.
+# random_runs <c>: the runs of chain c of CHAINS, every CHAINS-th of them
+CHAINS=4
 random_runs() {
 	_w=$(mktemp -d "$tmp/random.XXXXXX") || fail "mktemp"
 	awk -v seed="${CRASH_SEED:-1}" -v n="${CRASH_ITERS:-24}" \
-		-v ops=$OPS 'BEGIN {
+		-v ops=$OPS -v c="$1" -v chains=$CHAINS 'BEGIN {
 		srand(seed)
 		split("KILL TERM INT HUP", sig, " ")
-		for (i = 0; i < n; i++)
-			printf "%d %d %s %s\n", int(rand() * ops),
+		for (i = 0; i < n; i++) {
+			line = sprintf("%d %d %s %s", int(rand() * ops),
 				1 + int(rand() * 20),
 				(rand() < 0.5 ? "before" : "after"),
-				sig[1 + int(rand() * 4)]
+				sig[1 + int(rand() * 4)])
+			if (i % chains == c)
+				print line
+		}
 	}' >"$_w/plan"
 	while read -r _op _at _mode _sig; do
 		op "$_op"
@@ -191,11 +197,16 @@ random_runs() {
 		[ "$_ran" -lt "$_at" ] && continue
 		recover "$_o, $_sig at git $_at ($_mode, seed ${CRASH_SEED:-1})"
 	done <"$_w/plan"
-	echo "random: ${CRASH_ITERS:-24} runs, seed ${CRASH_SEED:-1}"
+	echo "random: chain $1 of ${CRASH_ITERS:-24} runs, seed ${CRASH_SEED:-1}"
 }
-_k=$((_k + 1))
-(random_runs) >"$tmp/out.$_k" 2>&1 &
-_pids="$_pids $!"
+# the chains side by side
+_c=0
+while [ $_c -lt $CHAINS ]; do
+	_k=$((_k + 1))
+	(random_runs $_c) >"$tmp/out.$_k" 2>&1 &
+	_pids="$_pids $!"
+	_c=$((_c + 1))
+done
 
 _bad=0
 _k=0

@@ -1,22 +1,33 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Run a suite of tests, as tests/run.sh <suite-name> <test>... A test is an
-# executable or a *.sh script, and exit status 77 means SKIP. Tests run in
-# parallel, JOBS at a time (by default the number of CPUs), and every test
-# has its own repository, HOME and tmux server.
+# Run tests, as tests/run.sh <suite> <test>... A test is an executable or a
+# *.sh script, and exit status 77 means SKIP. A test written
+# <suite>:<test> counts in a suite of its own, so that one run takes the
+# tests of several suites, and <test>@<k>/<n> runs part k of n of a long
+# test (TEST_SHARD=k/n, the test shares its work out by it). Tests run in
+# parallel, JOBS at a time (by default the number of CPUs), the slowest of
+# the last run first (tests/.times), and every test has its own
+# repository, HOME and tmux server.
+top=$(cd "$(dirname "$0")/.." && pwd)
+times=$top/tests/.times
 if [ "$1" = --one ]; then
-	# --one <logdir> <suite> <test>: run one test, record how it went
-	logdir=$2 suite=$3 t=$4
-	name=$(basename "$t")
-	log=$logdir/$name.log
+	# --one <logdir> <suite:test@shard>: run one test, record how it went
+	logdir=$2 spec=$3
+	suite=${spec%%:*} t=${spec#*:}
+	shard=
+	case $t in *@*) shard=${t#*@} t=${t%%@*} ;; esac
+	name=$(basename "$t")${shard:+@$shard}
+	key=$(printf '%s/%s' "$suite" "$name" | tr '/@' '__')
+	log=$logdir/$key.log
 	t0=$(date +%s)
 	case $t in
-	*.sh) sh "$t" >"$log" 2>&1 ;;
-	*) "$t" >"$log" 2>&1 ;;
+	*.sh) TEST_SHARD=$shard sh "$t" >"$log" 2>&1 ;;
+	*) TEST_SHARD=$shard "$t" >"$log" 2>&1 ;;
 	esac
 	rc=$?
 	secs=$(($(date +%s) - t0))
-	echo $rc >"$logdir/$name.rc"
+	echo $rc >"$logdir/$key.rc"
+	echo "$suite/$name $secs" >"$logdir/$key.time"
 	case $rc in
 	0) printf '  PASS  %s/%s (%ds)\n' "$suite" "$name" $secs ;;
 	77) printf '  SKIP  %s/%s: %s\n' "$suite" "$name" \
@@ -26,33 +37,66 @@ if [ "$1" = --one ]; then
 	esac
 	exit 0
 fi
-suite=$1
+default=$1
 shift
-top=$(cd "$(dirname "$0")/.." && pwd)
 CARVE=${CARVE:-$top/git-carve}
 CARVE_CLI=${CARVE_CLI:-$top/git-carve-cli}
 export CARVE CARVE_CLI
 jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 logdir=$(mktemp -d "${TMPDIR:-/tmp}/carve-log.XXXXXX")
+# every test as suite:test, the slowest of the last run first and a test
+# not timed yet before them
 for t in "$@"; do
-	[ -e "$t" ] && printf '%s\n' "$t"
-done | xargs -n 1 -P "$jobs" sh "$0" --one "$logdir" "$suite"
-pass=0 fail=0 skip=0 failed=
-for t in "$@"; do
-	[ -e "$t" ] || continue
-	name=$(basename "$t")
-	rc=$(cat "$logdir/$name.rc" 2>/dev/null || echo 1)
-	if [ "$rc" -eq 0 ]; then
-		pass=$((pass + 1))
-	elif [ "$rc" -eq 77 ]; then
-		skip=$((skip + 1))
-	else
-		fail=$((fail + 1))
-		failed="$failed $suite/$name"
-		printf '  FAIL  %s/%s (exit %d)\n' "$suite" "$name" "$rc"
-		sed 's/^/        | /' "$logdir/$name.log" | tail -n 40
-	fi
+	case $t in *:*) ;; *) t=$default:$t ;; esac
+	[ -e "$(echo "${t#*:}" | sed 's/@.*//')" ] && printf '%s\n' "$t"
+done >"$logdir/specs"
+awk -v times="$times" '
+BEGIN { while ((getline l <times) > 0) { split(l, f, " "); s[f[1]] = f[2] } }
+{
+	suite = $0; sub(/:.*/, "", suite)
+	t = $0; sub(/^[^:]*:/, "", t)
+	shard = ""
+	if (index(t, "@")) { shard = substr(t, index(t, "@")); t = substr(t, 1, index(t, "@") - 1) }
+	n = split(t, p, "/")
+	k = suite "/" p[n] shard
+	print (k in s ? s[k] : 100000) " " $0
+}' "$logdir/specs" | sort -k1,1nr | cut -d' ' -f2- |
+	xargs -n 1 -P "$jobs" sh "$0" --one "$logdir"
+# the times of this run, kept with those of the tests it did not run
+if ls "$logdir"/*.time >/dev/null 2>&1; then
+	cat "$logdir"/*.time >"$logdir/times.new"
+	{
+		[ -f "$times" ] && awk 'NR == FNR { new[$1] = 1; next }
+			!($1 in new)' "$logdir/times.new" "$times"
+		cat "$logdir/times.new"
+	} | sort >"$logdir/times.all"
+	cp "$logdir/times.all" "$times"
+fi
+fail=0 failed=
+suites=$(sed 's/:.*//' "$logdir/specs" | awk '!seen[$0]++')
+for s in $suites; do
+	pass=0 sfail=0 skip=0
+	while read -r spec; do
+		[ "${spec%%:*}" = "$s" ] || continue
+		t=${spec#*:}
+		shard=
+		case $t in *@*) shard=${t#*@} t=${t%%@*} ;; esac
+		name=$(basename "$t")${shard:+@$shard}
+		key=$(printf '%s/%s' "$s" "$name" | tr '/@' '__')
+		rc=$(cat "$logdir/$key.rc" 2>/dev/null || echo 1)
+		if [ "$rc" -eq 0 ]; then
+			pass=$((pass + 1))
+		elif [ "$rc" -eq 77 ]; then
+			skip=$((skip + 1))
+		else
+			sfail=$((sfail + 1))
+			failed="$failed $s/$name"
+			printf '  FAIL  %s/%s (exit %d)\n' "$s" "$name" "$rc"
+			sed 's/^/        | /' "$logdir/$key.log" | tail -n 40
+		fi
+	done <"$logdir/specs"
+	printf '%s: %d passed, %d failed, %d skipped\n' "$s" $pass $sfail $skip
+	fail=$((fail + sfail))
 done
 rm -rf "$logdir"
-printf '%s: %d passed, %d failed, %d skipped\n' "$suite" $pass $fail $skip
 [ $fail -eq 0 ] || { echo "FAILED:$failed"; exit 1; }

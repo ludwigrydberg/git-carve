@@ -125,19 +125,50 @@ $(FUZZ_BIN): tests/fuzz/fuzz.c $(CORE_OBJS) $(HDRS)
 	$(CC) $(ALL_CFLAGS) -Isrc -o $@ $< $(CORE_OBJS) $(ALL_LDFLAGS)
 
 # The tests, then lint and the static analysis (a tool that is missing
-# says SKIP). check-<stage> runs one stage of tests.
-check: check-unit check-scenario check-fuzz check-ui check-perf
+# says SKIP). Every test runs side by side in one run, the long ones in
+# parts, the slowest first. It is the quick run for every commit, with
+# fewer fuzz iterations and crashes than make torture. The perf
+# tests compare git processes here and times only in make kpi.
+# check-<stage> runs one stage of tests.
+FUZZ_PARTS := 1 2 3 4 5 6 7 8
+HOSTILE := tests/scenario/hostile-config.sh
+SCENARIO_TESTS = $(filter-out $(HOSTILE),$(wildcard tests/scenario/*.sh)) \
+	$(HOSTILE)@1/3 $(HOSTILE)@2/3 $(HOSTILE)@3/3
+CHECK_TESTS = $(addprefix unit:,$(UNIT_BINS)) \
+	$(addprefix scenario:,$(SCENARIO_TESTS)) \
+	$(foreach k,$(FUZZ_PARTS),fuzz:tests/fuzz/fuzz.sh@$(k)/8) \
+	$(addprefix ui:,$(wildcard tests/ui/*.sh)) \
+	$(addprefix perf:,$(wildcard tests/perf/*.sh))
+
+check-build: $(UNIT_BINS) $(FUZZ_BIN) git-carve git-carve-cli git-carve-serve
+
+check: check-build
+	@FUZZ_ITERS=$${FUZZ_ITERS:-200} CRASH_ITERS=$${CRASH_ITERS:-8} \
+		CRASH_MODES=$${CRASH_MODES:-before} \
+		sh tests/run.sh check $(CHECK_TESTS)
 	@sh tools/quality.sh lint
 	@sh tools/quality.sh analyze
+
+# The run before a release (tests/torture.sh): the tests of make check
+# with the long fuzz and every crash, the TUI tests again, all of it under
+# the sanitizers, and every commit since the last tag built and unit
+# tested. check-commits does the last alone (BASE=<commit>, CHECK=1 for
+# make check on each).
+torture: check-build
+	@sh tests/torture.sh $(CHECK_TESTS)
+
+check-commits:
+	@sh tests/check-commits.sh $(BASE)
 
 check-unit: $(UNIT_BINS)
 	@sh tests/run.sh unit $(UNIT_BINS)
 
 check-scenario: git-carve git-carve-cli git-carve-serve
-	@sh tests/run.sh scenario tests/scenario/*.sh
+	@sh tests/run.sh scenario $(SCENARIO_TESTS)
 
 check-fuzz: git-carve git-carve-cli git-carve-serve $(FUZZ_BIN)
-	@FUZZ_ITERS=$${FUZZ_ITERS:-400} sh tests/run.sh fuzz tests/fuzz/*.sh
+	@FUZZ_ITERS=$${FUZZ_ITERS:-400} sh tests/run.sh fuzz \
+		$(foreach k,$(FUZZ_PARTS),tests/fuzz/fuzz.sh@$(k)/8)
 
 check-ui: git-carve git-carve-cli git-carve-serve
 	@sh tests/run.sh ui tests/ui/*.sh
@@ -231,5 +262,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-vim uninstall-vim vim-plugin install-serve all check check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes

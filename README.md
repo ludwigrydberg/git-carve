@@ -280,6 +280,7 @@ in it too. The next key only closes the box.
 `make check` runs unit tests, a test for every workflow, a fuzzer, tests
 that drive the real TUI in tmux, and performance tests on a generated
 50,000-file tree. CI runs it on Linux and macOS, also with sanitizers.
+`make torture` is the longer run before a release.
 
 ## Contributing
 

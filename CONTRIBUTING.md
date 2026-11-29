@@ -12,7 +12,9 @@ installs two of them. `make sizes` needs `cloc`.
 | Target | What it does |
 |---|---|
 | `make` | build `git-carve` (`make WERROR=0` if an unfamiliar compiler warns) |
-| `make check` | unit, scenario, fuzz, TUI and performance tests, then `make lint` and `make analyze` |
+| `make check` | the quick run for every commit (a few minutes): unit, scenario, fuzz, TUI and performance tests side by side, then `make lint` and `make analyze` |
+| `make torture` | the run before a release: the tests with the long fuzz and every crash, the TUI tests again, all of it under the sanitizers, and every commit since the last tag built and unit tested |
+| `make check-commits` | every commit since the last tag (`BASE=<commit>`) built and unit tested on its own, `CHECK=1` for `make check` on each |
 | `make check-unit`, `check-scenario`, `check-fuzz`, `check-ui`, `check-perf` | one stage of the tests |
 | `make check SANITIZE=1` | the same with AddressSanitizer and UBSan (macOS: `ASAN_OPTIONS=detect_leaks=0`) |
 | `make fuzz`, `make fuzz-long` | longer fuzzing runs (`FUZZ_ITERS`, `FUZZ_SEED`, `FUZZ_SEEDS`) |
@@ -291,8 +293,14 @@ runs the other writer there. No sleeps.
 
 ## Tests
 
-`make check` runs everything and must pass, also with `make check
-SANITIZE=1`.
+`make check` must pass before every commit, also with `make check
+SANITIZE=1`. It runs every test side by side in one run
+(`tests/run.sh`), the slowest of the last run first (`tests/.times`),
+and long tests in parts (`<test>@<k>/<n>`, the test reads
+`TEST_SHARD`). It runs 200 fuzz iterations, 8 random crashes and the
+kills before each git only. `make torture` runs 5,000, 200 and the kills
+while a git runs too, and must pass before a release. Never run two
+full runs at once: each starts one test per CPU.
 
 - `tests/unit/` has the C unit tests, with golden files for the diff
   parser and tables for partial patches.

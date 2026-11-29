@@ -1,0 +1,35 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Every commit from BASE (by default the last tag) to HEAD builds and
+# passes the unit tests, each on its own in a worktree of its own, so that
+# git bisect can stop on any of them. CHECK=1 runs make check on each
+# instead, for a short range. usage: tests/check-commits.sh [<base>]
+top=$(cd "$(dirname "$0")/.." && pwd)
+cd "$top" || exit 1
+base=${1:-${BASE:-$(git describe --tags --abbrev=0 2>/dev/null)}}
+[ -n "$base" ] || { echo "check-commits: no tag, give a base"; exit 2; }
+wt=$(mktemp -d "${TMPDIR:-/tmp}/carve-commits.XXXXXX") || exit 1
+git worktree add -q --detach "$wt/tree" HEAD || exit 1
+trap 'git worktree remove --force "$wt/tree"; rm -f "$wt/log"; rmdir "$wt"' EXIT
+jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+bad=0 n=0
+for c in $(git rev-list --reverse "$base..HEAD"); do
+	n=$((n + 1))
+	(cd "$wt/tree" && git checkout -q --detach "$c") || exit 1
+	subject=$(git log -1 --format=%s "$c")
+	if [ -n "$CHECK" ]; then
+		(cd "$wt/tree" && make -s -j"$jobs" check) >"$wt/log" 2>&1
+	else
+		# older commits have no check-build
+		(cd "$wt/tree" && make -s -j"$jobs" &&
+			make -s -j"$jobs" check-unit) >"$wt/log" 2>&1
+	fi || {
+		echo "FAIL $(git log -1 --format=%h "$c") $subject"
+		tail -n 20 "$wt/log" | sed 's/^/        | /'
+		bad=1
+		continue
+	}
+	echo "ok   $(git log -1 --format=%h "$c") $subject"
+done
+echo "check-commits: $n commits since $base"
+exit $bad
