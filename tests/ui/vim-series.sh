@@ -31,7 +31,7 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	-c 'runtime plugin/carve.vim' -c Carve" ||
 	fail "tmux new-session"
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
-wait_screen "Series: work tree" 150
+wait_screen "Series: HEAD" 150
 
 # The message line cleared, so that a wait for a message sees the next
 # one and not one an earlier step left.
@@ -45,10 +45,13 @@ clear_msg() {
 printf '1\nTWO!\n3\n4\n5\n6\n7\nEIGHT\nNINE\n' >a.c
 printf 'p\nQ!\n' >b.c
 head=$(git rev-parse HEAD)
-keys F5
+# a clean tree opened on HEAD: the work tree's row for its changes
+vim_focus series
+keys F5 gg
+wait_screen "Series: work tree"
 wait_screen "   2 +TWO!"
 wait_screen "   2 +Q!"
-keys Tab
+vim_focus diff
 wait_screen "Diff (unstaged): a.c"
 clear_msg
 keys gg '/+TWO!$' Enter gm '/+Q!$' Enter gm t
@@ -154,7 +157,7 @@ git commit -q -m "drv: add bin and t"
 binc=$(git rev-parse HEAD)
 printf 'bin\0\2\n' >bin
 echo text2 >t.txt
-keys BTab
+vim_focus files
 wait_screen " Files"
 keys F5
 # the rows of this step, not a list of two files drawn before
@@ -172,7 +175,7 @@ wait_screen "moved the selection"
 
 # 3Gs in Series splits the commit of row 3 (~1), the keys together with
 # no wait: the action reads the row, not what the panes show yet
-keys Tab Tab
+vim_focus series
 wait_screen "Series: work tree"
 one=$(git rev-parse HEAD~1)
 keys 3G s

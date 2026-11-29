@@ -60,6 +60,11 @@ The tab is laid out as the TUI:
 	Series		Message
 	Files		Diff
 
+It starts in Series with a diff shown: the unstaged changes of the work
+tree, else its staged ones, and when the work tree and the index have no
+changes HEAD with its diff and its message. <Tab> goes Series, Message,
+Diff, Files and <S-Tab> back. A refresh keeps the pane and the row.
+
 Series lists the commits of your branch, the work tree first. The cursor
 in it picks what the other panes show: the work tree, or a commit.
 Files lists the changed files in sections (the commit shown, Conflicts,
@@ -127,7 +132,7 @@ rest stay Vim's own. The Message pane is Vim's for writing: there only
 <Tab> and <S-Tab> are carve's.
 
 Name			Key	What it does ~
-next-pane		<Tab>	next pane: Files, Diff, Series, Message
+next-pane		<Tab>	next pane: Series, Message, Diff, Files
 prev-pane		<S-Tab>	previous pane
 stage			<Space>	stage (Unstaged) or unstage (Staged) the line,
 				the visual range, the marked lines, on a @@

@@ -100,7 +100,7 @@ static int hello(struct repo *r, const struct json_obj *q, bool *asks,
 	const char *start = repo_config(r, "carve.startPane");
 	size_t i;
 
-	start = start ? start : "files";
+	start = start ? start : "series";
 	*asks = json_get_bool(q, "asks");
 	sb_addf(out, ",\"carve\":%d", SERVE_VERSION);
 	json_add_field(out, "version", CARVE_VERSION, strlen(CARVE_VERSION));

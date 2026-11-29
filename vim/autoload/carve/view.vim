@@ -9,7 +9,8 @@ import autoload 'carve/pane.vim'
 import autoload 'carve/keys.vim'
 import autoload 'carve/edit.vim'
 
-const ORDER = ['files', 'diff', 'series', 'message']
+# The order Tab goes through the panes, Shift-Tab back.
+const ORDER = ['series', 'message', 'diff', 'files']
 
 def Width(): number
   return get(g:, 'carve_files_width', 40)
@@ -71,7 +72,28 @@ export def Open(dir: string)
   if !get(hello, 'messagePane', true)
     Toggle('message')
   endif
-  StartPane(get(hello, 'startPane', 'files'))
+  StartView()
+  StartPane(get(hello, 'startPane', 'series'))
+enddef
+
+# A diff from the start: the unstaged changes (conflicts first), else the
+# staged ones, both of the work tree, else HEAD with its message.
+def StartView()
+  var st = state.S()
+  for kind in ['conflict', 'unstaged', 'staged']
+    var rows = filter(copy(st.rows), (_, r) => r.kind == kind && has_key(r, 'path'))
+    if !empty(rows)
+      if st.cur.kind != kind
+        st.cur = {kind: kind, path: rows[0].path}
+        pane.DrawFiles()
+        pane.FilesMoved()
+      endif
+      return
+    endif
+  endfor
+  if !empty(st.series.commits)
+    pane.Show(st.series.commits[0].id)
+  endif
 enddef
 
 # The pane carve.startPane names, Files when it is not shown or has

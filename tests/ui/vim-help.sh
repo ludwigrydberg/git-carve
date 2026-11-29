@@ -47,6 +47,7 @@ wait_screen "Series: work tree" 150
 wait_screen "git-carve  main  $(git log -1 --format='%h %s')"
 
 # the help of Files: its keys, not those of the diff
+vim_focus files
 keys '?'
 wait_screen "Keys in the Files pane"
 wait_screen "stage or unstage the whole file"

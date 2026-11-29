@@ -38,7 +38,7 @@ wait_screen "M f.c  +2 -1"
 wait_screen "   4 +d"
 
 # one line, undone, then a range of the diff
-keys Tab
+vim_focus diff
 wait_screen "Diff (unstaged): f.c"
 keys '/+d$' Enter
 keys Space
@@ -52,7 +52,7 @@ wait_screen "staged f.c o2,n2"
 git diff --cached | grep -q '^+B$' || fail "range not staged: $(git diff --cached)"
 
 # the untracked file with Enter in Files
-keys BTab
+vim_focus files
 wait_screen " Files"
 keys G Enter
 wait_screen "staged n.c"
@@ -62,7 +62,7 @@ git diff --cached --name-only | grep -qx n.c || fail "n.c not staged"
 keys c
 wait_screen "write the message, then c"
 keys ggdG i 'drv: add n' Escape
-keys Tab
+vim_focus files
 wait_screen " Files"
 keys c
 wait_screen "Message  (c commits it"
@@ -75,7 +75,7 @@ keys J
 wait_screen "Series: HEAD"
 wait_screen "Commit HEAD (2)"
 wait_screen "Commit HEAD: f.c  [all files]"
-keys Tab
+vim_focus diff
 keys gg '/+B$' Enter Space
 wait_screen "taken out of the commit:"
 git show HEAD | grep -q '^+B$' && fail "+B still in the commit"
@@ -92,11 +92,11 @@ wait_screen "has its new message"
 [ "$(git log -1 --format=%s)" = "drv: add n.c and B" ] || fail "no reword: $(git log -1 --format=%s)"
 
 # a diff that changed between showing and staging is read again
-keys Tab
+vim_focus files
 wait_screen " Files"
 keys K
 wait_screen "Series: work tree"
-keys Tab
+vim_focus diff
 wait_screen "Diff (unstaged): f.c"
 keys gg '/+d$' Enter
 printf 'a\nB\nc\nX\nd\n' >f.c
@@ -144,7 +144,7 @@ wait_screen "Split HEAD "
 keys y
 wait_screen "SPLIT"
 wait_screen "Untracked (1)"
-keys BTab
+vim_focus files
 wait_screen " Files"
 keys 3G Enter
 wait_screen "Staged (1)"
@@ -185,7 +185,7 @@ git add big && git commit -q -m big
 sed 's/^100000$/X/' big >"$tmp/big" && cp "$tmp/big" big
 keys F5
 wait_screen "100000 +X"
-keys Tab
+vim_focus diff
 keys gg '/-100000$' Enter V j Space
 wait_screen "staged big o100000,n100000"
 [ "$(git show :big | sed -n 100000p)" = X ] || fail "line 100000 not staged: $(git diff --cached | tail -5) | $(screen | tail -3)"
