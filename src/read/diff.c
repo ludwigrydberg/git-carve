@@ -347,6 +347,12 @@ int diff_parse(const char *buf, size_t len, struct fdiff **out, size_t *nout,
 				parse_git_line(fd, l + 11, ll - 11);
 			continue;
 		}
+		/*
+		 * git diff --cached during a merge names each unmerged path
+		 * so, on a line of no file's
+		 */
+		if (mem_starts_with(l, ll, "* Unmerged path "))
+			continue;
 		if (!fd)
 			continue; /* junk before the first diff */
 		if (in_binary)

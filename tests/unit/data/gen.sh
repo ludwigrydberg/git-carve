@@ -108,3 +108,12 @@ git -c diff.suppressBlankEmpty=true -c core.quotePath=false diff \
 
 reset; base a.c 'a\n'; base b.c 'b\n'; printf 'A\n' >a.c; printf 'B\n' >b.c
 d >"$out/multi-file.diff"
+
+# git diff --cached during a merge with a conflict names the unmerged path
+# on a line of its own, after the staged files
+reset; base g.c 'a\n'
+git checkout -qb other; printf 'b\n' >g.c; git commit -qam o
+git checkout -q -; printf 'c\n' >g.c; git commit -qam m
+git merge -q other >/dev/null 2>&1 || true
+printf 'x\n' >f.c; git add f.c
+d --cached >"$out/unmerged-cached.diff"

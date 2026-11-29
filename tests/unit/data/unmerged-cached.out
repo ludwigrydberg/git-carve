@@ -1,0 +1,10 @@
+file old=(null) new=f.c
+flags new
+line_ops yes
+hdr diff --git a/f.c b/f.c
+hdr new file mode 100644
+hdr index 0000000..587be6b
+hdr --- /dev/null
+hdr +++ b/f.c
+hunk -0,0 +1,1 section=''
+  +   0   1 |x|
