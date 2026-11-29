@@ -14,6 +14,24 @@ serve_fn req_files, req_status, req_series, req_commit_files, req_diff,
 /* fs as the "files" field of an answer. */
 void add_files(struct strbuf *out, const struct file_status *fs, size_t n);
 
+/* req_ask.c, the questions before an operation (ops/ask.h) */
+typedef bool ask_fn(struct repo *r, const struct json_obj *q, struct strbuf *a);
+ask_fn ask_split_req, ask_split_abort_req, ask_abort_req, ask_fixup_to_req,
+	ask_stage_file_req, ask_unstage_file_req, ask_discard_req,
+	ask_discard_file_req, ask_remove_req, ask_ignore_req, ask_resolve_req,
+	ask_drop_req, ask_squash_req;
+/*
+ * A question in an answer: with again the fields to send the request
+ * again with on yes, with no the request to send on no (and kept what to
+ * say on yes), and declined what to say on no.
+ */
+void add_ask(struct strbuf *out, const struct strbuf *ask, const char *again,
+	     const char *no, const char *kept, const char *declined);
+/* The questions after a refusal or a stop (req_ask.c). */
+void ask_undo_after(struct repo *r, struct strbuf *out);
+void ask_split_abort_after(struct repo *r, struct strbuf *out);
+void ask_move_after(struct strbuf *out);
+
 /* req_change.c, the work tree and the index */
 serve_fn req_stage, req_unstage, req_stage_file, req_unstage_file, req_discard,
 	req_discard_file, req_remove, req_ignore, req_resolve, req_substitute,

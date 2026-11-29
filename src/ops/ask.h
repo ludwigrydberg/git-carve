@@ -55,4 +55,7 @@ void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q);
 	"resolve the conflict, stage it, then {finish} goes on ({abort} gives up)"
 #define MOVE_CONFLICT_GIVEN_UP "given up: nothing changed"
 
+/* How many changed lines a selection (n12,o7,n20-22) names. */
+size_t sel_lines(const char *spec);
+
 #endif

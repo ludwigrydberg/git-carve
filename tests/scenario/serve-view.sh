@@ -25,10 +25,6 @@ serve_all() {
 	printf '%s\n' "$@" | "$SERVE" >"$tmp/out" 2>"$tmp/err" ||
 		fail "git-carve-serve: $(cat "$tmp/err")"
 }
-answer() { sed -n "${1}p" "$tmp/out"; }
-has() {
-	case $(answer "$1") in *"$2"*) ;; *) fail "answer $1 has no $2: $(answer "$1")" ;; esac
-}
 
 # files later: the tracked ones, then untracked gives the scan's files
 echo new >n.c

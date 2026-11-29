@@ -94,6 +94,9 @@ int req_split_abort(struct repo *r, const struct json_obj *q,
 {
 	int rc = split_abort(r, json_get_bool(q, "force"));
 
+	if (rc < 0 && !json_get_bool(q, "force") &&
+	    strstr(sb_str(&r->err), "--force"))
+		ask_split_abort_after(r, out);
 	if (rc >= 0)
 		add_msg(out, rc ? "split forgotten, nothing else changed" :
 				  "split aborted");
@@ -129,6 +132,9 @@ int req_undo(struct repo *r, const struct json_obj *q, struct strbuf *out)
 
 	if (!rc)
 		add_msg_undid(out, &done);
+	else if (!json_get_bool(q, "force") &&
+		 strstr(sb_str(&r->err), "--force"))
+		ask_undo_after(r, out);
 	sb_release(&done);
 	return rc;
 }
@@ -249,6 +255,8 @@ static int moved(int rc, const struct strbuf *msg, struct strbuf *out)
 {
 	if (!rc)
 		add_msg(out, sb_str(msg));
+	else if (rc == 1)
+		ask_move_after(out);
 	return rc;
 }
 

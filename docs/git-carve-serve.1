@@ -40,6 +40,33 @@ Fields are only ever added to requests and answers.
 gives the version of the protocol, which changes only when an answer
 changes.
 .PP
+An editor that asks the user questions says so with
+.B asks
+in
+.BR hello .
+The server then asks what the TUI asks, with its words, before a split,
+an abort, discarding, removing, ignoring, dropping a commit's lines,
+taking a side of a whole file, a squash, moving lines during a split and
+staging more than 100 files: such a request without
+.B yes
+changes nothing and is answered with
+.B ok
+false,
+.B ask
+(the question, keys named as {undo}),
+.B again
+(the fields to send the request again with on yes) and
+.B declined
+(what to say on no).
+After a refusal the answer may ask too: undo when things moved on since
+and a split abort that needs to force (again with force), and a move that
+stopped on a conflict with a later commit, with
+.B no
+(the request to send on no),
+.B kept
+(what to say on yes) and
+.BR declined .
+.PP
 Paths are relative to the top of the work tree.
 A path that is absolute, goes up with
 .B ..

@@ -157,3 +157,29 @@ void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q)
 			"");
 	free(subj);
 }
+
+size_t sel_lines(const char *spec)
+{
+	const char *p = spec;
+	size_t n = 0;
+
+	while (p && *p) {
+		char *end;
+		long a, b;
+
+		p += strspn(p, " ,");
+		if (!strncmp(p, "new:", 4) || !strncmp(p, "old:", 4))
+			p += 4;
+		else if (*p == 'n' || *p == 'o')
+			p++;
+		a = strtol(p, &end, 10);
+		if (end == p)
+			break;
+		b = a;
+		if (*end == '-')
+			b = strtol(end + 1, &end, 10);
+		n += b >= a ? (size_t)(b - a + 1) : 1;
+		p = end;
+	}
+	return n;
+}

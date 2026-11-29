@@ -24,47 +24,60 @@ struct op {
 	enum op_id id; /* the operation for undo, OPER_NONE for a read */
 	/* the field of the work-tree files it changes, saved for undo */
 	const char *files;
+	/* the question before it (without yes), and what no says */
+	ask_fn *ask;
+	const char *declined;
 };
 
 static const struct op ops[] = {
-	{ "files", req_files, OPER_NONE, NULL },
-	{ "status", req_status, OPER_NONE, NULL },
-	{ "series", req_series, OPER_NONE, NULL },
-	{ "commit-files", req_commit_files, OPER_NONE, NULL },
-	{ "commit-message", req_commit_message, OPER_NONE, NULL },
-	{ "diff", req_diff, OPER_NONE, NULL },
-	{ "show", req_show, OPER_NONE, NULL },
-	{ "message", req_message, OPER_NONE, NULL },
-	{ "template", req_template, OPER_NONE, NULL },
-	{ "set-message", req_set_message, OPER_NONE, NULL },
-	{ "clear-message", req_clear_message, OPER_NONE, NULL },
-	{ "stage", req_stage, OPER_STAGE, NULL },
-	{ "unstage", req_unstage, OPER_UNSTAGE, NULL },
-	{ "stage-file", req_stage_file, OPER_STAGE_FILE, NULL },
-	{ "unstage-file", req_unstage_file, OPER_UNSTAGE_FILE, NULL },
-	{ "discard", req_discard, OPER_DISCARD, "paths" },
-	{ "discard-file", req_discard_file, OPER_DISCARD_FILE, "paths" },
-	{ "remove", req_remove, OPER_REMOVE, "paths" },
-	{ "ignore", req_ignore, OPER_NONE, NULL },
-	{ "resolve", req_resolve, OPER_NONE, NULL },
-	{ "substitute", req_substitute, OPER_SUBSTITUTE, "path" },
-	{ "commit", req_commit, OPER_COMMIT, NULL },
-	{ "split", req_split, OPER_SPLIT, NULL },
-	{ "split-finish", req_split_finish, OPER_SPLIT, NULL },
-	{ "split-abort", req_split_abort, OPER_SPLIT, NULL },
-	{ "continue", req_continue, OPER_CONTINUE, NULL },
-	{ "abort", req_abort, OPER_ABORT, NULL },
-	{ "undo", req_undo, OPER_NONE, NULL },
-	{ "fixup-to", req_fixup_to, OPER_FIXUP_TO, NULL },
-	{ "fixup", req_fixup, OPER_FIXUP, NULL },
-	{ "squash-plan", req_squash, OPER_NONE, NULL },
-	{ "squash", req_squash, OPER_SQUASH, NULL },
-	{ "absorb-plan", req_absorb, OPER_NONE, NULL },
-	{ "absorb", req_absorb, OPER_ABSORB, NULL },
-	{ "move", req_move, OPER_MOVE, NULL },
-	{ "drop", req_drop, OPER_DROP, "paths" },
-	{ "edit", req_edit, OPER_EDIT, NULL },
-	{ "reword", req_reword, OPER_REWORD, NULL },
+	{ "files", req_files, OPER_NONE, NULL, NULL, NULL },
+	{ "status", req_status, OPER_NONE, NULL, NULL, NULL },
+	{ "series", req_series, OPER_NONE, NULL, NULL, NULL },
+	{ "commit-files", req_commit_files, OPER_NONE, NULL, NULL, NULL },
+	{ "commit-message", req_commit_message, OPER_NONE, NULL, NULL, NULL },
+	{ "diff", req_diff, OPER_NONE, NULL, NULL, NULL },
+	{ "show", req_show, OPER_NONE, NULL, NULL, NULL },
+	{ "message", req_message, OPER_NONE, NULL, NULL, NULL },
+	{ "template", req_template, OPER_NONE, NULL, NULL, NULL },
+	{ "set-message", req_set_message, OPER_NONE, NULL, NULL, NULL },
+	{ "clear-message", req_clear_message, OPER_NONE, NULL, NULL, NULL },
+	{ "stage", req_stage, OPER_STAGE, NULL, NULL, NULL },
+	{ "unstage", req_unstage, OPER_UNSTAGE, NULL, NULL, NULL },
+	{ "stage-file", req_stage_file, OPER_STAGE_FILE, NULL,
+	  ask_stage_file_req, "nothing staged" },
+	{ "unstage-file", req_unstage_file, OPER_UNSTAGE_FILE, NULL,
+	  ask_unstage_file_req, "nothing unstaged" },
+	{ "discard", req_discard, OPER_DISCARD, "paths", ask_discard_req,
+	  "not discarded" },
+	{ "discard-file", req_discard_file, OPER_DISCARD_FILE, "paths",
+	  ask_discard_file_req, "not discarded" },
+	{ "remove", req_remove, OPER_REMOVE, "paths", ask_remove_req,
+	  "not removed" },
+	{ "ignore", req_ignore, OPER_NONE, NULL, ask_ignore_req,
+	  "not ignored" },
+	{ "resolve", req_resolve, OPER_NONE, NULL, ask_resolve_req,
+	  "not resolved" },
+	{ "substitute", req_substitute, OPER_SUBSTITUTE, "path", NULL, NULL },
+	{ "commit", req_commit, OPER_COMMIT, NULL, NULL, NULL },
+	{ "split", req_split, OPER_SPLIT, NULL, ask_split_req, NULL },
+	{ "split-finish", req_split_finish, OPER_SPLIT, NULL, NULL, NULL },
+	{ "split-abort", req_split_abort, OPER_SPLIT, NULL, ask_split_abort_req,
+	  NULL },
+	{ "continue", req_continue, OPER_CONTINUE, NULL, NULL, NULL },
+	{ "abort", req_abort, OPER_ABORT, NULL, ask_abort_req, NULL },
+	{ "undo", req_undo, OPER_NONE, NULL, NULL, NULL },
+	{ "fixup-to", req_fixup_to, OPER_FIXUP_TO, NULL, ask_fixup_to_req,
+	  NULL },
+	{ "fixup", req_fixup, OPER_FIXUP, NULL, NULL, NULL },
+	{ "squash-plan", req_squash, OPER_NONE, NULL, NULL, NULL },
+	{ "squash", req_squash, OPER_SQUASH, NULL, ask_squash_req,
+	  "not squashed" },
+	{ "absorb-plan", req_absorb, OPER_NONE, NULL, NULL, NULL },
+	{ "absorb", req_absorb, OPER_ABSORB, NULL, NULL, NULL },
+	{ "move", req_move, OPER_MOVE, NULL, NULL, NULL },
+	{ "drop", req_drop, OPER_DROP, "paths", ask_drop_req, "not dropped" },
+	{ "edit", req_edit, OPER_EDIT, NULL, NULL, NULL },
+	{ "reword", req_reword, OPER_REWORD, NULL, NULL, NULL },
 };
 
 /* --- running a request -------------------------------------------------- */
@@ -76,13 +89,18 @@ static const char *const own_ops[] = {
 	"conflicts", /* with the numbers of the conflicts */
 };
 
-/* hello: the protocol, the repository and the operations. */
-static int hello(struct repo *r, struct strbuf *out)
+/*
+ * hello: the protocol, the repository and the operations. An editor that
+ * asks the user the questions (asks) is answered with them from then on.
+ */
+static int hello(struct repo *r, const struct json_obj *q, bool *asks,
+		 struct strbuf *out)
 {
 	const char *start = repo_config(r, "carve.startPane");
 	size_t i;
 
 	start = start ? start : "files";
+	*asks = json_get_bool(q, "asks");
 	sb_addf(out, ",\"carve\":%d", SERVE_VERSION);
 	json_add_field(out, "version", CARVE_VERSION, strlen(CARVE_VERSION));
 	json_add_field(out, "top", r->top, strlen(r->top));
@@ -193,6 +211,23 @@ static const struct op *find_op(const char *name)
 	return NULL;
 }
 
+/* A request that asks its question first (op's ask, without yes). */
+#define ASKED 2
+
+static bool asked(struct repo *r, const struct op *op, const struct json_obj *q,
+		  struct strbuf *fields)
+{
+	struct strbuf a = STRBUF_INIT;
+	bool yes = false;
+
+	if (op->ask && !json_get_bool(q, "yes") && op->ask(r, q, &a)) {
+		add_ask(fields, &a, "{\"yes\":true}", NULL, NULL, op->declined);
+		yes = true;
+	}
+	sb_release(&a);
+	return yes;
+}
+
 /* The answer to q, which ran with rc and gave fields. */
 static void answer(struct repo *r, const struct json_obj *q, int rc,
 		   const struct strbuf *fields, struct strbuf *out)
@@ -200,11 +235,11 @@ static void answer(struct repo *r, const struct json_obj *q, int rc,
 	const char *id = json_get(q, "id");
 
 	sb_addf(out, "{\"ok\":%s", rc ? "false" : "true");
-	if (rc > 0)
+	if (rc > 0 && rc != ASKED)
 		sb_adds(out, ",\"stopped\":true");
 	if (id)
 		json_add_field(out, "id", id, strlen(id));
-	if (rc)
+	if (rc && rc != ASKED)
 		json_add_field(out, "err", r->err.len ? r->err.buf : "failed",
 			       r->err.len ? r->err.len : 6);
 	if (r->err_detail.len)
@@ -378,6 +413,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 	struct strbuf inbuf = STRBUF_INIT, req = STRBUF_INIT;
 	struct untracked_scan scan = UNTRACKED_SCAN_INIT;
 	struct conflict_numbers nums = { 0 };
+	bool asks = false;
 
 	while (next_request(fileno(in), &inbuf, &req, &scan)) {
 		const char *line = sb_str(&req);
@@ -397,7 +433,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 		else if (!(name = need_str(r, &q, "op")))
 			rc = -1;
 		else if (!strcmp(name, "hello"))
-			rc = hello(r, &fields);
+			rc = hello(r, &q, &asks, &fields);
 		else if (!strcmp(name, "untracked"))
 			rc = req_untracked(r, &scan, &q, &fields);
 		else if (!strcmp(name, "conflicts"))
@@ -405,6 +441,8 @@ int serve(struct repo *r, FILE *in, FILE *out)
 		else if (!(op = find_op(name)))
 			rc = repo_err(r, "unknown op '%s' (hello lists them)",
 				      name);
+		else if (asks && asked(r, op, &q, &fields))
+			rc = ASKED;
 		else if (!strcmp(name, "resolve"))
 			rc = run_resolve(r, op, &nums, &q, &fields);
 		else

@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: MIT
+/*
+ * The questions git-carve-serve has the editor ask before an operation,
+ * those of the TUI (ops/ask.h): a request without yes that needs one is
+ * answered with it, and the editor sends it again with yes.
+ */
+#include "serve/requests.h"
+#include "ops/ask.h"
+#include "ops/split.h"
+#include "ops/squash.h"
+
+#include "base/catfile.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+void add_ask(struct strbuf *out, const struct strbuf *ask, const char *again,
+	     const char *no, const char *kept, const char *declined)
+{
+	json_add_field(out, "ask", ask->buf, ask->len);
+	if (again)
+		sb_addf(out, ",\"again\":%s", again);
+	if (no)
+		sb_addf(out, ",\"no\":%s", no);
+	if (kept)
+		json_add_field(out, "kept", kept, strlen(kept));
+	if (declined)
+		json_add_field(out, "declined", declined, strlen(declined));
+}
+
+/* The paths of q (paths, else path) as "a.c, b.c". */
+static void path_names(const struct json_obj *q, struct strbuf *out)
+{
+	const struct argv *p = json_get_list(q, "paths");
+	size_t i;
+
+	if (!p || !p->n) {
+		sb_adds(out, json_get(q, "path") ? json_get(q, "path") : "");
+		return;
+	}
+	for (i = 0; i < p->n; i++)
+		sb_addf(out, "%s%s", i ? ", " : "", p->v[i]);
+}
+
+static size_t count_paths(const struct json_obj *q)
+{
+	const struct argv *p = json_get_list(q, "paths");
+
+	return p ? p->n : json_get(q, "path") ? 1 : 0;
+}
+
+/* How many changed lines the request's sel or sels name. */
+static size_t request_lines(const struct json_obj *q)
+{
+	const struct argv *s = json_get_list(q, "sels");
+	size_t i, n = 0;
+
+	if (!s)
+		return sel_lines(json_get(q, "sel"));
+	for (i = 0; i < s->n; i++)
+		n += sel_lines(s->v[i]);
+	return n;
+}
+
+bool ask_split_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	char *head = repo_rev(r, "HEAD^{commit}");
+	const char *c = json_get(q, "commit");
+	char *oid = c ? repo_rev(r, c) : NULL;
+
+	ask_split(r, oid && head && strcmp(oid, head) ? oid : NULL, 0, a);
+	free(head);
+	free(oid);
+	return true;
+}
+
+bool ask_split_abort_req(struct repo *r, const struct json_obj *q,
+			 struct strbuf *a)
+{
+	if (json_get_bool(q, "force"))
+		return false;
+	ask_split_abort(r, a);
+	return true;
+}
+
+bool ask_abort_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	sb_adds(a, ASK_SERIES_ABORT);
+	return true;
+}
+
+bool ask_fixup_to_req(struct repo *r, const struct json_obj *q,
+		      struct strbuf *a)
+{
+	struct split_state st;
+	bool split;
+
+	split_state_load(r, &st);
+	split = st.active;
+	split_state_release(&st);
+	if (split)
+		ask_split_fixup(r, 0, a);
+	return split;
+}
+
+bool ask_stage_file_req(struct repo *r, const struct json_obj *q,
+			struct strbuf *a)
+{
+	return ask_bulk(count_paths(q), false, json_get_bool(q, "filtered"), a);
+}
+
+bool ask_unstage_file_req(struct repo *r, const struct json_obj *q,
+			  struct strbuf *a)
+{
+	return ask_bulk(count_paths(q), true, json_get_bool(q, "filtered"), a);
+}
+
+bool ask_discard_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	ask_discard_lines(request_lines(q), a);
+	return true;
+}
+
+bool ask_discard_file_req(struct repo *r, const struct json_obj *q,
+			  struct strbuf *a)
+{
+	struct strbuf names = STRBUF_INIT;
+
+	path_names(q, &names);
+	ask_discard_file(names.buf, json_get(q, "from"),
+			 json_get_bool(q, "untracked"), a);
+	sb_release(&names);
+	return true;
+}
+
+bool ask_remove_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	struct strbuf names = STRBUF_INIT;
+
+	path_names(q, &names);
+	ask_remove(names.buf, a);
+	sb_release(&names);
+	return true;
+}
+
+bool ask_ignore_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	const struct argv *p = json_get_list(q, "paths");
+
+	if (!p || !p->n)
+		return false;
+	ask_ignore(p->v[0], a);
+	return true;
+}
+
+bool ask_resolve_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	const char *path = json_get(q, "path"), *side = json_get(q, "side");
+
+	if (json_get(q, "n") || !path || !side)
+		return false;
+	ask_take_side(!strcmp(side, "theirs"), path, a);
+	return true;
+}
+
+bool ask_drop_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	ask_drop(count_paths(q) == 1 && request_lines(q) == 1, a);
+	return true;
+}
+
+bool ask_squash_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	struct squash_plan p;
+
+	/* no plan: the squash itself says why */
+	if (squash_plan(r, json_get(q, "base"), &p)) {
+		sb_reset(&r->err);
+		return false;
+	}
+	ask_squash(r, &p, a);
+	squash_plan_release(&p);
+	return true;
+}
+
+/*
+ * After the request failed: undo refused as things moved on, the split
+ * abort refused (--force in the refusal), or a move stopped on a conflict.
+ * The refusal stays in err for an editor that does not ask.
+ */
+void ask_undo_after(struct repo *r, struct strbuf *out)
+{
+	struct strbuf a = STRBUF_INIT;
+
+	ask_undo_force(sb_str(&r->err), &a);
+	add_ask(out, &a, "{\"force\":true}", NULL, NULL, "not undone");
+	sb_release(&a);
+}
+
+void ask_split_abort_after(struct repo *r, struct strbuf *out)
+{
+	struct strbuf a = STRBUF_INIT;
+
+	ask_split_abort_force(sb_str(&r->err), &a);
+	add_ask(out, &a, "{\"force\":true}", NULL, NULL, NULL);
+	sb_release(&a);
+}
+
+void ask_move_after(struct strbuf *out)
+{
+	struct strbuf a = STRBUF_INIT;
+
+	sb_adds(&a, ASK_MOVE_CONFLICT);
+	add_ask(out, &a, NULL, "{\"op\":\"abort\",\"yes\":true}",
+		MOVE_CONFLICT_KEPT, MOVE_CONFLICT_GIVEN_UP);
+	sb_release(&a);
+}

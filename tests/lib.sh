@@ -209,6 +209,13 @@ serve_one() {
 		fail "git-carve-serve: $(cat "$tmp/err")"
 }
 
+# answer <n>: line n of the answers in $tmp/out, and has <n> <text>: it
+# has text
+answer() { sed -n "${1}p" "$tmp/out"; }
+has() {
+	case $(answer "$1") in *"$2"*) ;; *) fail "answer $1 has no $2: $(answer "$1")" ;; esac
+}
+
 # id_of <path> [<more fields>]: the id of path's diff from git-carve-serve
 id_of() {
 	serve_one "{\"op\":\"diff\",\"path\":\"$1\"$2}"
