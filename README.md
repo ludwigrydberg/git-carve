@@ -94,11 +94,11 @@ updates it. See [In Vim](#in-vim) for plugin managers and the rest.
 
 ## Quick start
 
-Run `git carve` in a repository with unstaged changes. It starts in
-**Series** with the unstaged diff shown (else the staged one, and in a
-clean tree HEAD with its message). `Tab` goes from Series to Message,
-the diff and Files, and the active pane has a heavy frame whose top line
-names the pane `Tab` goes to next. Put the
+Run `git carve` in a repository with unstaged changes. It opens in the
+**Series** pane and shows the diff of your changes. In a clean tree it
+shows the last commit instead. `Tab` moves on to Message, the diff and
+Files, and back to Series. The active pane has a heavy frame, and its
+top line names the pane `Tab` goes to next. In the diff, put the
 cursor on a changed line and press `Space` to stage it. For a replacement, press `gm` to
 mark both the old and new lines before pressing `Space`. The status bar
 shows the shortcut when the diff cursor is on a paired line. Select the
@@ -178,15 +178,16 @@ names.
 
 ## In Vim
 
-The TUI can also live inside Vim 9: `:Carve` opens its view in a tab,
-laid out the same (Series and Message on top, Files and the diff below)
-with the same keys. Everything the TUI does works there, and its prompts
-are Vim's own: the message is written in the Message pane, the lines and
-messages of commits are edited in buffers that `:w` applies, a commit to
-move lines into is chosen in a menu.
+![git carve in Vim: the series, the files and the diff of the work tree, with a changed line and its pair marked](docs/images/vim.png)
 
-Install it from the checkout of the [Install](#install) section (the
-same packages, Vim 9 with `+vim9script`; not Neovim):
+`:Carve` opens git carve in a Vim tab, with the same layout and keys as
+the TUI. Everything the TUI does works there, with Vim doing the
+editing. You write the commit message in the Message pane, edit a
+commit's lines or message in a buffer and `:w` it, and pick a commit
+from a menu.
+
+It needs Vim 9 with `+vim9script` (not Neovim) and the packages from
+[Install](#install). From the same checkout:
 
 ```sh
 make install-vim           # into ~/.vim/pack/git-carve/start/carve
@@ -198,7 +199,7 @@ repository, `?` for the keys and `:help carve` for the rest.
 
 **Update** with `git pull && make install-vim`, which replaces the
 plugin and its server together, and restart Vim. **Remove** it with
-`make uninstall-vim`. Another place: `make install-vim VIMDIR=...`.
+`make uninstall-vim`. To install somewhere else, set `VIMDIR`.
 
 With a plugin manager, load the `vim/` folder of the repository and let
 it build the server there, with vim-plug for example:
@@ -208,15 +209,13 @@ Plug 'ludwigrydberg/git-carve', {'rtp': 'vim', 'do': 'make vim-plugin'}
 ```
 
 `:PlugUpdate` then updates both. The plugin talks to `git-carve-serve`,
-git carve for editors, which another editor can use too: `make
-install-serve` puts it and `man git-carve-serve` into `PREFIX`.
+which other editors can use too. `make install-serve` installs it and
+its man page into `PREFIX`.
 
-Vim, the TUI and plain git can work on one repository at the same time.
-git carve runs one operation at a time and refuses a second while the
-first runs. When you save a file in Vim while a change moves into an
-older commit, your save is kept: the warning then names the files from
-before, which `git stash apply refs/worktree/carve/worktree` brings back
-(and `git update-ref -d refs/worktree/carve/worktree` drops after).
+If you save a file in Vim while git carve moves a change into an older
+commit, your save is kept. The warning names the files that were there
+before. `git stash apply refs/worktree/carve/worktree` brings them back,
+and `git update-ref -d refs/worktree/carve/worktree` drops them.
 
 ## Performance
 
@@ -266,10 +265,9 @@ leaves them alone. If an operation gets interrupted, git-carve
 notices what it left behind next time it starts and offers to clean it
 up.
 
-git-carve in a terminal and git-carve in your editors can work on one
-repository at the same time. They take turns: while one of them changes
-the repository, another that tries is refused with what the first is
-doing, and you try again a moment later.
+The TUI, Vim and plain git can work on one repository at the same time.
+Only one git carve at a time changes it. Another one that tries is told
+what the first is doing, and you try again a moment later.
 
 When git-carve refuses something, or git fails, a box in the middle of
 the screen says why and what to do. A failing commit hook's output is
@@ -280,7 +278,9 @@ in it too. The next key only closes the box.
 `make check` runs unit tests, a test for every workflow, a fuzzer, tests
 that drive the real TUI in tmux, and performance tests on a generated
 50,000-file tree. CI runs it on Linux and macOS, also with sanitizers.
-`make torture` is the longer run before a release.
+`make torture` adds 25 times the fuzzing, every crash point, the
+sanitizers and a build of every commit since the last tag, in about an
+hour. CI runs it before each release and once a week.
 
 ## Contributing
 

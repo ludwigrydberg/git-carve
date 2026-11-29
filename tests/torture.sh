@@ -1,8 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# make torture, the run before a release: every test of make check with
-# the long fuzz and every crash, the TUI tests TORTURE_REPEAT times more to
-# find the flaky ones, all of it again under AddressSanitizer and UBSan,
+# make torture: every test of make check with 25 times the fuzzing and
+# every crash point, the TUI tests TORTURE_REPEAT times more to find the
+# flaky ones, all of it again under AddressSanitizer and UBSan,
 # and every commit since the last tag built and unit tested
 # (tests/check-commits.sh). usage: tests/torture.sh <tests of make check>
 top=$(cd "$(dirname "$0")/.." && pwd)

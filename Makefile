@@ -126,8 +126,8 @@ $(FUZZ_BIN): tests/fuzz/fuzz.c $(CORE_OBJS) $(HDRS)
 
 # The tests, then lint and the static analysis (a tool that is missing
 # says SKIP). Every test runs side by side in one run, the long ones in
-# parts, the slowest first. It is the quick run for every commit, with
-# fewer fuzz iterations and crashes than make torture. The perf
+# parts, the slowest first, in a few minutes. It runs fewer fuzz
+# iterations and crashes than make torture. The perf
 # tests compare git processes here and times only in make kpi.
 # check-<stage> runs one stage of tests.
 FUZZ_PARTS := 1 2 3 4 5 6 7 8
@@ -149,10 +149,10 @@ check: check-build
 	@sh tools/quality.sh lint
 	@sh tools/quality.sh analyze
 
-# The run before a release (tests/torture.sh): the tests of make check
-# with the long fuzz and every crash, the TUI tests again, all of it under
-# the sanitizers, and every commit since the last tag built and unit
-# tested. check-commits does the last alone (BASE=<commit>, CHECK=1 for
+# make check with 25 times the fuzzing and every crash point, the TUI
+# tests three more times, everything under the sanitizers, and every
+# commit since the last tag built and unit tested (tests/torture.sh).
+# CI runs it on release-* branches and once a week. check-commits does the last alone (BASE=<commit>, CHECK=1 for
 # make check on each).
 torture: check-build
 	@sh tests/torture.sh $(CHECK_TESTS)
