@@ -130,7 +130,8 @@ static int head_blobs(struct repo *r)
 		c->hb[c->nhb].oid = xstrndup(sp, (size_t)(tab - sp));
 		c->hb[c->nhb++].path = xstrdup(tab + 1);
 	}
-	qsort(c->hb, c->nhb, sizeof(*c->hb), blob_cmp);
+	if (c->nhb)
+		qsort(c->hb, c->nhb, sizeof(*c->hb), blob_cmp);
 	c->hb_tree = tree;
 	sb_release(&o);
 	return 0;

@@ -896,7 +896,7 @@ int fixup_to_staged(struct repo *r, const char *commit, const char *expect)
 	test_point("fixup:checking");
 	if (expect) {
 		struct diff_opts o = DIFF_OPTS_INIT;
-		char id[FDIFF_ID_LEN + 1];
+		char id[FDIFF_ID_LEN + 1] = "";
 		struct fdiff *fds = NULL;
 		size_t n = 0;
 

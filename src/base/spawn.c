@@ -531,7 +531,8 @@ int spawn_pipes(const char *const *argv, pid_t *pid, int *in, int *out)
 	if (pipe(pin))
 		return -1;
 	if (pipe(pout)) {
-		close_pair(pin);
+		close(pin[0]);
+		close(pin[1]);
 		return -1;
 	}
 	posix_spawn_file_actions_init(&fa);

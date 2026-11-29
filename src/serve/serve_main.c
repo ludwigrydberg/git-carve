@@ -57,6 +57,8 @@ int main(int argc, char **argv)
 		fprintf(stderr, "git-carve-serve: cannot set up the answers\n");
 		if (answers)
 			fclose(answers);
+		else if (fd >= 0)
+			close(fd);
 		repo_release(&r);
 		return 1;
 	}

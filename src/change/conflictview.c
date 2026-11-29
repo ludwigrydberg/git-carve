@@ -57,7 +57,7 @@ static struct cnum *cnum_get(struct conflict_numbers *nums, const char *path,
 		c->total = 0;
 		c->done = NULL;
 	}
-	for (left = 0, i = 0; i < c->total; i++)
+	for (left = 0, i = 0; c->done && i < c->total; i++)
 		left += !c->done[i];
 	if (left != nc || !nc) {
 		free(c->done);

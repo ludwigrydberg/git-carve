@@ -5,6 +5,8 @@
 # poll loop); the analyzer does not follow close_pair.
 src/base/spawn.c: leak of file descriptor 'pout[0]'
 src/base/spawn.c: leak of file descriptor 'pout[1]'
+src/base/spawn.c: leak of file descriptor 'perr[0]'
+src/base/spawn.c: leak of file descriptor 'perr[1]'
 # run_cmd: pin[1] is only polled (and written) while it is >= 0.
 src/base/spawn.c: 'write' on possibly invalid file descriptor '-1'
 # defer_lines: check_series_commit sets full whenever it returns 0.
@@ -12,3 +14,9 @@ src/ops/defer.c: use of NULL where non-null expected
 # sv_step: base is freed once, at out; gcc 13 counts the two
 # assignments of the if and else branches as two allocations.
 src/ui/view/sview.c: double-'free' of 'base'
+# commit_template: line is freed once, at out (split_template only
+# reads it). gcc 15 counts it twice, as gcc 13 does for sv_step.
+src/ops/split.c: double-'free' of 'line'
+# git-carve-serve: standard output becomes a copy of standard error for
+# the rest of the run on purpose. Its own copy carries the answers.
+src/serve/serve_main.c: leak of file descriptor 'dup2(2, 1)'
