@@ -629,9 +629,10 @@ loads the diff anyway, and
 hides an untracked file for good. A diff over
 .B carve.diffLimit
 lines stops git as soon as it gets there. A load that takes longer than
-a moment shows that in the status line, and any key stops it, except
-the reload after a change you made (a stage, an unstage), which the keys
-typed after it wait for. The file
+a moment shows that in the status line. Esc stops it, and so does
+moving on to another file or commit or quitting. Other keys, such as
+Tab to the diff, wait for it, and so do all keys typed after a change
+you made (a stage, an unstage) for the reload that follows it. The file
 then stays unloaded until another file is selected or
 .B gd
 is pressed. Search leaves skipped files out and stops the same way.

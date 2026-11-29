@@ -32,7 +32,7 @@ keys g d
 wait_screen '1 +line 0'
 # a slow load tells, and a key stops it
 keys / slow.txt Enter
-wait_screen 'loading the diff of slow.txt (any key stops it)'
+wait_screen 'loading the diff of slow.txt (Esc or moving on stops it)'
 keys Escape
 wait_screen 'loading stopped by a key: gd loads it'
 # the screen answers, move away and back

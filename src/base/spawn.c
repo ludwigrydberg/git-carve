@@ -81,10 +81,10 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 			      size_t inleft, struct strbuf *out,
 			      struct strbuf *errb)
 {
+	bool watch = o->lim.cancel_on_tty, armed = false;
 	size_t lines = 0, got = 0, reported = 0;
 	enum run_stop stop = RUN_DONE;
 	struct pollfd fds[4];
-	bool armed = false;
 	struct timespec t0;
 	char buf[65536];
 
@@ -104,18 +104,17 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 		if (!nf)
 			break;
 		/*
-		 * A key on the terminal stops a slow load and stays there
-		 * to be read. Keys typed ahead do not stop a quick one.
+		 * A key on the terminal stops a slow load, if key_stops
+		 * says so, and stays there to be read. Keys typed ahead do
+		 * not stop a quick one.
 		 */
-		if (o->lim.cancel_on_tty && !armed)
+		if (watch && !armed)
 			armed = elapsed_ms(&t0) >= 300;
-		if (armed)
+		if (watch && armed)
 			fds[nf++] = (struct pollfd){ .fd = STDIN_FILENO,
 						     .events = POLLIN };
 		prc = poll(fds, (nfds_t)nf,
-			   o->lim.progress || (o->lim.cancel_on_tty && !armed) ?
-				   300 :
-				   -1);
+			   o->lim.progress || (watch && !armed) ? 300 : -1);
 		if (prc < 0) {
 			if (errno == EINTR)
 				continue;
@@ -135,7 +134,12 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 
 			if (!fds[i].revents)
 				continue;
-			if (fds[i].fd == STDIN_FILENO && o->lim.cancel_on_tty) {
+			if (fds[i].fd == STDIN_FILENO && watch) {
+				/* a key that does not stop it waits for it */
+				if (o->lim.key_stops && !o->lim.key_stops()) {
+					watch = false;
+					continue;
+				}
 				stop = RUN_CANCELLED;
 				break;
 			}

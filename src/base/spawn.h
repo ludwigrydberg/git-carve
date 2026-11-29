@@ -17,13 +17,16 @@ enum run_stop { RUN_DONE, RUN_LIMIT, RUN_CANCELLED };
  * Stop a git early by killing it, and say why in *stopped. It stops after
  * max_lines lines of output (0 for no limit), or with cancel_on_tty when a
  * key is waiting on stdin after 300 ms. The key stays there to be read,
- * and keys typed ahead do not stop a quick run. progress, if set, gets the
+ * and keys typed ahead do not stop a quick run. key_stops, if set, says
+ * whether the waiting key stops it, and when it does not the run goes on
+ * to the end without looking at the terminal again. progress, if set, gets the
  * bytes read until then after every megabyte, and every 300 ms while
  * nothing comes.
  */
 struct run_limits {
 	size_t max_lines;
 	bool cancel_on_tty;
+	bool (*key_stops)(void);
 	void (*progress)(void *ctx, size_t bytes);
 	void *progress_ctx;
 	enum run_stop *stopped;

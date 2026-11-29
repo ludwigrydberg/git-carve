@@ -19,5 +19,13 @@ void note_wait(int wait);
  * it waits
  */
 int user_key(void);
+/* Whether key c moves the cursor of a list or a diff (j, k, PgDn, G...). */
+bool is_move_key(int c);
+/*
+ * Whether the key waiting stops a slow diff load, which it stays there for.
+ * Only Esc, quitting and moving on to another file or commit do. Any other
+ * key (Tab, Space...) is meant for the diff and waits for it.
+ */
+bool key_stops_load(void);
 
 #endif

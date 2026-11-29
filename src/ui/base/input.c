@@ -46,3 +46,40 @@ int user_key(void)
 	note_idle(false);
 	return c;
 }
+
+bool is_move_key(int c)
+{
+	switch (key_action(&ui.keys, c)) {
+	case ACT_DOWN:
+	case ACT_UP:
+	case ACT_PAGE_DOWN:
+	case ACT_PAGE_UP:
+	case ACT_TOP:
+	case ACT_BOTTOM:
+	case ACT_HALF_DOWN:
+	case ACT_HALF_UP:
+		return true;
+	default:
+		return c == KEY_DOWN || c == KEY_UP;
+	}
+}
+
+bool key_stops_load(void)
+{
+	enum action a;
+	int c;
+
+	timeout(0);
+	c = getch();
+	/* outside the wait for a key, getch() blocks */
+	timeout(-1);
+	if (c == ERR)
+		return false;
+	ungetch(c);
+	a = key_action(&ui.keys, c);
+	return c == 27 || a == ACT_QUIT || a == ACT_NEXT_FILE ||
+	       a == ACT_PREV_FILE || a == ACT_NEXT_COMMIT ||
+	       a == ACT_PREV_COMMIT ||
+	       ((ui.active == P_FILES || ui.active == P_SERIES) &&
+		is_move_key(c));
+}

@@ -182,23 +182,6 @@ static void cleanup(void)
 	memset(&ui, 0, sizeof(ui));
 }
 
-static bool is_move_key(int c)
-{
-	switch (key_action(&ui.keys, c)) {
-	case ACT_DOWN:
-	case ACT_UP:
-	case ACT_PAGE_DOWN:
-	case ACT_PAGE_UP:
-	case ACT_TOP:
-	case ACT_BOTTOM:
-	case ACT_HALF_DOWN:
-	case ACT_HALF_UP:
-		return true;
-	default:
-		return c == KEY_DOWN || c == KEY_UP;
-	}
-}
-
 static bool handle_key(int c)
 {
 	enum action act;

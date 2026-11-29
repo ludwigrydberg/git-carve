@@ -7,6 +7,7 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "read/diffload.h"
+#include "ui/base/input.h"
 #include "ui/base/msg.h"
 #include "ui/view/conflictview.h"
 #include "change/copies.h"
@@ -48,10 +49,11 @@ static void load_progress(void *ctx, size_t bytes)
 	if (bytes >= (1 << 20))
 		set_msg(false,
 			"loading the diff of %s: %zu MB read "
-			"(any key stops it)",
+			"(Esc or moving on stops it)",
 			path, bytes >> 20);
 	else
-		set_msg(false, "loading the diff of %s (any key stops it)",
+		set_msg(false,
+			"loading the diff of %s (Esc or moving on stops it)",
 			path);
 	load_said = true;
 	if (ui.redraw)
@@ -204,8 +206,9 @@ void dp_load(struct dpane *dp, const char *path, bool cached)
 
 	lo.lim.max_lines =
 		ui.cfg.lim.lines > 0 && !forced ? (size_t)ui.cfg.lim.lines : 0;
-	/* a key stops a load moved to, not the reload of an action */
+	/* only moving on stops a load moved to, never an action's reload */
 	lo.lim.cancel_on_tty = !ui.in_action;
+	lo.lim.key_stops = key_stops_load;
 	lo.lim.progress = load_progress;
 	lo.lim.progress_ctx = (void *)path;
 	lo.lim.stopped = &stop;
