@@ -5,7 +5,8 @@
 # until its answer comes (matched by its id), and the answer reaches the
 # view then. With git-carve-serve and a slow post-commit hook the commit
 # made meanwhile is one undo entry, which one undo takes back, also when
-# Vim quits while the server commits.
+# Vim quits while the server commits. An answer that comes in two parts
+# is read whole.
 . "$(dirname "$0")/../lib.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -25,6 +26,8 @@ while IFS= read -r line; do
 	case \$line in
 	*hello*) echo "{\"ok\":true,\"id\":\"\$id\",\"carve\":1,\"version\":\"stub\",\"top\":\"$PWD\"}" ;;
 	*stage*) sleep 2; echo "{\"ok\":true,\"id\":\"\$id\",\"msg\":\"LATE\"}" ;;
+	*halves*) printf '{"ok":true,"id":"%s",' "\$id"; sleep 1
+		echo '"msg":"WHOLE"}' ;;
 	*) echo "{\"ok\":true,\"id\":\"\$id\",\"msg\":\"NEW\"}" ;;
 	esac
 done
@@ -182,4 +185,26 @@ rm .git/hooks/post-commit
 	fail "no undo entry of the commit: $(carve undo --list)"
 carve undo >/dev/null || fail "undo of the commit"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "undo left HEAD"
+
+# an answer that comes in two writes, as a long one can: read whole
+cat >"$tmp/halves.vim" <<EOF2
+vim9script
+import autoload 'carve/server.vim'
+g:carve_serve = '$tmp/stub'
+var top = server.Open('$PWD').top
+var msg = ''
+try
+  var a = server.Request(top, {op: 'halves'})
+  msg = get(a, 'msg', string(a))
+catch
+  msg = 'error: ' .. v:exception
+endtry
+writefile([msg], '$tmp/out')
+writefile(split(execute('messages'), "\n"), '$tmp/messages')
+qa!
+EOF2
+vim -Nu NONE -es --cmd "set rtp^=$plugin" -S "$tmp/halves.vim" ||
+	fail "vim exited with $?: $(cat "$tmp/out" "$tmp/messages" 2>/dev/null)"
+[ "$(cat "$tmp/out")" = WHOLE ] ||
+	fail "an answer in two parts: $(cat "$tmp/out" "$tmp/messages")"
 exit 0

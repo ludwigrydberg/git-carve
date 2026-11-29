@@ -63,8 +63,9 @@ def Read(ch: channel, id: string, ms: number): dict<any>
   while true
     var left = ms - float2nr(reltimefloat(reltime(until)) * 1000)
     # at least 1 ms: with 0 only what Vim read already is looked at, and
-    # it reads a channel without a callback only here
-    var line = ch_readraw(ch, {timeout: max([left, 1])})
+    # it reads a channel without a callback only here. ch_read waits for
+    # the end of the line, which a long answer can reach in parts
+    var line = ch_read(ch, {timeout: max([left, 1])})
     if line == ''
       return {}
     endif
