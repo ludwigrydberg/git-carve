@@ -171,7 +171,7 @@ def MakeDiff()
 enddef
 
 def MakeMessage()
-  execute 'silent edit ' .. fnameescape(Name('message'))
+  execute 'silent noswapfile edit ' .. fnameescape(Name('message'))
   setlocal buftype=acwrite bufhidden=hide noswapfile nobuflisted winfixheight
   pane.Colors('gitcommit')
   Track('message')

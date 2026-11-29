@@ -12,7 +12,8 @@ import autoload 'carve/keys.vim' as keymap
 # --- buffers -------------------------------------------------------------
 
 export def Scratch(name: string, ft: string)
-  execute 'silent edit ' .. fnameescape(name)
+  # no swap file: the name is the same in every repository (diff.swp)
+  execute 'silent noswapfile edit ' .. fnameescape(name)
   setlocal buftype=nofile bufhidden=hide noswapfile nobuflisted
   setlocal nomodifiable nowrap nonumber norelativenumber nolist
   setlocal signcolumn=no foldcolumn=0 cursorline winfixheight

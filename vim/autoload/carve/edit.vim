@@ -20,7 +20,7 @@ export def Buffer(name: string, lines: list<string>, ft: string,
   # fixed height let go of for that): the other panes keep theirs
   var fixed = &l:winfixheight
   setlocal nowinfixheight
-  belowright :12new
+  noswapfile belowright :12new
   win_execute(back, 'setlocal ' .. (fixed ? '' : 'no') .. 'winfixheight')
   execute 'silent file ' .. fnameescape(name)
   setlocal buftype=acwrite bufhidden=wipe noswapfile nobuflisted
