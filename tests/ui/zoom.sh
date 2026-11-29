@@ -37,8 +37,9 @@ screen | grep -q 'Unstaged: a.c' && fail "Unstaged still shown"
 # o again goes back to the panes
 keys o
 wait_screen ' Files'
+# the zoomed title has Staged: a.c too
+wait_gone '[zoom]'
 wait_active 'Staged: a.c'
-screen | grep -q '\[zoom\]' && fail "still zoomed"
 tui_quit
 
 # a commit, zoomed on its diff and on the next one too
