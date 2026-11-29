@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 /* A new private index file next to the index, holding the copy c. */
@@ -34,6 +35,16 @@ static char *private_index(struct repo *r, const struct index_copy *c)
 		unlink(path.buf);
 		sb_release(&path);
 		return NULL;
+	}
+	/*
+	 * The time of the index, to the second. git checks the content of a
+	 * file changed in the same second as the index was written, and a
+	 * copy made later would have it take that file's stat for unchanged.
+	 */
+	if (c->exists) {
+		struct timeval tv[2] = { { c->mtime, 0 }, { c->mtime, 0 } };
+
+		utimes(path.buf, tv);
 	}
 	return sb_detach(&path);
 }

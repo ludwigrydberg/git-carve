@@ -4,6 +4,8 @@
 
 #include "base/git.h"
 
+#include <time.h>
+
 /*
  * The index file as it is, byte for byte (intent-to-add entries, both
  * paths of a rename and the stat data included), for an operation of
@@ -12,9 +14,10 @@
 struct index_copy {
 	struct strbuf data;
 	bool exists;
+	time_t mtime; /* of the index file, for a copy of it to have */
 };
 
-#define INDEX_COPY_INIT { STRBUF_INIT, false }
+#define INDEX_COPY_INIT { STRBUF_INIT, false, 0 }
 
 int index_save(struct repo *r, struct index_copy *c);
 /*

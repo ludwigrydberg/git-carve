@@ -44,6 +44,7 @@ int index_save(struct repo *r, struct index_copy *c)
 	if (read_file(path, &c->data))
 		return repo_err(r, "cannot read %s", path);
 	c->exists = true;
+	c->mtime = st.st_mtime;
 	return 0;
 }
 

@@ -6,6 +6,7 @@
 
 #include "base/git.h"
 #include "shared/opstate.h"
+#include "change/txn.h"
 #include "unit.h"
 #include "base/util.h"
 #include "base/spawn.h"
@@ -203,6 +204,42 @@ static void test_state_write(void)
 	sb_release(&sb);
 }
 
+/*
+ * The copy of the index a transaction works on has the time of the index.
+ * git checks the content of a file changed in the same second as the
+ * index was written, and a copy made later would take its stat for
+ * unchanged.
+ */
+static void test_txn_copy_time(void)
+{
+	char dir[] = "/tmp/carve-unit.XXXXXX", cwd[4096];
+	struct strbuf sb = STRBUF_INIT;
+	struct txn t = TXN_INIT;
+	struct stat idx, copy;
+	struct repo r = { 0 };
+
+	if (!getcwd(cwd, sizeof(cwd)) || !mkdtemp(dir) || chdir(dir))
+		return;
+	setenv("HOME", dir, 1);
+	setenv("GIT_CONFIG_NOSYSTEM", "1", 1);
+	unsetenv("GIT_DIR");
+	CHECK_INT(sh("git init -q . && echo a >f && git add f && "
+		     "touch -t 202001010000 .git/index"),
+		  0);
+	CHECK_INT(repo_open(&r), 0);
+	CHECK_INT(txn_begin(&r, &t), 0);
+	CHECK_INT(stat(".git/index", &idx), 0);
+	CHECK_INT(stat(t.priv, &copy), 0);
+	CHECK(copy.st_mtime == idx.st_mtime);
+	txn_abort(&r, &t);
+	repo_release(&r);
+	if (chdir(cwd))
+		return;
+	sb_addf(&sb, "rm -rf '%s'", dir);
+	sh(sb.buf);
+	sb_release(&sb);
+}
+
 /* repo_rev / repo_cat / commit messages through the cat-file workers */
 static void test_cat_worker(void)
 {
@@ -314,6 +351,7 @@ int main(void)
 	RUN(test_config_values);
 	RUN(test_state_write);
 	RUN(test_cat_worker);
+	RUN(test_txn_copy_time);
 	RUN(test_bg);
 	RUN(test_next_line);
 	RUN(test_version);
