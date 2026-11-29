@@ -15,7 +15,10 @@ jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 bad=0 n=0
 for c in $(git rev-list --reverse "$base..HEAD"); do
 	n=$((n + 1))
-	(cd "$wt/tree" && git checkout -q --detach "$c") || exit 1
+	# each from scratch: objects of the commit before, whose sources a
+	# commit moved or split, would look up to date and fail the link
+	(cd "$wt/tree" && git checkout -q --detach "$c" &&
+		git clean -q -f -d -x) || exit 1
 	subject=$(git log -1 --format=%s "$c")
 	if [ -n "$CHECK" ]; then
 		(cd "$wt/tree" && make -s -j"$jobs" check) >"$wt/log" 2>&1
