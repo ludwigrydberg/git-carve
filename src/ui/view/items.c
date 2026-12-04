@@ -4,6 +4,7 @@
 #include "ui/ui_int.h"
 #include "ui/actions/nav.h"
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -373,8 +374,7 @@ void set_filter(const char *pattern)
 		ui.ftop = 0;
 	select_item();
 	if (!keep || !ui.path || strcmp(keep, ui.path)) {
-		ui.dp[0].cur = ui.dp[0].top = ui.dp[1].cur = ui.dp[1].top = 0;
-		ui.dp[0].ranging = ui.dp[1].ranging = false;
+		dview_leave();
 		diffs_stale();
 	}
 	free(keep);

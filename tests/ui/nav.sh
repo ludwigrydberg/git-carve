@@ -34,9 +34,9 @@ wait_screen "M a.c"
 wait_screen "Unstaged: a.c"
 wait_screen "+FIVE"
 tui_focus "Unstaged: a.c"
-keys ')'
+# a file starts at its first change
 wait_cursor '5       -line 5$'
-cursor_row | grep -q '5       -line 5$' || fail ") -> $(cursor_row)"
+cursor_row | grep -q '5       -line 5$' || fail "start -> $(cursor_row)"
 keys ')'
 wait_cursor '8       -line 8$'
 cursor_row | grep -q '8       -line 8$' || fail ") ) -> $(cursor_row)"

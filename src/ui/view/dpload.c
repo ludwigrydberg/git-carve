@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Loading a diff pane, with notes for what it leaves out. */
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
 #include "change/rename.h"
@@ -217,7 +218,7 @@ bool dp_preview(struct dpane *dp, const char *path, bool cached)
 	return true;
 }
 
-void dp_load(struct dpane *dp, const char *path, bool cached)
+static void load_rows(struct dpane *dp, const char *path, bool cached)
 {
 	bool forced = path && ui.force_path && !strcmp(ui.force_path, path);
 	/* while loading, git stops at the line limit or at a key */
@@ -369,6 +370,14 @@ clamp:
 	if (load_said && starts_with(ui.msg.text, "loading the diff of"))
 		ui.msg = load_hid;
 	load_said = false;
+}
+
+/* The view keeps its place in the file across the reload (dview.c). */
+void dp_load(struct dpane *dp, const char *path, bool cached)
+{
+	dview_before(dp);
+	load_rows(dp, path, cached);
+	dview_after(dp, path, cached);
 }
 
 void diffs_stale(void)

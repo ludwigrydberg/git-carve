@@ -71,6 +71,21 @@ one to the other, and the file then shows in the other section. With
 .B two
 both diffs are shown, the Unstaged pane above the Staged pane.
 .PP
+The diff cursor stays close to the lines you work on. Nothing moves
+unless a key is a move: after an edit, a refresh, an undo or more or
+less context it is on the same line at the same height. A file seen for
+the first time starts at its first change, and one you come back to (from
+Files,
+.B }
+or
+.BR { )
+shows where you left it. After Space, and while the cursor moves down,
+the view keeps a third of the pane below the cursor to show what comes
+next.
+.B u
+puts the cursor on what the undo brought back, and more context or
+whole functions show the cursor's hunk whole where it fits.
+.PP
 The Message pane holds the commit message while you stage. It is
 read-only. It grows with the message up to a third of the screen, at
 most 12 lines, and a longer message shows a thumb on the right line of
@@ -255,7 +270,8 @@ Next / previous block of changed lines.
 .TP
 .BR } " / " {
 From a diff pane, the next / previous file with changes in that pane,
-at its first change. All motions extend a
+where you left it, the first time at its first change. All motions
+extend a
 .B v
 range.
 .TP
@@ -263,8 +279,8 @@ range.
 Stage (Unstaged pane) or unstage (Staged pane) the current line or
 range. On a hunk header it takes the whole hunk, and on a diff that only
 allows whole-file operations the file. The cursor then goes on to the
-next changed line, and Space after Space goes through a block of
-changes.
+next changed line, with the lines after it in view, and Space after
+Space goes through a block of changes.
 .TP
 .B v
 Start or stop a range selection.

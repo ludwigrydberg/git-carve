@@ -20,6 +20,7 @@
 #include "ui/base/msg.h"
 #include "ui/actions/nav.h"
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 #include "ui/view/items.h"
 #include "ui/actions/help.h"
 #include "ui/view/focus.h"
@@ -32,44 +33,13 @@
 #include <time.h>
 #include <unistd.h>
 
-/* Reload both diffs, keeping each cursor on the same diff line. */
+/* Reload both diffs. Each keeps its cursor on the same line (dview.c). */
 static void reload_view(void)
 {
-	int i;
-
 	ui.hits_valid = false;
-
-	for (i = 0; i < 2; i++) {
-		struct dpane *dp = &ui.dp[i];
-		int old_no = 0, new_no = 0;
-		size_t k;
-
-		if (dp->fd && dp->cur < dp->nrows &&
-		    dp->rows[dp->cur].kind == R_LINE) {
-			const struct row *rw = &dp->rows[dp->cur];
-			const struct dline *d =
-				&dp->fd->hunks[rw->h].lines[rw->j];
-
-			old_no = d->old_no;
-			new_no = d->new_no;
-		}
-		dp_load(dp, ui.path, i == 1);
-		dp->ranging = false;
-		for (k = 0; (old_no || new_no) && dp->fd && k < dp->nrows;
-		     k++) {
-			const struct row *rw = &dp->rows[k];
-			const struct dline *d;
-
-			if (rw->kind != R_LINE)
-				continue;
-			d = &dp->fd->hunks[rw->h].lines[rw->j];
-			if ((new_no && d->new_no == new_no) ||
-			    (!new_no && d->old_no == old_no)) {
-				dp->cur = k;
-				break;
-			}
-		}
-	}
+	dp_load(&ui.dp[0], ui.path, false);
+	dp_load(&ui.dp[1], ui.path, true);
+	ui.dp[0].ranging = ui.dp[1].ranging = false;
 }
 
 /*
@@ -94,6 +64,10 @@ static void view_option(enum action act)
 		break;
 	}
 	reload_view();
+	if (act != ACT_IGNORE_WS) {
+		dview_show_hunk(&ui.dp[0]);
+		dview_show_hunk(&ui.dp[1]);
+	}
 	set_msg(false, "%d context line%s%s%s", ui.dopts.context,
 		ui.dopts.context == 1 ? "" : "s",
 		ui.dopts.function_context ? ", whole functions" : "",

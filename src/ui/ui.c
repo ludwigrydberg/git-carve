@@ -26,6 +26,7 @@
 #include "ui/act_table.h"
 #include "ui/view/conflictview.h"
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 #include "ui/view/scan.h"
 #include "ui/base/input.h"
 #include "ops/help.h"
@@ -183,6 +184,7 @@ static void cleanup(void)
 	hits_clear();
 	conflict_numbers_free(&ui.cnums);
 	sv_release();
+	dview_free();
 	dp_clear(&ui.dp[0]);
 	dp_clear(&ui.dp[1]);
 	free(ui.dp[0].rows);

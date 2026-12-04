@@ -273,6 +273,37 @@ static void draw_following(const struct dpane *dp, long k, int used)
 }
 
 /*
+ * The view follows the cursor in rows rows of the pane. A cursor that
+ * moves down keeps a third of the pane below it while more diff follows,
+ * to show what comes next, and one that moves up a third above it. One
+ * that landed after Space or undo keeps both. Keys that only scroll the
+ * view leave the cursor where it is and are not undone here. With
+ * nothing more below the view scrolls no further than the last row needs.
+ */
+static void follow_cursor(struct dpane *dp, int rows, bool more_below)
+{
+	bool down = dp->land || dp->cur > dp->drawn_cur;
+	bool up = dp->land || dp->cur < dp->drawn_cur;
+	size_t h = rows > 0 ? (size_t)rows : 1;
+	size_t most = dp->nrows > h ? dp->nrows - h : 0;
+	size_t m = h >= 9 ? h / 3 : (h - 1) / 2;
+
+	if (up && dp->cur < dp->top + m)
+		dp->top = dp->cur > m ? dp->cur - m : 0;
+	if (down && dp->cur + m >= dp->top + h) {
+		dp->top = dp->cur + m + 1 - h;
+		if (!more_below && dp->top > most)
+			dp->top = most;
+	}
+	if (dp->cur < dp->top)
+		dp->top = dp->cur;
+	if (dp->cur >= dp->top + h)
+		dp->top = dp->cur + 1 - h;
+	dp->drawn_cur = dp->cur;
+	dp->land = false;
+}
+
+/*
  * The view of all files. The bar at the top names the file at the top of
  * the view. After crossing into a file, the end of the file before stays
  * above it (dp->lead rows with the file's bar) until the view scrolls.
@@ -299,10 +330,7 @@ static void draw_all_files(struct dpane *dp, long k, bool active)
 			dp->lead = room;
 	}
 	rows = dp->h - dp->lead;
-	if (dp->cur < dp->top)
-		dp->top = dp->cur;
-	if (dp->cur >= dp->top + (size_t)rows)
-		dp->top = dp->cur - (size_t)rows + 1;
+	follow_cursor(dp, rows, next_entry(k, 1) >= 0);
 	if (dp->lead) {
 		draw_file_bar(dp->y - 1, dp, (size_t)before, pv.fd);
 		pv.top = pv.nrows - (size_t)(dp->lead - 1);
@@ -328,10 +356,7 @@ void draw_diff(struct dpane *dp, bool active)
 		return;
 	}
 	dp->lead = 0;
-	if (dp->cur < dp->top)
-		dp->top = dp->cur;
-	if (dp->cur >= dp->top + (size_t)dp->h)
-		dp->top = dp->cur - (size_t)dp->h + 1;
+	follow_cursor(dp, dp->h, false);
 	draw_rows(dp, dp->y, dp->h, active);
 }
 

@@ -37,6 +37,8 @@ wait_screen "M a.c"
 # the cursor starts on a.c, the first unstaged
 wait_screen "Unstaged: a.c"
 tui_focus "Unstaged:"
+# from the line above the first change, where a file starts
+step_keys k
 keys / needle Enter
 # added in a.c, context in k.c and removed in r.c
 wait_screen "3 matches in unstaged changes"

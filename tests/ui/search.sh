@@ -21,6 +21,8 @@ wait_screen "M a.c"
 # the first unstaged
 wait_screen "Unstaged: a.c"
 tui_focus "Unstaged:"
+# from line 1, above the first change where a file starts
+step_keys : 1 Enter
 keys / needle Enter
 wait_screen "5 matches in unstaged changes"
 wait_active "Unstaged: a.c"

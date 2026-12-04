@@ -11,6 +11,7 @@
 #include "read/diffload.h"
 #include "ui/base/msg.h"
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 #include "ui/view/items.h"
 
 #include <stdio.h>
@@ -210,8 +211,7 @@ void scan_done(void)
 		fcur_on_file();
 	select_item();
 	if (!keep || !ui.path || strcmp(keep, ui.path)) {
-		ui.dp[0].cur = ui.dp[0].top = 0;
-		ui.dp[1].cur = ui.dp[1].top = 0;
+		dview_leave();
 		dp_load(&ui.dp[0], ui.path, false);
 		dp_load(&ui.dp[1], ui.path, true);
 	}

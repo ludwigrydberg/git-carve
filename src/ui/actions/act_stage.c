@@ -378,7 +378,10 @@ void act_space(void)
 		reload();
 	else
 		reload_path(ui.path);
-	cursor_to_change(dp, was && ui.path && strcmp(was, ui.path) ? 0 : a);
+	/* the reload found the cursor's line again (dview.c) */
+	cursor_to_change(dp,
+			 was && ui.path && strcmp(was, ui.path) ? 0 : dp->cur);
+	dp->land = true;
 	free(was);
 }
 

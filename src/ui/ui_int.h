@@ -105,6 +105,14 @@ struct dpane {
 	char **ctext;
 	size_t nctext;
 	int y, x, h, w; /* body geometry */
+	char *shown;	/* the file whose view dview.c keeps */
+	bool fresh;	/* being loaded after showing no file, dview.c */
+	/*
+	 * The cursor when the pane was drawn last, and whether it landed
+	 * after Space or undo: the view keeps room around it on both sides
+	 */
+	size_t drawn_cur;
+	bool land;
 };
 
 /*

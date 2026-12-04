@@ -2,7 +2,7 @@
 # the list may only shrink. diff_parse is a state machine with golden
 # tests; the others are to be split.
 diff_parse
-dp_load
+load_rows
 list_overlay
 move_by_rebase
 draw

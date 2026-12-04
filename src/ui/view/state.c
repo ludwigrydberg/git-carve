@@ -18,6 +18,7 @@
 #include "base/revs.h"
 #include "ui/base/msg.h"
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 #include "ui/view/items.h"
 #include "ui/view/scan.h"
 #include "ui/view/filestat.h"
@@ -665,10 +666,8 @@ static void reload_from(enum reload_how how)
 	}
 	select_item();
 	same = keep && ui.path && !strcmp(keep, ui.path);
-	if (!same) {
-		ui.dp[0].cur = ui.dp[0].top = 0;
-		ui.dp[1].cur = ui.dp[1].top = 0;
-	}
+	if (!same)
+		dview_leave();
 	ui.dp[0].ranging = ui.dp[1].ranging = false;
 	/*
 	 * The diff cache forgets that file, or starts anew after anything

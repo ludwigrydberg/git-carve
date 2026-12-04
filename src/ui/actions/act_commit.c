@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 /* Commits, splits, fixups, squash, absorb and undo, and the message. */
+#include "ui/view/dview.h"
 #include "ui/actions/act_commit.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
@@ -404,8 +405,10 @@ static bool undid_index_of(const char *done, const char *path)
 void act_undo(void)
 {
 	struct strbuf done = STRBUF_INIT;
+	struct dview_mark mark;
 	int rc;
 
+	dview_mark(active_dp(), &mark);
 	rc = undo_last(ui.r, false, &done);
 
 	if (rc && strstr(sb_str(&ui.r->err), "--force")) {
@@ -416,6 +419,7 @@ void act_undo(void)
 			rc = undo_last(ui.r, true, &done);
 		} else {
 			set_msg(false, "not undone");
+			dview_mark_free(&mark);
 			return;
 		}
 	}
@@ -428,6 +432,8 @@ void act_undo(void)
 		reload_path(ui.path);
 	else
 		reload();
+	/* the cursor on what the undo brought back, in the file shown */
+	dview_to_change(&mark);
 	sb_release(&done);
 }
 

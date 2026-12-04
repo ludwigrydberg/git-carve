@@ -5,6 +5,7 @@
 #include "ui/ui_int.h"
 #include "ui/base/msg.h"
 #include "ui/view/dpload.h"
+#include "ui/view/dview.h"
 #include "ui/view/items.h"
 #include "ui/view/focus.h"
 
@@ -37,10 +38,8 @@ static void move_files(long delta)
 	}
 	if ((size_t)c != ui.fcur) {
 		ui.fcur = (size_t)c;
+		dview_leave();
 		select_item();
-		ui.dp[0].cur = ui.dp[0].top = 0;
-		ui.dp[1].cur = ui.dp[1].top = 0;
-		ui.dp[0].ranging = ui.dp[1].ranging = false;
 		/* diffs load once the cursor settles (next_key) */
 		diffs_stale();
 	}
@@ -85,10 +84,8 @@ void files_goto(size_t k)
 	/* move_files steps over headers, go straight to k */
 	if (ui.fcur != k) {
 		ui.fcur = k;
+		dview_leave();
 		select_item();
-		ui.dp[0].cur = ui.dp[0].top = 0;
-		ui.dp[1].cur = ui.dp[1].top = 0;
-		ui.dp[0].ranging = ui.dp[1].ranging = false;
 		diffs_stale();
 	}
 }
@@ -175,8 +172,9 @@ void screen_cursor(int where)
 	if (vis <= 0)
 		return;
 	k = top + (where == 0 ? 0 : where == 1 ? (vis - 1) / 2 : vis - 1);
+	/* a move within the view, which does not scroll for it */
 	if (dp)
-		dp->cur = (size_t)k;
+		dp->cur = dp->drawn_cur = (size_t)k;
 	else
 		files_goto(files_entry(k, where == 2 ? -1 : 1));
 }
@@ -257,7 +255,6 @@ void move_file(int dir)
 	enum sec sec = ui.active == P_STAGED ? SEC_STAGED :
 		       ui.path_commit	     ? SEC_COMMIT :
 					       SEC_UNSTAGED;
-	struct dpane *dp;
 	long i, from = (long)ui.fcur;
 
 	if (ui.active == P_FILES) {
@@ -294,18 +291,11 @@ void move_file(int dir)
 		return;
 	}
 	ui.fcur = (size_t)i;
+	dview_leave();
 	select_item();
-	ui.dp[0].cur = ui.dp[0].top = ui.dp[1].cur = ui.dp[1].top = 0;
-	ui.dp[0].ranging = ui.dp[1].ranging = false;
+	/* where it was left, the first time at its first change (dview.c) */
 	diffs_stale();
 	diffs_load();
-	dp = active_dp();
-	for (i = 0; dp && i < (long)dp->nrows; i++) {
-		if (row_starts_change(dp, (size_t)i)) {
-			dp->cur = (size_t)i;
-			break;
-		}
-	}
 }
 
 /*
