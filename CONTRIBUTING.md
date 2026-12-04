@@ -289,7 +289,9 @@ a fix for it must not make the code for the normal case harder to read.
 
 A test of a race stops git carve at a named point (`test_point`, and
 `pause_at` / `pause_reached` / `pause_release` in `tests/lib.sh`) and
-runs the other writer there. No sleeps.
+runs the other writer there. No sleeps. Every such point is also a
+place to kill git carve (`GIT_CARVE_KILL_AT`, `src/base/testpoint.h`),
+which the crash test uses for the crashes between its own steps.
 
 ## Tests
 
@@ -297,9 +299,9 @@ runs the other writer there. No sleeps.
 SANITIZE=1`. It runs every test side by side in one run
 (`tests/run.sh`), the slowest of the last run first (`tests/.times`),
 and long tests in parts (`<test>@<k>/<n>`, the test reads
-`TEST_SHARD`). It runs 200 fuzz iterations, 8 random crashes and the
-kills before each git only. `make torture` runs 5,000, 200 and the kills
-while a git runs too. Run it whenever a change needs more than `make
+`TEST_SHARD`). It runs 200 fuzz iterations, 8 random crashes, the kills
+before each git and at each test point. `make torture` runs 5,000, 200
+and the kills while a git runs too. Run it whenever a change needs more than `make
 check`. CI runs it on `release-*` branches and once a week, and it must
 pass before a release is tagged. Never run two full runs at once: each
 starts one test per CPU.

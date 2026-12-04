@@ -4,9 +4,49 @@
 #include "base/util.h"
 
 #include <fcntl.h>
+#include <signal.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+/*
+ * The n-th point of GIT_CARVE_KILL_AT kills git carve, see test_point.
+ * The points so far are the lines of the file, which keeps no count in
+ * the process.
+ */
+static void kill_point(const char *name)
+{
+	const char *env = getenv("GIT_CARVE_KILL_AT"), *colon;
+	struct strbuf seen = STRBUF_INIT;
+	long at, lines = 0;
+	char *end;
+	size_t i;
+	int fd;
+
+	if (!env)
+		return;
+	at = strtol(env, &end, 10);
+	/* the file after the last colon, as names have colons of their own */
+	colon = strrchr(env, ':');
+	if (!colon)
+		return;
+	fd = open(colon + 1, O_WRONLY | O_CREAT | O_APPEND, 0666);
+	if (fd < 0)
+		return;
+	if (write(fd, name, strlen(name)) < 0 || write(fd, "\n", 1) < 0)
+		at = 0;
+	close(fd);
+	/* a name instead of a number: the first point of that name */
+	if (end == env)
+		at = (size_t)(colon - env) == strlen(name) &&
+		     !strncmp(env, name, strlen(name));
+	else if (!read_file(colon + 1, &seen))
+		for (i = 0; i < seen.len; i++)
+			lines += seen.buf[i] == '\n';
+	sb_release(&seen);
+	if ((end == env && at) || (end != env && at && lines == at))
+		raise(SIGKILL);
+}
 
 void test_point(const char *name)
 {
@@ -17,6 +57,7 @@ void test_point(const char *name)
 	char c = '\n';
 	int fd;
 
+	kill_point(name);
 	if (!env)
 		return;
 	/* "<name>+<name>...:<dir>", names with a colon of their own */

@@ -259,6 +259,7 @@ int state_write(struct repo *r, const char *name, const char *data, size_t len)
 		repo_err(r, "cannot write %s: %s", p, strerror(errno));
 		unlink(tmp.buf);
 	}
+	test_point("state:write");
 	free(p);
 	sb_release(&tmp);
 	return rc ? -1 : 0;
@@ -331,10 +332,14 @@ void state_remove(struct repo *r)
 	};
 	size_t i;
 
+	test_point("state:remove");
 	for (i = 0; i < ARRAY_SIZE(files); i++) {
 		char *p = carve_path(r, files[i]);
 		struct strbuf tmp = STRBUF_INIT;
 
+		/* a crash with half of the state gone */
+		if (i == ARRAY_SIZE(files) / 2)
+			test_point("state:removing");
 		/*
 		 * and what a write cut short left, ours or the lock of git
 		 * writing one of our temporary indexes

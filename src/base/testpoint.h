@@ -10,6 +10,12 @@
  * several names joined by +, test_point(name) writes to the fifo <dir>/at (the test, reading it,
  * knows git carve is there) and waits until the test writes to the fifo
  * <dir>/go. Nothing happens otherwise, and it costs one getenv.
+ *
+ * Each point is also a place to kill git carve, as a crash between its own
+ * steps. With GIT_CARVE_KILL_AT set to "<n>:<file>", every point reached
+ * adds its name to the file as a line, and the n-th kills git carve with
+ * SIGKILL (a new file for each run, as the lines are the count). The lines tell the test how many points a run has. With a
+ * point's name for n, the first point of that name kills it.
  */
 void test_point(const char *name);
 /*
