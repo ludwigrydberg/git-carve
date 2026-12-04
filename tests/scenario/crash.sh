@@ -3,7 +3,10 @@
 # git carve killed in the middle of an operation, at every git it starts:
 # just before that git runs, or while it runs to its end on its own. A
 # fresh start then finds the repository as it was or as done, or the
-# operation in progress, and abort brings it back. No work is lost.
+# operation in progress, and abort brings it back. No work is lost. The
+# check covers the files git does not track (untracked, ignored, in
+# untracked directories, symlinks), and the operations that take a dirty
+# index run with an unrelated staged change, which must stay.
 # CRASH_ITERS more runs pick an operation, a point and a signal at random
 # (CRASH_SEED), in chains side by side. CRASH_MODES=before leaves out the
 # kills while a git runs (make check, make torture has both).
@@ -12,6 +15,9 @@ new_repo tmpl
 
 i=1
 while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
+echo s >s.c
+echo '*.o' >.gitignore
+ln -s s.c link.c
 commit_all base
 git branch -q up
 git branch -q --set-upstream-to=up
@@ -22,6 +28,14 @@ edit "l 25" "l 25 C2"
 commit_all C2
 edit "l 30" "l 30 C3"
 commit_all C3
+# what git does not track, which no operation may touch
+echo untracked >u.txt
+echo object >build.o
+mkdir -p newdir/sub
+echo x >newdir/x.txt
+echo y >newdir/sub/y.o
+ln -s a.c ulink.c
+ln -s missing dangling
 tmpl=$(pwd)
 
 # At the CRASH_AT-th git, git carve gets CRASH_SIG. With CRASH_MODE=after
@@ -65,11 +79,19 @@ head_tree() {
 	echo "$1" | sed '1s/ [^ ]* / /'
 }
 
+# index_of <state>: the index of a state
+index_of() {
+	echo "$1" | sed -n '1s/^[^ ]* \([^ ]*\).*/\1/p'
+}
+
 # recover <name>: the start after the crash. git carve must say what it
 # finds. An operation in progress is aborted, and what is left is cleaned
 # up as a fresh start offers it (gc --force). Then the repository is as
-# before or as done, or as before with only the index changed (lines of
-# the operation staged), and no work is lost.
+# before or as done, and no work is lost. One more state is accepted: as
+# before with the index as done, when the operation was killed after it
+# staged its lines and before it committed them (fixup-to, absorb). The
+# index then has exactly the lines the operation would have, and any other
+# staged change.
 recover() {
 	_now=$(state)
 	[ "$_now" = "$_before" ] || [ "$_now" = "$_done" ] && return 0
@@ -84,6 +106,7 @@ recover() {
 	_now=$(state)
 	[ "$_now" = "$_before" ] || [ "$_now" = "$_done" ] && return 0
 	[ "$(head_tree "$_now")" = "$(head_tree "$_before")" ] &&
+		[ "$(index_of "$_now")" = "$(index_of "$_done")" ] &&
 		[ -z "$(state_files)" ] && return 0
 	fail "$1: neither as before nor done after abort and gc
 git:    $(cat "$_w/count.git" 2>/dev/null)
@@ -121,6 +144,9 @@ crash_check() {
 	echo "$_name: killed at $((_n - 1)) points (${CRASH_MODES:-before after})"
 }
 
+# an unrelated staged change, for the operations that take one
+STAGED='echo staged >>s.c && git add s.c'
+
 # the operations, as names, preparations and commands
 op() {
 	case $1 in
@@ -129,7 +155,7 @@ op() {
 	2) _o="fixup-to" _p='edit "l 5" "l 5 fix"'
 	   _c="carve fixup-to HEAD~2 a.c n5" ;;
 	3) _o="defer" _p=":" _c="carve defer HEAD~1 a.c o20,n20 -m deferred" ;;
-	4) _o="move" _p=":" _c="carve move HEAD~1 a.c o25,n25 --into HEAD~2" ;;
+	4) _o="move" _p="$STAGED" _c="carve move HEAD~1 a.c o25,n25 --into HEAD~2" ;;
 	5) _o="absorb" _p='edit "l 20 C2" "l 20 C2 fix"'
 	   _c="carve absorb --apply" ;;
 	6) _o="split abort" _p='carve split >/dev/null && carve stage a.c n30 &&
@@ -137,14 +163,14 @@ op() {
 	7) _o="split finish" _p='carve split >/dev/null && carve stage a.c n30 &&
 		carve commit -m part >/dev/null && carve stage-file a.c &&
 		carve commit -m rest >/dev/null' _c="carve split --finish" ;;
-	8) _o="stage" _p='edit "l 5" "l 5 x"; edit "l 35" "l 35 x"'
+	8) _o="stage" _p='edit "l 5" "l 5 x"; edit "l 35" "l 35 x"; '"$STAGED"
 	   _c="carve stage a.c n5" ;;
 	9) _o="commit" _p='edit "l 5" "l 5 x"; carve stage-file a.c'
 	   _c="carve commit -m new" ;;
 	10) _o="undo" _p='edit "l 5" "l 5 x"; carve stage-file a.c &&
 		carve commit -m new >/dev/null' _c="carve undo" ;;
 	11) _o="squash" _p='edit "l 5" "l 5 x"; carve stage-file a.c &&
-		git commit -q --fixup HEAD~2' _c="carve squash" ;;
+		git commit -q --fixup HEAD~2; '"$STAGED" _c="carve squash" ;;
 	esac
 }
 OPS=12

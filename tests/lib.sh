@@ -161,6 +161,20 @@ worktree_state() {
 	git ls-files | git hash-object --stdin
 }
 
+# untracked_state: the files git does not track, ignored ones too, the
+# content of the files in one git, the target of the symlinks, and the
+# empty directories
+untracked_state() {
+	git ls-files --others | sort
+	git ls-files --others | sort | while IFS= read -r _f; do
+		[ -L "$_f" ] || printf '%s\n' "$_f"
+	done | git hash-object --no-filters --stdin-paths
+	git ls-files --others | sort | while IFS= read -r _f; do
+		[ -L "$_f" ] && printf '%s -> %s\n' "$_f" "$(readlink "$_f")"
+	done
+	find . -path ./.git -prune -o -type d -empty -print | sort
+}
+
 # Porcelain status without colors, independent of user config.
 short_status() {
 	git -c color.status=never status --porcelain --untracked-files=all
@@ -293,11 +307,13 @@ state_files() {
 	done
 }
 
-# HEAD, index, work tree and the operation's state
+# HEAD, index, work tree and the operation's state, and the files git does
+# not track
 state() {
 	printf '%s %s %s %s\n' "$(git rev-parse HEAD)" \
 		"$(git write-tree 2>/dev/null || echo conflict)" \
 		"$(worktree_state)" "$(state_files)"
+	untracked_state | git hash-object --stdin
 }
 
 # fresh <prepare>: in $_w, a copy of the template repository, prepared
