@@ -275,6 +275,45 @@ static int roll_back(struct repo *r)
 	return rc;
 }
 
+/*
+ * Whether the series now has fewer commits than the move's todo picked
+ * (and the new commit it makes), one git.
+ */
+static bool commits_lost(struct repo *r, const char *how)
+{
+	struct strbuf todo = STRBUF_INIT, range = STRBUF_INIT;
+	const char *p, *first = NULL;
+	long picks = 0, now;
+	char *count, *end;
+	bool lost = false;
+
+	if (state_read(r, "move-todo", &todo))
+		goto out;
+	for (p = sb_str(&todo); *p;
+	     p = strchr(p, '\n') ? strchr(p, '\n') + 1 : p + strlen(p)) {
+		if (strncmp(p, "pick ", 5))
+			continue;
+		if (!picks++)
+			first = p + 5;
+	}
+	if (!first)
+		goto out;
+	sb_addf(&range, "%.*s^..HEAD", (int)strcspn(first, "\n"), first);
+	count = git_line(r, "rev-list", "--count", range.buf, NULL);
+	if (!count) {
+		/* from the root commit on: all of HEAD */
+		sb_reset(&r->err);
+		count = git_line(r, "rev-list", "--count", "HEAD", NULL);
+	}
+	now = count ? strtol(count, &end, 10) : -1;
+	lost = now >= 0 && now < picks + (how && !strcmp(how, "new"));
+	free(count);
+out:
+	sb_release(&todo);
+	sb_release(&range);
+	return lost;
+}
+
 /* The rebase is done. Check the result, then put the work tree back. */
 static int finish(struct repo *r)
 {
@@ -291,6 +330,21 @@ static int finish(struct repo *r)
 				    "make (the tip's tree differs); rolled "
 				    "back");
 		goto out;
+	}
+	/*
+	 * After a conflict a commit skipped or a reset of another program
+	 * meanwhile can leave a commit out, and the tree is no proof then.
+	 * Said, so that a commit gone is not gone unseen.
+	 */
+	if (conflicted && commits_lost(r, how)) {
+		char *tip = state_str(r, "tip");
+
+		repo_warn(r,
+			  "warning: the series has fewer commits than it had "
+			  "(a commit was skipped or reset meanwhile); {undo} "
+			  "takes the move back (old tip %.7s)\n",
+			  tip ? tip : "?");
+		free(tip);
 	}
 	if (saved && !strcmp(saved, "1")) {
 		/*
