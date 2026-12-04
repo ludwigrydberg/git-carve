@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* The index file copied, and a copy published, for operations of steps. */
 #include "change/snapshot.h"
+#include "base/carvelock.h"
+#include "base/testpoint.h"
 
 #include <errno.h>
 #include <stdint.h>
@@ -86,6 +88,11 @@ int index_publish(struct repo *r, const struct index_copy *c,
 		repo_err(r, "cannot write the index: %s is there", lock.buf);
 		goto out;
 	}
+	if (index_lock_mine(r, lock.buf)) {
+		close(fd);
+		unlink(lock.buf);
+		goto out;
+	}
 	if (!index_is(path, expect)) {
 		close(fd);
 		unlink(lock.buf);
@@ -107,6 +114,7 @@ int index_publish(struct repo *r, const struct index_copy *c,
 		repo_err(r, RESTORE_FAILED_MSG);
 		goto out;
 	}
+	test_point("index:put");
 	if (rename(lock.buf, path)) {
 		unlink(lock.buf);
 		repo_err(r, RESTORE_FAILED_MSG);
@@ -114,6 +122,7 @@ int index_publish(struct repo *r, const struct index_copy *c,
 	}
 	rc = 0;
 out:
+	index_lock_done(r);
 	sb_release(&lock);
 	return rc;
 }

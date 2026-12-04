@@ -56,6 +56,8 @@ static struct split_counts *counts(struct repo *r)
 #include "base/config.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "base/carvelock.h"
+#include "base/testpoint.h"
 #include "read/diffload.h"
 
 /* ---- state files ------------------------------------------------------ */
@@ -1115,11 +1117,18 @@ static int abort_fast(struct repo *r, const char *orig)
 		repo_err(r, "cannot lock the index: %s", strerror(errno));
 		goto out;
 	}
-	if (rename(lock.buf, idx)) {
-		repo_err(r, "cannot put the index back: %s", strerror(errno));
+	if (index_lock_mine(r, lock.buf)) {
 		unlink(lock.buf);
 		goto out;
 	}
+	test_point("split:index");
+	if (rename(lock.buf, idx)) {
+		repo_err(r, "cannot put the index back: %s", strerror(errno));
+		unlink(lock.buf);
+		index_lock_done(r);
+		goto out;
+	}
+	index_lock_done(r);
 	unlink(copy);
 	repo_index_is(r, orig);
 	rc = 1;

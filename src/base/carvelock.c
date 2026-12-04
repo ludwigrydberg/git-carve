@@ -126,6 +126,67 @@ static int try_take(const char *path, const char *op, int *fdp,
 	return 0;
 }
 
+int index_lock_mine(struct repo *r, const char *lock)
+{
+	char *note = carve_path(r, "index-lock");
+	struct strbuf line = STRBUF_INIT;
+	struct stat st;
+	int rc = 0;
+
+	if (stat(lock, &st)) {
+		rc = repo_err(r, "cannot see %s: %s", lock, strerror(errno));
+	} else {
+		sb_addf(&line, "%llu %llu %s\n", (unsigned long long)st.st_dev,
+			(unsigned long long)st.st_ino, lock);
+		if (write_file(note, line.buf, line.len))
+			rc = repo_err(r, "cannot note %s", lock);
+	}
+	free(note);
+	sb_release(&line);
+	return rc;
+}
+
+void index_lock_done(struct repo *r)
+{
+	char *note = carve_path(r, "index-lock");
+
+	unlink(note);
+	free(note);
+}
+
+/*
+ * The index.lock of a git carve that was killed while it held it (noted by
+ * index_lock_mine), removed while it is still that file.
+ */
+static void drop_dead_index_lock(struct repo *r)
+{
+	char *note = carve_path(r, "index-lock"), *end;
+	struct strbuf s = STRBUF_INIT;
+	unsigned long long dev, ino;
+	struct stat st;
+	const char *p;
+
+	if (read_file(note, &s))
+		goto out;
+	sb_rtrim(&s);
+	p = sb_str(&s);
+	dev = strtoull(p, &end, 10);
+	if (end == p || *end != ' ')
+		goto out;
+	p = end + 1;
+	ino = strtoull(p, &end, 10);
+	if (end == p || *end != ' ')
+		goto out;
+	p = end + 1;
+	if (!stat(p, &st) && (unsigned long long)st.st_dev == dev &&
+	    (unsigned long long)st.st_ino == ino && !unlink(p))
+		repo_warn(r, "warning: removed %s, which it left\n", p);
+out:
+	unlink(note);
+	free(note);
+	sb_release(&s);
+}
+
 int carve_lock(struct repo *r, const char *op)
 {
 	int i, rc = -1;
@@ -150,6 +211,8 @@ int carve_lock(struct repo *r, const char *op)
 					  "carve at %s (pid %ld), which ended "
 					  "without giving it back\n",
 					  was.op, was.pid);
+			if (was.pid)
+				drop_dead_index_lock(r);
 			rc = 0;
 			break;
 		}
