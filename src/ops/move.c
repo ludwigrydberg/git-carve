@@ -249,7 +249,8 @@ static int roll_back(struct repo *r)
 {
 	char *tip = state_str(r, "tip"), *saved = state_str(r, "saved");
 	char *err = xstrdup(sb_str(&r->err));
-	bool dirty = saved && !strcmp(saved, "1");
+	/* not written yet says nothing, so it may be */
+	bool dirty = !saved || strcmp(saved, "0");
 	/*
 	 * Your changes not saved yet (stopped before the snapshot) or put
 	 * back already (stopped after the move was done): a reset would

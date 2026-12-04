@@ -204,7 +204,8 @@ static void build_status(struct status_line *s)
 				 ui.series.conflicts == 1 ? "" : "s");
 		else if (ui.series.rebasing)
 			snprintf(s->info, sizeof(s->info), "stopped");
-		snprintf(s->id, sizeof(s->id), "%.7s", ui.series.target);
+		snprintf(s->id, sizeof(s->id), "%.7s",
+			 ui.series.target ? ui.series.target : "?");
 		snprintf(s->subject, sizeof(s->subject), "%s",
 			 ui.series.subject ? ui.series.subject : "");
 	}

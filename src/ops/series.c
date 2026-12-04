@@ -76,7 +76,7 @@ void series_status_line(const struct series_state *st, struct strbuf *out)
 		st->op == OP_MOVE   ? "MOVE" :
 		st->op == OP_SQUASH ? "SQUASH" :
 				      "DEFER",
-		st->target, st->subject);
+		st->target ? st->target : "?", st->subject ? st->subject : "");
 	if (st->conflicts)
 		sb_addf(out,
 			" \xe2\x80\x94 %d conflicted file%s: resolve, "
