@@ -834,6 +834,32 @@ out:
 }
 
 /*
+ * The patches of a move by rebase into rem and add, from commit full.
+ * later says the lines go in at the commit or after it, where the rest of
+ * the commit is there. They then go in with the commit's new side around
+ * them, which is the patch that takes them out, applied forward.
+ */
+static int rebase_patches(struct repo *r, const struct move_req *m,
+			  const char *full, bool later, struct strbuf *rem,
+			  struct strbuf *add)
+{
+	char name[8];
+
+	if (m->how == MOVE_EDIT)
+		return edit_patch(r, full, m->path, m->content, m->len, add);
+	if (m->how == MOVE_REWORD)
+		return 0;
+	snprintf(name, sizeof(name), "%.7s", full);
+	if (move_patches(r, full, name, m, PATCH_STAGE, rem, add, NULL))
+		return -1;
+	if (later) {
+		sb_reset(add);
+		sb_add(add, rem->buf ? rem->buf : "", rem->len);
+	}
+	return 0;
+}
+
+/*
  * The general case is one rebase from the parent of the oldest commit
  * touched, with a break where each step is done. move_lines() takes the
  * ways without a rebase first.
@@ -866,17 +892,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		}
 	}
 	/* the patches, checked before anything changes */
-	if (m->how == MOVE_EDIT) {
-		if (edit_patch(r, full, m->path, m->content, m->len, &add))
-			goto out;
-	} else if (m->how != MOVE_REWORD) {
-		char name[8];
-
-		snprintf(name, sizeof(name), "%.7s", full);
-		if (move_patches(r, full, name, m, PATCH_STAGE, &rem, &add,
-				 NULL))
-			goto out;
-	}
+	if (rebase_patches(r, m, full, dd >= 0 && dd <= dc, &rem, &add))
+		goto out;
 	/* the steps, in the order the rebase gets to them (oldest first) */
 	if (m->how == MOVE_REWORD || m->how == MOVE_EDIT) {
 		at[nsteps] = full;

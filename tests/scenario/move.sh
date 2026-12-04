@@ -129,4 +129,31 @@ git cat-file -e HEAD~1:b.c 2>/dev/null && fail "b.c still in P5"
 git show HEAD~1 | grep -q '^+l 39 P5$' || fail "P5 lost its a.c"
 [ "$(cat b.c)" = b ] || fail "b.c not in the work tree"
 
+# Lines that share a hunk with lines that stay, moved to a later place.
+# There the lines that stay are as the commit made them, so they must be
+# what is around the lines moved (it was the commit's old side).
+git reset -q --hard
+i=1
+while [ $i -le 40 ]; do echo "m $i"; i=$((i + 1)); done >m.c
+commit_all "m: base"
+git branch -q -f up
+edit "m 20" "m 20 Q" m.c
+edit "m 25" "m 25 Q" m.c
+commit_all Q
+edit "m 35" "m 35 R" m.c
+commit_all R
+mtip=$(tree_of HEAD)
+mstart=$(git rev-parse HEAD)
+for how in "--new-after HEAD~1 -m moved" "--into HEAD"; do
+	git reset -q --hard "$mstart"
+	# shellcheck disable=SC2086
+	carve move HEAD~1 m.c o20,n20 $how >/dev/null ||
+		fail "later, $how: $(carve move HEAD~1 m.c o20,n20 $how 2>&1)"
+	[ "$(tree_of HEAD)" = "$mtip" ] || fail "later, $how: the tip changed"
+	q=$(git rev-list --reverse up..HEAD | head -n 1)
+	[ "$(git log --format=%s -1 "$q")" = Q ] ||
+		fail "later, $how: $(git log --oneline up..HEAD)"
+	git show "$q" -- m.c | grep -q '^+m 20 Q$' && fail "later, $how: still in Q"
+	git show "$q" -- m.c | grep -q '^+m 25 Q$' || fail "later, $how: Q lost 25"
+done
 exit 0
