@@ -71,7 +71,7 @@ Files lists the changed files in sections (the commit shown, Conflicts,
 Staged, Unstaged, Untracked). The Diff pane shows the diff of the section
 the Files cursor is in, all its files one after another (gD: one file),
 and the Files cursor follows the diff. Each line has its old and new line
-number in front.
+number in front. The Files filter (g/) leaves only its files in the diff.
 Message is where you write the next commit's message, in Vim as any
 text. It is kept as you write (the TUI and the next :Carve have it).
 With a commit shown it has that commit's message, and :w rewords the

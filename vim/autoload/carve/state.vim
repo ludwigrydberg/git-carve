@@ -237,7 +237,8 @@ export def LoadDiff(force: bool = false): bool
   var st = S()
   var kind = st.cur.kind
   var req = DiffRequest(kind, st.cur.path)
-  var key = string(req)
+  # the view of all files shows the files the filter leaves, as the TUI
+  var key = string(req) .. (get(req, 'all', false) ? st.filter : '')
   if !force && key == st.dkey
     return false
   endif
@@ -260,6 +261,15 @@ export def LoadDiff(force: bool = false): bool
   if has_key(a, 'rows')
     st.diff = model.ConflictRows(st.cur.path, mapnew(a.rows, (_, r) => r[0] == 'note' ? [r[0], r[1], keys.Expand(r[2])] : r))
     return true
+  endif
+  if get(req, 'all', false) && st.filter != ''
+    var shown: dict<bool> = {}
+    for r in st.rows
+      if has_key(r, 'path')
+        shown[r.path] = true
+      endif
+    endfor
+    filter(a.files, (_, f) => has_key(shown, f.path))
   endif
   # the notes name the keys as the TUI's ({load-diff}), these are ours
   for f in a.files

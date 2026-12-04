@@ -394,7 +394,8 @@ export def Clear()
       st.filter = ''
       state.MakeRows()
       pane.DrawFiles()
-      pane.StatusLines()
+      # the view of all files shows them all again
+      pane.FilesMoved()
       state.Say('filter cleared')
     endif
     return
@@ -412,7 +413,8 @@ export def Filter()
   state.MakeRows()
   pane.DrawFiles()
   # the diff of the row the cursor is on now, before the message: the
-  # cursor's autocommand would load it after it and draw over it
+  # cursor's autocommand would load it after it and draw over it. The
+  # view of all files shows only the files left.
   pane.FilesMoved()
   redraw
   if pat == ''

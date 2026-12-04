@@ -59,7 +59,7 @@ vim_focus files
 keys g/ b.c Enter
 wait_screen "1 file matches /b.c (<Esc> clears it)"
 wait_screen "Files /b.c"
-screen | grep -q 'M a.c' && fail "a.c listed under the filter /b.c"
+screen | grep -q "M a.c" && fail "a.c listed under the filter /b.c: $(screen)"
 keys Escape
 wait_screen "filter cleared"
 wait_screen "M a.c"
