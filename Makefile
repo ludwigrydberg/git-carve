@@ -144,7 +144,7 @@ check-build: $(UNIT_BINS) $(FUZZ_BIN) git-carve git-carve-cli git-carve-serve
 
 check: check-build
 	@FUZZ_ITERS=$${FUZZ_ITERS:-200} CRASH_ITERS=$${CRASH_ITERS:-8} \
-		CRASH_MODES=$${CRASH_MODES:-before} \
+		CRASH_MODES="$${CRASH_MODES:-before step}" \
 		sh tests/run.sh check $(CHECK_TESTS)
 	@sh tools/quality.sh lint
 	@sh tools/quality.sh analyze

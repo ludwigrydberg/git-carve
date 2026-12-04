@@ -7,9 +7,12 @@
 # check covers the files git does not track (untracked, ignored, in
 # untracked directories, symlinks), and the operations that take a dirty
 # index run with an unrelated staged change, which must stay.
+# The step mode kills git carve between its own steps instead, at each
+# test point (GIT_CARVE_KILL_AT), such as a state file written, half of
+# the state removed or an index put in place.
 # CRASH_ITERS more runs pick an operation, a point and a signal at random
-# (CRASH_SEED), in chains side by side. CRASH_MODES=before leaves out the
-# kills while a git runs (make check, make torture has both).
+# (CRASH_SEED), in chains side by side. CRASH_MODES="before step" leaves
+# out the kills while a git runs (make check, make torture has all three).
 . "$(dirname "$0")/../lib.sh"
 new_repo tmpl
 
@@ -54,11 +57,18 @@ fi'
 
 # crash_once <n> <mode> <signal> <command...>: run the command killed at
 # its n-th git, and wait for that git when it runs on. Sets _ran to the
-# number of gits it started.
+# number of gits it started. In the step mode it is killed at its n-th
+# test point, and _ran is the number of points.
 crash_once() {
 	_at=$1 _mode=$2 _sig=$3
 	shift 3
 	rm -f "$_w/count" "$_w/count.git" "$_w/count.pid"
+	if [ "$_mode" = step ]; then
+		(GIT_CARVE_KILL_AT=$_at:$_w/count "$@") >"$_w/err" 2>&1
+		_ran=$( (wc -l <"$_w/count" 2>/dev/null || echo 0) | tr -d ' ')
+		tail -n 1 "$_w/count" >"$_w/count.git" 2>/dev/null
+		return 0
+	fi
 	# a subshell, since "VAR=x function" keeps VAR set afterwards in sh
 	(CRASH_AT=$_at CRASH_MODE=$_mode CRASH_SIG=$_sig \
 		CRASH_COUNT=$_w/count "$@") >"$_w/err" 2>&1
@@ -97,6 +107,13 @@ recover() {
 	[ "$_now" = "$_before" ] || [ "$_now" = "$_done" ] && return 0
 	carve status >"$_w/status" 2>&1 ||
 		fail "$1: status after the crash failed: $(cat "$_w/status")"
+	# the abort killed too (a random run asks for it), then again
+	if [ "${_kill_abort:-0}" != 0 ] &&
+		! grep -q 'nothing in progress' "$_w/status"; then
+		crash_once "$_kill_abort" before KILL carve abort
+		carve status >"$_w/status" 2>&1 ||
+			fail "$1: status after the abort was killed failed"
+	fi
 	if ! grep -q 'nothing in progress' "$_w/status"; then
 		carve abort >"$_w/abort" 2>&1 ||
 			carve split --abort >>"$_w/abort" 2>&1
@@ -128,7 +145,8 @@ crash_check() {
 	fresh "$_prep"
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a crash"
 	_done=$(state)
-	for _mode in ${CRASH_MODES:-before after}; do
+	_points=0
+	for _mode in ${CRASH_MODES:-before after step}; do
 		_n=1
 		while :; do
 			fresh "$_prep"
@@ -136,12 +154,13 @@ crash_check() {
 			crash_once "$_n" "$_mode" KILL "$@"
 			# the command ran out of git before the n-th
 			[ "$_ran" -lt "$_n" ] && break
-			recover "$_name, killed at git $_n ($_mode)"
+			recover "$_name, killed at point $_n ($_mode)"
 			_n=$((_n + 1))
-			[ $_n -le 80 ] || fail "$_name: more than 80 gits"
+			_points=$((_points + 1))
+			[ $_n -le 80 ] || fail "$_name: more than 80 points"
 		done
 	done
-	echo "$_name: killed at $((_n - 1)) points (${CRASH_MODES:-before after})"
+	echo "$_name: killed at $_points points (${CRASH_MODES:-before after step})"
 }
 
 # an unrelated staged change, for the operations that take one
@@ -202,15 +221,17 @@ random_runs() {
 		srand(seed)
 		split("KILL TERM INT HUP", sig, " ")
 		for (i = 0; i < n; i++) {
-			line = sprintf("%d %d %s %s", int(rand() * ops),
+			line = sprintf("%d %d %s %s %d", int(rand() * ops),
 				1 + int(rand() * 20),
 				(rand() < 0.5 ? "before" : "after"),
-				sig[1 + int(rand() * 4)])
+				sig[1 + int(rand() * 4)],
+				(rand() < 0.5 ? 0 : 1 + int(rand() * 12)))
 			if (i % chains == c)
 				print line
 		}
 	}' >"$_w/plan"
-	while read -r _op _at _mode _sig; do
+	# _kill_abort: the git of the abort that is killed too, 0 none
+	while read -r _op _at _mode _sig _kill_abort; do
 		op "$_op"
 		fresh "$_p"
 		# shellcheck disable=SC2086
@@ -221,7 +242,7 @@ random_runs() {
 		# shellcheck disable=SC2086
 		crash_once "$_at" "$_mode" "$_sig" $_c
 		[ "$_ran" -lt "$_at" ] && continue
-		recover "$_o, $_sig at git $_at ($_mode, seed ${CRASH_SEED:-1})"
+		recover "$_o, $_sig at git $_at ($_mode, abort killed at git $_kill_abort, seed ${CRASH_SEED:-1})"
 	done <"$_w/plan"
 	echo "random: chain $1 of ${CRASH_ITERS:-24} runs, seed ${CRASH_SEED:-1}"
 }
