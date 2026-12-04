@@ -44,6 +44,15 @@ export def Error(msg: string)
   echohl None
 enddef
 
+# A warning of the server, its key names as the keys in effect here.
+export def Warn(msg: string)
+  echohl WarningMsg
+  for l in split(keys.Expand(trim(msg)), "\n")
+    echomsg l
+  endfor
+  echohl None
+enddef
+
 export def Say(msg: string)
   redraw
   echo trim(keys.Expand(msg))
@@ -66,7 +75,7 @@ export def Ask(req: dict<any>): dict<any>
   if !a.ok
     Error(get(a, 'err', 'failed') .. (get(a, 'detail', '') != '' ? "\n" .. a.detail : ''))
   elseif get(a, 'warn', '') != ''
-    echohl WarningMsg | echomsg trim(a.warn) | echohl None
+    Warn(a.warn)
   endif
   return a
 enddef

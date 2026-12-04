@@ -26,6 +26,7 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
   var stale = false
   var err = ''
   var asked = ''
+  var warn = ''
   for req in reqs
     var a = Answered(req)
     if !a.ok
@@ -39,9 +40,7 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
       err = get(a, 'err', 'failed') .. (get(a, 'detail', '') != '' ? "\n" .. a.detail : '')
       break
     endif
-    if get(a, 'warn', '') != ''
-      echohl WarningMsg | echomsg trim(a.warn) | echohl None
-    endif
+    warn ..= get(a, 'warn', '')
     said = get(a, 'msg', said)
   endfor
   pane.Refresh()
@@ -52,6 +51,9 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
     state.Error('carve: the file changed since its diff was shown, it is read again: choose again')
   elseif !ok
     state.Error(err)
+  elseif warn != ''
+    # after the redraw, which would wipe it, and in place of the message
+    state.Warn(warn)
   else
     # the first line, more would ask for Enter
     state.Say(msg != '' ? msg : get(split(said, "\n"), 0, ''))
