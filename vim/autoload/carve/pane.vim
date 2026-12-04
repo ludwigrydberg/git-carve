@@ -159,27 +159,171 @@ export def FilesMoved()
   if state.LoadDiff()
     DrawDiff(st.cur.path)
   elseif st.cur.path != '' && has_key(st.diff.starts, st.cur.path)
-    following = true
-    InWin('diff', 'call cursor(' .. st.diff.starts[st.cur.path] .. ', 1) | normal! zt')
-    following = false
+    Remember()
+    GoTo(st.cur.path, get(views, shown_of .. "\n" .. st.cur.path, {}))
   endif
   StatusLines()
 enddef
 
 # --- the diff ------------------------------------------------------------
 
-# Draw the diff, the cursor on path's first row, else where it was.
+# The diff the pane shows, and the commit and section it is of.
+var shown: dict<any> = {}
+var shown_of = ''
+# Where the view of each file was, an Anchor by shown_of and path.
+var views: dict<dict<any>> = {}
+
+# Where the diff cursor is, as the TUI keeps it. The file of its row, its
+# line by its place on the side the operations leave alone (model.Places)
+# with its kind and text, how many rows the cursor is above that line (a
+# hunk's head), the row and its distance from the top of the window.
+# Empty when the pane shows nothing.
+def Anchor(): dict<any>
+  if !Shown('diff') || empty(shown)
+    return {}
+  endif
+  var d = shown
+  var n = line('.', Win('diff'))
+  if n < 1 || n > len(d.lines)
+    return {}
+  endif
+  var path = d.paths[n - 1]
+  var k = n
+  while k <= len(d.lines) && d.paths[k - 1] == path && d.kinds[k - 1] != 'line'
+    k += 1
+  endwhile
+  if k > len(d.lines) || d.paths[k - 1] != path
+    k = n
+    while k >= 1 && d.paths[k - 1] == path && d.kinds[k - 1] != 'line'
+      k -= 1
+    endwhile
+  endif
+  var line = k >= 1 && d.paths[k - 1] == path && d.kinds[k - 1] == 'line'
+  var places = model.Places(d, shown_of =~ "\nstaged$")
+  return {path: path, place: line ? places[k - 1] : 0,
+    op: line ? d.rows[k - 1].op : '', text: line ? d.rows[k - 1].text : '',
+    above: line && k > n ? k - n : 0, row: n,
+    off: n - getwininfo(Win('diff'))[0].topline}
+enddef
+
+# Remember where the view of the file under the diff cursor is.
+def Remember(): dict<any>
+  var a = Anchor()
+  if !empty(a) && a.path != ''
+    views[shown_of .. "\n" .. a.path] = a
+  endif
+  return a
+enddef
+
+# The diff view at a's line in st.diff at the same height in the window.
+# Without a, path from its first row with the cursor on its first change.
+def GoTo(path: string, a: dict<any>)
+  var st = state.S()
+  var d = st.diff
+  var n = 0
+  if !empty(a) && a.op != ''
+    n = model.NearestRow(d, path, a, st.dkind == 'staged')
+    if n > a.above && a.above > 0
+      n -= a.above
+    endif
+  elseif !empty(a) && a.path == '' && !has_key(d.starts, path)
+    n = min([a.row, len(d.lines)])
+  endif
+  following = true
+  if n > 0
+    # no further down than the last row needs, a diff that fits from its top
+    var h = Shown('diff') ? winheight(Win('diff')) : 0
+    var top = min([max([n - a.off, 1]), max([len(d.lines) - h + 1, 1])])
+    InWin('diff', printf('call winrestview({"topline": %d, "lnum": %d, "col": 0})', top, n))
+  elseif has_key(d.starts, path)
+    InWin('diff', 'call cursor(' .. d.starts[path] .. ', 1) | normal! zt')
+    InWin('diff', 'call cursor(' .. model.FirstChange(d, path) .. ', 1)')
+  else
+    InWin('diff', 'call cursor(1, 1)')
+  endif
+  following = false
+enddef
+
+# The view of all files at path, where it was left.
+export def ToFile(path: string)
+  Remember()
+  GoTo(path, get(views, shown_of .. "\n" .. path, {}))
+  DiffMoved()
+enddef
+
+# Draw the diff. The file the cursor was in shows where it was, after
+# Space, back from the editor or with more context: the same line at the
+# same height. Another file shows where its view was the last time, else
+# from its first row with the cursor on its first change.
 export def DrawDiff(path: string = '')
   var st = state.S()
-  var keep = Shown('diff') ? line('.', Win('diff')) : 1
+  var a = Remember()
+  var of = st.commit .. "\n" .. st.dkind
+  var want = path == '' && !empty(a) ? a.path : path
+  var same = of == shown_of && !empty(a) && want == a.path
   SetLines(Buf('diff'), st.diff.lines)
   RowSyntax(st.diff.width)
   DrawMarks()
-  var n = path != '' && has_key(st.diff.starts, path) ? st.diff.starts[path]
-    : min([keep, len(st.diff.lines)])
+  shown = st.diff
+  shown_of = of
+  GoTo(want, same ? a : get(views, of .. "\n" .. want, {}))
+enddef
+
+# After the cursor landed (Space, undo): while more diff follows, a third
+# of the window below it and above it, to show what comes next.
+export def LookAhead()
+  if !Shown('diff')
+    return
+  endif
+  var id = Win('diff')
+  var h = winheight(id)
+  var m = h >= 9 ? h / 3 : (h - 1) / 2
+  var n = line('.', id)
+  var last = line('$', id)
+  var top = getwininfo(id)[0].topline
+  if n - top < m
+    top = max([n - m, 1])
+  endif
+  if n + m > top + h - 1 && n + m <= last
+    top = n + m - h + 1
+  elseif n + m > last
+    top = min([max([last - h + 1, 1]), max([n - m, 1])])
+    top = max([top, n - h + 1])
+  endif
   following = true
-  InWin('diff', 'call cursor(' .. max([n, 1]) .. ', 1)'
-    .. (path != '' ? ' | normal! zt' : ''))
+  win_execute(id, printf('call winrestview({"topline": %d, "lnum": %d})', top, n))
+  following = false
+enddef
+
+# After more context or whole functions: the cursor's hunk whole on the
+# screen where it fits, else the cursor in the middle.
+export def ShowHunk()
+  if !Shown('diff')
+    return
+  endif
+  var st = state.S()
+  var id = Win('diff')
+  var n = line('.', id)
+  var h = winheight(id)
+  var d = st.diff
+  var first = n
+  while first > 1 && d.kinds[first - 1] != 'hunk' && d.kinds[first - 1] != 'file'
+    first -= 1
+  endwhile
+  var last = n
+  while last < len(d.lines) && d.kinds[last] != 'hunk' && d.kinds[last] != 'file'
+    last += 1
+  endwhile
+  var top = getwininfo(id)[0].topline
+  if last - first + 1 > h
+    top = max([n - h / 2, 1])
+  elseif first < top
+    top = first
+  elseif last > top + h - 1
+    top = last - h + 1
+  endif
+  following = true
+  win_execute(id, printf('call winrestview({"topline": %d, "lnum": %d})', top, n))
   following = false
 enddef
 

@@ -298,6 +298,87 @@ export def NextRow(d: dict<any>, lnum: number, dir: number, Want: func): number
 enddef
 
 # The row of the line want (n12, o12 or 12, new side) of path, or 0.
+# The place of every row of d by the side of the diff that the operations
+# leave alone, as the TUI's: the work tree's new numbers, or HEAD's old
+# numbers for the staged diff. A line without a number there takes that of
+# the next line of its file that has one, or one past the last before it.
+# 0 for rows that are not lines.
+export def Places(d: dict<any>, staged: bool): list<number>
+  var side = staged ? 'old' : 'new'
+  var n = len(d.lines)
+  var p = repeat([0], n)
+  var next = 0
+  var path = ''
+  for i in range(n - 1, -1, -1)
+    if d.paths[i] != path
+      path = d.paths[i]
+      next = 0
+    endif
+    if d.kinds[i] == 'line'
+      if d.rows[i][side] != 0
+        next = d.rows[i][side]
+      endif
+      p[i] = next
+    endif
+  endfor
+  var last = 0
+  path = ''
+  for i in range(n)
+    if d.paths[i] != path
+      path = d.paths[i]
+      last = 0
+    endif
+    if d.kinds[i] == 'line'
+      if d.rows[i][side] != 0
+        last = d.rows[i][side]
+      elseif p[i] == 0
+        p[i] = last + 1
+      endif
+    endif
+  endfor
+  return p
+enddef
+
+# The row of an Anchor's line in path's lines of d, 0 for none: the
+# nearest with its kind and text (at its place or moved by an edit), else
+# the nearest to its place. Between two as near the one after wins, as the
+# cursor goes on after Space, then the one with the same text.
+export def NearestRow(d: dict<any>, path: string, a: dict<any>, staged: bool): number
+  var places = Places(d, staged)
+  var best = 0
+  var dist = -1
+  var same = 0
+  var same_dist = -1
+  for i in range(len(d.lines))
+    if d.paths[i] != path || d.kinds[i] != 'line'
+      continue
+    endif
+    var r = d.rows[i]
+    var k = 4 * (places[i] - a.place)
+    k = (k < 0 ? 2 - k : k) + (r.text == a.text ? 0 : 1)
+    if r.op == a.op && r.text == a.text && k <= 4 * 200 + 3
+        && (same_dist < 0 || k < same_dist)
+      same = i + 1
+      same_dist = k
+    endif
+    if dist < 0 || k < dist
+      best = i + 1
+      dist = k
+    endif
+  endfor
+  return same_dist >= 0 ? same : best
+enddef
+
+# The row of path's first changed line in d, else its first row.
+export def FirstChange(d: dict<any>, path: string): number
+  for i in range(len(d.lines))
+    if d.paths[i] == path && d.kinds[i] == 'line' && d.rows[i].op != ' '
+      return i + 1
+    endif
+  endfor
+  return get(d.starts, path, 1)
+enddef
+
 export def RowOfLine(d: dict<any>, path: string, want: string): number
   var m = matchlist(want, '^\([no]\=\)\(\d\+\)$')
   if empty(m)

@@ -232,9 +232,9 @@ export def Stage(visual: bool)
     : st.dkind == 'commit' ? extend({op: 'move', commit: st.commit, how: 'out'}, CommitLines(sel))
     : Lines('stage', sel)]
   var verb = st.dkind == 'staged' ? 'unstaged' : st.dkind == 'commit' ? 'taken out of the commit:' : 'staged'
-  var at = line('.')
   if Run(reqs, verb .. ' ' .. join(mapnew(sel, (_, e) => e[0] .. ' ' .. e[1]), ', '))
-    ToChange(at)
+    ToChange(line('.', state.S().wins.diff))
+    pane.LookAhead()
   endif
 enddef
 
@@ -439,8 +439,16 @@ export def Next(what: string, dir: number)
   var Want = what == 'hunk' ? (n) => d.kinds[n - 1] == 'hunk'
     : what == 'file' ? (n) => d.kinds[n - 1] == 'file'
     : (n) => model.ChangeStart(d, n)
-  var n = model.NextRow(d, line('.'), dir, Want)
-  if n > 0
+  var from = line('.')
+  # { goes to the file before the one the cursor is in, not to its start
+  if what == 'file' && dir < 0 && from <= len(d.paths)
+    from = get(d.starts, d.paths[from - 1], from)
+  endif
+  var n = model.NextRow(d, from, dir, Want)
+  if n > 0 && what == 'file' && mode() !~ "^[vV\<C-v>]"
+    # where it was left, the first time at its first change, as the TUI
+    pane.ToFile(d.paths[n - 1])
+  elseif n > 0
     cursor(n, 1)
   endif
 enddef
@@ -836,8 +844,31 @@ enddef
 
 # u: undo the last entry (the server asks when things moved on since).
 export def Undo()
+  var st = state.S()
+  var was = LineRows(st.diff)
   Run([{op: 'undo'}])
   pane.DrawMessage(false)
+  # the cursor on what the undo brought back, as the TUI
+  var now = LineRows(st.diff)
+  var k = 0
+  while k < len(now) && k < len(was) && now[k][1] == was[k][1]
+    k += 1
+  endwhile
+  if k < len(now) && (k < len(was) || len(now) != len(was)) && win_gotoid(st.wins.diff)
+    cursor(now[k][0], 1)
+    pane.LookAhead()
+  endif
+enddef
+
+# The rows of d that are lines, [row, path and text] each.
+def LineRows(d: dict<any>): list<list<any>>
+  var out = []
+  for i in range(len(d.lines))
+    if d.kinds[i] == 'line'
+      add(out, [i + 1, d.paths[i] .. "\n" .. d.rows[i].op .. d.rows[i].text])
+    endif
+  endfor
+  return out
 enddef
 
 # --- the view ------------------------------------------------------------
@@ -902,12 +933,14 @@ export def Context(d: number)
   var st = state.S()
   st.ctx = max([0, st.ctx + d])
   Reload()
+  pane.ShowHunk()
 enddef
 
 export def FuncContext()
   var st = state.S()
   st.fctx = !st.fctx
   Reload()
+  pane.ShowHunk()
 enddef
 
 export def IgnoreWs()

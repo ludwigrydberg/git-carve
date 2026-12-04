@@ -72,6 +72,14 @@ Staged, Unstaged, Untracked). The Diff pane shows the diff of the section
 the Files cursor is in, all its files one after another (gD: one file),
 and the Files cursor follows the diff. Each line has its old and new line
 number in front. The Files filter (g/) leaves only its files in the diff.
+The diff cursor stays close to the lines you work on, as in the TUI.
+After <Space>, an edit in another tab, <F5> or more or less context it
+is on the same line at the same height. A file seen for the first time
+starts at its first change, and one you come back to (from Files, } or {)
+shows where you left it. After <Space> and u the view keeps a third of
+the window below the cursor to show what comes next, u puts the cursor
+on what the undo brought back, and more context shows the cursor's hunk
+whole where it fits.
 Message is where you write the next commit's message, in Vim as any
 text. It is kept as you write (the TUI and the next :Carve have it).
 With a commit shown it has that commit's message, and :w rewords the
