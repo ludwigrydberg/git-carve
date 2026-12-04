@@ -7,6 +7,7 @@
 #include "base/testpoint.h"
 #include "shared/opstate.h"
 #include "base/catfile.h"
+#include "base/spawn.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -32,6 +33,14 @@ static char *worktree_snapshot(struct repo *r)
 	}
 	sb_release(&mine);
 	return s;
+}
+
+bool worktree_saved(struct repo *r)
+{
+	char *s = worktree_snapshot(r);
+
+	free(s);
+	return s != NULL;
 }
 
 /*
@@ -88,8 +97,13 @@ int save_worktree(struct repo *r)
  * HEAD, or with staged to the index as it was. Nothing is merged, and the
  * rebase never rewrites the user's files.
  */
-int restore_worktree_checked(struct repo *r, bool staged, bool check,
-			     char **first)
+/*
+ * restore_worktree_checked, and with restage (not NULL) that patch
+ * applied to the index too, in the same transaction, so that the snapshot
+ * goes only when both are done. *unfit says it did not apply.
+ */
+static int restore(struct repo *r, bool staged, bool check, char **first,
+		   const struct strbuf *restage, bool *unfit)
 {
 	struct strbuf idx = STRBUF_INIT, out = STRBUF_INIT;
 	/* only this operation's snapshot: an earlier one stays pending */
@@ -130,6 +144,16 @@ int restore_worktree_checked(struct repo *r, bool staged, bool check,
 		rc = git_quiet(r, "read-tree", idx.buf, NULL) ? -1 : 0;
 	else if (!rc)
 		rc = git_quiet(r, "reset", "-q", NULL) ? -1 : 0;
+	if (!rc && restage && restage->len) {
+		struct run_opts o = { .in = restage->buf,
+				      .inlen = restage->len };
+		struct argv a = ARGV_INIT;
+
+		argv_pushl(&a, "apply", "--cached", "--3way",
+			   "--whitespace=nowarn", "-", NULL);
+		*unfit = run_git(&a, &o, NULL, NULL) != 0;
+		argv_clear(&a);
+	}
 	if (rc) {
 		txn_abort(r, &t);
 		repo_warn(r,
@@ -163,12 +187,15 @@ out:
 	return rc;
 }
 
-int restore_worktree(struct repo *r, bool staged)
+int restore_worktree_checked(struct repo *r, bool staged, bool check,
+			     char **first)
 {
-	char *first = NULL;
-	int rc = restore_worktree_checked(r, staged, false, &first);
+	return restore(r, staged, check, first, NULL, NULL);
+}
 
-	/* another git wrote the index meanwhile: the snapshot stays */
+/* restore_worktree's warning when another git changed the index */
+static void index_changed(struct repo *r, int rc, const char *first)
+{
 	if (rc > 0)
 		repo_warn(r,
 			  "warning: your files are back, but another git "
@@ -176,6 +203,28 @@ int restore_worktree(struct repo *r, bool staged)
 			  "it and your files from before stay saved in " WT_REF
 			  "\n",
 			  first);
+}
+
+int restore_worktree_restaged(struct repo *r, const struct strbuf *patch,
+			      bool *unfit)
+{
+	char *first = NULL;
+	int rc;
+
+	*unfit = false;
+	rc = restore(r, false, false, &first, patch, unfit);
+	index_changed(r, rc, first);
+	free(first);
+	return rc < 0 ? -1 : 0;
+}
+
+int restore_worktree(struct repo *r, bool staged)
+{
+	char *first = NULL;
+	int rc = restore_worktree_checked(r, staged, false, &first);
+
+	/* another git wrote the index meanwhile: the snapshot stays */
+	index_changed(r, rc, first);
 	free(first);
 	return rc < 0 ? -1 : 0;
 }

@@ -54,6 +54,8 @@ int rollback_failed(struct repo *r, const char *tip, bool retry);
  * save_worktree returns 1 when there was nothing to save.
  */
 int save_worktree(struct repo *r);
+/* Whether this operation has its snapshot of the work tree. */
+bool worktree_saved(struct repo *r);
 int restore_worktree(struct repo *r, bool staged);
 /*
  * restore_worktree, and with check first whether a tracked file or the
@@ -65,6 +67,13 @@ int restore_worktree(struct repo *r, bool staged);
  */
 int restore_worktree_checked(struct repo *r, bool staged, bool check,
 			     char **first);
+/*
+ * restore_worktree with the index as HEAD plus patch, staged in the same
+ * step as the files come back. *unfit says the patch did not apply and
+ * stays unstaged.
+ */
+int restore_worktree_restaged(struct repo *r, const struct strbuf *patch,
+			      bool *unfit);
 
 /* Refused (-1, with the error) while git has a merge, cherry-pick or revert. */
 int refuse_git_op(struct repo *r);

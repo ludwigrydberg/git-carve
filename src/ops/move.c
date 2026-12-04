@@ -249,11 +249,19 @@ static int roll_back(struct repo *r)
 {
 	char *tip = state_str(r, "tip"), *saved = state_str(r, "saved");
 	char *err = xstrdup(sb_str(&r->err));
+	bool dirty = saved && !strcmp(saved, "1");
+	/*
+	 * Your changes not saved yet (stopped before the snapshot) or put
+	 * back already (stopped after the move was done): a reset would
+	 * take them.
+	 */
+	bool untouched = dirty && !worktree_saved(r) && !rebase_in_progress(r);
 	int rc = 0;
 
-	if ((rebase_in_progress(r) && rebase_abort(r)) ||
-	    (tip && git_quiet(r, "reset", "-q", "--hard", tip, NULL)) ||
-	    (saved && !strcmp(saved, "1") && restore_worktree(r, true))) {
+	if (!untouched &&
+	    ((rebase_in_progress(r) && rebase_abort(r)) ||
+	     (tip && git_quiet(r, "reset", "-q", "--hard", tip, NULL)) ||
+	     (dirty && restore_worktree(r, true)))) {
 		rc = rollback_failed(r, tip, true);
 	} else {
 		state_remove(r);
@@ -292,6 +300,7 @@ static int finish(struct repo *r)
 		struct strbuf staged = STRBUF_INIT, spec = STRBUF_INIT;
 		char *tip = state_str(r, "tip");
 		struct argv a = ARGV_INIT;
+		bool unfit;
 
 		sb_addf(&spec, "%s^2", WT_REF);
 		argv_push(&a, "--literal-pathspecs");
@@ -300,21 +309,12 @@ static int finish(struct repo *r)
 			   spec.buf, NULL);
 		run_git(&a, NULL, &staged, NULL);
 		argv_clear(&a);
-		if (restore_worktree(r, false)) {
+		if (restore_worktree_restaged(r, &staged, &unfit))
 			repo_warn(r, "could not put the work tree back; it is "
 				     "saved in " WT_REF);
-		} else if (staged.len) {
-			struct run_opts o = { .in = staged.buf,
-					      .inlen = staged.len };
-
-			argv_pushl(&a, "apply", "--cached", "--3way",
-				   "--whitespace=nowarn", "-", NULL);
-			if (run_git(&a, &o, NULL, NULL))
-				repo_warn(r, "what you had staged is unstaged "
-					     "now (it did not fit the new "
-					     "commits)");
-			argv_clear(&a);
-		}
+		else if (unfit)
+			repo_warn(r, "what you had staged is unstaged now (it "
+				     "did not fit the new commits)");
 		free(tip);
 		sb_release(&staged);
 		sb_release(&spec);
