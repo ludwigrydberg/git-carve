@@ -203,6 +203,58 @@ int build_patch(const struct fdiff *fd, enum patch_dir dir, struct strbuf *out,
 	return nh;
 }
 
+/*
+ * The index of the next line of hunk h from i on as it is on the new side
+ * (keep_new) or after the selection is taken out of it, h->nlines past
+ * the end.
+ */
+static size_t side_next(const struct hunk *h, bool keep_new, size_t i)
+{
+	for (; i < h->nlines; i++) {
+		const struct dline *d = &h->lines[i];
+
+		if (d->op == ' ' || (d->op == '+' && (keep_new || !d->sel)) ||
+		    (d->op == '-' && !keep_new && d->sel))
+			break;
+	}
+	return i;
+}
+
+/*
+ * Whether hunk h reads the same with its selection taken out. A line's
+ * missing newline counts only at the end, where it is still the last
+ * line, as git apply joins the lines.
+ */
+static bool hunk_unchanged(const struct hunk *h)
+{
+	size_t a = side_next(h, true, 0), b = side_next(h, false, 0);
+
+	while (a < h->nlines && b < h->nlines) {
+		const struct dline *x = &h->lines[a], *y = &h->lines[b];
+
+		a = side_next(h, true, a + 1);
+		b = side_next(h, false, b + 1);
+		if (x->len != y->len || memcmp(x->text, y->text, x->len))
+			return false;
+		if (a == h->nlines && b == h->nlines && x->no_eol != y->no_eol)
+			return false;
+	}
+	return a == h->nlines && b == h->nlines;
+}
+
+bool takes_out_nothing(const struct fdiff *fd)
+{
+	size_t i;
+
+	if (!sel_count(fd))
+		return false;
+	for (i = 0; i < fd->nhunks; i++)
+		if (hunk_selected(&fd->hunks[i]) &&
+		    !hunk_unchanged(&fd->hunks[i]))
+			return false;
+	return true;
+}
+
 int git_apply(struct repo *r, const struct strbuf *patch, unsigned flags)
 {
 	struct run_opts o = { .in = patch->buf, .inlen = patch->len };

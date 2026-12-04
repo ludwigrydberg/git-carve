@@ -208,9 +208,51 @@ static void test_refuse(void)
 	sb_release(&err);
 }
 
+/* Whether taking selection sel out of diff text changes nothing. */
+static int noop(const char *text, const char *sel)
+{
+	struct strbuf err = STRBUF_INIT;
+	struct fdiff *fd = parse1(text);
+	int rc = -1;
+
+	if (fd && sel_apply(fd, sel, &err) > 0)
+		rc = takes_out_nothing(fd);
+	if (fd) {
+		fdiff_free(fd);
+		free(fd);
+	}
+	sb_release(&err);
+	return rc;
+}
+
+/* b gets its newline for x y added after it */
+static const char eol[] =
+	"diff --git a/n b/n\n--- a/n\n+++ b/n\n"
+	"@@ -1,2 +1,3 @@\n a\n-b\n\\ No newline at end of file\n"
+	"+b\n+x y\n\\ No newline at end of file\n";
+/* b changes into c */
+static const char mod[] = "diff --git a/n b/n\n--- a/n\n+++ b/n\n"
+			  "@@ -1,2 +1,2 @@\n a\n-b\n+c\n";
+/* b gets a newline and stays the last line */
+static const char end[] =
+	"diff --git a/n b/n\n--- a/n\n+++ b/n\n"
+	"@@ -1,2 +1,2 @@\n a\n-b\n\\ No newline at end of file\n"
+	"+b\n";
+
+static void test_takes_out_nothing(void)
+{
+	CHECK_INT(noop(eol, "o2,n2"), 1);
+	CHECK_INT(noop(eol, "n3"), 0);
+	CHECK_INT(noop(eol, "o2,n2,n3"), 0);
+	CHECK_INT(noop(mod, "o2,n2"), 0);
+	CHECK_INT(noop(mod, "n2"), 0);
+	CHECK_INT(noop(end, "o2,n2"), 0);
+}
+
 int main(void)
 {
 	RUN(test_cases);
 	RUN(test_refuse);
+	RUN(test_takes_out_nothing);
 	return unit_done("patch");
 }

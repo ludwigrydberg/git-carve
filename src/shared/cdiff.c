@@ -169,6 +169,12 @@ static int patches(struct repo *r, const char *commit, const char *name,
 		repo_err(r, NO_CHANGED_LINES_MSG, sel);
 		goto out;
 	}
+	/* refused before anything changes, as defer does */
+	if (rem && takes_out_nothing(fd)) {
+		repo_err(r, "taking the selection out changes nothing in %s",
+			 name);
+		goto out;
+	}
 	if ((rem && build_patch(fd, PATCH_UNSTAGE, rem, &err) < 0) ||
 	    (add && build_patch(fd, PATCH_STAGE, add, &err) < 0)) {
 		repo_err(r, "%s", err.buf);

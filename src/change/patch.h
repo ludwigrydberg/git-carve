@@ -24,6 +24,13 @@ enum patch_dir {
 int build_patch(const struct fdiff *fd, enum patch_dir dir, struct strbuf *out,
 		struct strbuf *err);
 
+/*
+ * Whether taking the selected lines of fd out of its new side leaves that
+ * side as it is, such as a last line without a newline paired with the
+ * same line that gets one for a line added after it.
+ */
+bool takes_out_nothing(const struct fdiff *fd);
+
 /* git apply --cached [--reverse] --recount --whitespace=nowarn - */
 /*
  * git apply of patch on stdin, with whitespace kept as it is and
