@@ -120,6 +120,11 @@ bg "fixup-to" 'edit "l 5" "l 5 fix"' carve fixup-to HEAD~2 a.c n5
 bg "defer" ":" carve defer HEAD~1 a.c o20,n20 -m deferred
 bg "move" ":" carve move HEAD~1 a.c o25,n25 --into HEAD~2
 bg "absorb" 'edit "l 20 C2" "l 20 C2 fix"' carve absorb --apply
+# with an edit of your own, so the files are put back after it
+bg "squash" 'edit "l 5" "l 5 x"; carve stage-file a.c &&
+	git commit -q --fixup HEAD~2 && edit "l 38" "l 38 mine"' carve squash
+bg "squash into" 'edit "l 5" "l 5 x"; git commit -q -am extra &&
+	edit "l 38" "l 38 mine"' carve squash-into HEAD~3 HEAD
 bg "split abort" 'carve split >/dev/null && carve stage a.c n30 &&
 	carve commit -m part >/dev/null' carve split --abort
 
