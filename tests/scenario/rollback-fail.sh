@@ -72,7 +72,7 @@ commit_all E
 tip=$(git rev-parse HEAD)
 printf 'z\n' >>f.c
 before=$(snapshot)
-rm -f "$FAIL_DIR"/*
+rm -f "${FAIL_DIR:?}"/*
 
 must_fail env FAIL_ONCE="rebase -i|reset -q --hard $tip" "$CARVE_CLI" \
 	move HEAD m.c n2 --into HEAD~1
@@ -89,7 +89,7 @@ printf 'one\ntwo\nthree\n' >m.c
 commit_all F
 tip=$(git rev-parse HEAD)
 before=$(snapshot)
-rm -f "$FAIL_DIR"/*
+rm -f "${FAIL_DIR:?}"/*
 
 # the selection is all of F, nothing would be left of it
 must_fail env FAIL_ONCE="reset -q --hard $tip" "$CARVE_CLI" \
@@ -107,7 +107,7 @@ carve status | grep -q 'nothing in progress' || fail "defer: state left"
 printf 'z\n' >>f.c
 cp f.c "$tmp/f.c"
 printf 'ONE\ntwo\nthree\n' >m.c
-rm -f "$FAIL_DIR"/*
+rm -f "${FAIL_DIR:?}"/*
 env FAIL_ONCE="update-ref -d refs/worktree/carve/worktree" "$CARVE_CLI" \
 	fixup-to HEAD~1 m.c o1,n1 >"$tmp/out" 2>&1 ||
 	fail "ref: $(cat "$tmp/out")"
