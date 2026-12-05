@@ -4,8 +4,9 @@
 # They go out into the work tree, are dropped, go into an older or a newer
 # commit, or into a new commit in a gap, and a commit gets a new message.
 # The tip keeps its tree, or loses just the lines, and your own staged and
-# unstaged changes stay as they were. A conflict stops, and continues or
-# aborts. undo takes a move back. With edits of your own, a drop or an edit
+# unstaged changes stay as they were. A drop of all of a commit is refused
+# with everything back. A conflict stops, and continues or aborts. undo
+# takes a move back. With edits of your own, a drop or an edit
 # reaches your files too. A whole file moves without a selection.
 . "$(dirname "$0")/../lib.sh"
 new_repo
@@ -106,10 +107,22 @@ done
 # edits stay
 git reset -q --hard "$orig"
 edit "l 1" "l 1 mine"
-carve drop HEAD~1 a.c o30,n30 >/dev/null || fail "drop, dirty"
+carve drop HEAD~1 a.c o30,n30 >"$tmp/out" 2>&1 ||
+	fail "drop, dirty: $(cat "$tmp/out")"
 git show HEAD~1 | grep -q 'P2x' && fail "drop, dirty: still in P2"
 grep -q 'P2x' a.c && fail "drop, dirty: the line in the work tree"
 grep -q '^l 1 mine$' a.c || fail "drop, dirty: your edit lost"
+# all of P1 would leave nothing of it: refused after its amend, and all
+# is back with your edit
+git reset -q --hard "$orig"
+edit "l 1" "l 1 mine"
+must_fail carve drop HEAD~2 a.c o10,n10
+grep -q 'nothing would be left' "$tmp/must_fail.out" ||
+	fail "drop all: $(cat "$tmp/must_fail.out")"
+[ "$(git rev-parse HEAD)" = "$orig" ] || fail "drop all: $(subjects)"
+grep -q '^l 1 mine$' a.c || fail "drop all: your edit lost"
+grep -q '^l 10 P1$' a.c || fail "drop all: the line left the work tree"
+carve status | grep -q 'nothing in progress' || fail "drop all: $(carve status)"
 git reset -q --hard "$orig"
 edit "l 1" "l 1 mine"
 printf 'l 30 P2y\n' >"$tmp/new"

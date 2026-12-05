@@ -169,20 +169,30 @@ static int do_step(struct repo *r, const char *step)
 	}
 	if (rc)
 		return -1;
+	if (commit_step(r, step))
+		return -1;
+	/*
+	 * A commit left empty is no move but a drop. Checked on the amended
+	 * commit, as one git that reads no index, and the failed step rolls
+	 * it all back.
+	 */
 	if (!strcmp(step, "amend-remove")) {
-		/* a commit left empty is no move but a drop */
-		char *t = git_line(r, "write-tree", NULL);
-		char *p = repo_rev(r, "HEAD^^{tree}");
-		bool all = t && p && !strcmp(t, p);
+		struct strbuf trees = STRBUF_INIT;
+		bool all = false;
+		const char *nl;
 
-		free(t);
-		free(p);
+		if (!git_out(r, &trees, "rev-parse", "HEAD^{tree}",
+			     "HEAD^^{tree}", NULL) &&
+		    (nl = strchr(sb_str(&trees), '\n')))
+			all = !strncmp(sb_str(&trees), nl + 1,
+				       (size_t)(nl - sb_str(&trees)));
+		sb_release(&trees);
 		if (all)
 			return repo_err(r,
 					"those are all the commit's changes: "
 					"nothing would be left of it");
 	}
-	return commit_step(r, step);
+	return 0;
 }
 
 /* The last command the rebase did was a "break" (one of ours). */
