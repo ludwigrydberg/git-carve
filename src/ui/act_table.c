@@ -92,8 +92,14 @@ static bool commit_lines(void)
  */
 static enum op_id undo_op(enum action act)
 {
-	/* the Series pane only moves */
-	if (ui.active == P_SERIES)
+	/*
+	 * the Series pane has no lines or files, but its commit keys (S, r,
+	 * c, s) are operations like anywhere else
+	 */
+	if (ui.active == P_SERIES &&
+	    (act == ACT_REMOVE || act == ACT_STAGE || act == ACT_STAGE_FILE ||
+	     act == ACT_DISCARD || act == ACT_EDIT || act == ACT_FIXUP ||
+	     act == ACT_OURS || act == ACT_THEIRS))
 		return OPER_NONE;
 	switch (act) {
 	case ACT_REMOVE:

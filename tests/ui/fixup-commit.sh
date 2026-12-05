@@ -4,7 +4,8 @@
 # list, which starts on the commit shown in the Series pane. Nothing is
 # rewritten and the other lines stay unstaged. Esc in the list stages
 # nothing. F makes an amend! commit with the target's message in the
-# editor. S squashes them, after asking.
+# editor. S squashes them, after asking, from the Series pane too, and u
+# takes it back.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -93,4 +94,21 @@ wait_screen "squashed 2 fixups into 1 commit"
 [ "$(git show HEAD~1:b.c)" = "$(printf 'ONE\ntwo')" ] || fail "squashed content"
 [ "$(git rev-parse HEAD^{tree})" = "$tree" ] || fail "tree changed"
 git diff | grep -q '^+three$' || fail "squash lost the unstaged line"
+
+# u takes it back, and S and u in the Series pane do the same
+step_keys u
+wait_screen "undid squash"
+[ "$(git log -1 --format=%s)" = "amend! drv: add b" ] || fail "u: $(git log --oneline)"
+unsquashed=$(git rev-parse HEAD)
+tui_focus 'Series'
+keys S
+wait_screen "Squash 2 fixups into 1 commit, from"
+keys y
+wait_screen "squashed 2 fixups into 1 commit"
+[ "$(git rev-parse HEAD^{tree})" = "$tree" ] || fail "Series: tree changed"
+[ "$(git rev-parse HEAD)" != "$unsquashed" ] || fail "Series: not squashed"
+step_keys u
+wait_screen "undid squash"
+[ "$(git rev-parse HEAD)" = "$unsquashed" ] ||
+	fail "u in Series: $(git log --oneline)"
 tui_quit
