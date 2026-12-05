@@ -8,128 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <sys/wait.h>
 #include <unistd.h>
 
 #include "base/catfile.h"
 #include "base/spawn.h"
+#include "change/treebuild.h"
 
-#define NOT_SIMPLE_MSG "the change is not one for a tree alone (%s)"
-
-/* Says why the change is not one for trees alone, and returns 1. */
-static int not_simple(struct repo *r, const char *what)
-{
-	repo_err(r, NOT_SIMPLE_MSG, what);
-	return 1;
-}
-
-/* An entry of a tree object. */
-struct tentry {
-	char *mode, *name, *oid;
-};
-
-struct tentries {
-	struct tentry *v;
-	size_t n, alloc;
-};
-
-/* A path of a job as it is to be: oid NULL when it is gone. */
-struct change {
-	const char *path;
-	char mode[8];
-	char *oid;
-};
-
-static void entries_free(struct tentries *e)
-{
-	size_t i;
-
-	for (i = 0; i < e->n; i++) {
-		free(e->v[i].mode);
-		free(e->v[i].name);
-		free(e->v[i].oid);
-	}
-	free(e->v);
-	memset(e, 0, sizeof(*e));
-}
-
-static void entries_add(struct tentries *e, const char *mode, const char *name,
-			size_t nlen, const char *oid)
-{
-	if (e->n == e->alloc) {
-		e->alloc = e->alloc ? 2 * e->alloc : 16;
-		e->v = xrealloc(e->v, e->alloc * sizeof(*e->v));
-	}
-	e->v[e->n].mode = xstrdup(mode);
-	e->v[e->n].name = xstrndup(name, nlen);
-	e->v[e->n].oid = xstrdup(oid);
-	e->n++;
-}
-
-/* The entries of tree oid, from the cat-file running alongside. */
-static int read_entries(struct repo *r, const char *oid, struct tentries *e)
-{
-	static const char hex[] = "0123456789abcdef";
-	size_t raw = strlen(oid) / 2, i;
-	struct strbuf obj = STRBUF_INIT;
-	char type[16], hexid[65];
-	const char *p, *end;
-	int rc = -1;
-
-	if (repo_cat(r, oid, &obj, type) || strcmp(type, "tree") ||
-	    raw > 32) {
-		repo_err(r, "cannot read tree %s", oid);
-		goto out;
-	}
-	p = obj.buf;
-	end = obj.buf + obj.len;
-	while (p < end) {
-		const char *sp = memchr(p, ' ', (size_t)(end - p)), *nul;
-		char mode[8];
-
-		nul = sp ? memchr(sp, '\0', (size_t)(end - sp)) : NULL;
-		if (!sp || !nul || sp - p >= (long)sizeof(mode) ||
-		    (size_t)(end - nul - 1) < raw) {
-			repo_err(r, "tree %s is not well-formed", oid);
-			goto out;
-		}
-		memcpy(mode, p, (size_t)(sp - p));
-		mode[sp - p] = '\0';
-		for (i = 0; i < raw; i++) {
-			unsigned char c = (unsigned char)nul[1 + i];
-
-			hexid[2 * i] = hex[c >> 4];
-			hexid[2 * i + 1] = hex[c & 15];
-		}
-		hexid[2 * raw] = '\0';
-		entries_add(e, mode, sp + 1, (size_t)(nul - sp - 1), hexid);
-		p = nul + 1 + raw;
-	}
-	rc = 0;
-out:
-	sb_release(&obj);
-	return rc;
-}
-
-static struct tentry *entry_find(struct tentries *e, const char *name,
-				 size_t len)
-{
-	size_t i;
-
-	for (i = 0; i < e->n; i++)
-		if (strlen(e->v[i].name) == len &&
-		    !memcmp(e->v[i].name, name, len))
-			return &e->v[i];
-	return NULL;
-}
-
-static void entry_drop(struct tentries *e, struct tentry *t)
-{
-	free(t->mode);
-	free(t->name);
-	free(t->oid);
-	*t = e->v[--e->n];
-}
+#define NOT_SIMPLE_MSG TREE_NOT_SIMPLE_MSG
 
 /*
  * The mode and blob of path in tree, or *found false when there is none.
@@ -138,45 +23,10 @@ static void entry_drop(struct tentries *e, struct tentry *t)
 static int tree_lookup(struct repo *r, const char *tree, const char *path,
 		       char *mode, struct strbuf *oid, bool *found)
 {
-	struct tentries e = { 0 };
-	char *cur = xstrdup(tree);
-	const char *p = path;
-	int rc = 0;
+	int rc = tree_entry_of(r, tree, path, mode, oid, found);
 
-	*found = false;
-	for (;;) {
-		const char *slash = strchr(p, '/');
-		size_t len = slash ? (size_t)(slash - p) : strlen(p);
-		struct tentry *t;
-
-		entries_free(&e);
-		if (read_entries(r, cur, &e)) {
-			rc = -1;
-			break;
-		}
-		t = entry_find(&e, p, len);
-		if (!t)
-			break;
-		if (slash) {
-			if (strcmp(t->mode, "40000"))
-				break;
-			free(cur);
-			cur = xstrdup(t->oid);
-			p = slash + 1;
-			continue;
-		}
-		if (strcmp(t->mode, "100644") && strcmp(t->mode, "100755")) {
-			rc = not_simple(r, path);
-			break;
-		}
-		strcpy(mode, t->mode);
-		sb_reset(oid);
-		sb_adds(oid, t->oid);
-		*found = true;
-		break;
-	}
-	entries_free(&e);
-	free(cur);
+	if (!rc && *found && strcmp(mode, "100644") && strcmp(mode, "100755"))
+		rc = tree_not_simple(r, path);
 	return rc;
 }
 
@@ -252,7 +102,7 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 		}
 		for (i = 0; i < sizeof(refused) / sizeof(*refused); i++)
 			if (mem_starts_with(l, len, refused[i]))
-				return not_simple(r, refused[i]);
+				return tree_not_simple(r, refused[i]);
 		if (mem_starts_with(l, len, "diff --git a/")) {
 			size_t rest = len - 13, lp = (rest - 3) / 2;
 			const char *p = l + 13;
@@ -260,13 +110,13 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 			if (rest < 5 || (rest - 3) % 2 ||
 			    memcmp(p + lp, " b/", 3) ||
 			    memcmp(p, p + lp + 3, lp))
-				return not_simple(r, "its paths differ");
+				return tree_not_simple(r, "its paths differ");
 			for (cur = 0; cur < j->npaths; cur++)
 				if (strlen(j->paths[cur]) == lp &&
 				    !memcmp(j->paths[cur], p, lp))
 					break;
 			if (cur == j->npaths)
-				return not_simple(r, "a path not asked for");
+				return tree_not_simple(r, "a path not asked for");
 			sb_addf(out, "diff --git a/j%zu/%.*s b/j%zu/%.*s\n", k,
 				(int)lp, p, k, (int)lp, p);
 		} else if (mem_starts_with(l, len, "--- a/") ||
@@ -283,7 +133,7 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 			m = memchr(m + 1, ' ', len - (size_t)(m + 1 - l)) + 1;
 			if (len - (size_t)(m - l) != 6 ||
 			    (memcmp(m, "100644", 6) && memcmp(m, "100755", 6)))
-				return not_simple(r, "a link or a submodule");
+				return tree_not_simple(r, "a link or a submodule");
 			if (*l == 'n') {
 				memcpy(newmode[cur], m, 6);
 				newmode[cur][6] = '\0';
@@ -296,144 +146,6 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 		}
 	}
 	return 0;
-}
-
-/* mktree --batch running for one build. */
-struct mktree {
-	pid_t pid;
-	int in, out;
-};
-
-static int write_fd(int fd, const char *p, size_t n)
-{
-	while (n) {
-		ssize_t w = write(fd, p, n);
-
-		if (w < 0 && errno == EINTR)
-			continue;
-		if (w <= 0)
-			return -1;
-		p += w;
-		n -= (size_t)w;
-	}
-	return 0;
-}
-
-/* The tree of entries e, made by mktree, into oid. */
-static int mktree_one(struct repo *r, struct mktree *mk,
-		      const struct tentries *e, struct strbuf *oid)
-{
-	struct strbuf in = STRBUF_INIT;
-	int rc = 0;
-	size_t i;
-	char c;
-
-	for (i = 0; i < e->n; i++) {
-		const char *m = e->v[i].mode;
-		const char *type = !strcmp(m, "40000")	? "tree" :
-				   !strcmp(m, "160000") ? "commit" :
-							  "blob";
-
-		sb_addf(&in, "%s %s %s\t%s", m, type, e->v[i].oid,
-			e->v[i].name);
-		sb_addch(&in, '\0');
-	}
-	sb_addch(&in, '\0');
-	if (write_fd(mk->in, in.buf, in.len))
-		rc = repo_err(r, "git mktree went away");
-	sb_reset(oid);
-	while (!rc) {
-		ssize_t got = read(mk->out, &c, 1);
-
-		if (got < 0 && errno == EINTR)
-			continue;
-		if (got <= 0) {
-			rc = repo_err(r, "git mktree went away");
-			break;
-		}
-		if (c == '\n')
-			break;
-		sb_addch(oid, c);
-	}
-	sb_release(&in);
-	return rc;
-}
-
-static int cmp_change(const void *a, const void *b)
-{
-	return strcmp(((const struct change *)a)->path,
-		      ((const struct change *)b)->path);
-}
-
-/*
- * The tree of oid (NULL for none) with the changes of paths under prefix
- * (plen bytes long, sorted), into out, or out empty when nothing is left
- * in it and it is not the top.
- */
-static int build(struct repo *r, struct mktree *mk, const char *oid,
-		 struct change *c, size_t n, size_t plen, struct strbuf *out)
-{
-	struct strbuf sub = STRBUF_INIT;
-	struct tentries e = { 0 };
-	size_t i = 0;
-	int rc = 0;
-
-	if (oid && read_entries(r, oid, &e)) {
-		rc = -1;
-		goto out;
-	}
-	while (i < n && !rc) {
-		const char *rest = c[i].path + plen;
-		const char *slash = strchr(rest, '/');
-		size_t len = slash ? (size_t)(slash - rest) : strlen(rest), k;
-		struct tentry *t = entry_find(&e, rest, len);
-
-		if (!slash) {
-			if (t && !strcmp(t->mode, "40000")) {
-				rc = not_simple(r, c[i].path);
-				break;
-			}
-			if (t && !c[i].oid) {
-				entry_drop(&e, t);
-			} else if (t) {
-				free(t->mode);
-				free(t->oid);
-				t->mode = xstrdup(c[i].mode);
-				t->oid = xstrdup(c[i].oid);
-			} else if (c[i].oid) {
-				entries_add(&e, c[i].mode, rest, len,
-					    c[i].oid);
-			}
-			i++;
-			continue;
-		}
-		/* the paths in this folder, one after another as sorted */
-		for (k = i + 1; k < n; k++)
-			if (strncmp(c[k].path + plen, rest, len + 1))
-				break;
-		if (t && strcmp(t->mode, "40000")) {
-			rc = not_simple(r, c[i].path);
-			break;
-		}
-		rc = build(r, mk, t ? t->oid : NULL, c + i, k - i,
-			   plen + len + 1, &sub);
-		if (!rc && !sub.len && t) {
-			entry_drop(&e, t);
-		} else if (!rc && t) {
-			free(t->oid);
-			t->oid = xstrdup(sub.buf);
-		} else if (!rc && sub.len) {
-			entries_add(&e, "40000", rest, len, sub.buf);
-		}
-		i = k;
-	}
-	sb_reset(out);
-	if (!rc && (e.n || !plen))
-		rc = mktree_one(r, mk, &e, out);
-out:
-	entries_free(&e);
-	sb_release(&sub);
-	return rc;
 }
 
 /*
@@ -487,7 +199,7 @@ static int apply_in(struct repo *r, const char *top,
  */
 static int store_files(struct repo *r, const char *top,
 		       const struct tree_job *jobs, size_t n,
-		       struct change **ch, char (**newmode)[8])
+		       struct tree_change **ch, char (**newmode)[8])
 {
 	struct strbuf f = STRBUF_INIT, paths = STRBUF_INIT, oids = STRBUF_INIT;
 	const char *pos, *line;
@@ -498,7 +210,7 @@ static int store_files(struct repo *r, const char *top,
 	for (pass = 0; pass < 2; pass++) {
 		for (i = 0; i < n; i++)
 			for (k = 0; k < jobs[i].npaths; k++) {
-				struct change *c = &ch[i][k];
+				struct tree_change *c = &ch[i][k];
 				struct stat st;
 
 				sb_reset(&f);
@@ -550,12 +262,10 @@ int trees_apply(struct repo *r, struct tree_job *jobs, size_t n)
 {
 	struct strbuf dir = STRBUF_INIT, f = STRBUF_INIT, blob = STRBUF_INIT,
 		      oid = STRBUF_INIT, patch[2] = { STRBUF_INIT, STRBUF_INIT };
-	static const char *const mk_argv[] = { "git", "mktree", "-z",
-					       "--batch", NULL };
 	char(**newmode)[8] = xcalloc(n ? n : 1, sizeof(*newmode));
-	struct change **ch = xcalloc(n ? n : 1, sizeof(*ch));
+	struct tree_change **ch = xcalloc(n ? n : 1, sizeof(*ch));
 	const char *tmp = getenv("TMPDIR");
-	struct mktree mk = { -1, -1, -1 };
+	struct tree_builder mk = TREE_BUILDER_INIT;
 	char *top = NULL;
 	size_t i, k;
 	int rc = -1, d;
@@ -576,7 +286,7 @@ int trees_apply(struct repo *r, struct tree_job *jobs, size_t n)
 			int lr;
 
 			if (strchr(jobs[i].paths[k], '\n')) {
-				rc = not_simple(r, "a newline in a path");
+				rc = tree_not_simple(r, "a newline in a path");
 				goto out;
 			}
 			ch[i][k].path = jobs[i].paths[k];
@@ -611,27 +321,18 @@ int trees_apply(struct repo *r, struct tree_job *jobs, size_t n)
 		goto out;
 	rc = -1;
 	/* the new trees, the folders along the paths made again */
-	if (spawn_pipes(mk_argv, &mk.pid, &mk.in, &mk.out)) {
-		repo_err(r, "cannot run git mktree");
+	if (tree_builder_start(r, &mk))
 		goto out;
-	}
 	for (i = 0; i < n; i++) {
-		qsort(ch[i], jobs[i].npaths, sizeof(**ch), cmp_change);
-		rc = build(r, &mk, jobs[i].tree, ch[i], jobs[i].npaths, 0,
-			   &oid);
+		rc = tree_build(r, &mk, jobs[i].tree, ch[i], jobs[i].npaths,
+				&oid);
 		if (rc)
 			goto out;
 		jobs[i].out = xstrdup(oid.buf);
 	}
 	rc = 0;
 out:
-	if (mk.in >= 0)
-		close(mk.in);
-	if (mk.out >= 0)
-		close(mk.out);
-	if (mk.pid > 0)
-		while (waitpid(mk.pid, NULL, 0) < 0 && errno == EINTR)
-			;
+	tree_builder_end(&mk);
 	if (top)
 		rm_tree(top);
 	for (i = 0; i < n; i++) {
