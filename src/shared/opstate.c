@@ -98,6 +98,39 @@ int save_worktree(struct repo *r)
  * rebase never rewrites the user's files.
  */
 /*
+ * The work tree files of snapshot s back, those where s differs from HEAD.
+ * The work tree is HEAD's here (the operation is done or rolled back), so
+ * the rest are as s has them already, and the whole tree is not checked
+ * out again. Two gits, the first reads no index.
+ */
+static int restore_snapshot_files(struct repo *r, const char *s)
+{
+	struct strbuf paths = STRBUF_INIT, e = STRBUF_INIT;
+	struct run_opts o = { 0 };
+	struct argv a = ARGV_INIT;
+	int rc = -1;
+
+	if (git_out(r, &paths, "diff-tree", "-r", "--name-only", "-z",
+		    "--no-renames", "HEAD", s, NULL))
+		goto out;
+	rc = 0;
+	if (!paths.len)
+		goto out;
+	o.in = paths.buf;
+	o.inlen = paths.len;
+	argv_pushl(&a, "--literal-pathspecs", "restore", "--source", s,
+		   "--worktree", "--pathspec-from-file=-",
+		   "--pathspec-file-nul", NULL);
+	if (run_git(&a, &o, NULL, &e))
+		rc = git_fail(r, "git restore", &e);
+out:
+	argv_clear(&a);
+	sb_release(&paths);
+	sb_release(&e);
+	return rc;
+}
+
+/*
  * restore_worktree_checked, and with restage (not NULL) that patch
  * applied to the index too, in the same transaction, so that the snapshot
  * goes only when both are done. *unfit says it did not apply.
@@ -136,8 +169,7 @@ static int restore(struct repo *r, bool staged, bool check, char **first,
 			goto out;
 		}
 	}
-	if (git_quiet(r, "restore", "--source", s, "--worktree", "--", ".",
-		      NULL))
+	if (restore_snapshot_files(r, s))
 		rc = -1;
 	sb_addf(&idx, "%s^2^{tree}", s);
 	if (!rc && staged)
