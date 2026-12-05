@@ -199,9 +199,11 @@ op() {
 		git commit -q --fixup HEAD~2; '"$STAGED" _c="carve squash" ;;
 	12) _o="squash into" _p='edit "l 5" "l 5 x"; git commit -q -am extra; '"$STAGED"
 	    _c="carve squash-into HEAD~3 HEAD" ;;
+	13) _o="drop" _p="$STAGED" _c="carve drop HEAD~1 a.c o25,n25" ;;
+	14) _o="move out" _p="$STAGED" _c="carve move HEAD~1 a.c o25,n25 --out" ;;
 	esac
 }
-OPS=13
+OPS=15
 
 # the checks run side by side, each its output in $tmp/out.<n>
 _k=0
