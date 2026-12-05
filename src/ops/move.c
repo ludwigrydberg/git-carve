@@ -27,6 +27,7 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "base/testpoint.h"
 #include "read/selection.h"
 
 #define WT_KEPT_MSG "the lines stay in your work tree (your edits touch them)"
@@ -80,12 +81,6 @@ static int apply_state(struct repo *r, const char *name, bool reverse)
 
 	if (state_read(r, name, &patch))
 		return repo_err(r, "the move lost its patch (%s)", name);
-	/*
-	 * Stat data that only looks changed, as on another file system or
-	 * in a copy, would make git apply --index refuse. Refresh it
-	 * first.
-	 */
-	git_status_of(r, "update-index", "-q", "--refresh", NULL);
 	o.in = patch.buf;
 	o.inlen = patch.len;
 	argv_pushl(&a, GIT_APPLY_PLAIN, "apply", "--index", "--3way", NULL);
@@ -93,6 +88,18 @@ static int apply_state(struct repo *r, const char *name, bool reverse)
 		argv_push(&a, "--reverse");
 	argv_pushl(&a, "--whitespace=nowarn", "-", NULL);
 	rc = run_git(&a, &o, NULL, &e);
+	/*
+	 * Stat data that only looks changed, as on another file system or
+	 * in a copy, makes git apply --index refuse before it changes
+	 * anything. Then the index is refreshed and it tries again. The
+	 * rebase has just written the index, so that is rare and the
+	 * refresh of the whole index is saved.
+	 */
+	if (rc && strstr(sb_str(&e), "does not match index")) {
+		git_status_of(r, "update-index", "-q", "--refresh", NULL);
+		sb_reset(&e);
+		rc = run_git(&a, &o, NULL, &e);
+	}
 	if (rc && count_conflicts(r) > 0)
 		rc = 1;
 	else if (rc && (strstr(sb_str(&e), "does not apply") ||
@@ -146,6 +153,7 @@ static int do_step(struct repo *r, const char *step)
 {
 	int rc = 0;
 
+	test_point("move:step");
 	if (!strcmp(step, "amend-remove"))
 		rc = apply_state(r, "remove", true);
 	else if (!strcmp(step, "amend-add") || !strcmp(step, "new"))
