@@ -185,6 +185,7 @@ static void cleanup(void)
 	conflict_numbers_free(&ui.cnums);
 	sv_release();
 	dview_free();
+	smarks_clear();
 	dp_clear(&ui.dp[0]);
 	dp_clear(&ui.dp[1]);
 	free(ui.dp[0].rows);

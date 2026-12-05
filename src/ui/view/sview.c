@@ -491,3 +491,43 @@ bool series_mode(void)
 {
 	return sv_rows() > 0;
 }
+
+/* Where commit id is among the marks, or -1. */
+static long smark_find(const char *id)
+{
+	size_t i;
+
+	for (i = 0; i < ui.nsmarks; i++)
+		if (!strcmp(ui.smarks[i], id))
+			return (long)i;
+	return -1;
+}
+
+bool smark_has(const char *id)
+{
+	return smark_find(id) >= 0;
+}
+
+void smark_toggle(const char *id)
+{
+	long at = smark_find(id);
+
+	if (at >= 0) {
+		free(ui.smarks[at]);
+		ui.smarks[at] = ui.smarks[--ui.nsmarks];
+		return;
+	}
+	ALLOC_GROW(ui.smarks, ui.nsmarks + 1, ui.asmarks);
+	ui.smarks[ui.nsmarks++] = xstrdup(id);
+}
+
+void smarks_clear(void)
+{
+	size_t i;
+
+	for (i = 0; i < ui.nsmarks; i++)
+		free(ui.smarks[i]);
+	free(ui.smarks);
+	ui.smarks = NULL;
+	ui.nsmarks = ui.asmarks = 0;
+}

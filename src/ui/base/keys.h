@@ -88,6 +88,7 @@ enum action {
 	ACT_FIXUP_COMMIT,
 	ACT_AMEND_COMMIT,
 	ACT_SQUASH,
+	ACT_SQUASH_INTO,
 	ACT_RESIZE,
 	ACT_ALL_FILES,
 	/* internal, the first key of a sequence such as gg, not an action */

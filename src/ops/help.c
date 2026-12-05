@@ -60,10 +60,11 @@ const struct help_action help_actions[] = {
 	  "start/stop a range selection (in Files: of files, for "
 	  "{stage-file})",
 	  NULL, HELP_FILES | HELP_DIFF },
-	{ SEC_SELECTING, "mark", "mark or unmark a line",
+	{ SEC_SELECTING, "mark", "mark or unmark a line or a commit",
 	  "mark/unmark a line. Stage, fixup and edit on a commit's lines "
-	  "then act on the marked lines",
-	  NULL, HELP_DIFF },
+	  "then act on the marked lines. In the Series pane: mark/unmark "
+	  "a commit, for {squash-into}",
+	  NULL, HELP_DIFF | HELP_SERIES },
 	{ SEC_SELECTING, "mark-pair", "mark a changed line and its pair",
 	  "mark a changed line and its pair on the other side (-a +A), "
 	  "or unmark both",
@@ -71,8 +72,9 @@ const struct help_action help_actions[] = {
 	{ SEC_SELECTING, "select-hunk", "select the whole hunk",
 	  "select the whole hunk", NULL, HELP_DIFF },
 	{ SEC_SELECTING, "clear", "clear the range, the marks or the filter",
-	  "clear the range and the marks (Files pane: the filter)", NULL,
-	  HELP_FILES | HELP_DIFF },
+	  "clear the range and the marks (Files pane: the filter, Series "
+	  "pane: the marked commits)",
+	  NULL, HELP_FILES | HELP_DIFF | HELP_SERIES },
 	{ SEC_COMMITTING, "commit", "commit what is staged",
 	  "commit what is staged",
 	  "commit what is staged with the Message pane's message",
@@ -100,6 +102,12 @@ const struct help_action help_actions[] = {
 	  "into their commits, after asking (the commits above them are "
 	  "replayed; {undo} undoes it)",
 	  NULL, HELP_FILES | HELP_SERIES },
+	{ SEC_COMMITTING, "squash-into", "squash commits into an older one",
+	  "squash the marked commits (none marked: the one under the "
+	  "cursor) into an older commit chosen from a list, the one below "
+	  "first; keep its message or edit all of them (the commits above "
+	  "are replayed; {undo} undoes it)",
+	  NULL, HELP_SERIES },
 	{ SEC_COMMITTING, "reword", "a new message for the commit shown",
 	  "a new message for the commit shown (none shown: HEAD's), in "
 	  "the editor; the commits above it are replayed",

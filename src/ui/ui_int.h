@@ -409,6 +409,9 @@ struct ui {
 	struct keymap keys;	       /* default + carve.keys.* */
 	struct conflict_numbers cnums; /* per unmerged file */
 	struct sview sv;	       /* the Series pane */
+	/* the commits marked in the Series pane, by id, for squash-into */
+	char **smarks;
+	size_t nsmarks, asmarks;
 	/* the commit message being written (CARVE_MESSAGE) */
 	struct strbuf draft;
 	size_t draft_top; /* the message pane's first line shown */

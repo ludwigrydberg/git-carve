@@ -432,8 +432,10 @@ export def SeriesIds(s: dict<any>): list<string>
   return ids
 enddef
 
-# The rows of the Series pane: the work tree first, * on the one shown.
-export def SeriesRows(s: dict<any>, shown: string): list<string>
+# The rows of the Series pane: the work tree first, * on the one shown,
+# + on the commits marked (marked, by id).
+export def SeriesRows(s: dict<any>, shown: string,
+    marked: dict<any> = {}): list<string>
   var by: dict<dict<any>> = {}
   for c in SeriesAll(s)
     by[c.id] = c
@@ -448,7 +450,8 @@ export def SeriesRows(s: dict<any>, shown: string): list<string>
       add(rows, ' ...')
     else
       var c = by[id]
-      add(rows, (c.id == shown ? '* ' : '  ') .. printf('%-5s %s %s', c.label, c.short, c.subject))
+      add(rows, (c.id == shown ? '*' : ' ') .. (has_key(marked, c.id) ? '+' : ' ')
+        .. printf('%-5s %s %s', c.label, c.short, c.subject))
     endif
   endfor
   return rows

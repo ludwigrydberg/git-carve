@@ -22,6 +22,10 @@ size_t sv_row_of(const char *id);
 void sv_grow(size_t row);
 void sv_load_range(void);
 void sv_label(size_t k, char *buf, size_t len);
+/* The commits marked (m) for squash-into, by id, so a reload keeps them. */
+bool smark_has(const char *id);
+void smark_toggle(const char *id);
+void smarks_clear(void);
 /* Whether the commit shown is HEAD. */
 bool head_shown(void);
 /*

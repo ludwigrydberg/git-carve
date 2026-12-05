@@ -149,11 +149,13 @@ stage			<Space>	stage (Unstaged) or unstage (Staged) the line,
 stage-file		<CR>	Files: stage or unstage the file, the visual
 				range of files, on a section's row all its
 				files; a commit's file out of it
-mark			m	mark or unmark a changed line
+mark			m	mark or unmark a changed line, in Series a
+				commit
 mark-pair		gm	mark a changed line and its pair on the other
 				side
 select-hunk		a	select the hunk
-clear			<Esc>	clear the marks, in Files the filter
+clear			<Esc>	clear the marks (also of commits in Series),
+				in Files the filter
 next-hunk prev-hunk	] [	next and previous hunk
 next-change prev-change	) (	next and previous block of changed lines
 next-file prev-file	} {	next and previous file
@@ -186,6 +188,10 @@ fixup			f	a fixup! commit of what is staged (or of the
 				lines) for a commit, squashed later
 amend-fixup		F	an amend! commit: a new message for a commit
 squash			S	squash the fixup!, amend! and squash! commits
+squash-into		gs	Series: the marked commits (or the one under
+				the cursor) into an older commit chosen in a
+				menu, its message kept or all of them edited
+				in a buffer
 absorb			ga	move every unstaged change block into the
 				commit that last touched its lines, a plan
 				first

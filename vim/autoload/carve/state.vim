@@ -19,7 +19,7 @@ export def New(hello: dict<any>): dict<any>
     diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
     all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
     signoff: get(hello, 'signoff', false),
-    status: '', splitting: false, branch: '', marks: {}, zoom: '',
+    status: '', splitting: false, branch: '', marks: {}, smarks: {}, zoom: '',
     untracked: [], scan: 0, scanning: false,
     force: '',
     filter: '',

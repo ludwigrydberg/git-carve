@@ -3,6 +3,7 @@
 #include "change/txn.h"
 #include "ops/ask.h"
 #include "ui/actions/act_stage.h"
+#include "ui/actions/act_squash.h"
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"
 #include "ui/view/state.h"
@@ -396,6 +397,10 @@ void act_mark(void)
 	struct dpane *dp = active_dp();
 	struct row *rw;
 
+	if (ui.active == P_SERIES) {
+		act_series_mark();
+		return;
+	}
 	if (!dp || !dp->fd || !dp->nrows)
 		return;
 	rw = &dp->rows[dp->cur];

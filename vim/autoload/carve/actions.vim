@@ -355,6 +355,10 @@ enddef
 
 export def Mark()
   var st = state.S()
+  if Pane() == 'series'
+    SeriesMark()
+    return
+  endif
   var n = line('.')
   if !model.IsChange(st.diff, n)
     Err('m marks changed lines')
@@ -399,6 +403,14 @@ export def Clear()
       # the view of all files shows them all again
       pane.FilesMoved()
       state.Say('filter cleared')
+    endif
+    return
+  endif
+  if Pane() == 'series'
+    if !empty(st.smarks)
+      st.smarks = {}
+      pane.DrawSeries()
+      state.Say('marks cleared')
     endif
     return
   endif
@@ -828,6 +840,103 @@ enddef
 # S: squash the fixup!, amend! and squash! commits, after asking.
 export def Squash()
   Run([{op: 'squash'}])
+enddef
+
+# The commit on the Series cursor row, '' on another row.
+def SeriesCommit(): string
+  var st = state.S()
+  var ids = model.SeriesIds(st.series)
+  var n = line('.')
+  var id = n >= 1 && n <= len(ids) ? ids[n - 1] : ''
+  return id == '-' || id == '...' ? '' : id
+enddef
+
+# m in the Series pane: mark or unmark the commit, for squash into.
+def SeriesMark()
+  var st = state.S()
+  var id = SeriesCommit()
+  var n = line('.')
+  if id == ''
+    Err('m marks commits')
+    return
+  endif
+  if has_key(st.smarks, id)
+    remove(st.smarks, id)
+  else
+    st.smarks[id] = 1
+  endif
+  pane.DrawSeries()
+  cursor(n + 1, 1)
+  state.Say(keymap.Expand(len(st.smarks) .. ' commit' .. (len(st.smarks) == 1 ? '' : 's')
+    .. ' marked: {squash-into} squashes them'))
+enddef
+
+# gs: the marked commits (none: the cursor's) into an older commit of the
+# series picked from a list, the one below first, with its message or all
+# of them edited together.
+export def SquashInto()
+  var st = state.S()
+  if state.InProgress()
+    Err('finish or abort what is in progress first')
+    return
+  endif
+  var commits = st.series.commits
+  var ids: list<string> = []
+  var oldest = -1
+  var cur = SeriesCommit()
+  # oldest first, as the series has them
+  for k in range(len(commits) - 1, -1, -1)
+    var c = commits[k]
+    if empty(st.smarks) ? c.id == cur : has_key(st.smarks, c.id)
+      add(ids, c.id)
+      oldest = oldest < 0 ? k : oldest
+    endif
+  endfor
+  if empty(ids)
+    Err(keymap.Expand(empty(st.smarks) ? 'on a commit of the series: {squash-into} squashes it'
+      : 'the marked commits are not in the series'))
+    return
+  endif
+  var older = commits[oldest + 1 :]
+  if empty(older)
+    Err('no older commit of the series to squash into')
+    return
+  endif
+  var rows = mapnew(copy(older), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject))
+  var title = 'Squash ' .. len(ids) .. ' commit' .. (len(ids) == 1 ? '' : 's') .. ' into which commit?'
+  edit.Pick(title, rows, 1, (k) => SquashIntoTarget(older[k - 1].id, ids))
+enddef
+
+# The question comes with the plan from git-carve-serve, as the TUI asks
+# it. No squashes too, with the target's message, so it is not one of
+# the questions Answered asks.
+def SquashIntoTarget(target: string, ids: list<string>)
+  var st = state.S()
+  var req = {op: 'squash-into', target: target, commits: ids}
+  var plan = state.Ask(extend(copy(req), {op: 'squash-into-plan'}))
+  if !plan.ok
+    return
+  endif
+  if !edit.Ask(plan.question)
+    if Run([req])
+      st.smarks = {}
+      pane.DrawSeries()
+    endif
+    return
+  endif
+  edit.Buffer('carve://squash into', split(plan.message, "\n"), 'gitcommit', (lines) => {
+    var text = filter(copy(lines), (_, l) => l !~ '^#')
+    if join(text, '') =~ '^\s*$'
+      Err('not squashed: the message is empty')
+      return false
+    endif
+    var ok = Run([extend(copy(req), {message: join(text, "\n")})])
+    if ok
+      st.smarks = {}
+      pane.DrawSeries()
+    endif
+    return ok
+  })
 enddef
 
 # ga: move every unstaged change block into the commit that last touched

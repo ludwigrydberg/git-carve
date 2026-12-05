@@ -394,9 +394,9 @@ enddef
 
 # --- Series --------------------------------------------------------------
 
-def DrawSeries()
+export def DrawSeries()
   var st = state.S()
-  SetLines(Buf('series'), model.SeriesRows(st.series, st.commit))
+  SetLines(Buf('series'), model.SeriesRows(st.series, st.commit, st.smarks))
   var n = max([index(model.SeriesIds(st.series), st.commit) + 1, 1])
   following = true
   InWin('series', 'call cursor(' .. n .. ', 1)')

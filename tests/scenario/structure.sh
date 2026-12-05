@@ -243,14 +243,17 @@ grep -rnI -iE 'carve review|carve check|checkCmd|checkDir|REVIEW [0-9]' \
 # with an ASK_ text, or ask_yes() in term.c). The Vim plugin asks only
 # what git-carve-serve asks (Answered), its key table has no descriptions
 # and it has no help sections of its own. Allowed: Absorb, which asks
-# over its plan as the TUI shows its plan as a list.
+# over its plan as the TUI shows its plan as a list, and
+# SquashIntoTarget, which asks the question of its plan (no squashes
+# too, with the target's message).
 grep -rn 'confirm(' src --include=*.c | grep -v -e '^src/ui/base/term\.c:' \
 	-e 'confirm(ASK_' >"$tmp/asks" &&
 	problem "a question not from ops/ask.h: $(cat "$tmp/asks")"
 awk '/^(export )?def / { fn = $0; sub(/^(export )?def /, "", fn)
 	sub(/\(.*/, "", fn) }
 /confirm\(/ && FILENAME !~ /edit\.vim$/ { print FILENAME ":" FNR ": " $0 }
-/edit\.Ask\(/ && fn != "Answered" && fn != "Absorb" {
+/edit\.Ask\(/ && fn != "Answered" && fn != "Absorb" &&
+	fn != "SquashIntoTarget" {
 	print FILENAME ":" FNR ": " $0 }' vim/autoload/carve/*.vim >"$tmp/vasks"
 [ -s "$tmp/vasks" ] &&
 	problem "the plugin asks a question of its own: $(cat "$tmp/vasks")"

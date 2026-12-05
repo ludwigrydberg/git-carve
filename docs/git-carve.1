@@ -301,6 +301,13 @@ other side (the old and the new version of one line), or unmarks both.
 The status bar shows this shortcut when the diff cursor is on a paired line.
 .B Esc
 clears the marks.
+In the Series pane
+.B m
+marks or unmarks the commit under the cursor, with a + on its row, for
+.BR gs ,
+and
+.B Esc
+clears those marks.
 .TP
 .B R
 In the Files pane, delete the selected file and stage its deletion
@@ -588,6 +595,18 @@ adds its own to it. A fixup whose commit is not in the series stays
 where it is. The series ends with the same content as before, and your
 staged and unstaged changes stay as they are. A conflict stops as
 fixup-to's does, and
+.B u
+undoes a finished squash.
+.TP
+.B gs
+In the Series pane, squash the marked commits (with none marked, the
+one under the cursor) into an older commit of the series, chosen from a
+list that starts on the commit right below them. The commits between are
+replayed in order. The commit squashed into keeps its author and date.
+A question chooses the message: keep the one of the commit squashed
+into, or edit all the messages together in the editor. The series ends
+with the same content as before, and your staged and unstaged changes
+stay as they are. A conflict stops as fixup-to's does, and
 .B u
 undoes a finished squash.
 .TP

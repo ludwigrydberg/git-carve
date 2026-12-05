@@ -59,9 +59,9 @@ static void test_defaults(void)
 	CHECK_INT(key_seq_action(&km, 'g', 'g'), ACT_TOP);
 	CHECK_INT(key_seq_action(&km, 'g', '/'), ACT_SEARCH_LIST);
 	CHECK_INT(key_seq_action(&km, 'g', 'q'), ACT_NONE);
-	/* gc is the message pane, and g with s, r or x is no sequence */
+	/* gc is the message pane, gs squash into, g with r or x no sequence */
 	CHECK_INT(key_seq_action(&km, 'g', 'c'), ACT_MESSAGE_PANE);
-	CHECK_INT(key_seq_action(&km, 'g', 's'), ACT_NONE);
+	CHECK_INT(key_seq_action(&km, 'g', 's'), ACT_SQUASH_INTO);
 	CHECK_INT(key_seq_action(&km, 'g', 'r'), ACT_NONE);
 	CHECK_INT(key_seq_action(&km, 'g', 'x'), ACT_NONE);
 	CHECK_INT(key_action(&km, 'z'), ACT_PREFIX);

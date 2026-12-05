@@ -14,6 +14,8 @@
 #include "ops/undo.h"
 #include "ui/actions/act_stage.h"
 #include "ui/actions/act_edit.h"
+#include "ui/actions/act_squash.h"
+#include "ui/view/sview.h"
 #include "ui/actions/act_commit.h"
 #include "ui/actions/act_search.h"
 #include "ui/actions/act_series.h"
@@ -135,6 +137,8 @@ static enum op_id undo_op(enum action act)
 		return OPER_FIXUP;
 	case ACT_SQUASH:
 		return OPER_SQUASH;
+	case ACT_SQUASH_INTO:
+		return OPER_SQUASH_INTO;
 	case ACT_REWORD:
 		return OPER_REWORD;
 	case ACT_ABORT:
@@ -514,6 +518,10 @@ static void do_clear(void)
 			dp->rows[i].marked = false;
 		dp->nmarked = 0;
 	}
+	if (ui.active == P_SERIES && ui.nsmarks) {
+		smarks_clear();
+		set_msg(false, "marks cleared");
+	}
 }
 
 static void do_search(void)
@@ -629,6 +637,7 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_FIXUP_COMMIT] = do_fixup_commit,
 	[ACT_AMEND_COMMIT] = do_amend_commit,
 	[ACT_SQUASH] = act_squash,
+	[ACT_SQUASH_INTO] = act_squash_into,
 	[ACT_NEXT_PANE] = do_pane,
 	[ACT_PREV_PANE] = do_pane,
 	[ACT_DOWN] = do_down,

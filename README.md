@@ -154,6 +154,7 @@ keys beyond the quick start:
 | `r` | reword a commit |
 | `F` | make an amend! commit with a new message |
 | `S` | squash the fixup! and amend! commits |
+| `m` `gs` | in the Series pane, mark commits and squash them into an older one |
 | `Ctrl-S` | sign-off on or off |
 | `ga` | absorb fixes into their commits |
 | `ZZ` | finish what is in progress |

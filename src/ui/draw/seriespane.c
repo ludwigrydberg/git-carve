@@ -134,8 +134,12 @@ static void draw_browse_series(int y0, int h, int w)
 
 			/* the subject from l's column on, marks where cut */
 			sv_label(k - off, l, sizeof(l));
+			/* + a commit marked, as a marked line */
 			snprintf(buf, sizeof(buf), "%c%c%-5s ", mark,
-				 s->merge[k - off] ? 'M' : ' ', l);
+				 smark_has(s->ids[k - off]) ? '+' :
+				 s->merge[k - off]	    ? 'M' :
+							      ' ',
+				 l);
 			puts_at(y0 + i, x0, w, buf);
 			/* the branches at it after the id, as git log shows them */
 			if (s->refs[k - off] &&
