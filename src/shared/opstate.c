@@ -44,6 +44,62 @@ bool worktree_saved(struct repo *r)
 }
 
 /*
+ * git stash create refused, which it does for a file marked intent-to-add
+ * (git add -N). Run it again on a copy of the index with those files added
+ * whole, so the snapshot has them, and keep their paths in the state
+ * ("ita") to mark them again when it is put back. The index stays as it
+ * is. Returns 0 with the snapshot in out, -1 when there are none or on
+ * errors.
+ */
+static int save_with_ita(struct repo *r, struct strbuf *out)
+{
+	struct strbuf ita = STRBUF_INIT, o = STRBUF_INIT;
+	struct txn t = TXN_INIT;
+	int rc = -1;
+
+	if (git_out(r, &ita, "--literal-pathspecs", "diff-files",
+		    "--name-only", "--diff-filter=A", "-z", NULL) ||
+	    !ita.len || txn_begin(r, &t))
+		goto out;
+	if (!git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "add",
+		    "--pathspec-from-file=-", "--pathspec-file-nul", NULL) &&
+	    !git_out(r, out, "stash", "create", "git carve", NULL))
+		rc = 0;
+	txn_abort(r, &t);
+	if (!rc && out->len && state_write(r, "ita", ita.buf, ita.len))
+		rc = -1;
+out:
+	sb_release(&ita);
+	sb_release(&o);
+	return rc;
+}
+
+/*
+ * The files saved_with_ita added whole marked intent-to-add again, in the
+ * index as restore left it: out of it first, as git add -N leaves an entry
+ * that is there as it is.
+ */
+static int mark_ita_again(struct repo *r)
+{
+	struct strbuf ita = STRBUF_INIT, o = STRBUF_INIT;
+	int rc = 0;
+
+	if (state_read(r, "ita", &ita) || !ita.len)
+		goto out;
+	if (git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "rm",
+		   "-q", "--cached", "--ignore-unmatch",
+		   "--pathspec-from-file=-", "--pathspec-file-nul", NULL) ||
+	    git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "add",
+		   "-N", "--pathspec-from-file=-", "--pathspec-file-nul",
+		   NULL))
+		rc = -1;
+out:
+	sb_release(&ita);
+	sb_release(&o);
+	return rc;
+}
+
+/*
  * Snapshot the index and work tree with git stash create, which makes a
  * commit whose tree is the work tree and whose second parent is the index,
  * and keep it in a ref, as this operation's (state "snapshot"). The caller
@@ -57,7 +113,8 @@ int save_worktree(struct repo *r)
 	struct strbuf out = STRBUF_INIT;
 	int rc = 0;
 
-	if (git_out(r, &out, "stash", "create", "git carve", NULL)) {
+	if (git_out(r, &out, "stash", "create", "git carve", NULL) &&
+	    (sb_reset(&out), save_with_ita(r, &out))) {
 		free(pending);
 		sb_release(&out);
 		return repo_err(r, "cannot save the work tree state (git "
@@ -186,6 +243,9 @@ static int restore(struct repo *r, bool staged, bool check, char **first,
 		*unfit = run_git(&a, &o, NULL, NULL) != 0;
 		argv_clear(&a);
 	}
+	/* last, as the snapshot's index and restage have those files whole */
+	if (!rc && mark_ita_again(r))
+		rc = -1;
 	if (rc) {
 		txn_abort(r, &t);
 		repo_warn(r,
@@ -326,6 +386,7 @@ void state_remove(struct repo *r)
 		 */
 		"fast",
 		"fastpaths",
+		"ita",
 		"msg",
 		"base",
 		"mode",

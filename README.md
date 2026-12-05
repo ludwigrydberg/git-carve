@@ -321,8 +321,6 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Binary files, renames, mode changes and deletions can only be staged
   as a whole file.
 - Changing an older commit needs a branch without merges above it.
-- A file marked intent-to-add (`Space` on a new file) blocks the
-  operations on older commits until it is staged or unmarked.
 - Splitting an older commit, fixup-to and absorb wait until a rebase of
   your own is done.
 - No Windows.

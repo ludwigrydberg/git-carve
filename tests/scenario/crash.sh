@@ -201,9 +201,12 @@ op() {
 	    _c="carve squash-into HEAD~3 HEAD" ;;
 	13) _o="drop" _p="$STAGED" _c="carve drop HEAD~1 a.c o25,n25" ;;
 	14) _o="move out" _p="$STAGED" _c="carve move HEAD~1 a.c o25,n25 --out" ;;
+	15) _o="fixup-to with intent-to-add" _p='edit "l 5" "l 5 fix";
+		echo new >new.c && git add -N new.c'
+	    _c="carve fixup-to HEAD~2 a.c n5" ;;
 	esac
 }
-OPS=15
+OPS=16
 
 # the checks run side by side, each its output in $tmp/out.<n>
 _k=0

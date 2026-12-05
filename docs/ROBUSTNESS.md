@@ -71,7 +71,8 @@ files are written to a new file and renamed into place.
 its state to `$GIT_DIR/carve/` and to refs under `refs/worktree/carve/`
 before each step. The original commit, the saved work tree and the
 undo history are refs, so they survive a crash, a restart and
-`git gc --prune=now`.
+`git gc --prune=now`. A file marked intent-to-add (`Space` on a new
+file) is saved whole and marked again when the files are put back.
 
 **Tree checks.** A finished split must have the tree of the commit it
 split. After a split, defer or move of an older commit every later
@@ -202,11 +203,7 @@ build of every commit since the last release.
 
 ## Known gaps
 
-- A file marked intent-to-add (`Space` on a new file) in the work tree
-  makes series operations that save the work tree refuse, because
-  `git stash create` refuses such entries. Nothing is changed or lost.
-  Stage the file or remove the mark first. A drop or a move made without
-  the work tree (git 2.44 or newer) is not affected.
+None at the moment.
 
 ## Reporting a break
 
