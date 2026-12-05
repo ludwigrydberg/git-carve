@@ -43,8 +43,9 @@ files. `Ctrl-S` toggles sign-off. A split keeps the Gerrit `Change-Id` in
 one of its commits.
 
 git-carve runs git with your config and hooks. After a rewrite it checks
-the resulting trees and tries to restore the original state if a check
-fails.
+the resulting trees and puts everything back if a check fails. A crash
+in the middle of an operation leaves nothing you cannot get back
+([Robustness](docs/ROBUSTNESS.md)).
 
 ## See it work
 
@@ -300,6 +301,14 @@ that drive the real TUI in tmux, and performance tests on a generated
 sanitizers and a build of every commit since the last tag, in about an
 hour. CI runs it before each release and once a week.
 
+The tests start from one question: what must never go wrong, whatever
+you or the rest of your system do while git-carve runs? Every git an
+operation starts is made to fail in turn, and git-carve is killed at
+every one of them and between its own steps. Each time the repository
+must be as it was, or as done, or in progress with abort bringing it
+back. [`docs/ROBUSTNESS.md`](docs/ROBUSTNESS.md) describes what
+git-carve promises, how it keeps it, and how the tests try to break it.
+
 ## Contributing
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md).
@@ -309,6 +318,8 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - Binary files, renames, mode changes and deletions can only be staged
   as a whole file.
 - Changing an older commit needs a branch without merges above it.
+- A file marked intent-to-add (`Space` on a new file) blocks the
+  operations on older commits until it is staged or unmarked.
 - Splitting an older commit, fixup-to and absorb wait until a rebase of
   your own is done.
 - No Windows.

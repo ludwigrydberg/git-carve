@@ -72,7 +72,8 @@ they call back as hooks in `struct ui` (`redraw`, `before_child`).
 
 ```
 tests/          unit/ scenario/ fuzz/ ui/ perf/
-docs/           git-carve.1 (man page), git-carve-cli.1, KPI.md, images/
+docs/           git-carve.1 (man page), git-carve-cli.1, KPI.md,
+                ROBUSTNESS.md, images/
 ```
 
 ## Code
@@ -214,7 +215,9 @@ git carve is not alone in a repository: the TUI, the CLI and a
 git-carve-serve for every editor, other git commands (a shell, an IDE,
 a hook) and programs that save files may all write while an operation
 runs. git has no transaction across commands, so an operation of several
-gits must hold these guarantees itself.
+gits must hold these guarantees itself. `docs/ROBUSTNESS.md` gives the
+same promises for users, with the tests behind them. A change to a rule
+or a test here changes it too.
 
 1. One operation of git carve runs at a time. Every operation that
    changes the repository holds the lock (`base/carvelock.c`), taken in

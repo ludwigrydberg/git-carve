@@ -1,0 +1,202 @@
+# Robustness
+
+git-carve rewrites your index, your commits and sometimes your work
+tree. A tool like that is only worth using if you can trust it with
+work that is not saved anywhere else. This document says what git-carve
+promises, how it keeps those promises, and how the tests try to break
+them.
+
+The question behind all of it: what must never go wrong, whatever you
+or the rest of your system do while git-carve runs?
+
+## The promises
+
+1. **Your work is never lost.** Lines you have not committed stay in
+   the index or the work tree. Lines git-carve takes out of the work
+   tree (a discard, a drop) are saved first, so `u` brings them back.
+2. **A rewrite gives the result it claims, or none.** Changing an older
+   commit moves lines between commits without changing what the series
+   adds up to, unless you asked for that (a drop, an edit). git-carve
+   checks the trees after a rewrite. When a check fails it puts
+   everything back and says so.
+3. **An operation finishes, is taken back, or stays in progress where
+   you can see it.** There is no fourth state. An interrupted operation
+   (a crash, a kill, a closed terminal) is found the next
+   time git-carve starts, and `X` (or `git-carve-cli abort`) brings the
+   repository back to where it was.
+4. **Everything can be undone.** Every action that changes the index,
+   HEAD or a ref records an undo entry. Undo restores the states the
+   action left, and refuses when someone else has changed them since,
+   instead of throwing their work away.
+5. **Other writers are respected.** git-carve never overwrites what
+   another program wrote to the index or a file while it was working. It
+   refuses instead.
+6. **Your git config cannot change the result.** A diff prefix, a
+   colour setting, `apply.whitespace=fix` or `core.autocrlf` in your
+   config never changes what gets staged or committed. Your hooks,
+   signing and fsmonitor are still used, because git-carve runs the real
+   git binary.
+
+## How git-carve keeps them
+
+**Exact git.** Every change goes through the git binary, never a
+reimplementation. Every git whose output git-carve reads runs with
+options that pin its format (`core.quotePath=false`, fixed `a/` and `b/`
+prefixes, `--no-color`, `--no-ext-diff`, `--no-textconv`), and every
+patch is applied with `--whitespace=nowarn`, so the bytes staged are the
+bytes selected.
+
+**Line staging builds its own patches.** A selection of lines becomes a
+patch where the lines not selected keep the side they are on. git-carve
+writes the hunk headers itself and lets git count them again
+(`--recount`). A missing newline at the end of a file is handled on
+both sides.
+
+**One operation at a time.** Every action that changes the repository
+holds a lock. A second git-carve (another TUI, the Vim plugin, the CLI)
+is told what the first one is doing and refused, never left waiting.
+
+**Transactions for the index.** A change of the index that needs more
+than one git runs on a private copy of the index. The copy becomes the
+index only if the index is still what the copy was made from. If
+another git wrote to it meanwhile, nothing is published and the action
+is refused. A failure throws the copy away.
+
+**Files are written only while they are as saved.** A work-tree file is
+written only when it still has the bytes, the inode and the change time
+git-carve saw, so an editor that saves in the middle is noticed. Whole
+files are written to a new file and renamed into place.
+
+**State on disk, not in memory.** An operation of several steps writes
+its state to `$GIT_DIR/carve/` and to refs under `refs/worktree/carve/`
+before each step. The original commit, the saved work tree and the
+undo history are refs, so they survive a crash, a restart and
+`git gc --prune=now`.
+
+**Tree checks.** A finished split must have the tree of the commit it
+split. After a split, defer or move of an older commit every later
+commit must keep its tree, or get exactly the expected one. A drop
+must leave something of its commit. The checks run after the rewrite.
+A failed check rolls the whole operation back.
+
+**A last point of refusal.** Before an operation saves the work tree
+and starts to rewrite, it checks everything that could make it refuse:
+the commit still exists and is in the series, HEAD has not moved, a
+split's base is still the same. Past that point its own abort can take
+it back.
+
+## What is out of scope
+
+These rules hold against the writers of a normal workflow: another
+git-carve, another git command (a shell, an IDE, fugitive), a program
+that saves files, and hooks that check, format or stage what a commit
+takes. They do not cover:
+
+- changing the permissions of `.git` while git-carve runs, or a file
+  system that fails part way through a write;
+- hooks that react to git-carve's own refs and state files;
+- another git that moves HEAD or a branch in the middle of a history
+  rewrite (git-carve then stops and says where HEAD is, and does not
+  rewind it);
+- the instant between the last check of a file and its write, which no
+  POSIX program can close and which git has too.
+
+In those cases git-carve tries to refuse, or to record no undo entry,
+rather than claim something it did not do.
+
+## How it is tested
+
+`make check` runs all of this on every commit, on Linux and macOS, also
+under AddressSanitizer and UBSan. `make torture` runs it all at a much
+larger scale (below). Every test runs in its own repository with its own
+`HOME`, so it never sees your git config.
+
+### Invariants
+
+The fuzzer generates random files, random edits (including line ends
+and missing final newlines) and random selections, and checks each
+step against a real git repository. The scenario tests check the same
+invariants by name.
+
+| | Invariant |
+|---|---|
+| I1 | staging a selection and unstaging it again leaves the index blob as it was |
+| I2 | staging every line equals `git add` (the same blob) |
+| I3 | the staged blob equals an independent model of the selected changes, built without a diff or a patch |
+| I4 | the changes not selected stay in `git diff` |
+| I5 | staging, unstaging and editing the index never touch the work tree |
+| I6 | a finished split has the tree of the commit split |
+| I7 | after a split, defer or fixup of an older commit, every later commit keeps its tree (split, defer) or gets the expected one (fixup) |
+| I8 | aborting a split restores HEAD, the index and the work tree exactly |
+| I9 | undoing staging steps one by one restores each earlier index |
+
+### Failure of every git
+
+`tests/scenario/rollback.sh` runs each operation once for every git
+process it starts, and makes that one process fail. Afterwards the
+repository must be exactly as before (HEAD, index, work tree, no state
+left), or the operation must be done, or it must be in progress and
+abort must bring everything back. `rollback-fail.sh` then makes the
+rollback itself fail: the state must stay where git-carve can find it,
+and abort must still bring everything back.
+
+### Crashes
+
+`tests/scenario/crash.sh` kills git-carve in the middle of thirteen
+operations (split, split of an older commit, fixup-to, defer, move,
+absorb, the abort and finish of a split, stage, commit, undo, squash,
+squash into):
+
+- just before each git it starts;
+- while each git runs on by itself, with git-carve already gone;
+- at each named point between its own steps, such as a state file
+  written, half of the state removed, or an index copy put in place.
+
+Then git-carve starts again. The repository must be as it was or as
+done, after abort and the clean-up a fresh start offers. The check
+covers files git does not track too (untracked, ignored, inside
+untracked directories, symlinks), and the operations that accept
+staged changes run with an unrelated one, which must stay. Random runs
+pick an operation, a point and a signal, in chains of operations.
+
+### Other writers
+
+A race test stops git-carve at a named point, runs the other writer
+there (another git, an editor's save, a second git-carve), and lets it
+go on. There are no sleeps in the tests, so a race test does the same
+thing on every run and every machine.
+
+### Hostile configuration
+
+A set of scenario tests runs again with `diff.noprefix`,
+`diff.mnemonicPrefix`, `color.ui=always`, `apply.whitespace=fix`,
+`core.autocrlf=input`, `diff.external` and `core.quotePath=true` in the
+user's config. The results must be the same.
+
+### The real terminal
+
+The TUI tests drive the real program in tmux and check the screen and
+the repository: every key, a monochrome terminal, an 80x24 terminal,
+resizing down to too small and back, `Ctrl-Z` and `fg`, and a refused
+operation or a failing hook. The Vim plugin has its own tests in a real Vim.
+
+### make torture
+
+Before every release, and once a week in CI, `make torture` runs the
+fuzzer 25 times longer (5,000 iterations), 200 random crashes with all
+three kinds of kill, the TUI tests several times over to find tests
+that fail only sometimes, all of it again under the sanitizers, and a
+build of every commit since the last release.
+
+## Known gaps
+
+- A file marked intent-to-add (`Space` on a new file) in the work tree
+  makes series operations that save the work tree refuse, because
+  `git stash create` refuses such entries. Nothing is changed or lost.
+  Stage the file or remove the mark first.
+
+## Reporting a break
+
+If you find a way to lose work or to get a result git-carve did not
+claim, please open an issue. Say which program wrote to the repository
+besides git-carve, what you did, and what you lost or got wrong.
