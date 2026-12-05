@@ -99,7 +99,10 @@ static inline bool fs_staged(const struct file_status *f)
 	return !f->unmerged && f->x != ' ' && f->x != '?';
 }
 
-/* Whether anything is staged (index differs from HEAD). */
+/*
+ * Whether anything is staged (index differs from HEAD). A file marked
+ * intent-to-add is not, as git commit would not commit it.
+ */
 bool have_staged(struct repo *r);
 
 #endif
