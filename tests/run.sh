@@ -74,6 +74,19 @@ if ls "$logdir"/*.time >/dev/null 2>&1; then
 fi
 fail=0 failed=
 suites=$(sed 's/:.*//' "$logdir/specs" | awk '!seen[$0]++')
+
+# show_log <log>: the last 40 lines of a failed test's log, and before
+# them the first FAIL line with what follows it when the tail leaves it
+# out (a test of many runs fails at its end, the cause is above)
+show_log() {
+	_first=$(grep -n 'FAIL: ' "$1" | head -n 1 | cut -d: -f1)
+	_total=$(wc -l <"$1")
+	if [ -n "$_first" ] && [ "$_first" -le $((_total - 40)) ]; then
+		sed -n "${_first},$((_first + 39))p" "$1" | sed 's/^/        | /'
+		echo "        | ..."
+	fi
+	tail -n 40 "$1" | sed 's/^/        | /'
+}
 for s in $suites; do
 	pass=0 sfail=0 skip=0
 	while read -r spec; do
@@ -92,7 +105,7 @@ for s in $suites; do
 			sfail=$((sfail + 1))
 			failed="$failed $s/$name"
 			printf '  FAIL  %s/%s (exit %d)\n' "$s" "$name" "$rc"
-			sed 's/^/        | /' "$logdir/$key.log" | tail -n 40
+			show_log "$logdir/$key.log"
 		fi
 	done <"$logdir/specs"
 	printf '%s: %d passed, %d failed, %d skipped\n' "$s" $pass $sfail $skip
