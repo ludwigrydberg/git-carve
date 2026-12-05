@@ -82,6 +82,13 @@ export def Ask(question: string): bool
   return confirm(question, "&Yes\n&No", 2) == 1
 enddef
 
+# A question with two answers that both act: 1 for yes, 0 for no, -1 for
+# Esc, which gives up.
+export def Choose(question: string): number
+  var c = confirm(question, "&Yes\n&No", 2)
+  return c == 1 ? 1 : c == 2 ? 0 : -1
+enddef
+
 # The look of a popup of text to read: the colours of the text in a frame
 # (carvePopup, Normal unless set), not those of a menu.
 export def TextPopup(): dict<any>

@@ -143,7 +143,8 @@ the TUI's help and with its words, which git-carve-serve gives: ? again
 all keys, / a filter, Enter runs the action of the row, Esc closes.
 Movement, search (/ n N), visual ranges (v V), windows (CTRL-W) and the
 rest stay Vim's own. The Message pane is Vim's for writing: there only
-<Tab> and <S-Tab> are carve's.
+<Tab> and <S-Tab> are carve's, and <Esc> while the messages of a squash
+into wait for :w.
 
 Name			Key	What it does ~
 next-pane		<Tab>	next pane: Series, Message, Diff, Files
@@ -197,7 +198,8 @@ squash			S	squash the fixup!, amend! and squash! commits
 squash-into		gs	Series: the marked commits (or the one under
 				the cursor) into an older commit chosen in a
 				menu, its message kept or all of them edited
-				in a buffer
+				in the Message pane, where :w squashes and
+				<Esc> gives up
 absorb			ga	move every unstaged change block into the
 				commit that last touched its lines, a plan
 				first

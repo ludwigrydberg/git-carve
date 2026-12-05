@@ -3,8 +3,9 @@
 # Squash into in the Vim plugin, as in the TUI. m in the Series pane marks
 # commits (+ on the row), Esc clears the marks, and gs squashes the marked
 # commits into an older one chosen in a menu that starts on the commit
-# below them. No to the question keeps the message of that commit, yes
-# edits all of them in a buffer that :w applies. With nothing marked gs
+# below them. No to the question keeps the message of that commit, Esc
+# gives up, yes puts all of them in the Message pane, where :w squashes
+# and Esc gives up. With nothing marked gs
 # takes the commit under the cursor. u undoes it, and the tip keeps its
 # tree.
 . "$(dirname "$0")/../lib-tmux.sh"
@@ -32,11 +33,13 @@ tip=$(git rev-parse HEAD)
 tree=$(tree_of HEAD)
 
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
+# ttimeout as defaults.vim sets it, else Esc at a confirm() waits for more
 TMUX_SOCK="carve-test-$$"
 unset TMUX
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+	--cmd 'set ttimeout ttimeoutlen=50' \
 	-c 'runtime plugin/carve.vim' -c Carve" ||
 	fail "tmux new-session"
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
@@ -68,18 +71,44 @@ keys u
 wait_screen 'undid squash-into'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: $(series_subjects)"
 
-# nothing marked: the cursor's D, into C below it, both messages edited
+# Esc at the question gives up, nothing squashed
+vim_focus series
+keys 2G gs
+wait_screen 'Squash 1 commit into which commit?'
+keys Enter
+wait_screen 'Edit all the messages together?'
+keys Escape
+wait_screen 'not squashed'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc squashed: $(series_subjects)"
+
+# nothing marked: the cursor's D, into C below it. Yes puts both messages
+# in the Message pane with C shown, Esc there gives up
 vim_focus series
 keys 2G gs
 wait_screen 'Squash 1 commit into which commit?'
 keys Enter
 wait_screen 'Edit all the messages together?'
 keys y
-wait_screen '(:w applies it'
-screen | grep -q '^C: three' || fail "no message of C: $(screen)"
-screen | grep -q '^D: four' || fail "no message of D: $(screen)"
+wait_screen ':w squashes, Esc gives up'
+screen | grep -q '|C: three' || fail "no message of C: $(screen)"
+screen | grep -q '|D: four' || fail "no message of D: $(screen)"
+screen | grep -q 'Series: ~1' || fail "C not shown: $(screen)"
+keys Escape
+wait_screen 'not squashed'
+screen | grep -q '|D: four' && fail "the messages stay: $(screen)"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc in the pane squashed"
+
+# again, and :w in the Message pane squashes with the message written
+vim_focus series
+keys 2G gs
+wait_screen 'Squash 1 commit into which commit?'
+keys Enter
+wait_screen 'Edit all the messages together?'
+keys y
+wait_screen ':w squashes, Esc gives up'
 keys ggdG i 'C and D' Escape ':w' Enter
 wait_screen 'squashed 1 commit into'
 [ "$(series_subjects)" = "C and D|B: two|A: one|" ] || fail "into C: $(series_subjects)"
 [ "$(tree_of HEAD)" = "$tree" ] || fail "into C: the tip changed"
+screen | grep -q 'squashes, Esc gives up' && fail "still waiting: $(screen)"
 exit 0

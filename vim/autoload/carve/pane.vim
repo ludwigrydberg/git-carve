@@ -513,6 +513,32 @@ export def DrawMessage(force: bool)
   setbufvar(b, 'carve_shown', st.commit)
   setbufvar(b, 'carve_loaded', lines)
   setbufvar(b, '&modified', 0)
+  SquashDone(b)
+enddef
+
+# All the messages of a squash into target in the Message pane, written
+# but not saved: no redraw replaces them until :w squashes or Esc gives
+# up. Esc is the pane's only while they wait.
+export def SquashMessage(target: string, commits: list<string>,
+    lines: list<string>)
+  var b = Buf('message')
+  setbufvar(b, '&modifiable', 1)
+  silent deletebufline(b, 1, '$')
+  setbufline(b, 1, empty(lines) ? [''] : lines)
+  setbufvar(b, 'carve_shown', target)
+  setbufvar(b, 'carve_squash', {target: target, commits: commits})
+  setbufvar(b, '&modified', 1)
+  InWin('message', 'nnoremap <buffer> <silent> <nowait> <Esc> <Cmd>call carve#actions#SquashGiveUp()<CR>')
+  StatusLines()
+enddef
+
+def SquashDone(b: number)
+  if empty(getbufvar(b, 'carve_squash', {}))
+    return
+  endif
+  setbufvar(b, 'carve_squash', {})
+  InWin('message', 'silent! nunmap <buffer> <Esc>')
+  StatusLines()
 enddef
 
 # The text of the Message pane, without its empty lines at the end.
@@ -589,7 +615,9 @@ export def StatusLines()
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
     diff: ' ' .. dname .. ': ' .. st.cur.path .. dall .. flags,
     series: ' Series: ' .. where,
-    message: getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
+    message: !empty(getbufvar(Buf('message'), 'carve_squash', {}))
+      ? ' Message of the squash into ' .. st.label .. '  (:w squashes, Esc gives up)'
+      : getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
       ? ' Message of ' .. getbufvar(Buf('message'), 'carve_shown', '')[: 6] .. ', not saved  (:w tries again)'
       : st.commit == '' ? ' Message  (c commits it, :w keeps it)'
       : ' Message of ' .. st.label .. '  (:w rewords the commit)',

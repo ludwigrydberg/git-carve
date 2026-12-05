@@ -598,6 +598,11 @@ enddef
 # :w in the Message pane: keep the draft, or reword the commit shown.
 export def MessageWrite()
   var st = state.S()
+  var sq = getbufvar(st.bufs.message, 'carve_squash', {})
+  if !empty(sq)
+    SquashWrite(sq)
+    return
+  endif
   if getbufvar(st.bufs.message, 'carve_shown', '') == ''
     pane.SaveDraft()
     state.Say('the message is kept: c commits with it')
@@ -909,34 +914,67 @@ enddef
 
 # The question comes with the plan from git-carve-serve, as the TUI asks
 # it. No squashes too, with the target's message, so it is not one of
-# the questions Answered asks.
+# the questions Answered asks. Esc gives up. Yes puts all the messages in
+# the Message pane, with the commit squashed into shown, where :w
+# squashes and Esc gives up.
 def SquashIntoTarget(target: string, ids: list<string>)
   var st = state.S()
+  var b = st.bufs.message
+  if getbufvar(b, '&modified') && getbufvar(b, 'carve_shown', '') != ''
+    Err('the message of ' .. getbufvar(b, 'carve_shown', '')[: 6]
+      .. ' is not saved: :w rewords it, or u takes it back')
+    return
+  endif
   var req = {op: 'squash-into', target: target, commits: ids}
   var plan = state.Ask(extend(copy(req), {op: 'squash-into-plan'}))
   if !plan.ok
     return
   endif
-  if !edit.Ask(plan.question)
+  var yes = edit.Choose(plan.question)
+  if yes < 0
+    state.Say('not squashed')
+    return
+  endif
+  if yes == 0
     if Run([req])
       st.smarks = {}
       pane.DrawSeries()
     endif
     return
   endif
-  edit.Buffer('carve://squash into', split(plan.message, "\n"), 'gitcommit', (lines) => {
-    var text = filter(copy(lines), (_, l) => l !~ '^#')
-    if join(text, '') =~ '^\s*$'
-      Err('not squashed: the message is empty')
-      return false
-    endif
-    var ok = Run([extend(copy(req), {message: join(text, "\n")})])
-    if ok
-      st.smarks = {}
-      pane.DrawSeries()
-    endif
-    return ok
-  })
+  pane.Show(target)
+  view.Focus('message')
+  pane.SquashMessage(target, ids, split(plan.message, "\n"))
+  state.Say(':w squashes ' .. len(ids) .. ' commit' .. (len(ids) == 1 ? '' : 's')
+    .. ' into ' .. st.label .. ', Esc gives up')
+enddef
+
+# :w in the Message pane with all the messages of a squash into in it.
+def SquashWrite(sq: dict<any>)
+  var st = state.S()
+  var b = st.bufs.message
+  var text = filter(pane.MessageText(), (_, l) => l !~ '^#')
+  if join(text, '') =~ '^\s*$'
+    Err('not squashed: the message is empty')
+    return
+  endif
+  var req = {op: 'squash-into', target: sq.target, commits: sq.commits,
+    message: join(text, "\n")}
+  if Run([req])
+    st.smarks = {}
+    pane.DrawMessage(true)
+    pane.DrawSeries()
+  endif
+enddef
+
+# Esc in the Message pane: a squash into waiting for :w given up.
+export def SquashGiveUp()
+  var st = state.S()
+  if empty(getbufvar(st.bufs.message, 'carve_squash', {}))
+    return
+  endif
+  pane.DrawMessage(true)
+  state.Say('not squashed')
 enddef
 
 # ga: move every unstaged change block into the commit that last touched
