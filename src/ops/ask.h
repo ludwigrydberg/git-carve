@@ -47,6 +47,10 @@ void ask_drop(bool one, struct strbuf *q);
 void ask_undo_force(const char *why, struct strbuf *q);
 /* Squash the fixups of the plan. */
 void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q);
+/* Squash into: all the messages in the editor, or the target's kept. */
+#define ASK_SQUASH_MESSAGE                                          \
+	"Edit all the messages together? (no: keep the message of " \
+	"the commit squashed into)"
 /* A move stopped on a conflict with a later commit: resolve it now? */
 #define ASK_MOVE_CONFLICT                                       \
 	"The change conflicts with a later commit. Resolve it " \

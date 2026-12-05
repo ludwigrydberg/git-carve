@@ -461,6 +461,27 @@ when given), and with
 .B squash
 squash them.
 .TP
+.BR squash-into-plan ", " squash-into
+.B target
+and
+.BR commits ,
+a list of commits newer than it in the series. With
+.B squash-into-plan
+the answer's
+.B message
+is all their messages joined, the target's first, for an editor to start
+from, and its
+.B question
+asks whether to take them or keep the target's message. With
+.B squash-into
+squash the commits into the target, with
+.B message
+when given, else all the messages with
+.B how
+set to
+.BR squash ,
+else the target's own.
+.TP
 .BR absorb-plan ", " absorb
 .B plan
 and

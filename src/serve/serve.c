@@ -73,6 +73,8 @@ static const struct op ops[] = {
 	{ "squash-plan", req_squash, OPER_NONE, NULL, NULL, NULL },
 	{ "squash", req_squash, OPER_SQUASH, NULL, ask_squash_req,
 	  "not squashed" },
+	{ "squash-into-plan", req_squash_into, OPER_NONE, NULL, NULL, NULL },
+	{ "squash-into", req_squash_into, OPER_SQUASH_INTO, NULL, NULL, NULL },
 	{ "absorb-plan", req_absorb, OPER_NONE, NULL, NULL, NULL },
 	{ "absorb", req_absorb, OPER_ABSORB, NULL, NULL, NULL },
 	{ "move", req_move, OPER_MOVE, NULL, NULL, NULL },

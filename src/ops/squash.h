@@ -25,6 +25,7 @@ struct squash_plan {
 	struct strbuf todo;
 	struct strbuf left; /* fixups without their commit, which stay */
 	char *tip;
+	char *msg; /* squash into: the message of the result, or NULL */
 };
 
 /*
@@ -48,5 +49,28 @@ void squash_plan_release(struct squash_plan *p);
 void squash_describe(const struct squash_plan *p, struct strbuf *out);
 /* "squashed N fixups into M commits", after squash_run. */
 void squash_summary(const struct squash_plan *p, struct strbuf *out);
+
+/*
+ * Squash the commits ids (n of them, any order) into target, an older
+ * commit of the series, for squash_run. They leave their places and
+ * follow target as fixups, and the commits between are replayed in order.
+ * The result has msg as its message, or target's with msg NULL. Refused
+ * for a commit not newer than target or not in the series, and for a
+ * merge from target on. One git for the ids, one for the series.
+ */
+int squash_into_plan(struct repo *r, const char *target, const char *const *ids,
+		     size_t n, const char *msg, struct squash_plan *p);
+/*
+ * The messages of the target and of the commits squashed into it, in the
+ * order of the series and a blank line between, for a message of the
+ * result made of all of them. One git.
+ */
+int squash_into_message(struct repo *r, const struct squash_plan *p,
+			struct strbuf *out);
+/* The message of the result of the plan becomes msg (NULL: the target's). */
+void squash_into_set_message(struct repo *r, struct squash_plan *p,
+			     const char *msg);
+/* "squashed N commits into <id> <subject>", after squash_run. */
+void squash_into_summary(const struct squash_plan *p, struct strbuf *out);
 
 #endif

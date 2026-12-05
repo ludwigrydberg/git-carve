@@ -12,6 +12,7 @@
 #include "ops/undo.h"
 #include "ops/fixup.h"
 #include "ops/squash.h"
+#include "ops/ask.h"
 #include "ops/absorb.h"
 #include "ops/move.h"
 #include "base/revs.h"
@@ -217,6 +218,54 @@ int req_squash(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	}
 	squash_plan_release(&p);
 	sb_release(&plan);
+	return rc;
+}
+
+/*
+ * squash-into: the commits (a list) into target, with message, else all
+ * the messages (how squash) or target's. squash-into-plan only answers
+ * message, all the messages joined, for an editor to start from, and
+ * question, which of the two to take.
+ */
+int req_squash_into(struct repo *r, const struct json_obj *q,
+		    struct strbuf *out)
+{
+	const char *target = need_str(r, q, "target"), *op = json_get(q, "op");
+	const struct argv *ids = json_get_list(q, "commits");
+	const char *how = json_get(q, "how");
+	struct strbuf text = STRBUF_INIT;
+	struct squash_plan p;
+	int rc = -1;
+
+	if (!target)
+		return -1;
+	if (!ids || !ids->n)
+		return repo_err(r, "no commits to squash");
+	if (squash_into_plan(r, target, (const char *const *)ids->v, ids->n,
+			     json_get(q, "message"), &p))
+		return -1;
+	if (!strcmp(op, "squash-into-plan") ||
+	    (how && !strcmp(how, "squash") && !json_get(q, "message"))) {
+		if (squash_into_message(r, &p, &text))
+			goto out;
+		if (!strcmp(op, "squash-into-plan")) {
+			json_add_field(out, "message", text.buf, text.len);
+			json_add_field(out, "question", ASK_SQUASH_MESSAGE,
+				       strlen(ASK_SQUASH_MESSAGE));
+			rc = 0;
+			goto out;
+		}
+		squash_into_set_message(r, &p, text.buf);
+		sb_reset(&text);
+	}
+	rc = squash_run(r, &p);
+	if (!rc) {
+		squash_into_summary(&p, &text);
+		add_msg(out, text.buf);
+	}
+out:
+	squash_plan_release(&p);
+	sb_release(&text);
 	return rc;
 }
 

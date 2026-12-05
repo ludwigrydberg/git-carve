@@ -40,6 +40,6 @@ serve_fn req_stage, req_unstage, req_stage_file, req_unstage_file, req_discard,
 /* req_series.c, commits and the series */
 serve_fn req_commit, req_split, req_split_finish, req_split_abort, req_continue,
 	req_abort, req_undo, req_fixup_to, req_fixup, req_squash, req_absorb,
-	req_move, req_drop, req_edit, req_reword;
+	req_move, req_drop, req_edit, req_reword, req_squash_into;
 
 #endif

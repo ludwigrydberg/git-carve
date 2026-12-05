@@ -224,6 +224,22 @@ or
 .B abort
 to put everything back. Merges in the way are refused.
 .TP
+.BI "squash-into " "\fR[\fB\-\-squash\fR | \fB\-m \fImsg\fR] \fItarget commit\fR..."
+Squash the commits, given in any order, into
+.IR target ,
+an older commit of the series. The commits between are replayed in
+order. The target keeps its author, date and message, or with
+.B \-\-squash
+gets all the messages (its own first, then the others oldest first), or
+with
+.B \-m
+the message
+.IR msg .
+A commit that is not newer than the target or not in the series is
+refused. The series ends in the same tree as before, staged and unstaged
+changes stay, and a conflict stops as for
+.BR squash .
+.TP
 .BI "fixup-to " "commit path sel" ", fixup-to \-\-cached " commit
 Move the selected unstaged lines (or everything staged) into an older
 commit. Commits above it that touch the same lines stop with a

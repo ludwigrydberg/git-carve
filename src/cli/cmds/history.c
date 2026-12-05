@@ -391,6 +391,50 @@ int cmd_squash(struct repo *r, int argc, char **argv)
 	return rc ? -1 : 0;
 }
 
+/*
+ * squash-into: the commits into target, with target's message, both
+ * messages (--squash) or msg.
+ */
+int cmd_squash_into(struct repo *r, int argc, char **argv)
+{
+	static const char u[] = "squash-into [--squash | -m <msg>] "
+				"<target> <commit>...";
+	const char *pos[65] = { NULL }, *msg = NULL;
+	struct strbuf text = STRBUF_INIT;
+	struct squash_plan p;
+	bool both = false;
+	const struct opt opts[] = {
+		{ "--squash", NULL, NULL, &both },
+		{ "--message", "-m", &msg, NULL },
+		{ NULL, NULL, NULL, NULL },
+	};
+	int np, rc;
+
+	np = parse_args(r, argc, argv, opts, pos, 65, u);
+	if (np < 0)
+		return -1;
+	if (np < 2 || (both && msg))
+		return usage_err(r, u);
+	if (squash_into_plan(r, pos[0], pos + 1, (size_t)np - 1, msg, &p))
+		return -1;
+	if (both) {
+		if (squash_into_message(r, &p, &text)) {
+			squash_plan_release(&p);
+			return -1;
+		}
+		squash_into_set_message(r, &p, sb_str(&text));
+		sb_reset(&text);
+	}
+	rc = squash_run(r, &p);
+	if (!rc) {
+		squash_into_summary(&p, &text);
+		printf("%s\n", text.buf);
+	}
+	squash_plan_release(&p);
+	sb_release(&text);
+	return rc ? -1 : 0;
+}
+
 int cmd_fixup_to(struct repo *r, int argc, char **argv)
 {
 	static const char u[] = "fixup-to <commit> <path> <sel> | "

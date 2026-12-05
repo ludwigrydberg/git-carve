@@ -190,9 +190,11 @@ op() {
 		carve commit -m new >/dev/null' _c="carve undo" ;;
 	11) _o="squash" _p='edit "l 5" "l 5 x"; carve stage-file a.c &&
 		git commit -q --fixup HEAD~2; '"$STAGED" _c="carve squash" ;;
+	12) _o="squash into" _p='edit "l 5" "l 5 x"; git commit -q -am extra; '"$STAGED"
+	    _c="carve squash-into HEAD~3 HEAD" ;;
 	esac
 }
-OPS=12
+OPS=13
 
 # the checks run side by side, each its output in $tmp/out.<n>
 _k=0

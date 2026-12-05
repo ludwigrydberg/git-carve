@@ -27,6 +27,7 @@ const struct op_info op_table[NOPERS] = {
 	[OPER_SET_STAGED] = { "set-staged", UNDO_INDEX, true },
 	[OPER_SPLIT] = { "split", UNDO_INDEX, false },
 	[OPER_SQUASH] = { "squash", UNDO_INDEX, false },
+	[OPER_SQUASH_INTO] = { "squash-into", UNDO_INDEX, false },
 	[OPER_STAGE] = { "stage", UNDO_INDEX, true },
 	[OPER_STAGE_FILE] = { "stage-file", UNDO_INDEX, true },
 	[OPER_STAGE_MOVE] = { "stage-move", UNDO_INDEX, false },

@@ -324,3 +324,6 @@ fresh() {
 	cd run || fail "cd run"
 	eval "$1"
 }
+
+# series_subjects: the subjects of up..HEAD, newest first, each ending in |
+series_subjects() { git log --format=%s up..HEAD | tr '\n' '|'; }

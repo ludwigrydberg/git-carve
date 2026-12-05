@@ -62,6 +62,8 @@ static const char usage_text[] =
 	"   fixup [--amend [-m <msg>]] <commit> a fixup! (amend!) commit of the staged\n"
 	"                                    changes, for squash\n"
 	"   squash [--dry-run] [<base>]      squash the fixup!/amend! commits into theirs\n"
+	"   squash-into [--squash | -m <msg>] <target> <commit>...\n"
+	"                                    squash commits into an older one\n"
 	"   fixup-to <commit> <path> <sel>   move unstaged lines into an older commit\n"
 	"   defer <commit> <path> <sel>      move lines of a commit into a new one\n"
 	"   move <commit> <path> [<sel>] --out|--into <c>|--new-after <c>|--new-before <c>\n"
@@ -201,6 +203,7 @@ static const struct cmd cmds[] = {
 	{ "show", cmd_show, 0, OPER_NONE },
 	{ "split", cmd_split, 0, OPER_SPLIT },
 	{ "squash", cmd_squash, 0, OPER_SQUASH },
+	{ "squash-into", cmd_squash_into, 0, OPER_SQUASH_INTO },
 	{ "stage", cmd_stage, 0, OPER_STAGE },
 	{ "stage-file", cmd_stage_file, 0, OPER_STAGE_FILE },
 	{ "stage-move", cmd_stage_move, 0, OPER_STAGE_MOVE },

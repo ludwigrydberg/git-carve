@@ -19,6 +19,10 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* The todo line that gives the commit before it a message from a file. */
+#define AMEND_EXEC "exec git commit -q --amend --no-verify --allow-empty -F "
+#define NOT_IN_SERIES "%.7s is not a commit of the series"
+
 /*
  * "fixup! ", "amend! ", "squash! " (repeated too) off a subject; *kind
  * the first one ('f', 'a', 's'), 0 for none, as git's autosquash reads
@@ -99,18 +103,22 @@ void squash_plan_release(struct squash_plan *p)
 	}
 	free(p->c);
 	free(p->tip);
+	free(p->msg);
 	sb_release(&p->todo);
 	sb_release(&p->left);
 	memset(p, 0, sizeof(*p));
 }
 
-int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
+/*
+ * The commits of the series into p, oldest first, and p->tip. The series
+ * is base..HEAD, or else series_revs. Returns -1 with nothing in p.
+ */
+static int list_series(struct repo *r, const char *base, struct squash_plan *p)
 {
 	struct strbuf out = STRBUF_INIT, range = STRBUF_INIT;
-	size_t i, alloc = 0, nmsg = 0;
 	struct argv a = ARGV_INIT;
 	const char *pos, *end;
-	long first = -1;
+	size_t alloc = 0;
 	int rc = -1;
 
 	memset(p, 0, sizeof(*p));
@@ -184,6 +192,42 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 		repo_err(r, "no commits in %s", base ? range.buf : "HEAD");
 		goto out;
 	}
+	rc = 0;
+out:
+	if (rc)
+		squash_plan_release(p);
+	argv_clear(&a);
+	sb_release(&out);
+	sb_release(&range);
+	return rc;
+}
+
+/* Whether a commit from first on is a merge, said in r->err. */
+static bool merge_from(struct repo *r, const struct squash_plan *p,
+		       size_t first)
+{
+	size_t i;
+
+	for (i = first; i < p->n; i++) {
+		if (p->c[i].nparents > 1) {
+			repo_err(r,
+				 "%.7s is a merge commit: squash needs a "
+				 "series without merges",
+				 p->c[i].id);
+			return true;
+		}
+	}
+	return false;
+}
+
+int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
+{
+	size_t i, nmsg = 0;
+	long first = -1;
+	int rc = -1;
+
+	if (list_series(r, base, p))
+		return -1;
 	for (i = 0; i < p->n; i++) {
 		p->c[i].target = p->c[i].kind ? sq_target(p, i) : -1;
 		if (p->c[i].kind && p->c[i].target < 0) {
@@ -204,15 +248,8 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 				       "");
 		goto out;
 	}
-	for (i = (size_t)first; i < p->n; i++) {
-		if (p->c[i].nparents > 1) {
-			repo_err(r,
-				 "%.7s is a merge commit: squash needs a "
-				 "series without merges",
-				 p->c[i].id);
-			goto out;
-		}
-	}
+	if (merge_from(r, p, (size_t)first))
+		goto out;
 	/* the todo has each commit, then its fixups in their order */
 	p->first = (size_t)first;
 	for (i = (size_t)first; i < p->n; i++) {
@@ -236,8 +273,7 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 			/* amend!: its message replaces the commit's */
 			snprintf(name, sizeof(name), "squash-msg-%zu", ++nmsg);
 			path = carve_path(r, name);
-			sb_adds(&p->todo, "exec git commit -q --amend "
-					  "--no-verify --allow-empty -F ");
+			sb_adds(&p->todo, AMEND_EXEC);
 			sq_quote(&p->todo, path);
 			sb_addch(&p->todo, '\n');
 			free(path);
@@ -248,9 +284,6 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 out:
 	if (rc)
 		squash_plan_release(p);
-	argv_clear(&a);
-	sb_release(&out);
-	sb_release(&range);
 	return rc;
 }
 
@@ -283,6 +316,14 @@ int squash_run(struct repo *r, struct squash_plan *p)
 			continue;
 		snprintf(name, sizeof(name), "squash-msg-%zu", ++nmsg);
 		if (state_write(r, name, p->c[i].body, strlen(p->c[i].body)))
+			goto fail;
+	}
+	/* squash into: the message of the result, after the amend! ones */
+	if (p->msg) {
+		char name[32];
+
+		snprintf(name, sizeof(name), "squash-msg-%zu", ++nmsg);
+		if (state_write(r, name, p->msg, strlen(p->msg)))
 			goto fail;
 	}
 	/* the todo is ours and replaces git's list */
@@ -337,4 +378,182 @@ void squash_summary(const struct squash_plan *p, struct strbuf *out)
 	sb_addf(out, "squashed %d fixup%s into %d commit%s", p->nfix,
 		p->nfix == 1 ? "" : "s", p->ntargets,
 		p->ntargets == 1 ? "" : "s");
+}
+
+/*
+ * The full ids of target and then of ids (n), one git. Returns them in a
+ * vector of n + 1, or NULL with the error in r->err.
+ */
+static char **full_ids(struct repo *r, const char *target,
+		       const char *const *ids, size_t n)
+{
+	struct strbuf out = STRBUF_INIT, e = STRBUF_INIT;
+	const char *pos, *end, *l;
+	struct argv a = ARGV_INIT;
+	size_t i, len, k = 0;
+	char **v = NULL;
+
+	argv_push(&a, "rev-parse");
+	for (i = 0; i <= n; i++) {
+		struct strbuf spec = STRBUF_INIT;
+
+		sb_addf(&spec, "%s^{commit}", i ? ids[i - 1] : target);
+		argv_push(&a, spec.buf);
+		sb_release(&spec);
+	}
+	if (run_git(&a, NULL, &out, &e)) {
+		repo_err(r, "not a commit of yours: %s",
+			 e.len ? sb_str(&e) : "?");
+		goto out;
+	}
+	v = xcalloc(n + 1, sizeof(*v));
+	pos = sb_str(&out);
+	end = pos + out.len;
+	while (k <= n && (l = next_line(&pos, end, &len)))
+		v[k++] = xstrndup(l, len);
+	if (k <= n) {
+		for (i = 0; i < k; i++)
+			free(v[i]);
+		free(v);
+		v = NULL;
+		repo_err(r, "cannot read the commits asked for");
+	}
+out:
+	argv_clear(&a);
+	sb_release(&out);
+	sb_release(&e);
+	return v;
+}
+
+static void free_ids(char **v, size_t n)
+{
+	size_t i;
+
+	for (i = 0; v && i < n; i++)
+		free(v[i]);
+	free(v);
+}
+
+/* The index of commit id in p, or -1. */
+static long index_of(const struct squash_plan *p, const char *id)
+{
+	size_t i;
+
+	for (i = 0; i < p->n; i++)
+		if (!strcmp(p->c[i].id, id))
+			return (long)i;
+	return -1;
+}
+
+int squash_into_plan(struct repo *r, const char *target, const char *const *ids,
+		     size_t n, const char *msg, struct squash_plan *p)
+{
+	long t = -1;
+	int rc = -1;
+	size_t i;
+	char **v;
+
+	memset(p, 0, sizeof(*p));
+	if (!n)
+		return repo_err(r, "no commit to squash");
+	v = full_ids(r, target, ids, n);
+	if (!v)
+		return -1;
+	if (list_series(r, NULL, p))
+		goto out;
+	for (i = 0; i < p->n; i++)
+		p->c[i].kind = 0;
+	t = index_of(p, v[0]);
+	if (t < 0) {
+		repo_err(r, NOT_IN_SERIES, v[0]);
+		goto out;
+	}
+	for (i = 1; i <= n; i++) {
+		long k = index_of(p, v[i]);
+
+		if (k < 0) {
+			repo_err(r, NOT_IN_SERIES, v[i]);
+			goto out;
+		}
+		if (k <= t) {
+			repo_err(r,
+				 "%.7s is not newer than %.7s: commits are "
+				 "squashed into an older one",
+				 v[i], v[0]);
+			goto out;
+		}
+		if (!p->c[k].kind)
+			p->nfix++;
+		p->c[k].kind = 'f';
+		p->c[k].target = t;
+	}
+	if (merge_from(r, p, (size_t)t))
+		goto out;
+	p->first = (size_t)t;
+	p->ntargets = 1;
+	squash_into_set_message(r, p, msg);
+	rc = 0;
+out:
+	if (rc)
+		squash_plan_release(p);
+	free_ids(v, n + 1);
+	return rc;
+}
+
+int squash_into_message(struct repo *r, const struct squash_plan *p,
+			struct strbuf *out)
+{
+	struct argv a = ARGV_INIT;
+	size_t i;
+	int rc;
+
+	/* the target and the commits squashed, in this order */
+	argv_pushl(&a, "log", "--no-walk=unsorted", "--format=%B",
+		   p->c[p->first].id, NULL);
+	for (i = p->first + 1; i < p->n; i++)
+		if (p->c[i].kind)
+			argv_push(&a, p->c[i].id);
+	argv_push(&a, "--");
+	rc = run_git(&a, NULL, out, NULL) ?
+		     repo_err(r, "cannot read the messages") :
+		     0;
+	argv_clear(&a);
+	return rc;
+}
+
+void squash_into_set_message(struct repo *r, struct squash_plan *p,
+			     const char *msg)
+{
+	size_t i, j;
+
+	free(p->msg);
+	p->msg = msg ? xstrdup(msg) : NULL;
+	sb_reset(&p->todo);
+	/* the target, the commits squashed in their order, then the rest */
+	for (i = p->first; i < p->n; i++) {
+		if (p->c[i].kind)
+			continue;
+		sb_addf(&p->todo, "pick %s\n", p->c[i].id);
+		if (i != p->first)
+			continue;
+		for (j = i + 1; j < p->n; j++)
+			if (p->c[j].kind)
+				sb_addf(&p->todo, "fixup %s\n", p->c[j].id);
+		if (p->msg) {
+			char *path = carve_path(r, "squash-msg-1");
+
+			sb_adds(&p->todo, AMEND_EXEC);
+			sq_quote(&p->todo, path);
+			sb_addch(&p->todo, '\n');
+			free(path);
+		}
+	}
+}
+
+void squash_into_summary(const struct squash_plan *p, struct strbuf *out)
+{
+	const struct squash_commit *t = &p->c[p->first];
+
+	sb_addf(out, "squashed %d commit%s into %.7s %s", p->nfix,
+		p->nfix == 1 ? "" : "s", t->id, t->subject);
 }

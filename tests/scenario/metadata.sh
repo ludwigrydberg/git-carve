@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 # What the operations on a series keep of each commit besides its tree.
 # Every commit has its own author, author date and a message with a body
-# and trailers. After split, fixup-to, defer, move, drop, absorb and
-# squash every commit of the series that is still there has its author,
-# author date and message as before, and they are in the same order. The
-# commits an operation makes are left out, by their subjects.
+# and trailers. After split, fixup-to, defer, move, drop, absorb, squash
+# and squash into every commit of the series that is still there has its
+# author, author date and message as before, and they are in the same
+# order. The commits an operation makes or squashes into another are left
+# out, by their subjects.
 . "$(dirname "$0")/../lib.sh"
 new_repo tmpl
 
@@ -80,4 +81,6 @@ keeps "drop" : 'carve drop HEAD~2 a.c o25,n25'
 keeps "absorb" 'edit "l 20 C2" "l 20 C2 fix"' 'carve absorb --apply'
 keeps "squash" 'edit "l 5" "l 5 x"; git add a.c &&
 	git commit -q --fixup HEAD~2' 'carve squash'
+new="extra" keeps "squash into" 'edit "l 5" "l 5 x"; git commit -q -am extra' \
+	'carve squash-into HEAD~3 HEAD'
 exit 0

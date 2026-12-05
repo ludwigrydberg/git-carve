@@ -18,6 +18,7 @@ int cmd_absorb(struct repo *r, int argc, char **argv);
 int cmd_blame(struct repo *r, int argc, char **argv);
 int cmd_fixup(struct repo *r, int argc, char **argv);
 int cmd_squash(struct repo *r, int argc, char **argv);
+int cmd_squash_into(struct repo *r, int argc, char **argv);
 int cmd_fixup_to(struct repo *r, int argc, char **argv);
 int cmd_defer(struct repo *r, int argc, char **argv);
 int cmd_continue(struct repo *r, int argc, char **argv);
