@@ -31,6 +31,8 @@ static int check_git_version(struct repo *r)
 		free(v);
 		return -1;
 	}
+	r->git_major = major;
+	r->git_minor = minor;
 	if (major < GIT_MIN_MAJOR ||
 	    (major == GIT_MIN_MAJOR && minor < GIT_MIN_MINOR)) {
 		repo_err(r, "git %d.%d or newer is required (found %s)",
@@ -107,14 +109,19 @@ int check_git_version_cached(struct repo *r)
 	if (file && which_git(&git, &st)) {
 		sb_addf(&want, "%s %lld %lld\n", git.buf,
 			(long long)st.st_mtime, (long long)st.st_size);
-		if (!read_file(file, &have) && have.len == want.len &&
-		    !memcmp(have.buf, want.buf, want.len))
+		/* the line of the git, then its version */
+		if (!read_file(file, &have) && have.len > want.len &&
+		    !memcmp(have.buf, want.buf, want.len) &&
+		    !parse_git_version(have.buf + want.len, &r->git_major,
+				       &r->git_minor))
 			goto out;
 	}
 	rc = check_git_version(r);
 	if (!rc && want.len) {
 		free(file);
 		file = version_file(true);
+		sb_addf(&want, "git version %d.%d\n", r->git_major,
+			r->git_minor);
 		if (file)
 			write_file(file, want.buf, want.len);
 	}

@@ -16,6 +16,8 @@ struct repo {
 	char *prefix;	  /* cwd relative to toplevel, "" or "dir/" */
 	char *carve_dir;  /* $GIT_DIR/carve (per worktree) */
 	char *empty_tree; /* computed when first needed */
+	/* the version of git, from check_git_version_cached */
+	int git_major, git_minor;
 	/* absolute git rev-parse --git-path answers, fixed for the run */
 	char **gpath_name, **gpath;
 	size_t ngpath;
