@@ -21,6 +21,11 @@ PKG_CONFIG ?= pkg-config
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 MANDIR ?= $(PREFIX)/share/man
+# where make install-share puts the Vim plugin, and where git carve
+# install-vim looks for it (a package passes a path that stays the same
+# over upgrades, such as Homebrew's opt)
+SHAREDIR ?= $(PREFIX)/share/git-carve
+DATADIR ?= $(SHAREDIR)
 DESTDIR ?=
 
 NCURSES_PC := $(shell $(PKG_CONFIG) --exists ncursesw && echo ncursesw || \
@@ -40,7 +45,8 @@ WARN := -Wall -Wextra -Wshadow -Wno-unused-parameter
 ifeq ($(WERROR),1)
 WARN += -Werror
 endif
-ALL_CFLAGS := -std=gnu11 $(WARN) $(CFLAGS) -DCARVE_VERSION='"$(FULL_VERSION)"'
+ALL_CFLAGS := -std=gnu11 $(WARN) $(CFLAGS) -DCARVE_VERSION='"$(FULL_VERSION)"' \
+	-DCARVE_DATADIR='"$(DATADIR)"'
 ALL_LDFLAGS := $(LDFLAGS)
 
 ifeq ($(COVERAGE),1)
@@ -204,6 +210,18 @@ install-cli: git-carve-cli
 	cp docs/git-carve-cli.1 $(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
 	chmod 644 $(DESTDIR)$(MANDIR)/man1/git-carve-cli.1
 
+# The Vim plugin for git carve install-vim to link to, with its help tags
+# (as Vim's helptags makes them, without Vim). It finds git-carve-serve
+# in PATH (make install-serve).
+install-share:
+	@if [ -f "$(DESTDIR)$(SHAREDIR)/vim/plugin/carve.vim" ]; then \
+		rm -rf "$(DESTDIR)$(SHAREDIR)/vim"; fi
+	mkdir -p "$(DESTDIR)$(SHAREDIR)/vim"
+	cp -R vim/autoload vim/doc vim/plugin vim/syntax "$(DESTDIR)$(SHAREDIR)/vim/"
+	cd "$(DESTDIR)$(SHAREDIR)/vim/doc" && for f in *.txt; do \
+		awk -v f="$$f" -f "$(CURDIR)/tools/helptags.awk" "$$f"; done | \
+		LC_ALL=C sort -u >tags
+
 # The Vim plugin as a Vim package with git-carve-serve in it, which the
 # plugin finds there: no sudo, no PATH, and the two always match. make
 # install-vim again updates both. Only a directory that holds the plugin
@@ -263,5 +281,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes

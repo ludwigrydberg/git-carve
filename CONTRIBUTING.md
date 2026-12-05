@@ -52,7 +52,7 @@ uses its own layer and the ones below it, as in the core.
 | `src/ui/view/` | `state.c` (loading the status), `filestat.c` (the loaded status of the files), `items.c` (the rows of Files), `focus.c` (the active pane and the order of the panes), `dpload.c` (loading a diff pane), `dprows.c` (its rows), `conflictview.c`, `scan.c` (the untracked scan), `dcache.c` (diff cache), `sview.c` (the Series pane's commits) |
 | `src/ui/draw/` | `draw.c` (the whole screen), `layout.c`, `frame.c` (header, frames, status line), `msgbox.c`, one file per pane |
 | `src/ui/actions/` | what keys do, a file for each kind, `nav.c` (moving and scrolling), `overlay.c` (prompts and the list overlay), `help.c` |
-| `src/ui/` | `ui.c` (the main loop), `act_table.c` (the action table), `main.c` |
+| `src/ui/` | `ui.c` (the main loop), `act_table.c` (the action table), `main.c`, `vimlink.c` (`git carve install-vim`) |
 
 The Vim plugin in `vim/` has layers too, in `vim/autoload/carve/`, and
 a module imports only those below it (`tests/ui/vim-compile.sh` checks

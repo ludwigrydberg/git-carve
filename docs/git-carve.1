@@ -8,6 +8,9 @@ git-carve \- carve changes into clean, one-change-per-commit series
 .br
 .B git carve keys
 .br
+.BR "git carve install-vim" " | " uninstall-vim
+.RI [ path ]
+.br
 .B git carve
 .RB ( \-h " | " \-\-help " | " \-V " | " \-\-version )
 .SH DESCRIPTION
@@ -1047,6 +1050,34 @@ whenever the TUI has nothing left to do but wait for a key, and
 .B busy
 when a key comes. The tests use it to know when the work of their keys
 is done.
+.TP
+.B GIT_CARVE_DATADIR
+Where
+.B git carve install-vim
+looks for the Vim plugin (in its
+.BR vim/ ),
+instead of the directory built in
+.RB ( "make install-share" ).
+.SH THE VIM PLUGIN
+.B git carve install-vim
+links a Vim package,
+.I path
+or
+.BR ~/.vim/pack/git-carve/start/carve ,
+to the Vim plugin installed with git carve (by
+.B make install-share
+or a package such as the Homebrew formula), so an upgrade of git carve
+updates the plugin too. The plugin runs
+.B git-carve-serve
+from PATH.
+.B git carve uninstall-vim
+removes the link. Neither touches anything else at
+.IR path ,
+such as a plugin installed from a checkout with
+.BR "make install-vim" ,
+which
+.B make uninstall-vim
+removes.
 .SH FILES
 .TP
 .B $GIT_DIR/carve/

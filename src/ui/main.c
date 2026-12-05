@@ -8,6 +8,9 @@
 #include "base/git.h"
 #include "ui/ui.h"
 #include "base/gitver.h"
+#include "ui/vimlink.h"
+
+#define UNKNOWN_ARG "git-carve: unknown argument '%s'\n\n%s"
 
 static const char usage[] =
 	"usage: git carve [<base>..]\n"
@@ -17,6 +20,10 @@ static const char usage[] =
 	"by default @{u}..HEAD). Press ? in it for the keys.\n"
 	"\n"
 	"   git carve keys      the keys and the actions they run\n"
+	"   git carve install-vim [<path>]\n"
+	"                       link the Vim plugin into ~/.vim (or <path>)\n"
+	"   git carve uninstall-vim [<path>]\n"
+	"                       remove that link\n"
 	"   git carve --help    the manual (man git-carve)\n";
 
 static const struct option options[] = {
@@ -67,6 +74,17 @@ int main(int argc, char **argv)
 		version();
 		return 0;
 	}
+	/* no repository needed, and at most a path */
+	if (arg &&
+	    (!strcmp(arg, "install-vim") || !strcmp(arg, "uninstall-vim"))) {
+		if (argc > 2) {
+			fprintf(stderr, UNKNOWN_ARG, argv[2], usage);
+			return 1;
+		}
+		rc = arg[0] == 'i' ? install_vim(argc > 1 ? argv[1] : NULL) :
+				     uninstall_vim(argc > 1 ? argv[1] : NULL);
+		return rc ? 1 : 0;
+	}
 	if ((arg && strcmp(arg, "keys") && !strstr(arg, "..")) || argc > 1) {
 		/* the first word that is not one of those */
 		const char *bad =
@@ -74,8 +92,7 @@ int main(int argc, char **argv)
 				argv[1] :
 				arg;
 
-		fprintf(stderr, "git-carve: unknown argument '%s'\n\n%s", bad,
-			usage);
+		fprintf(stderr, UNKNOWN_ARG, bad, usage);
 		return 1;
 	}
 

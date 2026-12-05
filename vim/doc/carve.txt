@@ -6,6 +6,12 @@ commit of a series, into one change per commit with the TUI's keys.
 ==============================================================================
 INSTALL							*carve-install*
 
+With git carve from Homebrew (or another package that has the plugin): >
+	git carve install-vim
+This links ~/.vim/pack/git-carve/start/carve to the plugin that came with
+git carve, so upgrading git carve updates the plugin too, and the plugin
+runs git-carve-serve from PATH. "git carve uninstall-vim" removes the link.
+
 From the git-carve repository: >
 	make install-vim
 This installs the plugin as a Vim package in

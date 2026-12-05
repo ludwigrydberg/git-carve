@@ -62,8 +62,17 @@ also stage lines and move changes between commits with custom patches.
 
 ## Install
 
-You need git 2.26 or newer, a C compiler, `make`, `pkg-config` and
-ncursesw.
+With Homebrew, on macOS or Linux:
+
+```sh
+brew install ludwigrydberg/tap/git-carve
+git carve install-vim      # only for the Vim plugin
+```
+
+`brew upgrade` then updates git carve and the Vim plugin together.
+
+From source, you need git 2.26 or newer, a C compiler, `make`,
+`pkg-config` and ncursesw.
 
 ```sh
 git clone https://github.com/ludwigrydberg/git-carve.git
@@ -187,8 +196,13 @@ editing. You write the commit message in the Message pane, edit a
 commit's lines or message in a buffer and `:w` it, and pick a commit
 from a menu.
 
-It needs Vim 9 with `+vim9script` (not Neovim) and the packages from
-[Install](#install). From the same checkout:
+It needs Vim 9 with `+vim9script` (not Neovim). With Homebrew,
+`git carve install-vim` links the plugin that came with it into
+`~/.vim/pack/git-carve/start/carve` and `git carve uninstall-vim`
+removes the link. Packagers install it with `make install-share` and
+`make install-serve`.
+
+From a checkout, with the packages from [Install](#install):
 
 ```sh
 make install-vim           # into ~/.vim/pack/git-carve/start/carve
