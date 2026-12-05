@@ -206,8 +206,8 @@ static bool at_break(struct repo *r)
 }
 
 /* The tip's tree the move should make, into *out ("" : not known). */
-static void expected_tree(struct repo *r, const char *tip, int change,
-			  struct strbuf *out)
+static void expected_tree(struct repo *r, const char *tip, bool index_is_tip,
+			  int change, struct strbuf *out)
 {
 	struct strbuf envs = STRBUF_INIT, patch = STRBUF_INIT, e = STRBUF_INIT;
 	char *idx = carve_path(r, "move-index");
@@ -219,8 +219,25 @@ static void expected_tree(struct repo *r, const char *tip, int change,
 	unlink(idx);
 	sb_addf(&envs, "GIT_INDEX_FILE=%s", idx);
 	env[0] = envs.buf;
-	if (git_env(r, env, NULL, "read-tree", tip, NULL))
+	if (index_is_tip) {
+		/*
+		 * Nothing staged: a copy of the index is the tip, without a
+		 * read-tree of the whole tree. Its stat data does not
+		 * matter, only its entries are used.
+		 */
+		struct strbuf data = STRBUF_INIT;
+		char *cur = repo_index_path(r);
+		int bad;
+
+		bad = !cur || read_file(cur, &data) ||
+		      write_file(idx, data.buf, data.len);
+		free(cur);
+		sb_release(&data);
+		if (bad)
+			goto out;
+	} else if (git_env(r, env, NULL, "read-tree", tip, NULL)) {
 		goto out;
+	}
 	if (change) {
 		/* the lines gone from the tip (1), or changed in it (2) */
 		if (state_read(r, change == 1 ? "remove" : "add", &patch))
@@ -936,10 +953,10 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 					    "new", "reword", "edit" };
 	char *full = NULL, *dest = NULL, *base = NULL;
 	const char *at[2], *what[2];
+	bool dirty, staged;
 	size_t nsteps = 0;
 	long dc, dd = -1;
 	int rc = -1;
-	bool dirty;
 
 	if (check_series_commit(r, m->commit, &full))
 		goto out;
@@ -1000,7 +1017,7 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 				    full);
 	if (build_todo(r, base, at, what, nsteps, &todo, &steps))
 		goto out;
-	dirty = !tree_is_clean(r, NULL);
+	dirty = !tree_is_clean_staged(r, &staged);
 	if (state_str_set(r, "op", "move") || state_str_set(r, "tip", head) ||
 	    state_str_set(r, "how", hows[m->how]) ||
 	    state_write(r, "steps", steps.buf, steps.len) ||
@@ -1016,7 +1033,7 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		goto out;
 	}
 	/* what the tip must be after it, the same or without the lines */
-	expected_tree(r, head,
+	expected_tree(r, head, !staged,
 		      m->how == MOVE_OUT || m->how == MOVE_DROP ? 1 :
 		      m->how == MOVE_EDIT			? 2 :
 								  0,

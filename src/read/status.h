@@ -46,6 +46,11 @@ int load_status_mode(struct repo *r, bool untracked, struct file_status **out,
  * more").
  */
 bool tree_is_clean(struct repo *r, struct strbuf *what);
+/*
+ * tree_is_clean, and *staged whether the index differs from HEAD (also
+ * true when git status fails, which proves nothing).
+ */
+bool tree_is_clean_staged(struct repo *r, bool *staged);
 /* The one refusal for a tree that is not clean (repo_err, -1). */
 #define DIRTY_TREE_MSG \
 	"the index or work tree has changes; commit or stash them first"

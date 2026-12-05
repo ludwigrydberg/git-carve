@@ -299,7 +299,7 @@ out:
 	return rc;
 }
 
-bool tree_is_clean(struct repo *r, struct strbuf *what)
+static bool clean_of(struct repo *r, struct strbuf *what, bool *staged)
 {
 	struct strbuf out = STRBUF_INIT;
 	const char *pos, *end, *l;
@@ -307,17 +307,22 @@ bool tree_is_clean(struct repo *r, struct strbuf *what)
 	bool clean;
 	int n = 0;
 
+	*staged = true;
 	if (git_out(r, &out, "status", "--porcelain", "--untracked-files=no",
 		    NULL)) {
 		sb_release(&out);
 		return false;
 	}
+	*staged = false;
 	pos = sb_str(&out);
 	end = sb_str(&out) + out.len;
-	while (what && (l = next_line(&pos, end, &len))) {
+	while ((l = next_line(&pos, end, &len))) {
 		if (len < 4)
 			continue;
-		if (n++ < 3)
+		/* the first column is the index against HEAD */
+		if (l[0] != ' ')
+			*staged = true;
+		if (what && n++ < 3)
 			sb_addf(what, "%s%.*s", n > 1 ? ", " : "",
 				(int)(len - 3), l + 3);
 	}
@@ -326,6 +331,18 @@ bool tree_is_clean(struct repo *r, struct strbuf *what)
 	clean = !out.len;
 	sb_release(&out);
 	return clean;
+}
+
+bool tree_is_clean(struct repo *r, struct strbuf *what)
+{
+	bool staged;
+
+	return clean_of(r, what, &staged);
+}
+
+bool tree_is_clean_staged(struct repo *r, bool *staged)
+{
+	return clean_of(r, NULL, staged);
 }
 
 int refuse_dirty(struct repo *r)
