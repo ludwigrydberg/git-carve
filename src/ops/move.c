@@ -19,6 +19,7 @@
 #include "change/patch.h"
 #include "ops/series.h"
 #include "ops/split.h"
+#include "ops/movefast.h"
 #include "shared/message.h"
 #include "read/status.h"
 #include "shared/opstate.h"
@@ -282,17 +283,31 @@ out:
  */
 static int roll_back(struct repo *r)
 {
-	char *tip = state_str(r, "tip"), *saved = state_str(r, "saved");
 	char *err = xstrdup(sb_str(&r->err));
+	bool dirty, untouched, done;
+	char *tip, *saved;
+	int rc = 0;
+
+	if (move_fast_pending(r)) {
+		/* a move without a rebase, finished or undone by its state */
+		rc = move_fast_recover(r, &done);
+		if (!rc) {
+			sb_reset(&r->err);
+			sb_adds(&r->err, err);
+		}
+		free(err);
+		return rc;
+	}
+	tip = state_str(r, "tip");
+	saved = state_str(r, "saved");
 	/* not written yet says nothing, so it may be */
-	bool dirty = !saved || strcmp(saved, "0");
+	dirty = !saved || strcmp(saved, "0");
 	/*
 	 * Your changes not saved yet (stopped before the snapshot) or put
 	 * back already (stopped after the move was done): a reset would
 	 * take them.
 	 */
-	bool untouched = dirty && !worktree_saved(r) && !rebase_in_progress(r);
-	int rc = 0;
+	untouched = dirty && !worktree_saved(r) && !rebase_in_progress(r);
 
 	if (!untouched &&
 	    ((rebase_in_progress(r) && rebase_abort(r)) ||
@@ -948,10 +963,63 @@ static int rebase_patches(struct repo *r, const struct move_req *m,
 	return 0;
 }
 
+/* What a move of how did to full, into msg. */
+static void say_done(enum move_how how, const char *full, struct strbuf *msg)
+{
+	static const char *const done[] = {
+		TAKEN_OUT_MSG,
+		"dropped from %.7s",
+		"moved from %.7s",
+		"moved from %.7s into a new commit",
+		"%.7s has its new message",
+		"%.7s has the lines as edited",
+	};
+
+	if (msg)
+		sb_addf(msg, done[how], full);
+}
+
+/*
+ * Lines out of a commit or into another on trees, without the rebase,
+ * where that does the same (movefast.h). Returns 1 when the rebase has to
+ * do it.
+ */
+static int try_fast(struct repo *r, const struct move_req *m,
+		    const char *head, const char *full, const char *dest,
+		    long dc, long dd, const struct strbuf *rem,
+		    const struct strbuf *add)
+{
+	size_t n = m->nfiles ? m->nfiles : 1, i;
+	struct move_fast f = { 0 };
+	const char **paths;
+	int rc;
+
+	if (m->how != MOVE_OUT && m->how != MOVE_DROP && m->how != MOVE_INTO)
+		return 1;
+	paths = xcalloc(n, sizeof(*paths));
+	for (i = 0; i < n; i++)
+		paths[i] = m->nfiles ? m->files[i].path : m->path;
+	f.how = m->how;
+	f.head = head;
+	f.commit = full;
+	f.dest = dest;
+	f.dc = dc;
+	f.dd = dd;
+	f.rem = sb_str(rem);
+	f.remlen = rem->len;
+	f.add = sb_str(add);
+	f.addlen = add->len;
+	f.paths = paths;
+	f.npaths = n;
+	rc = move_fast(r, &f);
+	free(paths);
+	return rc;
+}
+
 /*
  * The general case is one rebase from the parent of the oldest commit
  * touched, with a break where each step is done. move_lines() takes the
- * ways without a rebase first.
+ * ways without a rebase first, and try_fast before the rebase.
  */
 static int move_by_rebase(struct repo *r, const struct move_req *m,
 			  const char *head, struct strbuf *msg)
@@ -983,6 +1051,13 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 	/* the patches, checked before anything changes */
 	if (rebase_patches(r, m, full, dd >= 0 && dd <= dc, &rem, &add))
 		goto out;
+	rc = try_fast(r, m, head, full, dest, dc, dd, &rem, &add);
+	if (rc <= 0) {
+		if (!rc)
+			say_done(m->how, full, msg);
+		goto out;
+	}
+	rc = -1;
 	/* the steps, in the order the rebase gets to them (oldest first) */
 	if (m->how == MOVE_REWORD || m->how == MOVE_EDIT) {
 		at[nsteps] = full;
@@ -1069,18 +1144,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		/* an error in a step leaves nothing half done behind */
 		roll_back(r);
 	}
-	if (!rc && msg) {
-		static const char *const done[] = {
-			TAKEN_OUT_MSG,
-			"dropped from %.7s",
-			"moved from %.7s",
-			"moved from %.7s into a new commit",
-			"%.7s has its new message",
-			"%.7s has the lines as edited",
-		};
-
-		sb_addf(msg, done[m->how], full);
-	}
+	if (!rc)
+		say_done(m->how, full, msg);
 	goto out;
 fail:
 	roll_back(r);
@@ -1287,6 +1352,16 @@ int move_continue(struct repo *r)
 
 	if (!move_in_progress(r))
 		return repo_err(r, "no move in progress");
+	if (move_fast_pending(r)) {
+		bool done;
+
+		/* cut off: done when the branch moved, else undone */
+		if (move_fast_recover(r, &done))
+			return -1;
+		return done ? 0 :
+			      repo_err(r, "the move was cut off before the "
+					  "branch moved; nothing changed");
+	}
 	if (count_conflicts(r) > 0)
 		return repo_err(r,
 				"resolve the conflicts and stage them first");

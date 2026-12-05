@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef CARVE_MOVEFAST_H
+#define CARVE_MOVEFAST_H
+
+#include "base/git.h"
+#include "ops/move.h"
+
+/*
+ * A move of lines out of a commit of the series (out, drop) or into
+ * another (into), made on trees instead of through a rebase: the commit
+ * changed with the patches of move.c (shared/treeedit.h), the commits
+ * after it replayed with git replay, the branch moved, and the files of
+ * the move, the only ones that differ between the tips, restored from the
+ * new tip into the index and (drop) the work tree. The work tree's other
+ * changes stay where they are.
+ *
+ * It takes the rebase's place only where it does the same: git 2.44 or
+ * newer, HEAD on a branch, no commit signing, no post-rewrite hook or
+ * notes.rewriteRef (which the rebase serves), plain text files, every
+ * commit replayed without a conflict and none left empty, the tip's tree
+ * the one the move must make, and the files it changes clean.
+ */
+struct move_fast {
+	enum move_how how; /* MOVE_OUT, MOVE_DROP or MOVE_INTO */
+	const char *head;  /* HEAD */
+	const char *commit;
+	const char *dest; /* MOVE_INTO */
+	long dc, dd;	  /* their depths below HEAD, 0 for HEAD */
+	const char *rem, *add;
+	size_t remlen, addlen;
+	const char *const *paths;
+	size_t npaths;
+};
+
+/*
+ * Returns 0 when done, 1 when the rebase has to do it (nothing changed,
+ * r->err says why), -1 on errors (nothing changed).
+ */
+int move_fast(struct repo *r, const struct move_fast *f);
+
+/* Whether a move_fast was cut off, its state left behind. */
+bool move_fast_pending(struct repo *r);
+/*
+ * A move_fast cut off finished or undone: when the branch moved already it
+ * is done (*done set), else the files it changed are as they were.
+ */
+int move_fast_recover(struct repo *r, bool *done);
+
+#endif

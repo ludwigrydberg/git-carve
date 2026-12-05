@@ -45,7 +45,7 @@ act_tree() {
 	git branch -q --set-upstream-to=up
 	i=1
 	while [ $i -le "$2" ]; do
-		printf 'c%s\nd%s\n' "$i" "$i" >"s$i.c"
+		printf 'c%s\nd%s\nx%s\n' "$i" "$i" "$i" >"s$i.c"
 		commit_all "s: commit $i"
 		i=$((i + 1))
 	done
@@ -145,10 +145,10 @@ run() {
 	act_req squash '{"op":"squash"}'
 	act_req squash-into-plan "{\"op\":\"squash-into-plan\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
 	act_req squash-into "{\"op\":\"squash-into\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
-	printf 'c2 absorbed\nd2\ne2\n' >s2.c
+	printf 'c2 absorbed\nd2\nx2\ne2\n' >s2.c
 	act_req absorb-plan '{"op":"absorb-plan"}'
 	act_req absorb '{"op":"absorb"}'
-	act_req move "{\"op\":\"move\",\"commit\":\"$(c 2)\",\"how\":\"out\",\"paths\":[\"s2.c\"],\"sels\":[\"n3\"]}"
+	act_req move "{\"op\":\"move\",\"commit\":\"$(c 2)\",\"how\":\"out\",\"paths\":[\"s2.c\"],\"sels\":[\"n4\"]}"
 	git checkout -q s2.c
 	act_req drop "{\"op\":\"drop\",\"commit\":\"$(c 2)\",\"paths\":[\"s2.c\"],\"sels\":[\"n2\"]}"
 	act_req edit "{\"op\":\"edit\",\"commit\":\"$(c 2)\",\"path\":\"s2.c\",\"sel\":\"n1\",\"text\":\"c2 edited\\n\"}"
@@ -179,6 +179,9 @@ run() {
 	git add s1.c
 	act_req fixup-to-conflict2 "{\"op\":\"fixup-to\",\"commit\":\"$(c 1)\",\"cached\":true}" stopped
 	act_req abort '{"op":"abort"}'
+	# a line of commit 2 into a newer commit, last as the steps after it
+	# would meet it
+	act_req move-into "{\"op\":\"move\",\"commit\":\"$(c 2)\",\"how\":\"into\",\"dest\":\"$(git log --format=%H --grep='^s: touch s1$' -1)\",\"paths\":[\"s2.c\"],\"sels\":[\"n2\"]}"
 	serve_stop
 	git stash pop -q
 

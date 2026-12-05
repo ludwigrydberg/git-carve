@@ -19,4 +19,6 @@
 int check_git_version_cached(struct repo *r);
 
 int parse_git_version(const char *s, int *major, int *minor);
+/* Whether the git checked is major.minor or newer. */
+bool git_at_least(const struct repo *r, int major, int minor);
 #endif

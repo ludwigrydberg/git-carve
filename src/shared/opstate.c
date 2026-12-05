@@ -320,6 +320,12 @@ int rollback_failed(struct repo *r, const char *tip, bool retry)
 void state_remove(struct repo *r)
 {
 	static const char *const files[] = {
+		/*
+		 * a move without a rebase's, before op, as a later move
+		 * would take them for its own
+		 */
+		"fast",
+		"fastpaths",
 		"msg",
 		"base",
 		"mode",

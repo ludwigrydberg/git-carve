@@ -33,8 +33,7 @@ static int check_git_version(struct repo *r)
 	}
 	r->git_major = major;
 	r->git_minor = minor;
-	if (major < GIT_MIN_MAJOR ||
-	    (major == GIT_MIN_MAJOR && minor < GIT_MIN_MINOR)) {
+	if (!git_at_least(r, GIT_MIN_MAJOR, GIT_MIN_MINOR)) {
 		repo_err(r, "git %d.%d or newer is required (found %s)",
 			 GIT_MIN_MAJOR, GIT_MIN_MINOR,
 			 v + strlen("git version "));
@@ -131,4 +130,10 @@ out:
 	sb_release(&want);
 	sb_release(&have);
 	return rc;
+}
+
+bool git_at_least(const struct repo *r, int major, int minor)
+{
+	return r->git_major > major ||
+	       (r->git_major == major && r->git_minor >= minor);
 }

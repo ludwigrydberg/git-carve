@@ -23,7 +23,9 @@ void test_point(const char *name);
  * commas), to take a path a test cannot bring about otherwise, such as
  * other-fs (the state directory on another file system than the work
  * tree), bound-copy-fails (no private copy of a bound index) or
- * index-copy-fails (no private copy of the index at all). False otherwise.
+ * index-copy-fails (no private copy of the index at all), or no-fast-move
+ * (a move through the rebase where it would go without one). False
+ * otherwise.
  */
 bool test_flag(const char *name);
 

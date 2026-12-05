@@ -76,7 +76,9 @@ git carve install-vim      # only for the Vim plugin
 `brew upgrade` then updates git carve and the Vim plugin together.
 
 From source, you need git 2.26 or newer, a C compiler, `make`,
-`pkg-config` and ncursesw.
+`pkg-config` and ncursesw. With git 2.44 or newer, dropping lines and
+moving them between commits leave your work tree alone and are faster
+on big trees.
 
 ```sh
 git clone https://github.com/ludwigrydberg/git-carve.git

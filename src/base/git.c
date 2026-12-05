@@ -218,6 +218,8 @@ static const char *const known_paths[] = {
 	"packed-refs",
 	"reftable",
 	"worktrees",
+	/* a move without a rebase leaves it to the rebase where it runs */
+	"hooks/post-rewrite",
 	NULL,
 };
 
