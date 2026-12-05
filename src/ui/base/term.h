@@ -6,6 +6,11 @@
 
 /* A question at the bottom line. Only y says yes. */
 bool confirm(const char *question);
+/*
+ * A question with two answers that both act: 1 for y, 0 for n or Enter,
+ * -1 for any other key (Esc), which gives up.
+ */
+int confirm_or_cancel(const char *question);
 /* confirm with a question of ops/ask.h, which it releases. */
 bool ask_yes(struct strbuf *q);
 void show_warnings(void);

@@ -16,7 +16,8 @@ bool ask_yes(struct strbuf *q)
 	return yes;
 }
 
-bool confirm(const char *question)
+/* The question in the status line, and the key that answers it. */
+static int ask_key(const char *question)
 {
 	struct strbuf q = STRBUF_INIT;
 	int c;
@@ -31,7 +32,26 @@ bool confirm(const char *question)
 	refresh();
 	c = user_key();
 	msg_clear();
+	return c;
+}
+
+bool confirm(const char *question)
+{
+	int c = ask_key(question);
+
 	return c == 'y' || c == 'Y';
+}
+
+int confirm_or_cancel(const char *question)
+{
+	int c = ask_key(question);
+
+	if (c == 'y' || c == 'Y')
+		return 1;
+	return c == 'n' || c == 'N' || c == '\n' || c == '\r' ||
+			       c == KEY_ENTER ?
+		       0 :
+		       -1;
 }
 
 /* Show the first pending warning (e.g. "already pushed"). */

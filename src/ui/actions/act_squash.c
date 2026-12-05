@@ -147,8 +147,8 @@ void act_squash_into(void)
 	size_t n = 0, oldest = 0;
 	const char **ids = NULL;
 	struct squash_plan p;
+	int rc, yes;
 	long t;
-	int rc;
 
 	if (ui.split.active || ui.series.op != OP_NONE) {
 		set_msg(true, OP_BUSY_MSG);
@@ -175,7 +175,13 @@ void act_squash_into(void)
 		msg_repo_err();
 		goto out;
 	}
-	if (confirm(ASK_SQUASH_MESSAGE " [y/N] ")) {
+	yes = confirm_or_cancel(ASK_SQUASH_MESSAGE " [y/N, Esc gives up] ");
+	if (yes < 0) {
+		set_msg(false, "not squashed");
+		squash_plan_release(&p);
+		goto out;
+	}
+	if (yes) {
 		if (edit_message(&p, &msg)) {
 			squash_plan_release(&p);
 			goto out;

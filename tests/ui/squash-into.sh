@@ -4,7 +4,7 @@
 # clears the marks, and gs squashes the marked commits into an older one
 # chosen from a list that starts on the commit below them. n to the
 # question keeps the message of that commit, y edits all of them in the
-# editor. With nothing marked gs takes the commit under the cursor. u
+# editor, Esc gives up. With nothing marked gs takes the commit under the cursor. u
 # undoes it, and the tip keeps its tree.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
@@ -62,6 +62,17 @@ inner | grep -q -E '^ \+' && fail "marks left after the squash"
 step_keys u
 wait_screen 'undid squash-into'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: $(series_subjects)"
+
+# Esc at the question gives up, nothing squashed
+tui_focus 'Series'
+step_keys gg j
+keys gs
+wait_screen 'Squash 1 commit into which commit?'
+keys Enter
+wait_screen 'Edit all the messages together?'
+keys Escape
+wait_screen 'not squashed'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc squashed: $(series_subjects)"
 
 # nothing marked: the cursor's D, into C below it, both messages edited
 tui_focus 'Series'
