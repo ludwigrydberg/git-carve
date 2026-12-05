@@ -38,11 +38,13 @@ struct repo {
 	int lock_fd; /* the lock file while lock_depth, its fcntl lock held */
 	/*
 	 * The undo entry of an operation from its transaction (change/txn.h):
-	 * txn_expect the index's stamp when undo looked before it, txn_before
-	 * the tree of the index the transaction started from when that was
-	 * another, txn_after and txn_after_stamp the index it published.
+	 * txn_expect the index's stamp when undo looked before it and
+	 * txn_expect_tree its tree, txn_before the tree of the index the
+	 * transaction started from, txn_after and txn_after_stamp the index
+	 * it published.
 	 */
-	char *txn_expect, *txn_before, *txn_after, *txn_after_stamp;
+	char *txn_expect, *txn_expect_tree, *txn_before, *txn_after;
+	char *txn_after_stamp;
 	bool txn_done;
 	/*
 	 * With txn_keep set, the index before and after the transaction

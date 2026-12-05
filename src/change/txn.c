@@ -4,6 +4,9 @@
 #include "base/testpoint.h"
 #include "base/spawn.h"
 #include "base/revs.h"
+#include "change/treebuild.h"
+
+#define READ_COPY_MSG "cannot read the copy of the index"
 
 #include <errno.h>
 #include <stdio.h>
@@ -93,6 +96,80 @@ static char *copy_tree(struct repo *r)
 	return tree;
 }
 
+/*
+ * The tree of the copy done, made from the tree of the start copy
+ * (txn_before) and the entries that differ, by one git mktree. write-tree
+ * would write the whole index again for it (30 ms on a kernel tree). NULL
+ * when that cannot be done (a conflict, a split or sparse index, a file
+ * where a folder was), and copy_tree then.
+ */
+static char *built_tree(struct repo *r, const struct txn *t,
+			const struct index_copy *done)
+{
+	size_t hashlen = strlen(repo_empty_tree(r)) / 2, na, nb, i = 0, k = 0;
+	struct tree_builder b = TREE_BUILDER_INIT;
+	struct strbuf out = STRBUF_INIT;
+	struct tree_change *c = NULL;
+	struct ientry *va, *vb;
+	char *tree = NULL;
+	size_t nc = 0;
+
+	if (!r->txn_before || index_entries(&t->start, hashlen, &vb, &nb))
+		return NULL;
+	if (index_entries(done, hashlen, &va, &na)) {
+		ientries_free(vb, nb);
+		return NULL;
+	}
+	c = xcalloc(na + nb + 1, sizeof(*c));
+	while (i < nb || k < na) {
+		const struct ientry *eb = i < nb ? &vb[i] : NULL;
+		const struct ientry *ea = k < na ? &va[k] : NULL;
+		int cmp = !eb ? 1 : !ea ? -1 : strcmp(eb->path, ea->path);
+
+		if ((eb && eb->stage) || (ea && ea->stage))
+			goto out;
+		if (cmp < 0)
+			ea = NULL, i++;
+		else if (cmp > 0)
+			eb = NULL, k++;
+		else
+			i++, k++;
+		/* intent-to-add is in no tree */
+		if (eb && eb->ita)
+			eb = NULL;
+		if (ea && ea->ita)
+			ea = NULL;
+		if (!ea && !eb)
+			continue;
+		if (ea && eb && !strcmp(ea->mode, eb->mode) &&
+		    !strcmp(ea->oid, eb->oid))
+			continue;
+		c[nc].path = ea ? ea->path : eb->path;
+		if (ea) {
+			snprintf(c[nc].mode, sizeof(c[nc].mode), "%s", ea->mode);
+			c[nc].oid = xstrdup(ea->oid);
+		}
+		nc++;
+	}
+	if (!nc) {
+		tree = xstrdup(r->txn_before);
+		goto out;
+	}
+	if (!tree_builder_start(r, &b) &&
+	    !tree_build(r, &b, r->txn_before, c, nc, &out))
+		tree = sb_detach(&out);
+	tree_builder_end(&b);
+	sb_reset(&r->err);
+out:
+	for (i = 0; i < nc; i++)
+		free(c[i].oid);
+	free(c);
+	ientries_free(va, na);
+	ientries_free(vb, nb);
+	sb_release(&out);
+	return tree;
+}
+
 int txn_begin(struct repo *r, struct txn *t)
 {
 	const char *env = getenv("GIT_INDEX_FILE");
@@ -112,19 +189,26 @@ int txn_begin(struct repo *r, struct txn *t)
 	setenv("GIT_INDEX_FILE", t->priv, 1);
 	/*
 	 * the undo entry (txn_expect set by undo_txn_expect) starts from the
-	 * tree of exactly this copy: the root of its tree cache when that is
-	 * valid, as it is after undo's write-tree, else write-tree of it
+	 * tree of exactly this copy: the tree undo found for it when the copy
+	 * is the index undo looked at, the root of its tree cache when that
+	 * is valid, else write-tree of it
 	 */
 	free(r->txn_before);
 	r->txn_before = NULL;
 	if (r->txn_expect) {
+		char *stamp = index_stamp_of(t->start.data.buf,
+					     t->start.data.len);
 		char hex[65];
 
-		if (index_root_tree(&t->start, strlen(repo_empty_tree(r)) / 2,
-				    hex))
+		if (stamp && r->txn_expect_tree &&
+		    !strcmp(stamp, r->txn_expect))
+			r->txn_before = xstrdup(r->txn_expect_tree);
+		else if (index_root_tree(&t->start,
+					 strlen(repo_empty_tree(r)) / 2, hex))
 			r->txn_before = xstrdup(hex);
 		else
 			r->txn_before = copy_tree(r);
+		free(stamp);
 	}
 	return 0;
 }
@@ -135,12 +219,27 @@ int txn_commit(struct repo *r, struct txn *t)
 	char *tree;
 	int rc = 0;
 
-	/* the tree of what is published, for the undo entry */
-	tree = r->txn_expect ? copy_tree(r) : NULL;
-	env_back(t);
 	done.exists = true;
 	if (read_file(t->priv, &done.data))
-		rc = repo_err(r, "cannot read the copy of the index");
+		rc = repo_err(r, READ_COPY_MSG);
+	/* the tree of what is published, for the undo entry */
+	tree = !rc && r->txn_expect ? built_tree(r, t, &done) : NULL;
+	if (tree && test_flag("check-index-tree")) {
+		char *want = copy_tree(r);
+
+		if (!want || strcmp(want, tree))
+			rc = repo_err(r, "the tree of the index is %s, not %s",
+				      want ? want : "none", tree);
+		free(want);
+	}
+	if (!rc && !tree && r->txn_expect) {
+		/* it writes the tree cache into the copy, read again */
+		tree = copy_tree(r);
+		sb_reset(&done.data);
+		if (read_file(t->priv, &done.data))
+			rc = repo_err(r, READ_COPY_MSG);
+	}
+	env_back(t);
 	test_point("txn:publish");
 	if (!rc)
 		rc = index_publish(r, &done, &t->start);

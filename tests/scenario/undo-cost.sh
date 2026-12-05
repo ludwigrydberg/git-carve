@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # The cost of undo on a large index, as on a kernel tree of 96k files.
-# Recording must not run git write-tree twice per command when the index
-# has not changed since the last entry, which costs 0.17 s each there.
+# Recording a line stage must not run git write-tree at all, which costs
+# 0.17 s each there. The tree before comes from the last entry, the tree
+# after from the entries the stage changed.
 # Undo must keep the stat data of the entries it does not change. A git
 # read-tree would drop it all, and the next git status would hash the
 # whole tree again, 4.8 s instead of 0.4 s.
@@ -21,8 +22,8 @@ export PATH="$tmp/bin:$PATH"
 carve stage f.c o1,n1 >/dev/null || fail "stage 1"
 : >"$tmp/calls"
 carve stage f.c o3,n3 >/dev/null || fail "stage 2"
-[ "$(grep -c write-tree "$tmp/calls")" = 1 ] ||
-	fail "write-tree $(grep -c write-tree "$tmp/calls") times, want 1"
+[ "$(grep -c write-tree "$tmp/calls")" = 0 ] ||
+	fail "write-tree $(grep -c write-tree "$tmp/calls") times, want none"
 # git touched the index in between, back to write-tree, and still right
 git update-index --refresh >/dev/null
 touch f.c

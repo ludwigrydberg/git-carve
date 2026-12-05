@@ -8,6 +8,7 @@
 #include <stdint.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -191,6 +192,143 @@ static size_t entries_end(const unsigned char *d, size_t len, uint32_t ver,
 			return 0;
 	}
 	return pos;
+}
+
+/* git's offset varint of index version 4, at *p, which moves past it. */
+static size_t varint(const unsigned char **p, const unsigned char *end)
+{
+	size_t v;
+
+	if (*p >= end)
+		return (size_t)-1;
+	v = **p & 127;
+	while (*(*p)++ & 128) {
+		if (*p >= end)
+			return (size_t)-1;
+		v = ((v + 1) << 7) + (**p & 127);
+	}
+	return v;
+}
+
+/* Whether c has an extension sig after its entries, which end at pos. */
+static bool has_ext(const unsigned char *d, size_t len, size_t pos,
+		    size_t hashlen, const char *sig)
+{
+	while (pos + 8 <= len - hashlen) {
+		if (!memcmp(d + pos, sig, 4))
+			return true;
+		pos += 8 + be32(d + pos + 4);
+	}
+	return false;
+}
+
+/* One entry at pos into e, prev the path before it (version 4). */
+static size_t one_entry(const unsigned char *d, size_t len, size_t pos,
+			uint32_t ver, size_t hashlen, struct strbuf *prev,
+			struct ientry *e)
+{
+	static const char hex[] = "0123456789abcdef";
+	size_t fixed = 40 + hashlen + 2, name, i;
+	unsigned flags, xflags = 0;
+	uint32_t mode;
+
+	if (pos + fixed > len)
+		return 0;
+	flags = (unsigned)d[pos + 40 + hashlen] << 8 |
+		d[pos + 40 + hashlen + 1];
+	if (ver >= 3 && (flags & 0x4000)) {
+		if (pos + fixed + 2 > len)
+			return 0;
+		xflags = (unsigned)d[pos + fixed] << 8 | d[pos + fixed + 1];
+		fixed += 2;
+	}
+	mode = be32(d + pos + 24);
+	/* a folder of a sparse index has no place in a tree of files */
+	if ((mode & 0170000) == 0040000)
+		return 0;
+	snprintf(e->mode, sizeof(e->mode), "%o", (unsigned)mode);
+	for (i = 0; i < hashlen; i++) {
+		e->oid[2 * i] = hex[d[pos + 40 + i] >> 4];
+		e->oid[2 * i + 1] = hex[d[pos + 40 + i] & 15];
+	}
+	e->oid[2 * hashlen] = '\0';
+	e->stage = (flags >> 12) & 3;
+	e->ita = (xflags & 0x2000) != 0;
+	if (ver == 4) {
+		const unsigned char *p = d + pos + fixed, *z;
+		size_t strip = varint(&p, d + len);
+
+		z = p < d + len ? memchr(p, 0, (size_t)(d + len - p)) : NULL;
+		if (!z || strip > prev->len)
+			return 0;
+		prev->len -= strip;
+		if (prev->buf)
+			prev->buf[prev->len] = '\0';
+		sb_add(prev, (const char *)p, (size_t)(z - p));
+		e->path = xstrdup(prev->buf);
+		return (size_t)(z + 1 - d);
+	}
+	name = flags & 0xfff;
+	if (name == 0xfff) {
+		const unsigned char *z =
+			memchr(d + pos + fixed, 0, len - pos - fixed);
+
+		if (!z)
+			return 0;
+		name = (size_t)(z - (d + pos + fixed));
+	}
+	if (pos + fixed + name > len)
+		return 0;
+	e->path = xstrndup((const char *)d + pos + fixed, name);
+	/* padded with 1 to 8 NULs to a multiple of 8 */
+	pos += (fixed + name + 8) & ~(size_t)7;
+	return pos > len ? 0 : pos;
+}
+
+int index_entries(const struct index_copy *c, size_t hashlen,
+		  struct ientry **v, size_t *n)
+{
+	const unsigned char *d = (const unsigned char *)c->data.buf;
+	size_t len = c->data.len, pos = 12, i;
+	struct strbuf prev = STRBUF_INIT;
+	uint32_t ver, count;
+
+	*v = NULL;
+	*n = 0;
+	if (!c->exists)
+		return 0;
+	if (len < 12 + hashlen || memcmp(d, "DIRC", 4))
+		return -1;
+	ver = be32(d + 4);
+	count = be32(d + 8);
+	if (ver < 2 || ver > 4)
+		return -1;
+	pos = entries_end(d, len, ver, count, hashlen);
+	/* the entries of a split index are in another file */
+	if (!pos || has_ext(d, len, pos, hashlen, "link"))
+		return -1;
+	*v = xcalloc(count ? count : 1, sizeof(**v));
+	for (pos = 12, i = 0; i < count; i++) {
+		pos = one_entry(d, len, pos, ver, hashlen, &prev, &(*v)[i]);
+		if (!pos) {
+			ientries_free(*v, i + 1);
+			*v = NULL;
+			sb_release(&prev);
+			return -1;
+		}
+	}
+	*n = count;
+	sb_release(&prev);
+	return 0;
+}
+
+void ientries_free(struct ientry *v, size_t n)
+{
+	size_t i;
+
+	for (i = 0; v && i < n; i++)
+		free(v[i].path);
+	free(v);
 }
 
 bool index_root_tree(const struct index_copy *c, size_t hashlen, char *hex)

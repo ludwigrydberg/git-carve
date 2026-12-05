@@ -64,6 +64,7 @@ static struct undo_cache *uc(struct repo *r)
 #include "base/testpoint.h"
 #include "base/revs.h"
 #include "change/txn.h"
+#include "change/snapshot.h"
 
 /* the files of a command could not be saved, so it did not run */
 #define SAVE_FAILED_MSG "cannot save %s for undo; nothing changed"
@@ -79,6 +80,28 @@ static const char *const undo_ident[] = {
 	"GIT_COMMITTER_EMAIL=git-carve@localhost",
 	NULL,
 };
+
+/*
+ * The tree of the index from the index file's own tree cache when its root
+ * is valid, which it is whenever a git wrote the tree (write-tree, commit,
+ * a refresh after them): the tree write-tree would give, without a git
+ * and without writing the index (30 ms on a kernel tree).
+ */
+static char *cached_index_tree(struct repo *r)
+{
+	char *path = repo_index_path(r), *tree = NULL;
+	struct index_copy c = INDEX_COPY_INIT;
+	char hex[65];
+
+	if (path && !read_file(path, &c.data)) {
+		c.exists = true;
+		if (index_root_tree(&c, strlen(repo_empty_tree(r)) / 2, hex))
+			tree = xstrdup(hex);
+	}
+	free(path);
+	index_copy_release(&c);
+	return tree;
+}
 
 /*
  * The state, with head as HEAD if given. A failed write-tree leaves its
@@ -109,6 +132,9 @@ static int capture_head(struct repo *r, struct undo_state *st, bool report,
 			return 0;
 		}
 	}
+	st->index = cached_index_tree(r);
+	if (st->index)
+		return 0;
 	sb_add(&keep, sb_str(&r->err), r->err.len);
 	/*
 	 * this fails while the index has conflicts, and then there is
@@ -1893,6 +1919,7 @@ void undo_txn_expect(struct repo *r, const struct undo_state *before,
 		return;
 	/* the index the before state's tree is of */
 	r->txn_expect = xstrdup(before->stamp ? before->stamp : "-");
+	r->txn_expect_tree = xstrdup(before->index);
 }
 
 /* An operation with no undo entry, since its index has no tree. */
