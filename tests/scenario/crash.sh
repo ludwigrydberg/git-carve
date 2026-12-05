@@ -69,9 +69,16 @@ crash_once() {
 		tail -n 1 "$_w/count" >"$_w/count.git" 2>/dev/null
 		return 0
 	fi
-	# a subshell, since "VAR=x function" keeps VAR set afterwards in sh
+	[ "$1" = carve ] || fail "crash_once runs carve, not $1"
+	shift
+	# A shell starts a background job with INT and QUIT ignored, and the
+	# checks run as such jobs. git carve gets them back as a terminal
+	# would give them, or an INT would only make the git fail. A
+	# subshell, since "VAR=x function" keeps VAR set afterwards in sh.
 	(CRASH_AT=$_at CRASH_MODE=$_mode CRASH_SIG=$_sig \
-		CRASH_COUNT=$_w/count "$@") >"$_w/err" 2>&1
+		CRASH_COUNT=$_w/count perl -e \
+		'$SIG{INT} = $SIG{QUIT} = "DEFAULT"; exec @ARGV or exit 127' \
+		"$CARVE_CLI" "$@") >"$_w/err" 2>&1
 	_ran=$(cat "$_w/count" 2>/dev/null || echo 0)
 	if [ -s "$_w/count.pid" ]; then
 		_pid=$(cat "$_w/count.pid")
