@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # The series in the Vim plugin: t moves lines into an older commit chosen
 # in a menu, t on a commit's lines into a new commit, e edits a commit's
-# lines in a buffer that :w applies, f and S make and squash a fixup!,
+# lines in a buffer that :w applies, f and S make and squash a fixup!, F
+# writes an amend! message in the Message pane,
 # ga absorbs, and gS gc o D show and hide what the TUI does.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
@@ -23,11 +24,13 @@ commit_all "drv: two"
 one=$(git rev-parse HEAD~1)
 
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
+# ttimeout as defaults.vim sets it, else Esc waits for more keys
 TMUX_SOCK="carve-test-$$"
 unset TMUX
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+	--cmd 'set ttimeout ttimeoutlen=50' \
 	-c 'runtime plugin/carve.vim' -c Carve" ||
 	fail "tmux new-session"
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
@@ -79,7 +82,8 @@ wait_screen "Commit HEAD: a.c"
 keys gg '/+NINE$' Enter gm t
 wait_screen "a new commit on top"
 keys gg Enter
-wait_screen "(:w applies it"
+wait_screen ":w moves the lines, Esc gives up"
+# the message is written in the Message pane, from the template
 keys ggdG i 'drv: nine' Escape ':w' Enter
 wait_screen "into a new commit"
 [ "$(git log --format=%s | wc -l | tr -d ' ')" = 4 ] ||
@@ -87,7 +91,8 @@ wait_screen "into a new commit"
 git show HEAD | grep -q '^+NINE$' || fail "NINE not on top: $(git show HEAD)"
 
 # e on the commit's line: the buffer has it, :w applies the edit (the
-# cursor is back in the diff after the message of the new commit)
+# cursor is back in the diff after the message of the new commit, as
+# it came from there)
 wait_screen "Commit HEAD: a.c"
 # the heights of the Series and Message panes, written to $tmp/rows
 top_rows() {
@@ -97,7 +102,7 @@ top_rows() {
 	while [ ! -s "$tmp/rows" ] && [ "$n" -gt 0 ]; do sleep 0.1; n=$((n - 1)); done
 	awk '{ print $2, $3 }' "$tmp/rows"
 }
-# g:carve_top_height, kept after the message buffer of the new commit
+# g:carve_top_height, kept after the message of the new commit
 top="6 6"
 r=$(top_rows)
 [ "$r" = "$top" ] || fail "the top panes, $top, are $r after a buffer closed"
@@ -208,6 +213,33 @@ keys X
 wait_screen "Abort the split and restore "
 keys y
 wait_screen "split aborted"
+
+# F: the new message of an amend! commit in the Message pane, from the
+# commit's own. Esc gives up and the cursor is back in Files, :w commits
+keys ':call carve#view#Focus("files")' Enter
+head=$(git rev-parse HEAD)
+subject=$(git log -1 --format=%s)
+keys F
+wait_screen "An amend! commit for"
+keys Enter
+wait_screen ":w commits it, Esc gives up"
+screen | grep -q "|$subject" || fail "no message of HEAD: $(screen)"
+keys Escape
+wait_screen "given up: nothing changed"
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "Esc committed: $(git log -1 --format=%s)"
+screen | grep -q ":w commits it" && fail "the message still waits: $(screen)"
+keys F
+wait_screen "An amend! commit for"
+keys Enter
+wait_screen ":w commits it, Esc gives up"
+keys ggdG i 'drv: better' Escape ':w' Enter
+# the title goes once the commit is made
+wait_gone ":w commits it, Esc gives up"
+[ "$(git log -1 --format=%s)" = "amend! $subject" ] ||
+	fail "amend!: $(git log -1 --format=%s)"
+git log -1 --format=%b | grep -q '^drv: better$' || fail "message: $(git log -1 --format=%B)"
+git reset -q --hard "$head"
+keys F5
 
 # the panes: hidden, shown, zoomed, and a commit in a tab
 keys ':call carve#view#Focus("files")' Enter

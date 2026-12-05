@@ -94,7 +94,7 @@ screen | grep -q '|C: three' || fail "no message of C: $(screen)"
 screen | grep -q '|D: four' || fail "no message of D: $(screen)"
 screen | grep -q 'Series: ~1' || fail "C not shown: $(screen)"
 keys Escape
-wait_screen 'not squashed'
+wait_screen 'given up: nothing changed'
 screen | grep -q '|D: four' && fail "the messages stay: $(screen)"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc in the pane squashed"
 

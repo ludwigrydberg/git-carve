@@ -102,8 +102,8 @@ a key does to the lines of several files it does to all of them or to
 none.
 
 The TUI's prompts are Vim's own here: a commit to move lines into is a
-menu, the lines of a commit to edit and the message of a new or amend!
-commit are buffers that :w applies, and questions are |confirm()|. The
+menu, the lines of a commit to edit are a buffer that :w applies, every
+message is written in the Message pane, and questions are |confirm()|. The
 lines of a commit are edited one file at a time, in a buffer. The
 server asks what the TUI asks, with its words (before a split, gi, Enter
 on more than 100 files, O and T on a whole file, t during a split, u when
@@ -143,8 +143,10 @@ the TUI's help and with its words, which git-carve-serve gives: ? again
 all keys, / a filter, Enter runs the action of the row, Esc closes.
 Movement, search (/ n N), visual ranges (v V), windows (CTRL-W) and the
 rest stay Vim's own. The Message pane is Vim's for writing: there only
-<Tab> and <S-Tab> are carve's, and <Esc> while the messages of a squash
-into wait for :w.
+<Tab> and <S-Tab> are carve's. The message of a new commit that lines
+move into, of an amend! commit and of a squash into is written there
+too: :w acts, and <Esc> gives up while it waits. Either takes the cursor
+back to the pane it came from.
 
 Name			Key	What it does ~
 next-pane		<Tab>	next pane: Series, Message, Diff, Files
@@ -190,10 +192,12 @@ fixup-to		t	move the lines (Files: the files, Staged: what
 				is staged) into an older commit chosen in a
 				menu, those of all files in one rewrite; on a
 				commit's lines into another commit or a new
-				one between two, its message in a buffer
+				one between two, its message in the Message
+				pane
 fixup			f	a fixup! commit of what is staged (or of the
 				lines) for a commit, squashed later
-amend-fixup		F	an amend! commit: a new message for a commit
+amend-fixup		F	an amend! commit: a new message for a commit,
+				written in the Message pane
 squash			S	squash the fixup!, amend! and squash! commits
 squash-into		gs	Series: the marked commits (or the one under
 				the cursor) into an older commit chosen in a

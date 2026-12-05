@@ -598,9 +598,8 @@ enddef
 # :w in the Message pane: keep the draft, or reword the commit shown.
 export def MessageWrite()
   var st = state.S()
-  var sq = getbufvar(st.bufs.message, 'carve_squash', {})
-  if !empty(sq)
-    SquashWrite(sq)
+  if !empty(pane.PendingOf())
+    PendingWrite(pane.PendingOf())
     return
   endif
   if getbufvar(st.bufs.message, 'carve_shown', '') == ''
@@ -767,7 +766,7 @@ export def FixupTo(visual: bool)
 enddef
 
 # t on a commit's lines: into another commit of the series, or a new one
-# in a gap between them, its message written in a buffer.
+# in a gap between them, its message written in the Message pane.
 def MoveTo(visual: bool)
   var st = state.S()
   var sel = DiffSel(visual)
@@ -795,16 +794,11 @@ def MoveTo(visual: bool)
       Err('the lines are in that commit already')
     elseif how == 'into'
       Run([req])
-    else
+    elseif MessageFree()
       # the new commit's message, as the TUI asks the editor for it
-      edit.Buffer('carve://new commit', state.Template(), 'gitcommit', (lines) => {
-        var text = filter(copy(lines), (_, l) => l !~ '^#')
-        if empty(filter(copy(text), (_, l) => trim(l) != ''))
-          Err('the message is empty')
-          return false
-        endif
-        return Run([extend(req, {message: join(text, "\n")})]) || state.InProgress()
-      })
+      WriteMessage({what: 'move', req: req,
+        title: 'Message of the new commit  (:w moves the lines, Esc gives up)'},
+        state.Template(), 'the message of the new commit: :w moves the lines, Esc gives up')
     endif
   })
 enddef
@@ -831,14 +825,21 @@ export def Fixup(visual: bool)
   })
 enddef
 
-# F: an amend! commit with a new message for a commit, written in a
-# buffer, with what is staged.
+# F: an amend! commit with a new message for a commit, written in the
+# Message pane, with what is staged.
 export def AmendFixup()
+  if !MessageFree()
+    return
+  endif
   PickCommit('An amend! commit for', (id) => {
-    edit.Buffer('carve://amend!', state.CommitMessage(id), 'gitcommit', (lines) => {
-      var text = filter(copy(lines), (_, l) => l !~ '^#')
-      return Run([{op: 'fixup', commit: id, amend: true, message: join(text, "\n")}])
-    })
+    var label = ''
+    for c in model.SeriesAll(state.S().series)
+      label = c.id == id ? c.label : label
+    endfor
+    label = label == '' ? id[: 6] : label
+    WriteMessage({what: 'amend', req: {op: 'fixup', commit: id, amend: true},
+      title: 'Message of the amend! commit for ' .. label .. '  (:w commits it, Esc gives up)'},
+      state.CommitMessage(id), 'the new message of ' .. label .. ': :w commits the amend!, Esc gives up')
   })
 enddef
 
@@ -919,10 +920,7 @@ enddef
 # squashes and Esc gives up.
 def SquashIntoTarget(target: string, ids: list<string>)
   var st = state.S()
-  var b = st.bufs.message
-  if getbufvar(b, '&modified') && getbufvar(b, 'carve_shown', '') != ''
-    Err('the message of ' .. getbufvar(b, 'carve_shown', '')[: 6]
-      .. ' is not saved: :w rewords it, or u takes it back')
+  if !MessageFree()
     return
   endif
   var req = {op: 'squash-into', target: target, commits: ids}
@@ -943,38 +941,82 @@ def SquashIntoTarget(target: string, ids: list<string>)
     return
   endif
   pane.Show(target)
-  view.Focus('message')
-  pane.SquashMessage(target, ids, split(plan.message, "\n"))
-  state.Say(':w squashes ' .. len(ids) .. ' commit' .. (len(ids) == 1 ? '' : 's')
-    .. ' into ' .. st.label .. ', Esc gives up')
+  var what = len(ids) .. ' commit' .. (len(ids) == 1 ? '' : 's') .. ' into ' .. st.label
+  WriteMessage({what: 'squash', req: req,
+    title: 'Message of the squash of ' .. what .. '  (:w squashes, Esc gives up)'},
+    split(plan.message, "\n"), ':w squashes ' .. what .. ', Esc gives up')
 enddef
 
-# :w in the Message pane with all the messages of a squash into in it.
-def SquashWrite(sq: dict<any>)
+# Whether the Message pane can take a message for an action: no other
+# one waits there, and no reword is unsaved, which it would replace. A
+# draft of the work tree is kept first.
+def MessageFree(): bool
   var st = state.S()
   var b = st.bufs.message
+  if !empty(pane.PendingOf())
+    Err('a message waits in the Message pane: :w it or Esc there gives up')
+    return false
+  endif
+  if getbufvar(b, '&modified') && getbufvar(b, 'carve_shown', '') != ''
+    Err('the message of ' .. getbufvar(b, 'carve_shown', '')[: 6]
+      .. ' is not saved: :w rewords it, or u takes it back')
+    return false
+  endif
+  pane.SaveDraft()
+  return true
+enddef
+
+# The message of an action (pane.Pending) in the Message pane, the
+# cursor there. :w and Esc take it back to the pane it came from.
+def WriteMessage(p: dict<any>, lines: list<string>, say: string)
+  var from = Pane()
+  view.Focus('message')
+  pane.Pending(extend(p, {from: from}), lines)
+  state.Say(say)
+enddef
+
+# :w in the Message pane with the message of an action waiting: the
+# action with it. A move stopped on a conflict is done with it too.
+def PendingWrite(p: dict<any>)
+  var st = state.S()
   var text = filter(pane.MessageText(), (_, l) => l !~ '^#')
   if join(text, '') =~ '^\s*$'
-    Err('not squashed: the message is empty')
+    Err('nothing done: the message is empty')
     return
   endif
-  var req = {op: 'squash-into', target: sq.target, commits: sq.commits,
-    message: join(text, "\n")}
-  if Run([req])
-    st.smarks = {}
+  var ok = Run([extend(copy(p.req), {message: join(text, "\n")})])
+  if ok || (p.what == 'move' && state.InProgress())
+    if p.what == 'squash'
+      st.smarks = {}
+    endif
     pane.DrawMessage(true)
     pane.DrawSeries()
+    Back(p)
   endif
 enddef
 
-# Esc in the Message pane: a squash into waiting for :w given up.
-export def SquashGiveUp()
-  var st = state.S()
-  if empty(getbufvar(st.bufs.message, 'carve_squash', {}))
+# After the :w, whose autocommand puts the cursor back in the Message
+# pane when it ends.
+def Back(p: dict<any>)
+  if get(p, 'from', '') != '' && p.from != 'message'
+    var tab = tabpagenr()
+    timer_start(0, (_) => {
+      if tabpagenr() == tab && exists('t:carve')
+        view.Focus(p.from)
+      endif
+    })
+  endif
+enddef
+
+# Esc in the Message pane: the message of an action given up.
+export def GiveUp()
+  var p = pane.PendingOf()
+  if empty(p)
     return
   endif
   pane.DrawMessage(true)
-  state.Say('not squashed')
+  Back(p)
+  state.Say('given up: nothing changed')
 enddef
 
 # ga: move every unstaged change block into the commit that last touched

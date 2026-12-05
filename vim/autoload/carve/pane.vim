@@ -513,30 +513,37 @@ export def DrawMessage(force: bool)
   setbufvar(b, 'carve_shown', st.commit)
   setbufvar(b, 'carve_loaded', lines)
   setbufvar(b, '&modified', 0)
-  SquashDone(b)
+  PendingDone(b)
 enddef
 
-# All the messages of a squash into target in the Message pane, written
-# but not saved: no redraw replaces them until :w squashes or Esc gives
-# up. Esc is the pane's only while they wait.
-export def SquashMessage(target: string, commits: list<string>,
-    lines: list<string>)
+# A message for an action, in the Message pane: the new commit of a move,
+# an amend! commit, a squash into. p has the request :w sends with the
+# message, what it is (move, amend, squash) and the title of the pane.
+# Written but not saved, so no redraw replaces it until :w acts or Esc
+# gives up. Esc is the pane's only while it waits.
+export def Pending(p: dict<any>, lines: list<string>)
   var b = Buf('message')
   setbufvar(b, '&modifiable', 1)
   silent deletebufline(b, 1, '$')
   setbufline(b, 1, empty(lines) ? [''] : lines)
-  setbufvar(b, 'carve_shown', target)
-  setbufvar(b, 'carve_squash', {target: target, commits: commits})
+  # not the draft of the work tree, which SaveDraft would keep
+  setbufvar(b, 'carve_shown', '-')
+  setbufvar(b, 'carve_pending', p)
   setbufvar(b, '&modified', 1)
-  InWin('message', 'nnoremap <buffer> <silent> <nowait> <Esc> <Cmd>call carve#actions#SquashGiveUp()<CR>')
+  InWin('message', 'nnoremap <buffer> <silent> <nowait> <Esc> <Cmd>call carve#actions#GiveUp()<CR>')
   StatusLines()
 enddef
 
-def SquashDone(b: number)
-  if empty(getbufvar(b, 'carve_squash', {}))
+# The message waiting in the Message pane, {} for none.
+export def PendingOf(): dict<any>
+  return getbufvar(Buf('message'), 'carve_pending', {})
+enddef
+
+def PendingDone(b: number)
+  if empty(getbufvar(b, 'carve_pending', {}))
     return
   endif
-  setbufvar(b, 'carve_squash', {})
+  setbufvar(b, 'carve_pending', {})
   InWin('message', 'silent! nunmap <buffer> <Esc>')
   StatusLines()
 enddef
@@ -615,8 +622,7 @@ export def StatusLines()
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
     diff: ' ' .. dname .. ': ' .. st.cur.path .. dall .. flags,
     series: ' Series: ' .. where,
-    message: !empty(getbufvar(Buf('message'), 'carve_squash', {}))
-      ? ' Message of the squash into ' .. st.label .. '  (:w squashes, Esc gives up)'
+    message: !empty(PendingOf()) ? ' ' .. PendingOf().title
       : getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
       ? ' Message of ' .. getbufvar(Buf('message'), 'carve_shown', '')[: 6] .. ', not saved  (:w tries again)'
       : st.commit == '' ? ' Message  (c commits it, :w keeps it)'

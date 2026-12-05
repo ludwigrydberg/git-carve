@@ -196,9 +196,10 @@ names.
 
 `:Carve` opens git carve in a Vim tab, with the same layout and keys as
 the TUI. Everything the TUI does works there, with Vim doing the
-editing. You write the commit message in the Message pane, edit a
-commit's lines or message in a buffer and `:w` it, and pick a commit
-from a menu.
+editing. You write every message in the Message pane (a commit, a
+reword, a new commit, an `amend!`, a squash) and `:w` it, edit a
+commit's lines in a buffer and `:w` them, and pick a commit from a
+menu.
 
 It needs Vim 9 with `+vim9script` (not Neovim). With Homebrew,
 `git carve install-vim` links the plugin that came with it into
