@@ -45,14 +45,17 @@ cli() {
 }
 
 # serve_req <key> <request>: the processes git-carve-serve starts for one
-# request, those of opening the repository (hello) taken off
+# request, which must succeed, those of opening the repository (hello)
+# taken off
 serve_req() {
 	: >"$tmp/gitlog"
 	echo '{"op":"hello"}' | "$TESTS_DIR/../git-carve-serve" >/dev/null 2>&1
 	_open=$(wc -l <"$tmp/gitlog" | tr -d ' ')
 	: >"$tmp/gitlog"
 	printf '%s\n' '{"op":"hello"}' "$2" |
-		"$TESTS_DIR/../git-carve-serve" >/dev/null 2>&1
+		"$TESTS_DIR/../git-carve-serve" 2>/dev/null | sed -n 2p >"$tmp/answer"
+	grep -q '^{"ok":true' "$tmp/answer" ||
+		fail "serve $2: $(cat "$tmp/answer")"
 	count "$1"
 	eval "c_$1=\$((c_$1 - _open))"
 }
@@ -149,8 +152,8 @@ measure() {
 	serve_req serve_files '{"op":"files"}'
 	serve_req serve_series '{"op":"series"}'
 	serve_req serve_diff_all '{"op":"diff","all":true}'
-	serve_req serve_stage '{"op":"stage","path":"a.c","sel":"o5,n5"}'
-	serve_req serve_unstage '{"op":"unstage","path":"a.c","sel":"o5,n5"}'
+	serve_req serve_stage '{"op":"stage","paths":["a.c"],"sels":["o5,n5"]}'
+	serve_req serve_unstage '{"op":"unstage","paths":["a.c"],"sels":["o5,n5"]}'
 
 	: >"$tmp/gitlog"
 	tui_start
