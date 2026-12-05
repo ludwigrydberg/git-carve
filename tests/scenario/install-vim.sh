@@ -18,8 +18,12 @@ printf 'a\nb\n' >f
 share=$tmp/share
 pack=$tmp/vimfiles
 link=$pack/pack/git-carve/start/carve
+# it copies only: the flags of the build stay, so no make after it
+# rebuilds what the other tests run
+flags=$(cat "$src/.build-flags")
 make -s -C "$src" install-share SHAREDIR="$share" >"$tmp/make" 2>&1 ||
 	fail "make install-share: $(cat "$tmp/make")"
+[ "$(cat "$src/.build-flags")" = "$flags" ] || fail "install-share changed the build flags"
 [ -f "$share/vim/plugin/carve.vim" ] || fail "no plugin in $share"
 [ -s "$share/vim/doc/tags" ] || fail "no help tags"
 GIT_CARVE_DATADIR=$share

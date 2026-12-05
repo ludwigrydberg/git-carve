@@ -81,10 +81,16 @@ UNIT_BINS := $(UNIT_SRCS:.c=)
 FUZZ_BIN := tests/fuzz/fuzz
 
 # Rebuild everything when flags change (e.g. SANITIZE=1 after a plain build).
+# The targets that only copy the plugin leave the stamp alone. They install
+# what was built, and a test that runs one beside the others rebuilds
+# nothing under their feet (SHAREDIR changes the flags through DATADIR).
 FLAGS_STAMP := .build-flags
 FLAGS_NOW := $(CC) $(ALL_CFLAGS) $(ALL_LDFLAGS) $(NCURSES_CFLAGS)
+COPY_GOALS := install-share install-vim uninstall-vim vim-plugin
+ifneq ($(if $(MAKECMDGOALS),$(filter-out $(COPY_GOALS),$(MAKECMDGOALS)),all),)
 $(shell echo '$(FLAGS_NOW)' | cmp -s - $(FLAGS_STAMP) || \
 	echo '$(FLAGS_NOW)' > $(FLAGS_STAMP))
+endif
 
 # The stamp is written above while parsing, and make 3.81 (on macOS) may
 # not see it as existing yet. It gets an empty rule. There are no built-in
