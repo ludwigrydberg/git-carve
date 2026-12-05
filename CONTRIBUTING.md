@@ -378,7 +378,8 @@ starts with the change itself, in the imperative mood and active voice,
 as in `Move user_key and the idle notes from ui.c to input.c.` Then it
 adds short context where that helps, such as what the change fixes.
 Keep both short, in plain sentences without `,` `'` `;` or `:` (the
-colon after the subsystem aside).
+colon after the subsystem aside). `make check-commits` checks the form of the
+subject and the punctuation of every commit since the last tag.
 
 Documentation moves with the code. A change updates `README.md`, the
 man page (`docs/git-carve.1`) where they describe it.
