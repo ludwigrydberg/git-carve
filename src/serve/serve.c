@@ -5,6 +5,7 @@
  * of the operations is here.
  */
 #include "serve/serve.h"
+#include "base/actrace.h"
 #include "read/untracked.h"
 #include "change/conflictview.h"
 #include "serve/requests.h"
@@ -421,6 +422,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 	while (next_request(fileno(in), &inbuf, &req, &scan)) {
 		const char *line = sb_str(&req);
 		const char *name = NULL;
+		struct action_trace at;
 		const struct op *op;
 		struct json_obj q;
 		int rc;
@@ -430,6 +432,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 		sb_reset(&r->err);
 		sb_reset(&r->err_detail);
 		sb_reset(&r->warn);
+		action_begin(&at);
 		if (json_read_object(line, &q))
 			rc = repo_err(r, "not a request: a JSON object on "
 					 "one line");
@@ -462,6 +465,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 				started ? "true" : "false");
 		}
 		answer(r, &q, rc, &fields, &reply);
+		action_end(&at, name);
 		fwrite(reply.buf, 1, reply.len, out);
 		fflush(out);
 		json_obj_release(&q);

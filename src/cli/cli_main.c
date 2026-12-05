@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include "cli/cli.h"
+#include "base/actrace.h"
 #include "base/git.h"
 #include "base/gitver.h"
 
@@ -43,6 +44,7 @@ static void print_subst(const char *prefix, const char *s)
 
 int main(int argc, char **argv)
 {
+	struct action_trace at;
 	struct repo r = { 0 };
 	int rc;
 
@@ -58,9 +60,12 @@ int main(int argc, char **argv)
 		return 0;
 	}
 
+	/* the whole command, opening the repository too */
+	action_begin(&at);
 	if (repo_open(&r) || check_git_version_cached(&r)) {
 		fprintf(stderr, "git-carve-cli: %s\n", sb_str(&r.err));
 		repo_release(&r);
+		action_end(&at, argv[1]);
 		return 1;
 	}
 
@@ -74,5 +79,6 @@ int main(int argc, char **argv)
 		fputc('\n', stderr);
 	}
 	repo_release(&r);
+	action_end(&at, argv[1]);
 	return rc ? 1 : 0;
 }
