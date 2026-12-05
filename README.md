@@ -1,13 +1,16 @@
 # git-carve
 
-**Carve your changes into a patch series where every commit does one
-thing.**
+**Turn messy Git changes into clean, reviewable patch series.**
 
-git-carve is a terminal UI for editing a patch series before review. It
-stages single lines and splits commits. It moves changes into the commit
-they belong in anywhere in the branch. You see the whole series while
-you edit it. The same view runs inside Vim 9 as a plugin
-([In Vim](#in-vim)).
+Reviewers want a series where every commit does one thing. Your work
+rarely starts out that way: a fix and a cleanup in the same hunk, a
+review comment that belongs in patch 2 of 5, a commit that does two
+things at once. git-carve is a terminal UI that turns that into the
+series you want to send. Stage single lines, split commits, and move a
+change into the commit it belongs in anywhere in the branch, with the
+whole series in view. Every step can be undone, and every rewrite is
+checked before it counts. It is made for kernel-sized trees, over ssh
+and in tmux, and the same view runs inside Vim 9 ([In Vim](#in-vim)).
 
 ![git carve showing the file list, commit message and diff for a driver change](docs/images/screenshot.png)
 
