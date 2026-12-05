@@ -195,13 +195,21 @@ check-perf: git-carve git-carve-cli git-carve-serve
 kpi: git-carve git-carve-cli
 	@KPI_FULL=1 sh tests/perf/kpi.sh
 
+# every step of tests/perf/actions.sh on a Linux checkout, against the
+# targets of tests/perf/targets.txt: make kpi-actions ACTIONS_KERNEL=<repo>
+kpi-actions: git-carve-cli git-carve-serve
+	@test -n "$(ACTIONS_KERNEL)" || { echo "give ACTIONS_KERNEL=<linux repo>"; exit 2; }
+	@ACTIONS_KERNEL="$(ACTIONS_KERNEL)" sh tests/perf/actions.sh
+
 kpi-save: git-carve git-carve-cli
 	@KPI_FULL=1 KPI_SAVE=1 sh tests/perf/kpi.sh
 
-# the gits of one step of tests/perf/actions.sh with their times, and the
-# times of every step: make profile STEP=drop
+# the gits of one step of tests/perf/actions.sh with their times and what
+# takes the time inside them, and the times of every step: make profile
+# STEP=drop, on the kernel with ACTIONS_KERNEL=<linux repo>
 profile: git-carve-cli git-carve-serve
-	@ACTIONS_SHOW="$(STEP)" ACTIONS_TIMES=1 sh tests/perf/actions.sh
+	@ACTIONS_SHOW="$(STEP)" ACTIONS_TIMES=1 ACTIONS_RUNS=1 \
+		ACTIONS_KERNEL="$(ACTIONS_KERNEL)" sh tests/perf/actions.sh
 
 fuzz: git-carve git-carve-cli $(FUZZ_BIN)
 	@FUZZ_ITERS=$${FUZZ_ITERS:-5000} sh tests/run.sh fuzz tests/fuzz/*.sh
@@ -292,5 +300,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes

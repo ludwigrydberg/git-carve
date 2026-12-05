@@ -14,6 +14,11 @@
 #   ACTIONS_SHOW=<step>   print the gits of one step
 #   ACTIONS_TIMES=1       print the times and index writes of the bigger
 #                         tree too (writes vary with timing, see run)
+#   ACTIONS_KERNEL=<repo> the steps on a worktree of a Linux checkout at
+#                         ACTIONS_REV (its last tag), with the times
+#                         against tests/perf/targets.txt, the median of
+#                         ACTIONS_RUNS runs (3), and nothing else checked
+#                         (make kpi-actions)
 . "$(dirname "$0")/../lib.sh"
 
 SERVE=$TESTS_DIR/../git-carve-serve
@@ -28,16 +33,23 @@ failed=
 # 15, 25 and so on, and new.c is untracked.
 act_tree() {
 	new_repo "r$1"
-	i=0
-	while [ $i -lt "$1" ]; do
-		mkdir "d$((i / 100))"
-		i=$((i + 100))
-	done
-	awk -v n="$1" 'BEGIN { for (i = 0; i < n; i++) {
-		f = "d" int(i / 100) "/f" i ".c"
-		print "x " i >f
-		close(f)
-	} }'
+	if [ -n "$ACTIONS_KERNEL" ]; then
+		kernel_clone "$ACTIONS_KERNEL" "${ACTIONS_REV:-$(git -C \
+			"$ACTIONS_KERNEL" describe --tags --abbrev=0)}" "$tmp/kernel"
+		git checkout -q -b main
+		skip_case_twins rm
+	else
+		i=0
+		while [ $i -lt "$1" ]; do
+			mkdir "d$((i / 100))"
+			i=$((i + 100))
+		done
+		awk -v n="$1" 'BEGIN { for (i = 0; i < n; i++) {
+			f = "d" int(i / 100) "/f" i ".c"
+			print "x " i >f
+			close(f)
+		} }'
+	fi
 	awk 'BEGIN { for (i = 1; i <= 80; i++) print "line " i }' >a.c
 	printf 'b1\nb2\n' >b.c
 	commit_all base
@@ -213,8 +225,30 @@ run() {
 		awk -v sid="$_sid" '$1 == "action" { if ($9 == sid) exit; n = 0; next }
 			{ l[++n] = $0 } END { for (i = 1; i <= n; i++) print "	" l[i] }' \
 			"$tmp/trace"
+		echo "inside the gits (git's trace2, regions of 2 ms and more):"
+		awk -v sid="$_sid" -f "$TESTS_DIR/perf/regions.awk" "$tmp/trace2" |
+			sed 's/^/	/'
 	fi
 }
+
+# --- the kernel -----------------------------------------------------------
+
+# The median of each step's times over the runs, against its target.
+if [ -n "$ACTIONS_KERNEL" ]; then
+	out=$(mktemp -d "${TMPDIR:-/tmp}/carve-actions.XXXXXX") || exit 1
+	k=1
+	while [ $k -le "${ACTIONS_RUNS:-3}" ]; do
+		run kernel 3
+		cp "$tmp/full" "$out/run.$k"
+		cd / && rm -rf "$tmp"
+		k=$((k + 1))
+	done
+	echo "the kernel ($(git -C "$ACTIONS_KERNEL" describe --tags --abbrev=0)), median of ${ACTIONS_RUNS:-3} runs, times in ms:"
+	awk -f "$TESTS_DIR/perf/kernel.awk" "$TESTS_DIR/perf/targets.txt" \
+		"$out"/run.*
+	rm -rf "$out"
+	exit 0
+fi
 
 # --- the checks -----------------------------------------------------------
 

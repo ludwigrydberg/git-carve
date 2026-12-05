@@ -316,6 +316,58 @@ state() {
 	untracked_state | git hash-object --stdin
 }
 
+# kernel_worktree <repo> <rev> <dir>: a detached worktree of a Linux
+# checkout (or any big repository) at <rev> in <dir>, the current
+# directory then, removed however the test ends. Commits made in it get
+# today's date, as yours would: the tests' fixed date of 2020 is older
+# than the kernel's history, and git, which walks history by date, would
+# walk years of it to count a series (4 s instead of 10 ms).
+kernel_worktree() {
+	_krepo=$1 _kwt=$3
+	git -C "$_krepo" worktree add -q --detach "$_kwt" "$2" ||
+		fail "worktree add"
+	# It is removed however the run ends, and tui_start's trap calls
+	# this too. This is a command line for that trap to eval, and its
+	# quotes are meant.
+	# shellcheck disable=SC2089
+	TUI_CLEANUP='git -C "$_krepo" worktree remove --force "$_kwt" 2>/dev/null'
+	# shellcheck disable=SC2090
+	trap 'eval "$TUI_CLEANUP"; cleanup_tmp' EXIT
+	cd "$_kwt" || fail "cd"
+	unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
+}
+
+# kernel_clone <repo> <rev> <dir>: a clone of a Linux checkout at <rev>
+# in <dir>, the current directory then, sharing its objects (git clone
+# --shared) but nothing else. Branches, the stash and undo refs made in it
+# stay in it, which a worktree would share with <repo>. The date is
+# today's, as for kernel_worktree.
+kernel_clone() {
+	git clone -q --shared --no-checkout "$1" "$3" || fail "clone $1"
+	cd "$3" || fail "cd"
+	git checkout -q --detach "$2" || fail "checkout $2"
+	unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
+}
+
+# skip_case_twins [rm]: paths that differ only in case (xt_CONNMARK.h,
+# xt_connmark.h) always look changed on a file system that ignores case.
+# They are put out of the way (skip-worktree), since a split needs a clean
+# tree. After any reset, which drops the mark. With rm they are removed
+# from the index and the work tree instead, for a commit without them
+# that no reset brings back.
+skip_case_twins() {
+	git ls-files | awk '{ k = tolower($0); n[k]++; p[NR] = $0 }
+		END { for (i = 1; i <= NR; i++) if (n[tolower(p[i])] > 1)
+			print p[i] }' >"$tmp/case"
+	[ -s "$tmp/case" ] || return 0
+	if [ "$1" = rm ]; then
+		tr '\n' '\0' <"$tmp/case" | xargs -0 git rm -q -f --
+	else
+		tr '\n' '\0' <"$tmp/case" |
+			xargs -0 git update-index --skip-worktree --
+	fi
+}
+
 # fresh <prepare>: in $_w, a copy of the template repository, prepared
 fresh() {
 	cd "$_w" || fail "cd"

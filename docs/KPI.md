@@ -35,7 +35,20 @@ counted, as git writes the index back on its own when a file changed in
 the same instant as the index, which depends on timing.
 
 `make profile STEP=<step>` prints the gits of one step with the time of
-each, and the wall, CPU and git CPU times and index writes of every step.
+each, then what takes the time inside each git from git's own trace2
+(reading, refreshing and writing the index, `unpack_trees`, checkout),
+and the wall, CPU and git CPU times and index writes of every step.
+
+`make kpi-actions ACTIONS_KERNEL=<linux checkout>` runs the same steps
+on a shared clone of the kernel at its last tag, with the same small
+series on top, and prints for each step its counts and the median wall,
+CPU and git CPU times of three runs (`ACTIONS_RUNS`) against its target
+in `tests/perf/targets.txt`: under 50 ms for what only shows, 100 ms for
+staging, commit and undo, 300 ms for operations on the series. It ends
+with the steps over their target, the latest first. The clone shares
+the objects of the checkout and nothing else, so the branches, stash and
+refs of the run stay in it. `make profile STEP=<step>
+ACTIONS_KERNEL=<linux checkout>` profiles one step there.
 
 ## The steps of the TUI
 

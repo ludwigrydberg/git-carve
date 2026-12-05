@@ -89,27 +89,9 @@ kpi_tree() {
 # kernel_tree makes a detached worktree of KPI_KERNEL at KPI_TO, reset to
 # KPI_FROM, and removes it at the end.
 kernel_tree() {
-	wt="$tmp/kernel"
-	git -C "$KPI_KERNEL" worktree add -q --detach "$wt" "${KPI_TO:-v7.2}" ||
-		fail "worktree add"
-	# It is removed however the run ends, and tui_start's trap calls
-	# this too. This is a command line for that trap to eval, and its
-	# quotes are meant.
-	# shellcheck disable=SC2089
-	TUI_CLEANUP='git -C "$KPI_KERNEL" worktree remove --force "$wt" 2>/dev/null'
-	# shellcheck disable=SC2090
-	trap 'eval "$TUI_CLEANUP"; cleanup_tmp' EXIT
-	cd "$wt" || fail "cd"
+	kernel_worktree "$KPI_KERNEL" "${KPI_TO:-v7.2}" "$tmp/kernel"
 	git reset -q "${KPI_FROM:-v7.1}"
-	# Paths that differ only in case (xt_CONNMARK.h, xt_connmark.h)
-	# always look changed on a file system that ignores case. They are
-	# put out of the way, since a split needs a clean tree.
-	git ls-files | awk '{ k = tolower($0); n[k]++; p[NR] = $0 }
-		END { for (i = 1; i <= NR; i++) if (n[tolower(p[i])] > 1)
-			print p[i] }' >"$tmp/case"
-	[ -s "$tmp/case" ] &&
-		tr '\n' '\0' <"$tmp/case" |
-		xargs -0 git update-index --skip-worktree --
+	skip_case_twins
 	# the line the search looks for, in the last changed file
 	_last=$(git diff --name-only | tail -1)
 	echo "int kpi_needle;" >>"$_last"
@@ -118,11 +100,6 @@ kernel_tree() {
 new_repo
 if [ -n "$KPI_KERNEL" ]; then
 	kernel_tree
-	# The commits get today's date, as yours would. The tests' fixed
-	# date of 2020 is older than the kernel's history, and git, which
-	# walks history by date, would then walk years of it to count the
-	# series (4 s instead of 10 ms).
-	unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
 else
 	t0=$(now)
 	kpi_tree

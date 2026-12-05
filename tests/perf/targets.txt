@@ -1,0 +1,61 @@
+# The time each step of tests/perf/actions.sh should take on a kernel
+# tree (ACTIONS_KERNEL=<linux checkout> make kpi-actions), in ms, and its
+# kind: what only shows under 50, staging, commit and undo under 100,
+# operations on the series under 300. Startup (files, untracked) has none
+# yet. Every step of actions.txt has a line here.
+files - startup
+untracked - startup
+hello 50 show
+status 50 show
+series 50 show
+commit-files 50 show
+commit-message 50 show
+diff 50 show
+diff-all 50 show
+show 50 show
+message 50 show
+template 50 show
+help 50 show
+conflicts 50 show
+squash-plan 50 show
+squash-into-plan 50 show
+absorb-plan 50 show
+set-message 100 edit
+clear-message 100 edit
+stage 100 edit
+unstage 100 edit
+stage-file 100 edit
+unstage-file 100 edit
+substitute 100 edit
+discard 100 edit
+discard-file 100 edit
+ignore 100 edit
+remove 100 edit
+commit 100 edit
+commit-amend 100 edit
+undo 100 edit
+resolve 100 edit
+resolve-2 100 edit
+set-staged 100 edit
+stage-move 100 edit
+unstage-move 100 edit
+fixup 300 series
+squash 300 series
+squash-into 300 series
+absorb 300 series
+move 300 series
+move-into 300 series
+drop 300 series
+edit 300 series
+reword 300 series
+fixup-to 300 series
+fixup-to-conflict 300 series
+continue 300 series
+continue-2 300 series
+fixup-to-conflict2 300 series
+abort 300 series
+split 300 series
+split-abort 300 series
+split-again 300 series
+split-finish 300 series
+defer 300 series
