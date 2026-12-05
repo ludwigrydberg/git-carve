@@ -114,6 +114,11 @@ int index_publish(struct repo *r, const struct index_copy *c,
 		repo_err(r, RESTORE_FAILED_MSG);
 		goto out;
 	}
+	/* noted again, as the data changed its time and size */
+	if (index_lock_mine(r, lock.buf)) {
+		unlink(lock.buf);
+		goto out;
+	}
 	test_point("index:put");
 	if (rename(lock.buf, path)) {
 		unlink(lock.buf);

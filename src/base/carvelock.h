@@ -18,11 +18,12 @@ int carve_lock(struct repo *r, const char *op);
 void carve_unlock(struct repo *r);
 
 /*
- * An index.lock git carve made itself, at lock, noted by its device and
- * inode in the state directory until index_lock_done. A git carve killed
- * in between leaves it, and the one that takes over its lock removes it
- * while it is still that file. A lock a git made since is another file
- * and stays.
+ * An index.lock git carve made itself, at lock, noted by its device,
+ * inode, change time and size in the state directory until
+ * index_lock_done. Noted again whenever it writes to it. A git carve
+ * killed in between leaves it, and the one that takes over its lock
+ * removes it while it is still that file as noted. A lock a git made
+ * since, or one written after the last note, stays.
  */
 int index_lock_mine(struct repo *r, const char *lock);
 void index_lock_done(struct repo *r);

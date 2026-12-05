@@ -60,19 +60,22 @@ grep -v -- '--no-optional-locks' "$tmp/diffs" | grep -v -- ' diff-tree ' |
 	grep -q . && fail "a diff with the lock: $(grep -v -- '--no-optional-locks' "$tmp/diffs")"
 
 # git carve killed with its own index.lock in place: the next one removes
-# it, but not a lock a git made in its place since
+# it, but not a lock a git made in its place since, also where the file
+# system gives the new lock the inode of the old one (as ext4 does), or
+# the old lock written again
 printf 'a\nb\nc\n' >g.c
-for other in no yes; do
+for other in no yes same; do
 	(env GIT_CARVE_KILL_AT="index:put:$tmp/kill" "$CARVE_CLI" stage g.c n3) \
 		>/dev/null 2>&1 && fail "not killed"
 	[ -f .git/index.lock ] || fail "no index.lock left: $(cat "$tmp/kill")"
-	if [ $other = yes ]; then
-		# a git's own lock, another file than the one left
-		rm .git/index.lock
-		echo git >.git/index.lock
-	fi
+	case $other in
+	# a git's own lock, another file than the one left
+	yes) rm .git/index.lock && echo git >.git/index.lock ;;
+	# the same file, written by another
+	same) echo git >.git/index.lock ;;
+	esac
 	carve stage g.c n3 >"$tmp/out" 2>&1
-	if [ $other = yes ]; then
+	if [ $other != no ]; then
 		[ "$(cat .git/index.lock)" = git ] || fail "a git's lock removed"
 		rm .git/index.lock
 		carve abort >/dev/null 2>&1

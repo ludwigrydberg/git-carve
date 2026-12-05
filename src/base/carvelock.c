@@ -136,8 +136,10 @@ int index_lock_mine(struct repo *r, const char *lock)
 	if (stat(lock, &st)) {
 		rc = repo_err(r, "cannot see %s: %s", lock, strerror(errno));
 	} else {
-		sb_addf(&line, "%llu %llu %s\n", (unsigned long long)st.st_dev,
-			(unsigned long long)st.st_ino, lock);
+		sb_addf(&line, "%llu %llu %lld %ld %lld %s\n",
+			(unsigned long long)st.st_dev,
+			(unsigned long long)st.st_ino, (long long)st.st_ctime,
+			(long)ST_CTIME_NSEC(st), (long long)st.st_size, lock);
 		if (write_file(note, line.buf, line.len))
 			rc = repo_err(r, "cannot note %s", lock);
 	}
@@ -156,15 +158,19 @@ void index_lock_done(struct repo *r)
 
 /*
  * The index.lock of a git carve that was killed while it held it (noted by
- * index_lock_mine), removed while it is still that file.
+ * index_lock_mine), removed while it is still that file. The inode number
+ * alone does not say that, as a file system may give it to the next new
+ * file, a git's own lock. Its change time and size must match too.
  */
 static void drop_dead_index_lock(struct repo *r)
 {
 	char *note = carve_path(r, "index-lock"), *end;
 	struct strbuf s = STRBUF_INIT;
 	unsigned long long dev, ino;
+	long long ctime, size;
 	struct stat st;
 	const char *p;
+	long ns;
 
 	if (read_file(note, &s))
 		goto out;
@@ -178,8 +184,22 @@ static void drop_dead_index_lock(struct repo *r)
 	if (end == p || *end != ' ')
 		goto out;
 	p = end + 1;
+	ctime = strtoll(p, &end, 10);
+	if (end == p || *end != ' ')
+		goto out;
+	p = end + 1;
+	ns = strtol(p, &end, 10);
+	if (end == p || *end != ' ')
+		goto out;
+	p = end + 1;
+	size = strtoll(p, &end, 10);
+	if (end == p || *end != ' ')
+		goto out;
+	p = end + 1;
 	if (!stat(p, &st) && (unsigned long long)st.st_dev == dev &&
-	    (unsigned long long)st.st_ino == ino && !unlink(p))
+	    (unsigned long long)st.st_ino == ino &&
+	    (long long)st.st_ctime == ctime && (long)ST_CTIME_NSEC(st) == ns &&
+	    (long long)st.st_size == size && !unlink(p))
 		repo_warn(r, "warning: removed %s, which it left\n", p);
 out:
 	unlink(note);
