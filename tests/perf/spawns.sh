@@ -110,7 +110,7 @@ fixture() {
 	git branch -q --set-upstream-to=up
 	i=1
 	while [ $i -le "$2" ]; do
-		echo "c$i" >"s$i.c"
+		printf 'c%s\nd%s\n' "$i" "$i" >"s$i.c"
 		commit_all "s: commit $i"
 		i=$((i + 1))
 	done
@@ -202,14 +202,25 @@ measure() {
 	git add a.c
 	cli cli_fixup fixup HEAD~1
 	cli cli_squash squash
+	# a line of the oldest commit of the series dropped, with a.c
+	# changed, then on a clean tree
+	echo changed >>a.c
+	cli cli_drop drop "$(s1)" s1.c n2
+	git stash -q
+	cli cli_drop_clean drop "$(s1)" s1.c n1
+	[ -z "$(git show "$(s1):s1.c")" ] || fail "drop: s1.c keeps its lines"
 }
+
+# s1: the commit that adds s1.c
+s1() { git log --format=%H --grep='^s: commit 1$' -1; }
 
 all() {
 	for k in cli_diff cli_first_stage cli_stage cli_unstage cli_stage_file \
 		cli_unstage_file cli_status cli_absorb cli_blame startup space burst \
 		typing space_unstage undo refresh enter enter_new commit \
 		series_move \
-		cli_commit_undo cli_commit cli_fixup cli_squash; do
+		cli_commit_undo cli_commit cli_fixup cli_squash cli_drop \
+		cli_drop_clean; do
 		eval "printf '%s=%s ' $k \$c_$k"
 	done
 }
@@ -251,6 +262,8 @@ budget series_move "tui J" 3
 budget cli_commit_undo "cli undo" 8 "list, cat-file, diff-tree + update-index, update-ref"
 budget cli_commit "cli commit" 10 "git commit; $undo_cli"
 budget cli_fixup "cli fixup" 11 "rev-list (the commit in the series), git commit; $undo_cli; open, cat-file workers; nothing staged: diff-index only after git commit failed"
+budget cli_drop_clean "cli drop (clean)" 25 "the commit and its diff (rev-list, diff, diff-files), status, the expected tree (apply into a copy of the index, write-tree), the rebase and its continue, at the break apply, commit --amend and rev-parse (the commit not left empty); $undo_cli with the work-tree file saved (hash-object, mktree, commit-tree); open, cat-file workers. Measured on the kernel in PLAN-1.3.md 0.2"
+budget cli_drop "cli drop" 34 "as cli drop (clean) (only unstaged changes: the expected tree from a copy of the index too), with stash create, update-ref and reset --hard before the rebase, and after it the staged diff, diff-tree and restore of the paths that differ, reset, write-tree, update-ref -d, and apply of the lines to your files"
 budget cli_squash "cli squash" 12 "upstream, one log of the series, stash create (clean: no reset, no update-ref), the rebase; $undo_cli; open, cat-file workers"
 
 measure 1000 8 12
