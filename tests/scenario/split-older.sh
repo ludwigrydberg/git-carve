@@ -54,6 +54,19 @@ carve split --abort >/dev/null || fail "abort older"
 [ "$(git symbolic-ref HEAD)" = refs/heads/main ] || fail "abort branch"
 [ -z "$(short_status)" ] || fail "abort status"
 
+# an abort killed once the branch is back, before it forgets the split:
+# the next abort only forgets it
+carve split HEAD~2 >/dev/null || fail "split older 3"
+carve stage-file c3.c
+carve commit -m partial >/dev/null
+(env GIT_CARVE_KILL_AT="split:abort-older:$tmp/kill" "$CARVE_CLI" \
+	split --abort) >/dev/null 2>&1 && fail "abort not killed"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "killed abort: HEAD"
+carve split --abort >"$tmp/out" 2>&1 || fail "abort again: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "abort again: HEAD"
+carve status | grep -q 'nothing in progress' || fail "abort again: state left"
+[ -z "$(short_status)" ] || fail "abort again: status"
+
 # refused when not an ancestor, with merges above, and with a dirty tree
 git checkout -q -b side HEAD~1
 printf 's\n' >s.c

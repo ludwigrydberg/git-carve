@@ -1185,6 +1185,15 @@ int split_abort(struct repo *r, bool force)
 		sb_reset(&step);
 	}
 	state_read(r, "mode", &mode);
+	/*
+	 * An abort of an older commit's split killed after its rebase
+	 * --abort: the branch is back as it was, only the split's state is
+	 * left.
+	 */
+	if (starts_with(sb_str(&mode), "older") &&
+	    !state_read(r, "rollback", &step) && !rebase_in_progress(r))
+		goto done;
+	sb_reset(&step);
 	if (!starts_with(sb_str(&mode), "older")) {
 		int f = abort_fast(r, orig);
 
@@ -1213,9 +1222,11 @@ int split_abort(struct repo *r, bool force)
 		 * untracked now, and "rebase --abort" would refuse to
 		 * overwrite them. Then git restores the branch as it was.
 		 */
-		if (git_quiet(r, "reset", "-q", "--hard", orig, NULL) ||
+		if (state_str_set(r, "rollback", "1") ||
+		    git_quiet(r, "reset", "-q", "--hard", orig, NULL) ||
 		    rebase_abort(r))
 			goto out;
+		test_point("split:abort-older");
 	} else {
 		if (!have_head(r) &&
 		    git_quiet(r, "update-ref", "HEAD", orig, NULL))
