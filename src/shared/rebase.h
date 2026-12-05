@@ -99,6 +99,18 @@ int series_older(struct repo *r, const struct strbuf *log, int n,
 		 struct strbuf *out);
 
 /*
+ * Where the series of tip ends without an upstream: at the default branch
+ * of the remote (repo_remote_head), or above it at the newest
+ * remote-tracking branch with a commit of someone else's since the end
+ * below it. One with only your commits since then (by your committer
+ * email) is a push of yours, such as a branch for CI, and the series goes
+ * on below it. One git log. Returns the end, a commit id or a ref name,
+ * *name what to call it and *count the first-parent commits above it, or
+ * NULL without a default branch: the series then ends at every
+ * remote-tracking branch.
+ */
+char *series_end(struct repo *r, const char *tip, char **name, long *count);
+/*
  * How many first-parent commits of tip are not in base, or in no
  * remote-tracking branch when base is NULL. -1 when git cannot tell.
  */

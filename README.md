@@ -141,8 +141,10 @@ staged changes of a file in Staged. Space moves a line from one to the
 other.
 
 The **Series** pane shows your commits since the upstream branch. With
-no upstream set, it shows commits absent from all remote-tracking
-branches. To choose a base for a session, run `git carve origin/main..`
+no upstream set, it shows the commits since the remote's default
+branch (`origin/HEAD`), down to another remote branch with someone
+else's commits. A branch you pushed yourself, say for CI, does not end
+it. Without a default branch it shows the commits no remote branch has. To choose a base for a session, run `git carve origin/main..`
 with the appropriate ref.
 
 ## More keys

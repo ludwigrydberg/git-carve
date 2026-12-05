@@ -152,15 +152,21 @@ with the message and the diff below.
 .PP
 The Series pane shows your branch, newest first. Your series is
 .BR @{upstream}..HEAD .
-Without an upstream it is the commits no remote-tracking branch has yet.
+Without an upstream it is the commits since the remote's default branch
+.RB ( origin/HEAD ),
+down to the newest remote-tracking branch with commits of someone
+else's since that branch. A remote-tracking branch with only your own
+commits (by your committer email), such as one pushed for CI, does not
+end it. Without a default branch it is the commits no remote-tracking
+branch has yet.
 .B "git carve HEAD~10.."
 gives another base. Absorb and squash use the same series. The pane
 starts with the work tree, then
 .BR HEAD ,
 .BR ~1 ,
 .B ~2
-and further. A divider marks where the series ends, with the upstream's
-name or "pushed", and
+and further. A divider marks where the series ends, with the name of the branch it
+ends at or "pushed", and
 .B M
 marks a merge. Each commit names the branches at it after its id, as
 .B "git log"

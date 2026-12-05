@@ -4,6 +4,7 @@
 #include "base/config.h"
 #include "base/spawn.h"
 
+#include <dirent.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -168,6 +169,74 @@ char *repo_upstream(struct repo *r)
 		return NULL;
 	}
 	return up;
+}
+
+/* What the symbolic ref name points at as a full ref name, or NULL. */
+static char *symref_target(struct repo *r, const char *dir, const char *name)
+{
+	struct strbuf f = STRBUF_INIT, data = STRBUF_INIT;
+	char *target = NULL;
+
+	if (git_path_exists(r, "reftable")) {
+		/* the reftable backend keeps no files, ask git */
+		sb_addf(&f, "refs/remotes/%s", name);
+		target = git_line(r, "symbolic-ref", "-q", f.buf, NULL);
+		sb_reset(&r->err);
+	} else {
+		sb_addf(&f, "%s/%s", dir, name);
+		if (!read_file(f.buf, &data) &&
+		    starts_with(sb_str(&data), "ref: refs/remotes/")) {
+			sb_rtrim(&data);
+			target = xstrdup(data.buf + 5);
+		}
+	}
+	if (target && !*target) {
+		free(target);
+		target = NULL;
+	}
+	sb_release(&f);
+	sb_release(&data);
+	return target;
+}
+
+char *repo_remote_head(struct repo *r)
+{
+	const char *dir = repo_git_path(r, "refs/remotes");
+	struct strbuf name = STRBUF_INIT;
+	char *target;
+	DIR *d;
+
+	if (!dir)
+		return NULL;
+	target = symref_target(r, dir, "origin/HEAD");
+	if (target || git_path_exists(r, "reftable"))
+		return target;
+	/* no origin: the HEAD of the only remote that has one */
+	d = opendir(dir);
+	while (d) {
+		struct dirent *e = readdir(d);
+		char *t;
+
+		if (!e)
+			break;
+		if (e->d_name[0] == '.')
+			continue;
+		sb_reset(&name);
+		sb_addf(&name, "%s/HEAD", e->d_name);
+		t = symref_target(r, dir, name.buf);
+		if (t && target) {
+			free(t);
+			free(target);
+			target = NULL;
+			break;
+		}
+		if (t)
+			target = t;
+	}
+	if (d)
+		closedir(d);
+	sb_release(&name);
+	return target;
 }
 
 int repo_head_info(struct repo *r, char **branch, char **line)

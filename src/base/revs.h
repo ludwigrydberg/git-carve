@@ -8,6 +8,12 @@
 
 /* HEAD's upstream by its full name (refs/remotes/origin/main), or NULL. */
 char *repo_upstream(struct repo *r);
+/*
+ * The default branch of the remote as a full ref name, what
+ * refs/remotes/origin/HEAD points at, or the HEAD of the only remote that
+ * has one. NULL for none. Read from the ref files, without git.
+ */
+char *repo_remote_head(struct repo *r);
 
 /*
  * HEAD for a title, from one git log. *line gets "abc1234 subject", or

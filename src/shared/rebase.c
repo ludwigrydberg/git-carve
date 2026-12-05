@@ -10,10 +10,12 @@
 #include "base/spawn.h"
 #include "base/catfile.h"
 #include "base/revs.h"
+#include "base/config.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 
 /*
  * The commits above id up to head that check_series_commit listed (git
@@ -429,6 +431,108 @@ out:
 	return rc;
 }
 
+/*
+ * The name of a remote-tracking branch in decorations d ("nn/main,
+ * nn/HEAD"), one that is not a HEAD if there is one, into out.
+ */
+static void deco_name(const char *d, size_t len, struct strbuf *out)
+{
+	const char *end = d + len, *p = d;
+
+	sb_reset(out);
+	while (p < end) {
+		const char *comma = memchr(p, ',', (size_t)(end - p));
+		size_t n = (size_t)((comma ? comma : end) - p);
+		bool head = n >= 5 && !memcmp(p + n - 5, "/HEAD", 5);
+
+		if (!out->len || !head) {
+			sb_reset(out);
+			sb_add(out, p, n);
+			if (!head)
+				return;
+		}
+		p = comma ? comma + 2 : end;
+	}
+}
+
+char *series_end(struct repo *r, const char *tip, char **name, long *count)
+{
+	const char *me = getenv("GIT_COMMITTER_EMAIL"), *p, *l, *stop;
+	struct strbuf out = STRBUF_INIT, spec = STRBUF_INIT,
+		      nm = STRBUF_INIT;
+	char *def = repo_remote_head(r), *end = NULL;
+	size_t n = 0, cap = 0, len, k;
+	const char **lines = NULL;
+	bool foreign = false;
+	size_t *lens = NULL;
+	long cut = -1;
+
+	*name = NULL;
+	if (!def)
+		return NULL;
+	if (!me || !*me)
+		me = repo_config(r, "user.email");
+	sb_addf(&spec, "%s..%s", def, tip);
+	if (git_out(r, &out, "log", "--first-parent", "--no-show-signature",
+		    "--format=%H%x00%ce%x00%D", "--decorate-refs=refs/remotes/",
+		    spec.buf, "--", NULL)) {
+		/* a default branch that is gone: every remote, as before */
+		sb_reset(&r->err);
+		goto out;
+	}
+	/* newest first, walked from the oldest up */
+	p = out.buf;
+	while ((l = next_line(&p, out.buf + out.len, &len))) {
+		if (n == cap) {
+			cap = cap ? 2 * cap : 64;
+			lines = xrealloc(lines, cap * sizeof(*lines));
+			lens = xrealloc(lens, cap * sizeof(*lens));
+		}
+		lens[n] = len;
+		lines[n++] = l;
+	}
+	for (k = n; k-- > 0;) {
+		const char *ce, *deco;
+
+		l = lines[k];
+		stop = l + lens[k];
+		ce = memchr(l, '\0', (size_t)(stop - l));
+		deco = ce ? memchr(ce + 1, '\0', (size_t)(stop - ce - 1)) :
+			    NULL;
+		if (!deco)
+			continue;
+		ce++;
+		deco++;
+		if (!me || (size_t)(deco - 1 - ce) != strlen(me) ||
+		    strncasecmp(ce, me, strlen(me)))
+			foreign = true;
+		if (deco < stop && foreign) {
+			/* a branch of someone else's: the series is above */
+			cut = (long)k;
+			deco_name(deco, (size_t)(stop - deco), &nm);
+			foreign = false;
+		}
+	}
+	if (cut >= 0) {
+		end = xstrndup(lines[cut], 40);
+		end[strcspn(end, "\0")] = '\0';
+		*name = sb_detach(&nm);
+		*count = cut;
+	} else {
+		end = xstrdup(def);
+		*name = xstrdup(def + strlen("refs/remotes/"));
+		*count = (long)n;
+	}
+out:
+	free(def);
+	free(lines);
+	free(lens);
+	sb_release(&out);
+	sb_release(&spec);
+	sb_release(&nm);
+	return end;
+}
+
 int series_revs(struct repo *r, struct argv *a, char **name)
 {
 	char *up = repo_upstream(r);
@@ -449,6 +553,19 @@ int series_revs(struct repo *r, struct argv *a, char **name)
 		return 0;
 	}
 	if (repo_has_remotes(r)) {
+		char *nm, *end;
+		long cnt;
+
+		end = series_end(r, "HEAD", &nm, &cnt);
+		if (end) {
+			argv_pushl(a, "HEAD", "--not", end, NULL);
+			free(end);
+			if (name)
+				*name = nm;
+			else
+				free(nm);
+			return 0;
+		}
 		argv_pushl(a, "HEAD", "--not", "--remotes", NULL);
 		if (name)
 			*name = xstrdup("pushed");

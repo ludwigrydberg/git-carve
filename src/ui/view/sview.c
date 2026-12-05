@@ -204,7 +204,8 @@ int sv_open(struct repo *r, const char *range)
 	const char *dots = range ? strstr(range, "..") : NULL;
 	struct strbuf spec = STRBUF_INIT;
 	struct sview *s = &ui.sv;
-	long cnt;
+	bool counted = false;
+	long cnt = 0;
 
 	s->follow = true;
 	s->step = 5;
@@ -253,12 +254,20 @@ int sv_open(struct repo *r, const char *range)
 			s->base = repo_rev(r, ui.upstream);
 			if (s->base)
 				s->base_name = short_ref(ui.upstream);
+		} else if (repo_has_remotes(r)) {
+			/* the default branch, or a branch of someone else's */
+			char *end = series_end(r, s->tip, &s->base_name, &cnt);
+
+			s->base = end ? repo_rev(r, end) : NULL;
+			counted = s->base != NULL;
+			free(end);
 		}
 	}
 	sb_reset(&r->err);
 	s->inrange = 1;
 	if (s->base) {
-		cnt = series_count(r, s->tip, s->base);
+		if (!counted)
+			cnt = series_count(r, s->tip, s->base);
 		s->inrange = cnt >= 0 ? (size_t)cnt : 1;
 		s->bounded = true;
 	} else if (!range && repo_has_remotes(r)) {
@@ -347,6 +356,9 @@ static bool sv_step(const char *tip)
 		sb_release(&spec);
 	} else if (ui.upstream && *ui.upstream) {
 		base = repo_rev(ui.r, ui.upstream);
+	} else if (s->base) {
+		/* the end series_end found, which a commit of yours keeps */
+		base = xstrdup(s->base);
 	}
 	sb_reset(&ui.r->err);
 	if (!same_str(base, s->base) || repo_cat(ui.r, tip, &obj, type) ||
