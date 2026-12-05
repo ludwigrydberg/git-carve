@@ -175,7 +175,10 @@ A new operation:
 16. Every TUI action has a function in `action_fn` (*checked*), a CLI
     command, a scenario test through the CLI (*checked* for every
     operation in `src/shared/optable.c`), a tmux test of its key, a
-    budget line in `tests/perf/spawns.sh` if it runs git, and its
+    step in `tests/perf/actions.sh` with its counts in
+    `tests/perf/actions.txt` (*checked* for every request of
+    git-carve-serve), a budget line in `tests/perf/spawns.sh` for its
+    key if it runs git, and its
     documentation in the README, the man page and the `?` help
     (*checked* for every key and option in the man page).
 17. A refusal says "reason; what to do" in the user's terms, one "; "
@@ -204,10 +207,16 @@ the index or the work tree tens to hundreds of ms on a kernel tree.
   `update-ref --stdin`) instead of running one git per item.
 - Never ask git twice for what cannot have changed during the operation
   (configuration, `--git-path`, HEAD while only the index changes).
-- `tests/perf/spawns.sh` holds a budget per operation and fails above it
-  or when a count depends on the size of the tree. More than five
-  processes for one operation needs a reason in that file.
-  `GIT_CARVE_TRACE=<file>` logs every git process run.
+- `tests/perf/actions.txt` holds, for every action, its gits, its reads
+  of the whole index and its scans of the work tree, exactly, and how
+  they grow with the commits an operation replays. `tests/perf/actions.sh`
+  fails when a count changes, depends on the size of the tree, or when
+  the gits grow with the commits. More than five gits needs a reason in
+  that file, and a change that raises a count says why in its commit.
+  `tests/perf/spawns.sh` holds the budgets of the TUI's keys.
+- `make profile STEP=<step>` prints the gits of one step with their
+  times, and the wall, CPU and git CPU time of every step.
+  `GIT_CARVE_TRACE=<file>` logs every git process run and every action.
 
 ## Other writers of the repository
 

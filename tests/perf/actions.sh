@@ -1,0 +1,301 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The cost of every action, as git-carve-serve runs it for an editor and
+# git-carve-cli for what only it does. Each step is one request (or one
+# command) and has its gits, and the reads of the
+# whole index among them and its scans of the work tree
+# (tests/perf/actions.awk), in
+# tests/perf/actions.txt. A count other than the one there fails, and so
+# does one that depends on the size of the tree, a step that does not
+# succeed, and a request of the server without a step.
+#
+#   ACTIONS_SAVE=1        write the counts of this run to actions.txt,
+#                         keeping the reasons there
+#   ACTIONS_SHOW=<step>   print the gits of one step
+#   ACTIONS_TIMES=1       print the times and index writes of the bigger
+#                         tree too (writes vary with timing, see run)
+. "$(dirname "$0")/../lib.sh"
+
+SERVE=$TESTS_DIR/../git-carve-serve
+table=$TESTS_DIR/perf/actions.txt
+failed=
+
+# --- the repository -------------------------------------------------------
+
+# act_tree <files> <commits>: <files> tracked files besides a.c and b.c, a
+# series of <commits> commits on an upstream, each adding s<i>.c, and a
+# last one changing the first line of s1.c. a.c has changes on lines 5,
+# 15, 25 and so on, and new.c is untracked.
+act_tree() {
+	new_repo "r$1"
+	i=0
+	while [ $i -lt "$1" ]; do
+		mkdir "d$((i / 100))"
+		i=$((i + 100))
+	done
+	awk -v n="$1" 'BEGIN { for (i = 0; i < n; i++) {
+		f = "d" int(i / 100) "/f" i ".c"
+		print "x " i >f
+		close(f)
+	} }'
+	awk 'BEGIN { for (i = 1; i <= 80; i++) print "line " i }' >a.c
+	printf 'b1\nb2\n' >b.c
+	commit_all base
+	git branch -q up
+	git branch -q --set-upstream-to=up
+	i=1
+	while [ $i -le "$2" ]; do
+		printf 'c%s\nd%s\n' "$i" "$i" >"s$i.c"
+		commit_all "s: commit $i"
+		i=$((i + 1))
+	done
+	printf 'c1 touched\nd1\n' >s1.c
+	commit_all "s: touch s1"
+	awk 'BEGIN { for (i = 1; i <= 80; i++)
+		print (i % 10 == 5 ? "LINE " : "line ") i }' >a.c
+	awk 'BEGIN { for (i = 1; i <= 20; i++) print "new " i }' >new.c
+	# dated in the past, so that no git sees them racily clean and hashes
+	# them again, which would make the counts depend on timing
+	touch -t 202001010000 a.c new.c
+	whole=$(git ls-files | wc -l | tr -d ' ')
+}
+
+# c <n>: the commit "s: commit <n>"
+c() { git log --format=%H --grep="^s: commit $1\$" -1; }
+
+# --- the server and the steps ---------------------------------------------
+
+serve_start() {
+	rm -f "$tmp/req" "$tmp/answers" "$tmp/trace" "$tmp/trace2"
+	mkfifo "$tmp/req" "$tmp/answers"
+	env GIT_CARVE_TRACE="$tmp/trace" GIT_TRACE2_EVENT="$tmp/trace2" \
+		"$SERVE" <"$tmp/req" >"$tmp/answers" 2>"$tmp/serve.err" &
+	serve_pid=$!
+	exec 3>"$tmp/req" 4<"$tmp/answers"
+	: >"$tmp/steps"
+}
+
+serve_stop() {
+	exec 3>&- 4<&-
+	wait "$serve_pid"
+}
+
+# act_req <name> <request> [stopped]: one request, which must succeed, or
+# with stopped stop at a conflict
+act_req() {
+	printf '%s\n' "$2" >&3
+	IFS= read -r _a <&4 || fail "$1: the server ended: $(cat "$tmp/serve.err")"
+	case $3:$_a in
+	:'{"ok":true'*) ;;
+	stopped:'{"ok":false,"stopped":true'*) ;;
+	*) fail "$1: $2 failed: $_a" ;;
+	esac
+	echo "$1" >>"$tmp/steps"
+}
+
+# act_cli <name> <args...>: one command of git-carve-cli, which must
+# succeed
+act_cli() {
+	_n=$1
+	shift
+	env GIT_CARVE_TRACE="$tmp/trace" GIT_TRACE2_EVENT="$tmp/trace2" \
+		"$CARVE_CLI" "$@" >"$tmp/cli.out" 2>&1 ||
+		fail "$_n: git-carve-cli $*: $(cat "$tmp/cli.out")"
+	echo "$_n" >>"$tmp/steps"
+}
+
+# run <files> <commits>: every step, their rows in $tmp/full and the
+# counts in $tmp/counts
+run() {
+	act_tree "$1" "$2"
+	serve_start
+	act_req hello '{"op":"hello"}'
+	act_req files '{"op":"files","untracked":"later"}'
+	act_req untracked '{"op":"untracked","wait":true}'
+	act_req status '{"op":"status"}'
+	act_req series '{"op":"series"}'
+	act_req commit-files '{"op":"commit-files","commit":"HEAD"}'
+	act_req commit-message '{"op":"commit-message","commit":"HEAD"}'
+	act_req diff '{"op":"diff","path":"a.c"}'
+	act_req diff-all '{"op":"diff","all":true}'
+	act_req show '{"op":"show","commit":"HEAD","all":true}'
+	act_req message '{"op":"message"}'
+	act_req template '{"op":"template"}'
+	act_req help '{"op":"help"}'
+	act_req set-message '{"op":"set-message","text":"s: draft\n"}'
+	act_req clear-message '{"op":"clear-message"}'
+	act_req stage '{"op":"stage","paths":["a.c"],"sels":["o5,n5"]}'
+	act_req unstage '{"op":"unstage","paths":["a.c"],"sels":["o5,n5"]}'
+	act_req stage-file '{"op":"stage-file","paths":["a.c"]}'
+	act_req unstage-file '{"op":"unstage-file","paths":["a.c"]}'
+	act_req substitute '{"op":"substitute","path":"a.c","all":true,"expr":"s/LINE 15$/LINE 15x/"}'
+	act_req discard '{"op":"discard","paths":["a.c"],"sels":["o15,n15"]}'
+	echo b3 >>b.c
+	act_req discard-file '{"op":"discard-file","paths":["b.c"]}'
+	echo junk >junk.c
+	act_req ignore '{"op":"ignore","paths":["junk.c"]}'
+	act_req remove '{"op":"remove","paths":["b.c"]}'
+	git add a.c
+	act_req commit '{"op":"commit","message":"s: commit a"}'
+	act_req commit-amend '{"op":"commit","amend":true,"message":"s: commit a and b"}'
+	echo e2 >>s2.c
+	git add s2.c
+	act_req fixup "{\"op\":\"fixup\",\"commit\":\"$(c 2)\"}"
+	act_req squash-plan '{"op":"squash-plan"}'
+	act_req squash '{"op":"squash"}'
+	act_req squash-into-plan "{\"op\":\"squash-into-plan\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
+	act_req squash-into "{\"op\":\"squash-into\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
+	printf 'c2 absorbed\nd2\ne2\n' >s2.c
+	act_req absorb-plan '{"op":"absorb-plan"}'
+	act_req absorb '{"op":"absorb"}'
+	act_req move "{\"op\":\"move\",\"commit\":\"$(c 2)\",\"how\":\"out\",\"paths\":[\"s2.c\"],\"sels\":[\"n3\"]}"
+	git checkout -q s2.c
+	act_req drop "{\"op\":\"drop\",\"commit\":\"$(c 2)\",\"paths\":[\"s2.c\"],\"sels\":[\"n2\"]}"
+	act_req edit "{\"op\":\"edit\",\"commit\":\"$(c 2)\",\"path\":\"s2.c\",\"sel\":\"n1\",\"text\":\"c2 edited\\n\"}"
+	act_req reword "{\"op\":\"reword\",\"commit\":\"$(c 1)\",\"message\":\"s: commit 1\\n\\nreworded\"}"
+	echo LINE 81 >>a.c
+	git add a.c
+	act_req fixup-to "{\"op\":\"fixup-to\",\"commit\":\"$(c 2)\",\"cached\":true}"
+	act_req undo '{"op":"undo"}'
+	git stash -q
+	act_req split '{"op":"split","commit":"HEAD"}'
+	act_req split-abort '{"op":"split-abort"}'
+	act_req split-again '{"op":"split","commit":"HEAD"}'
+	git add -A . ':!new.c'
+	git commit -q -m "s: split 1"
+	act_req split-finish '{"op":"split-finish"}'
+	# a change to the line of s1.c the last commit changes stops the
+	# fixup-to there
+	printf 'c1 fixed\nd1\n' >s1.c
+	git add s1.c
+	act_req fixup-to-conflict "{\"op\":\"fixup-to\",\"commit\":\"$(c 1)\",\"cached\":true}" stopped
+	act_req conflicts '{"op":"conflicts","path":"s1.c"}'
+	act_req resolve '{"op":"resolve","path":"s1.c","side":"theirs"}'
+	# the change conflicts with commit 1 and again with the last commit
+	act_req continue '{"op":"continue"}' stopped
+	act_req resolve-2 '{"op":"resolve","path":"s1.c","side":"theirs"}'
+	act_req continue-2 '{"op":"continue"}'
+	printf 'c1 fixed again\nd1\n' >s1.c
+	git add s1.c
+	act_req fixup-to-conflict2 "{\"op\":\"fixup-to\",\"commit\":\"$(c 1)\",\"cached\":true}" stopped
+	act_req abort '{"op":"abort"}'
+	serve_stop
+	git stash pop -q
+
+	# what only git-carve-cli does
+	git mv s3.c s3m.c
+	act_cli unstage-move unstage-move s3.c s3m.c
+	act_cli stage-move stage-move s3.c s3m.c
+	git commit -q -m "s: move s3.c"
+	awk 'NR == 1 { $0 = "LINE 1 new" } { print }' a.c >"$tmp/a.c"
+	cat "$tmp/a.c" >a.c
+	printf 'LINE 1 staged\n' >"$tmp/lines"
+	act_cli set-staged set-staged a.c n1 "$tmp/lines"
+	git reset -q
+	git checkout -q a.c
+	act_cli defer defer "$(c 2)" s2.c n1 -m "s: deferred"
+
+	awk -v whole="$whole" -f "$TESTS_DIR/perf/actions.awk" \
+		"$tmp/trace" "$tmp/trace2" >"$tmp/rows"
+	[ "$(wc -l <"$tmp/rows")" = "$(wc -l <"$tmp/steps")" ] ||
+		fail "$(wc -l <"$tmp/rows" | tr -d ' ') actions for $(wc -l <"$tmp/steps" | tr -d ' ') steps"
+	paste -d' ' "$tmp/steps" "$tmp/rows" >"$tmp/full"
+	# the step and the counts that do not depend on timing: gits, reads
+	# and scans. Writes do, as a git writes the index back after hashing
+	# a file again that was changed in the same instant as the index.
+	awk '{ print $1, $4, $6, $10 }' "$tmp/full" >"$tmp/counts"
+	if [ -n "$ACTIONS_SHOW" ]; then
+		_sid=$(awk -v s="$ACTIONS_SHOW" '$1 == s { print $NF }' "$tmp/full")
+		echo "$ACTIONS_SHOW, $1 files and $2 commits:"
+		awk -v sid="$_sid" '$1 == "action" { if ($9 == sid) exit; n = 0; next }
+			{ l[++n] = $0 } END { for (i = 1; i <= n; i++) print "	" l[i] }' \
+			"$tmp/trace"
+	fi
+}
+
+# --- the checks -----------------------------------------------------------
+
+# The counts of 1100 and of 3300 files must be the same. Those of 8
+# commits instead of 3 give what a count grows by for each commit an
+# operation replays: N+Mc is N on 3 commits and M more for each commit
+# after them. git stats the work tree in threads (preload) and says how
+# many files from 1000 entries of the index on, so both trees have more.
+run 1100 3
+small=$(cat "$tmp/counts")
+cd / && rm -rf "$tmp"
+run 1100 8
+long=$(cat "$tmp/counts")
+cd / && rm -rf "$tmp"
+run 3300 3
+echo "$small" >"$tmp/counts.small"
+echo "$long" >"$tmp/counts.long"
+
+if ! cmp -s "$tmp/counts.small" "$tmp/counts"; then
+	echo "counts depend on the size of the tree (1100 files, then 3300):"
+	diff "$tmp/counts.small" "$tmp/counts" | sed 's/^/	/'
+	failed="$failed size"
+fi
+# <step> gits <n> reads <n> scans <n>, each with its growth
+paste -d' ' "$tmp/counts.small" "$tmp/counts.long" | awk '
+	function g(a, b, d) {
+		d = b - a
+		if (!d)
+			return a
+		return a "+" (d % 5 ? d "/5" : d / 5) "c"
+	}
+	{ printf "%s gits %s reads %s scans %s\n", $1, g($2, $6),
+		g($3, $7), g($4, $8) }' >"$tmp/table.now"
+awk '$3 ~ /c$/ { print "	" $1 ": gits " $3 }' "$tmp/table.now" >"$tmp/grow"
+if [ -s "$tmp/grow" ]; then
+	echo "gits that grow with the commits (AGENTS.md, process budget):"
+	cat "$tmp/grow"
+	failed="$failed grow"
+fi
+
+if [ -n "$ACTIONS_TIMES" ]; then
+	echo "3300 files and 3 commits, times in ms:"
+	awk '{ printf "	%-20s wall %7s  cpu %6s  git-cpu %7s  index writes %s\n",
+		$1, $12, $14, $16, $8 }' "$tmp/full"
+fi
+
+# every request of the server has a step of its name
+ops=$(printf '%s\n' '{"op":"hello"}' | "$SERVE" |
+	sed -n 's/.*"ops":\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' ')
+[ -n "$ops" ] || fail "no operations from hello"
+for op in $ops; do
+	awk -v op="$op" '$1 == op { f = 1 } END { exit !f }' "$tmp/table.now" ||
+		{ echo "request $op has no step"; failed="$failed $op"; }
+done
+
+# the counts against the table, whose lines are those of table.now with
+# " # <reason>" after them, and more than 5 gits needs a reason (AGENTS.md,
+# process budget)
+[ -f "$table" ] || : >"$table"
+if [ -n "$ACTIONS_SAVE" ]; then
+	awk 'FILENAME == ARGV[1] { if (match($0, / # .*/)) why[$1] = substr($0, RSTART); next }
+		{ print $0 (($1 in why) ? why[$1] : "") }' \
+		"$table" "$tmp/table.now" >"$tmp/table.new"
+	cp "$tmp/table.new" "$table"
+	echo "wrote $table"
+fi
+awk 'FILENAME == ARGV[1] { sub(/ # .*/, ""); want[$1] = $0; next }
+	{ if (!($1 in want)) print "new step: " $0
+	  else if (want[$1] != $0) print "was: " want[$1] "\n	now: " $0
+	  seen[$1] = 1 }
+	END { for (s in want) if (!(s in seen)) print "no longer measured: " s }' \
+	"$table" "$tmp/table.now" >"$tmp/changed"
+if [ -s "$tmp/changed" ]; then
+	echo "counts other than in tests/perf/actions.txt (ACTIONS_SAVE=1 takes them, with a reason for a rise):"
+	sed 's/^/	/' "$tmp/changed"
+	failed="$failed table"
+fi
+awk '$3 + 0 > 5 && !/ # / { print "	" $1 ": " $3 " gits without a reason" }' \
+	"$table" >"$tmp/noreason"
+if [ -s "$tmp/noreason" ]; then
+	echo "steps over 5 gits need a reason in tests/perf/actions.txt:"
+	cat "$tmp/noreason"
+	failed="$failed reasons"
+fi
+
+[ -z "$failed" ] || fail "actions:$failed"
+exit 0

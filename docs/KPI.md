@@ -20,7 +20,24 @@ plus 0.3 s. Full runs compare timings with the baseline for the same
 machine. Use `KPI_TIMES=0` to skip timing comparisons on other
 machines.
 
-## The steps
+## Every action
+
+`tests/perf/actions.sh`, part of `make check`, runs every request of
+git-carve-serve and the commands only git-carve-cli has, one step each,
+and counts for each step the gits it runs, how often they read the whole
+index, and how often they stat the whole work tree. The counts are in
+`tests/perf/actions.txt`, with a reason for every step over five gits.
+They must be the same on 1,100 and 3,300 files, and the number of gits
+must not grow with the commits an operation replays. Reads and scans may,
+and the table shows it: `reads 14+1c` is 14 reads on a series of three
+commits and one more for each commit after them. Index writes are not
+counted, as git writes the index back on its own when a file changed in
+the same instant as the index, which depends on timing.
+
+`make profile STEP=<step>` prints the gits of one step with the time of
+each, and the wall, CPU and git CPU times and index writes of every step.
+
+## The steps of the TUI
 
 | KPI | What it measures |
 |---|---|

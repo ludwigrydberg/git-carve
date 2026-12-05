@@ -198,6 +198,11 @@ kpi: git-carve git-carve-cli
 kpi-save: git-carve git-carve-cli
 	@KPI_FULL=1 KPI_SAVE=1 sh tests/perf/kpi.sh
 
+# the gits of one step of tests/perf/actions.sh with their times, and the
+# times of every step: make profile STEP=drop
+profile: git-carve-cli git-carve-serve
+	@ACTIONS_SHOW="$(STEP)" ACTIONS_TIMES=1 sh tests/perf/actions.sh
+
 fuzz: git-carve git-carve-cli $(FUZZ_BIN)
 	@FUZZ_ITERS=$${FUZZ_ITERS:-5000} sh tests/run.sh fuzz tests/fuzz/*.sh
 
@@ -287,5 +292,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes
