@@ -48,17 +48,17 @@ int cmeta_read(struct repo *r, const char *oid, struct cmeta *c)
 				c->parent = xstrndup(p + 7, len - 7);
 		} else if (mem_starts_with(p, len, "author ")) {
 			const char *lt = memchr(p, '<', len);
-			const char *gt = lt ? memchr(lt, '>', len -
-						      (size_t)(lt - p)) :
-					      NULL;
+			const char *gt =
+				lt ? memchr(lt, '>', len - (size_t)(lt - p)) :
+				     NULL;
 
 			if (!lt || !gt || lt == p + 7 || gt + 2 > p + len) {
 				c->plain = false;
 			} else {
 				c->aname = xstrndup(p + 7,
 						    (size_t)(lt - 1 - (p + 7)));
-				c->amail = xstrndup(lt + 1,
-						    (size_t)(gt - lt - 1));
+				c->amail =
+					xstrndup(lt + 1, (size_t)(gt - lt - 1));
 				c->adate = xstrndup(gt + 2,
 						    len - (size_t)(gt + 2 - p));
 			}
@@ -82,8 +82,10 @@ int cmeta_read(struct repo *r, const char *oid, struct cmeta *c)
 static bool commit_hooks(struct repo *r)
 {
 	static const char *const hooks[] = {
-		"hooks/pre-commit", "hooks/prepare-commit-msg",
-		"hooks/commit-msg", "hooks/post-commit",
+		"hooks/pre-commit",
+		"hooks/prepare-commit-msg",
+		"hooks/commit-msg",
+		"hooks/post-commit",
 	};
 	size_t i;
 
@@ -126,8 +128,7 @@ char *fast_branch(struct repo *r)
 
 	if (test_flag("no-fast-move") || !git_at_least(r, 2, 44) ||
 	    repo_config_bool(r, "commit.gpgsign", false) ||
-	    rewrites_followed(r) || rebase_in_progress(r) ||
-	    op_in_progress(r))
+	    rewrites_followed(r) || rebase_in_progress(r) || op_in_progress(r))
 		return NULL;
 	return repo_head_branch(r, &known);
 }

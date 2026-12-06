@@ -49,8 +49,8 @@ struct ientry {
  * hashlen bytes. Returns -1 for an index this does not read: a split or a
  * sparse index, or one not well-formed.
  */
-int index_entries(const struct index_copy *c, size_t hashlen,
-		  struct ientry **v, size_t *n);
+int index_entries(const struct index_copy *c, size_t hashlen, struct ientry **v,
+		  size_t *n);
 void ientries_free(struct ientry *v, size_t n);
 /* Whether the index is still c, byte for byte. */
 bool index_still(struct repo *r, const struct index_copy *c);

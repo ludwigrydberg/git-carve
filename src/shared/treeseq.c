@@ -67,9 +67,8 @@ static int merger_fields(struct merger *m, int n)
 static int merge_trees(struct repo *r, struct merger *m, const char *base,
 		       const char *ours, const char *theirs, struct strbuf *out)
 {
-	const char *argv[] = { "git",	    "merge-tree", "--stdin",
-			       "-z",	    "--write-tree", "--no-messages",
-			       NULL };
+	const char *argv[] = { "git",	       "merge-tree",	"--stdin", "-z",
+			       "--write-tree", "--no-messages", NULL };
 	struct strbuf q = STRBUF_INIT;
 	int rc = -1;
 	size_t off;
@@ -142,8 +141,8 @@ static int seq_flush(struct repo *r, struct seq *q)
 		"data %zu\n",
 		q->marks, sb_str(&q->c.author), q->committer, q->c.msg.len);
 	sb_add(&q->stream, sb_str(&q->c.msg), q->c.msg.len);
-	sb_addf(&q->stream, "\nfrom %s\nM 040000 %s \"\"\n\n", sb_str(&q->c.parent),
-		sb_str(&q->c.tree));
+	sb_addf(&q->stream, "\nfrom %s\nM 040000 %s \"\"\n\n",
+		sb_str(&q->c.parent), sb_str(&q->c.tree));
 	sb_reset(&q->cur);
 	sb_addf(&q->cur, ":%d", q->marks);
 	q->c.open = false;
@@ -186,8 +185,7 @@ static int seq_tree_of(struct repo *r, const char *id, struct strbuf *out)
 	return 0;
 }
 
-static int pick(struct repo *r, struct seq *q, struct merger *m,
-		const char *id)
+static int pick(struct repo *r, struct seq *q, struct merger *m, const char *id)
 {
 	struct strbuf ptree = STRBUF_INIT, tree = STRBUF_INIT;
 	struct cmeta c;
@@ -209,12 +207,15 @@ static int pick(struct repo *r, struct seq *q, struct merger *m,
 	if (!rc && !strcmp(sb_str(&ptree), sb_str(&q->tree)))
 		sb_adds(&tree, c.tree);
 	else if (!rc)
-		rc = merge_trees(r, m, sb_str(&ptree), sb_str(&q->tree), c.tree, &tree);
+		rc = merge_trees(r, m, sb_str(&ptree), sb_str(&q->tree), c.tree,
+				 &tree);
 	/* empty, or made empty: what the rebase does with it is its own */
-	if (!rc && (!strcmp(c.tree, sb_str(&ptree)) || !strcmp(sb_str(&tree), sb_str(&q->tree))))
+	if (!rc && (!strcmp(c.tree, sb_str(&ptree)) ||
+		    !strcmp(sb_str(&tree), sb_str(&q->tree))))
 		rc = 1;
 	if (!rc)
-		rc = open_from(q, &c, sb_str(&q->cur), sb_str(&q->tree), sb_str(&tree));
+		rc = open_from(q, &c, sb_str(&q->cur), sb_str(&q->tree),
+			       sb_str(&tree));
 	if (!rc) {
 		sb_reset(&q->tree);
 		sb_adds(&q->tree, sb_str(&tree));
@@ -237,7 +238,8 @@ static int fold(struct repo *r, struct seq *q, struct merger *m,
 	if (!q->c.open) {
 		struct cmeta c;
 
-		if (sb_str(&q->cur)[0] == ':' || cmeta_read(r, sb_str(&q->cur), &c))
+		if (sb_str(&q->cur)[0] == ':' ||
+		    cmeta_read(r, sb_str(&q->cur), &c))
 			return -1;
 		rc = !c.parent ? 1 : seq_tree_of(r, c.parent, &ptree);
 		if (!rc)
@@ -262,7 +264,8 @@ static int fold(struct repo *r, struct seq *q, struct merger *m,
 		if (!strcmp(sb_str(&base), sb_str(&q->c.tree)))
 			sb_adds(&tree, sb_str(&to));
 		else
-			rc = merge_trees(r, m, sb_str(&base), sb_str(&q->c.tree), sb_str(&to),
+			rc = merge_trees(r, m, sb_str(&base),
+					 sb_str(&q->c.tree), sb_str(&to),
 					 &tree);
 		/* nothing left of the commit */
 		if (!rc && !strcmp(sb_str(&tree), sb_str(&q->c.ptree)))
@@ -340,8 +343,8 @@ int tseq_finish(struct repo *r, const char *old, const char *new_tip,
 	int rc;
 
 	sb_addf(&in, "update HEAD %s %s\ndelete " TSEQ_REF "\n", new_tip, old);
-	rc = git_in(r, sb_str(&in), in.len, NULL, "update-ref", "-m", why, "--stdin",
-		    NULL);
+	rc = git_in(r, sb_str(&in), in.len, NULL, "update-ref", "-m", why,
+		    "--stdin", NULL);
 	sb_release(&in);
 	return rc ? -1 : 0;
 }

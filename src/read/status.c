@@ -354,8 +354,7 @@ bool have_staged(struct repo *r)
 {
 	/* a file marked intent-to-add is not staged, as for git commit */
 	int rc = git_status_of(r, "diff-index", "--cached", "--quiet",
-			       "--ita-invisible-in-index", "HEAD", "--",
-			       NULL);
+			       "--ita-invisible-in-index", "HEAD", "--", NULL);
 	struct strbuf out = STRBUF_INIT;
 	bool any;
 

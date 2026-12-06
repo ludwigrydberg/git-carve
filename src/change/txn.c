@@ -136,8 +136,8 @@ int txn_begin(struct repo *r, struct txn *t)
 	free(r->txn_before);
 	r->txn_before = NULL;
 	if (r->txn_expect) {
-		char *stamp = index_stamp_of(t->start.data.buf,
-					     t->start.data.len);
+		char *stamp =
+			index_stamp_of(t->start.data.buf, t->start.data.len);
 		char hex[65];
 
 		if (stamp && r->undo_tree && r->undo_stamp &&

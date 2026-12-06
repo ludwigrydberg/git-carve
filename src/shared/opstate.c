@@ -57,8 +57,8 @@ static int save_with_ita(struct repo *r, struct strbuf *out)
 	struct txn t = TXN_INIT;
 	int rc = -1;
 
-	if (git_out(r, &ita, "--literal-pathspecs", "diff-files",
-		    "--name-only", "--diff-filter=A", "-z", NULL) ||
+	if (git_out(r, &ita, "--literal-pathspecs", "diff-files", "--name-only",
+		    "--diff-filter=A", "-z", NULL) ||
 	    !ita.len || txn_begin(r, &t))
 		goto out;
 	if (!git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "add",
@@ -86,12 +86,11 @@ static int mark_ita_again(struct repo *r)
 
 	if (state_read(r, "ita", &ita) || !ita.len)
 		goto out;
-	if (git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "rm",
-		   "-q", "--cached", "--ignore-unmatch",
-		   "--pathspec-from-file=-", "--pathspec-file-nul", NULL) ||
-	    git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "add",
-		   "-N", "--pathspec-from-file=-", "--pathspec-file-nul",
-		   NULL))
+	if (git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "rm", "-q",
+		   "--cached", "--ignore-unmatch", "--pathspec-from-file=-",
+		   "--pathspec-file-nul", NULL) ||
+	    git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "add", "-N",
+		   "--pathspec-from-file=-", "--pathspec-file-nul", NULL))
 		rc = -1;
 out:
 	sb_release(&ita);

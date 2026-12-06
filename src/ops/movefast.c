@@ -34,9 +34,8 @@
  */
 
 /* Commit c again with tree and parent, its author and message kept. */
-static int commit_again(struct repo *r, const struct cmeta *c,
-			const char *tree, const char *parent,
-			struct strbuf *out)
+static int commit_again(struct repo *r, const struct cmeta *c, const char *tree,
+			const char *parent, struct strbuf *out)
 {
 	struct strbuf n = STRBUF_INIT, m = STRBUF_INIT, d = STRBUF_INIT;
 	struct strbuf e = STRBUF_INIT;
@@ -79,8 +78,8 @@ static int commit_again(struct repo *r, const struct cmeta *c,
 static int replay(struct repo *r, const char *onto, const char *old,
 		  const char *branch, struct strbuf *out)
 {
-	struct strbuf range = STRBUF_INIT, res = STRBUF_INIT,
-		      e = STRBUF_INIT, want = STRBUF_INIT;
+	struct strbuf range = STRBUF_INIT, res = STRBUF_INIT, e = STRBUF_INIT,
+		      want = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
 	const char *p;
 	int rc;
@@ -333,10 +332,12 @@ static int move_out(struct repo *r, const struct move_fast *f,
 		sb_addch(&paths, '\n');
 	}
 	rc = -1;
-	if (state_str_set(r, "op", "move") || state_str_set(r, "tip", f->head) ||
-	    state_str_set(r, "how", f->how == MOVE_DROP ? "drop" :
-				    f->how == MOVE_EDIT ? "edit" :
-							  "out") ||
+	if (state_str_set(r, "op", "move") ||
+	    state_str_set(r, "tip", f->head) ||
+	    state_str_set(r, "how",
+			  f->how == MOVE_DROP ? "drop" :
+			  f->how == MOVE_EDIT ? "edit" :
+						"out") ||
 	    state_write(r, "fastpaths", paths.buf, paths.len) ||
 	    state_str_set(r, "fast", new_tip->buf)) {
 		state_remove(r);
@@ -374,17 +375,16 @@ static int move_out(struct repo *r, const struct move_fast *f,
 	note_made(r, &pre, new_tip->buf);
 	rc = 0;
 	goto out;
-undo:
-	{
-		char *err = xstrdup(sb_str(&r->err));
-		bool done;
+undo: {
+	char *err = xstrdup(sb_str(&r->err));
+	bool done;
 
-		if (move_fast_recover(r, &done))
-			rc = -1;
-		sb_reset(&r->err);
-		sb_adds(&r->err, err);
-		free(err);
-	}
+	if (move_fast_recover(r, &done))
+		rc = -1;
+	sb_reset(&r->err);
+	sb_adds(&r->err, err);
+	free(err);
+}
 out:
 	for (i = 0; i < 2; i++)
 		free(jobs[i].out);
@@ -409,8 +409,7 @@ static int move_into(struct repo *r, const struct move_fast *f,
 		     const char *branch, const struct cmeta *c,
 		     const struct cmeta *tip, struct strbuf *new_tip)
 {
-	struct strbuf nc = STRBUF_INIT, mid = STRBUF_INIT,
-		      below = STRBUF_INIT;
+	struct strbuf nc = STRBUF_INIT, mid = STRBUF_INIT, below = STRBUF_INIT;
 	struct cmeta d = { 0 }, t = { 0 };
 	struct tree_job job = { 0 };
 	bool older = f->dd > f->dc;

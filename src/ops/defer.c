@@ -28,8 +28,7 @@
 #include <unistd.h>
 
 /* The template of the new commit's message, made from target, into t. */
-static void defer_template(struct repo *r, const char *target,
-			   struct strbuf *t)
+static void defer_template(struct repo *r, const char *target, struct strbuf *t)
 {
 	char *subject = series_subject(r, target);
 

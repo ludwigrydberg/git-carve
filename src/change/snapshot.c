@@ -285,8 +285,8 @@ static size_t one_entry(const unsigned char *d, size_t len, size_t pos,
 	return pos > len ? 0 : pos;
 }
 
-int index_entries(const struct index_copy *c, size_t hashlen,
-		  struct ientry **v, size_t *n)
+int index_entries(const struct index_copy *c, size_t hashlen, struct ientry **v,
+		  size_t *n)
 {
 	const unsigned char *d = (const unsigned char *)c->data.buf;
 	size_t len = c->data.len, pos = 12, i;

@@ -1048,10 +1048,10 @@ static int new_message(struct repo *r, void *ctx, struct strbuf *out)
  * where that does the same (movefast.h). Returns 1 when the rebase has to
  * do it.
  */
-static int try_fast(struct repo *r, const struct move_req *m,
-		    const char *head, const char *full, const char *dest,
-		    long dc, long dd, const struct strbuf *rem,
-		    const struct strbuf *add, const char *note)
+static int try_fast(struct repo *r, const struct move_req *m, const char *head,
+		    const char *full, const char *dest, long dc, long dd,
+		    const struct strbuf *rem, const struct strbuf *add,
+		    const char *note)
 {
 	struct new_msg nm = { m, dest, sb_str(add), note };
 	size_t n = m->nfiles ? m->nfiles : 1, i;
@@ -1175,8 +1175,7 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		}
 	}
 	/* from the parent of the oldest commit touched */
-	base = parent_of(r, (how == MOVE_INTO || how == MOVE_NEW) &&
-					    dd > dc ?
+	base = parent_of(r, (how == MOVE_INTO || how == MOVE_NEW) && dd > dc ?
 				    dest :
 				    full);
 	if (build_todo(r, base, at, what, nsteps, &todo, &steps))
@@ -1199,8 +1198,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 	/* what the tip must be after it, the same or without the lines */
 	expected_tree(r, head, !staged,
 		      how == MOVE_OUT || how == MOVE_DROP ? 1 :
-		      how == MOVE_EDIT			? 2 :
-								  0,
+		      how == MOVE_EDIT			  ? 2 :
+							    0,
 		      &expect);
 	/*
 	 * before the work tree is saved nothing was changed: only the state

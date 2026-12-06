@@ -83,9 +83,12 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 {
 	const char *pos = j->patch, *end = j->patch + j->len, *l;
 	static const char *const refused[] = {
-		"rename ",  "copy ",	  "old mode ", "new mode ",
-		"similarity ", "dissimilarity ", "Binary files ",
-		"GIT binary patch", "diff --git \"", "--- \"", "+++ \"",
+		"rename ",	 "copy ",
+		"old mode ",	 "new mode ",
+		"similarity ",	 "dissimilarity ",
+		"Binary files ", "GIT binary patch",
+		"diff --git \"", "--- \"",
+		"+++ \"",
 	};
 	size_t len, i, cur = 0;
 	bool in_hunk = false;
@@ -116,7 +119,8 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 				    !memcmp(j->paths[cur], p, lp))
 					break;
 			if (cur == j->npaths)
-				return tree_not_simple(r, "a path not asked for");
+				return tree_not_simple(r,
+						       "a path not asked for");
 			sb_addf(out, "diff --git a/j%zu/%.*s b/j%zu/%.*s\n", k,
 				(int)lp, p, k, (int)lp, p);
 		} else if (mem_starts_with(l, len, "--- a/") ||
@@ -135,7 +139,8 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 			    1;
 			if (len - (size_t)(m - l) != 6 ||
 			    (memcmp(m, "100644", 6) && memcmp(m, "100755", 6)))
-				return tree_not_simple(r, "a link or a submodule");
+				return tree_not_simple(r,
+						       "a link or a submodule");
 			if (*l == 'n') {
 				memcpy(newmode[cur], m, 6);
 				newmode[cur][6] = '\0';
@@ -162,8 +167,7 @@ static int apply_in(struct repo *r, const char *top,
 	struct strbuf env0 = STRBUF_INIT;
 	int d, rc = 0;
 
-	sb_addf(&env0, "GIT_CEILING_DIRECTORIES=%.*s", (int)(slash - top),
-		top);
+	sb_addf(&env0, "GIT_CEILING_DIRECTORIES=%.*s", (int)(slash - top), top);
 	for (d = 0; d < 2 && !rc; d++) {
 		const char *env[] = { env0.buf, NULL };
 		struct run_opts o = { .in = patch[d].buf,
@@ -263,8 +267,9 @@ out:
 int trees_apply(struct repo *r, struct tree_job *jobs, size_t n)
 {
 	struct strbuf dir = STRBUF_INIT, f = STRBUF_INIT, blob = STRBUF_INIT,
-		      oid = STRBUF_INIT, patch[2] = { STRBUF_INIT, STRBUF_INIT };
-	char(**newmode)[8] = xcalloc(n ? n : 1, sizeof(*newmode));
+		      oid = STRBUF_INIT,
+		      patch[2] = { STRBUF_INIT, STRBUF_INIT };
+	char (**newmode)[8] = xcalloc(n ? n : 1, sizeof(*newmode));
 	struct tree_change **ch = xcalloc(n ? n : 1, sizeof(*ch));
 	const char *tmp = getenv("TMPDIR");
 	struct tree_builder mk = TREE_BUILDER_INIT;

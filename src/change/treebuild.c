@@ -66,8 +66,7 @@ static int read_entries(struct repo *r, const char *oid, struct tentries *e)
 	const char *p, *end;
 	int rc = -1;
 
-	if (repo_cat(r, oid, &obj, type) || strcmp(type, "tree") ||
-	    raw > 32) {
+	if (repo_cat(r, oid, &obj, type) || strcmp(type, "tree") || raw > 32) {
 		repo_err(r, "cannot read tree %s", oid);
 		goto out;
 	}
@@ -229,7 +228,8 @@ static int cmp_change(const void *a, const void *b)
  * in it and it is not the top.
  */
 static int build(struct repo *r, struct tree_builder *mk, const char *oid,
-		 struct tree_change *c, size_t n, size_t plen, struct strbuf *out)
+		 struct tree_change *c, size_t n, size_t plen,
+		 struct strbuf *out)
 {
 	struct strbuf sub = STRBUF_INIT;
 	struct tentries e = { 0 };
@@ -259,8 +259,7 @@ static int build(struct repo *r, struct tree_builder *mk, const char *oid,
 				t->mode = xstrdup(c[i].mode);
 				t->oid = xstrdup(c[i].oid);
 			} else if (c[i].oid) {
-				entries_add(&e, c[i].mode, rest, len,
-					    c[i].oid);
+				entries_add(&e, c[i].mode, rest, len, c[i].oid);
 			}
 			i++;
 			continue;
@@ -382,8 +381,7 @@ char *index_tree_from(struct repo *r, const char *tree,
 		res = xstrdup(tree);
 		goto out;
 	}
-	if (!tree_builder_start(r, &b) &&
-	    !tree_build(r, &b, tree, c, nc, &out))
+	if (!tree_builder_start(r, &b) && !tree_build(r, &b, tree, c, nc, &out))
 		res = sb_detach(&out);
 	tree_builder_end(&b);
 	sb_reset(&r->err);

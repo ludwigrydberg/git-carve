@@ -247,10 +247,8 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 	head = repo_rev(r, "HEAD");
 	/* the same commit asked for again, with HEAD where it was */
 	if (head && sl_cache(r)->id && sl_cache(r)->head &&
-	    !strcmp(sl_cache(r)->id, id) &&
-	    !strcmp(sl_cache(r)->head, head))
-		sb_add(&out, sb_str(&sl_cache(r)->list),
-		       sl_cache(r)->list.len);
+	    !strcmp(sl_cache(r)->id, id) && !strcmp(sl_cache(r)->head, head))
+		sb_add(&out, sb_str(&sl_cache(r)->list), sl_cache(r)->list.len);
 	else if (git_out(r, &out, "rev-list", "--parents", "--boundary",
 			 range.buf, NULL))
 		goto out;
@@ -466,9 +464,8 @@ static void deco_name(const char *d, size_t len, struct strbuf *out)
 
 char *series_end(struct repo *r, const char *tip, char **name, long *count)
 {
+	struct strbuf out = STRBUF_INIT, spec = STRBUF_INIT, nm = STRBUF_INIT;
 	const char *me = getenv("GIT_COMMITTER_EMAIL"), *p, *l, *stop;
-	struct strbuf out = STRBUF_INIT, spec = STRBUF_INIT,
-		      nm = STRBUF_INIT;
 	char *def = repo_remote_head(r), *end = NULL;
 	size_t n = 0, cap = 0, len, k;
 	const char **lines = NULL;
