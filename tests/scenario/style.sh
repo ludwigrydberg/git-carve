@@ -12,7 +12,7 @@ new_repo
 top=$(cd "$TESTS_DIR/.." && pwd)
 cd "$top" || fail "cd $top"
 files="$(find src -name '*.[ch]' | sort)
-$(ls tests/unit/*.c tests/unit/*.h tests/fuzz/*.c)"
+$(ls tests/unit/*.c tests/unit/*.h tests/fuzz/*.c tests/fuzz/*.h)"
 
 # one argument per file
 # shellcheck disable=SC2086

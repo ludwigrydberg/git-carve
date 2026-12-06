@@ -328,7 +328,10 @@ starts one test per CPU.
   `git-carve-cli` in isolated repositories with their own `HOME`. A
   subset runs again under hostile git configuration.
 - `tests/fuzz/` checks invariants on random input with a fixed seed
-  (`FUZZ_SEED`, `FUZZ_ITERS`).
+  (`FUZZ_SEED`, `FUZZ_ITERS`). `tests/fuzz/reshape.c` runs each change
+  of the series twice, without a rebase and through it, and both must
+  end alike. Which way runs depends on the git, so the tests run with
+  an old git and a new one.
 - `tests/ui/` drives the real TUI in tmux with `send-keys` and
   `capture-pane`. It is skipped without tmux. A test waits for what it
   checks, never for a fixed time. To count what keys cause, the TUI
@@ -360,6 +363,11 @@ The fuzz and scenario tests check these invariants by name:
 | I7 | after a split, defer or fixup of an older commit, every later commit keeps its tree (split, defer) or gets the expected one (fixup) |
 | I8 | aborting a split restores HEAD, the index and the work tree exactly |
 | I9 | undoing staging steps one by one restores each earlier index |
+| I10 | drop, a move, squash, squash into and absorb without a rebase end exactly as through the rebase (the same commits, index and files), or the rebase refuses a move into a newer commit that they can do |
+| I11 | a drop takes exactly the selected lines out of the commit, as the model takes them out of its file |
+| I12 | a move, squash and squash into keep the tip's tree and the commits below, and a new commit after a newer one has its tree |
+| I13 | absorb leaves the work tree as it was and nothing staged |
+| I14 | an operation stopped on a conflict and aborted leaves HEAD, the index and the work tree exactly as before |
 
 Shell tests use only tools present on stock macOS and Debian. That
 rules out `sed -i`, `readlink -f`, `sha256sum` (use `git hash-object`)

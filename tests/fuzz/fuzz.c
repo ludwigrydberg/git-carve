@@ -13,6 +13,8 @@
  *   I5  the work tree file is never modified
  *   I9  undoing the steps one by one restores each earlier index
  *
+ * I6 to I8 are split's, I10 to I14 those of reshape.c.
+ *
  * FUZZ_SEED (default 1) and FUZZ_ITERS (default 300) control the run.
  * FUZZ_START skips to an iteration. A failure says how to reproduce it,
  * from where the run started, since an iteration works on the files the
@@ -35,13 +37,15 @@
 #include "ops/split.h"
 #include "read/status.h"
 #include "ops/undo.h"
+#include "ops/undo_entry.h"
 #include "ops/fixup.h"
 #include "ops/defer.h"
 #include "read/diffload.h"
 #include "change/pathdiff.h"
 #include "base/gitver.h"
+#include "fuzz.h"
 
-static uint64_t rng_state;
+uint64_t rng_state;
 
 static uint64_t rnd(void)
 {
@@ -53,24 +57,18 @@ static uint64_t rnd(void)
 	return z ^ (z >> 31);
 }
 
-static int rnd_n(int n)
+int rnd_n(int n)
 {
 	return n <= 0 ? 0 : (int)(rnd() % (uint64_t)n);
 }
 
-struct text {
-	char **lines;
-	size_t n, alloc;
-	bool final_eol;
-};
-
-static void text_push(struct text *t, const char *s)
+void text_push(struct text *t, const char *s)
 {
 	ALLOC_GROW(t->lines, t->n + 1, t->alloc);
 	t->lines[t->n++] = xstrdup(s);
 }
 
-static void text_insert(struct text *t, size_t at, const char *s)
+void text_insert(struct text *t, size_t at, const char *s)
 {
 	ALLOC_GROW(t->lines, t->n + 1, t->alloc);
 	memmove(t->lines + at + 1, t->lines + at, (t->n - at) * sizeof(char *));
@@ -78,7 +76,7 @@ static void text_insert(struct text *t, size_t at, const char *s)
 	t->n++;
 }
 
-static void text_remove(struct text *t, size_t at)
+void text_remove(struct text *t, size_t at)
 {
 	free(t->lines[at]);
 	memmove(t->lines + at, t->lines + at + 1,
@@ -86,7 +84,7 @@ static void text_remove(struct text *t, size_t at)
 	t->n--;
 }
 
-static void text_free(struct text *t)
+void text_free(struct text *t)
 {
 	size_t i;
 
@@ -106,7 +104,7 @@ static void text_copy(struct text *dst, const struct text *src)
 	dst->final_eol = src->final_eol;
 }
 
-static void text_serialize(const struct text *t, struct strbuf *sb)
+void text_serialize(const struct text *t, struct strbuf *sb)
 {
 	size_t i;
 
@@ -117,10 +115,10 @@ static void text_serialize(const struct text *t, struct strbuf *sb)
 	}
 }
 
-static bool unique_mode;
+bool unique_mode;
 static unsigned long unique_counter;
 
-static void random_line(char *buf, size_t sz)
+void random_line(char *buf, size_t sz)
 {
 	static const char *vocab[] = { "a",	   "b", "c",   "",  "x y",
 				       "\tint i;", "}", "a\r", "{", "b" };
@@ -185,7 +183,7 @@ static void random_edit(struct text *t)
 	}
 }
 
-static void parse_text(const char *buf, size_t len, struct text *t)
+void parse_text(const char *buf, size_t len, struct text *t)
 {
 	const char *pos = buf ? buf : "", *end = pos + len, *l;
 	size_t ll;
@@ -211,8 +209,8 @@ struct mline {
  * Apply the selected lines of a diff to base, which is the diff's old side
  * (stage) or new side (unstage), without building or applying a patch.
  */
-static void model(const struct text *base, const struct fdiff *fd, bool unstage,
-		  struct strbuf *out)
+void model(const struct text *base, const struct fdiff *fd, bool unstage,
+	   struct strbuf *out)
 {
 	struct mline *res = xcalloc(base->n + 4096, sizeof(*res));
 	char base_op = unstage ? '+' : '-';
@@ -306,18 +304,18 @@ static void model(const struct text *base, const struct fdiff *fd, bool unstage,
 	free(res);
 }
 
-static struct repo repo;
-static const char *cur_path;
+struct repo repo;
+const char *cur_path;
 static bool cur_new_file; /* a file new in the index this iteration */
-static unsigned long cur_iter;
+unsigned long cur_iter;
 /*
  * where the run started: an iteration works on the files the ones before
  * left, so a failure reproduces from there
  */
 static unsigned long run_start;
-static uint64_t cur_seed;
+uint64_t cur_seed;
 
-static void fatal(const char *what)
+void fatal(const char *what)
 {
 	fprintf(stderr,
 		"FUZZ FAILURE: %s\n  iteration %lu (seed %llu), path %s\n"
@@ -398,7 +396,7 @@ static void check_index_equals(const struct strbuf *expect, const char *inv,
 }
 
 /* Select a random subset of change lines, at least one, and build a spec. */
-static size_t random_selection(struct fdiff *fd, struct strbuf *spec, bool all)
+size_t random_selection(struct fdiff *fd, struct strbuf *spec, bool all)
 {
 	int pct = all ? 100 : 10 + rnd_n(90);
 	size_t h, j, n = 0, total = 0;
@@ -566,11 +564,15 @@ static void check_undo_all(const struct strbuf *worktree)
 		return;
 	if (undo_list(&repo, &v, &n))
 		fatal("I9: undo --list failed");
-	undo_list_free(v, n);
 	if ((int)n != nundo) {
+		size_t i;
+
 		fprintf(stderr, "%zu entries, %d changes\n", n, nundo);
+		for (i = 0; i < n; i++)
+			fprintf(stderr, "  %s %s\n", v[i].op, v[i].what);
 		fatal("I9: not one undo entry per change");
 	}
+	undo_list_free(v, n);
 	while (nundo > 0) {
 		char *t;
 
@@ -1121,7 +1123,7 @@ static void random_series(void)
 	}
 }
 
-static char *rev(const char *spec)
+char *rev(const char *spec)
 {
 	char *id = git_line(&repo, "rev-parse", "-q", "--verify", spec, NULL);
 
@@ -1338,10 +1340,13 @@ int main(void)
 	for (it = start; it < start + iters; it++)
 		if (it % 5 == 4 ? split_iteration(it, seed * 1000003ULL + it) :
 		    it % 5 == 2 ? series_iteration(it, seed * 1000003ULL + it) :
+		    it % 5 == 0 ? reshape_iteration(it,
+						    seed * 1000003ULL + it) :
 				  iteration(it, seed * 1000003ULL + it))
 			done++;
 	printf("fuzz: seed %llu, %lu iterations, %lu effective\n",
 	       (unsigned long long)seed, iters, done);
+	reshape_report();
 	repo_release(&repo);
 	return 0;
 }

@@ -10,7 +10,7 @@ CC=${CC:-cc}
 # the C files of every folder of src
 SRC_C=$(find src -name '*.c' | sort)
 SOURCES="$SRC_C $(find src -name '*.h' | sort)
-$(ls tests/unit/*.c tests/unit/*.h tests/fuzz/*.c)"
+$(ls tests/unit/*.c tests/unit/*.h tests/fuzz/*.c tests/fuzz/*.h)"
 SHELL_FILES=$(ls tests/*.sh tests/*/*.sh tools/*.sh)
 # tools installed with pip install --user (lizard, clang-tidy)
 user_bin=$(python3 -m site --user-base 2>/dev/null)/bin

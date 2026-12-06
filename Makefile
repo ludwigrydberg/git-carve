@@ -74,7 +74,8 @@ CLI_OBJS := $(CLI_SRCS:.c=.o)
 SERVE_OBJS := $(SERVE_SRCS:.c=.o)
 HDRS := $(sort $(shell find src -name '*.h'))
 # what clang-format and tools/style.pl check
-STYLE_FILES = $(ALL_SRCS) $(HDRS) tests/unit/*.c tests/unit/*.h tests/fuzz/*.c
+STYLE_FILES = $(ALL_SRCS) $(HDRS) tests/unit/*.c tests/unit/*.h tests/fuzz/*.c \
+	tests/fuzz/*.h
 
 UNIT_SRCS := $(wildcard tests/unit/test_*.c)
 UNIT_BINS := $(UNIT_SRCS:.c=)
@@ -133,8 +134,9 @@ $(TUI_UNIT_BINS): tests/unit/%: tests/unit/%.c tests/unit/unit.h \
 tests/unit/test_%: tests/unit/test_%.c tests/unit/unit.h $(CORE_OBJS) $(HDRS)
 	$(CC) $(ALL_CFLAGS) -Isrc -o $@ $< $(CORE_OBJS) $(ALL_LDFLAGS)
 
-$(FUZZ_BIN): tests/fuzz/fuzz.c $(CORE_OBJS) $(HDRS)
-	$(CC) $(ALL_CFLAGS) -Isrc -o $@ $< $(CORE_OBJS) $(ALL_LDFLAGS)
+FUZZ_SRCS := tests/fuzz/fuzz.c tests/fuzz/reshape.c
+$(FUZZ_BIN): $(FUZZ_SRCS) tests/fuzz/fuzz.h $(CORE_OBJS) $(HDRS)
+	$(CC) $(ALL_CFLAGS) -Isrc -o $@ $(FUZZ_SRCS) $(CORE_OBJS) $(ALL_LDFLAGS)
 
 # The tests, then lint and the static analysis (a tool that is missing
 # says SKIP). Every test runs side by side in one run, the long ones in
