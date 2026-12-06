@@ -38,6 +38,18 @@ struct move_fast {
  */
 int move_fast(struct repo *r, const struct move_fast *f);
 
+/*
+ * A new message msg for commit, an older one than head, on trees as
+ * move_fast does: commit itself again, the commits after it replayed, the
+ * branch moved. The index and the work tree stay. The rebase does it
+ * where git commit would do more than a cleanup of the message: hooks of
+ * yours, commit.cleanup, an encoding, a comment character of its choice.
+ * With msg NULL or empty the editor opens on the commit's message, in
+ * COMMIT_EDITMSG as for git commit. Returns as move_fast.
+ */
+int reword_fast(struct repo *r, const char *head, const char *commit,
+		const char *msg);
+
 /* Whether a move_fast was cut off, its state left behind. */
 bool move_fast_pending(struct repo *r);
 /*

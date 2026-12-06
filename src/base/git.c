@@ -220,6 +220,12 @@ static const char *const known_paths[] = {
 	"worktrees",
 	/* a move without a rebase leaves it to the rebase where it runs */
 	"hooks/post-rewrite",
+	/* a reword without a rebase leaves them to git commit */
+	"hooks/pre-commit",
+	"hooks/prepare-commit-msg",
+	"hooks/commit-msg",
+	"hooks/post-commit",
+	"COMMIT_EDITMSG",
 	NULL,
 };
 

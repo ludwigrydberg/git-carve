@@ -74,6 +74,8 @@ keys r
 wait_screen 'has its new message'
 [ "$(git log -1 --format=%s HEAD~3)" = "P1 better" ] ||
 	fail "r: $(git log --format=%s)"
+# the editor started from the old message
+head -1 "$tmp/template" | grep -qx P1 || fail "r: template $(cat "$tmp/template")"
 # s on an older commit splits that one, and X aborts
 keys s
 wait_screen 'the commits above it are replayed'

@@ -92,6 +92,16 @@ commit left empty, a file of yours in the way, signed commits, a
 serves) the rebase does it. `tests/scenario/move-fast.sh` checks that both make the
 same commits, ids included.
 
+A new message for an older commit goes the same way, and touches no
+file at all: the commit is written again with its tree and the new
+message, cleaned up and signed off as `git commit` does it, and `git
+replay` makes the commits after it. The editor opens on
+`COMMIT_EDITMSG` when no message is given. Where `git commit` would do
+more (a pre-commit, prepare-commit-msg, commit-msg or post-commit hook,
+`commit.cleanup`, `i18n.commitEncoding`, a comment character of its
+own choice) the rebase does it. `tests/scenario/reword-fast.sh` checks
+the same ids.
+
 **A last point of refusal.** Before an operation saves the work tree
 and starts to rewrite, it checks everything that could make it refuse:
 the commit still exists and is in the series, HEAD has not moved, a

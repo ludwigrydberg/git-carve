@@ -994,6 +994,9 @@ static int try_fast(struct repo *r, const struct move_req *m,
 	const char **paths;
 	int rc;
 
+	if (m->how == MOVE_REWORD)
+		return reword_fast(r, head, full,
+				   m->co ? m->co->message : NULL);
 	if (m->how != MOVE_OUT && m->how != MOVE_DROP && m->how != MOVE_INTO)
 		return 1;
 	paths = xcalloc(n, sizeof(*paths));
