@@ -17,6 +17,7 @@
 #include "read/diff.h"
 #include "change/index.h"
 #include "change/patch.h"
+#include "change/treebuild.h"
 #include "ops/series.h"
 #include "ops/split.h"
 #include "ops/movefast.h"
@@ -650,37 +651,61 @@ out:
 	return rc;
 }
 
-/* The patch that makes path in commit into content (full blob ids). */
+/* The tree of commit, into hex. */
+static int commit_tree(struct repo *r, const char *commit, char *hex,
+		       size_t size)
+{
+	struct strbuf obj = STRBUF_INIT;
+	char type[16];
+	int rc = -1;
+
+	if (!repo_cat(r, commit, &obj, type) && !strcmp(type, "commit") &&
+	    mem_starts_with(sb_str(&obj), obj.len, "tree ")) {
+		size_t n = strcspn(obj.buf + 5, "\n");
+
+		if (n < size) {
+			memcpy(hex, obj.buf + 5, n);
+			hex[n] = '\0';
+			rc = 0;
+		}
+	}
+	if (rc)
+		repo_err(r, "cannot read commit %s", commit);
+	sb_release(&obj);
+	return rc;
+}
+
+/*
+ * The patch that makes path in commit into content (full blob ids), from
+ * the commit's tree with the new blob in it, made by one git mktree.
+ */
 static int edit_patch(struct repo *r, const char *commit, const char *path,
 		      const char *content, size_t len, struct strbuf *patch)
 {
-	struct strbuf blob = STRBUF_INIT, ls = STRBUF_INIT, envs = STRBUF_INIT,
-		      tree = STRBUF_INIT, info = STRBUF_INIT, e = STRBUF_INIT;
-	char *idx = carve_path(r, "move-edit-index"), mode[16] = "100644";
-	const char *env[] = { NULL, NULL };
+	struct strbuf blob = STRBUF_INIT, old = STRBUF_INIT, tree = STRBUF_INIT,
+		      e = STRBUF_INIT;
+	struct tree_builder b = TREE_BUILDER_INIT;
+	struct tree_change ch = { 0 };
 	struct argv a = ARGV_INIT;
+	char ctree[65], mode[8];
 	int rc = -1;
+	bool found;
 
 	if (git_in(r, content, len, &blob, "hash-object", "-w", "--no-filters",
 		   "--stdin", NULL))
 		goto out;
 	sb_rtrim(&blob);
-	if (!git_out(r, &ls, "ls-tree", commit, "--", path, NULL) && ls.len)
-		sscanf(ls.buf, "%15s", mode);
-	if (mkdir(r->carve_dir, 0777) && errno != EEXIST) {
-		repo_err(r, "cannot create %s", r->carve_dir);
+	if (commit_tree(r, commit, ctree, sizeof(ctree)) ||
+	    tree_entry_of(r, ctree, path, mode, &old, &found))
 		goto out;
-	}
-	unlink(idx);
-	sb_addf(&envs, "GIT_INDEX_FILE=%s", idx);
-	env[0] = envs.buf;
-	sb_addf(&info, "%s,%s,%s", mode, blob.buf, path);
-	if (git_env(r, env, NULL, "read-tree", commit, NULL) ||
-	    git_env(r, env, NULL, "update-index", "--cacheinfo", info.buf,
-		    NULL) ||
-	    git_env(r, env, &tree, "write-tree", NULL))
+	if (!found)
+		strcpy(mode, "100644");
+	ch.path = path;
+	memcpy(ch.mode, mode, sizeof(ch.mode));
+	ch.oid = blob.buf;
+	if (tree_builder_start(r, &b) ||
+	    tree_build(r, &b, ctree, &ch, 1, &tree))
 		goto out;
-	sb_rtrim(&tree);
 	argv_push(&a, "--literal-pathspecs");
 	push_diff_args(&a);
 	argv_pushl(&a, "--binary", "--full-index", commit, tree.buf, "--", path,
@@ -695,14 +720,11 @@ static int edit_patch(struct repo *r, const char *commit, const char *path,
 	}
 	rc = 0;
 out:
-	unlink(idx);
-	free(idx);
+	tree_builder_end(&b);
 	argv_clear(&a);
 	sb_release(&blob);
-	sb_release(&ls);
-	sb_release(&envs);
+	sb_release(&old);
 	sb_release(&tree);
-	sb_release(&info);
 	sb_release(&e);
 	return rc;
 }
@@ -997,7 +1019,8 @@ static int try_fast(struct repo *r, const struct move_req *m,
 	if (m->how == MOVE_REWORD)
 		return reword_fast(r, head, full,
 				   m->co ? m->co->message : NULL);
-	if (m->how != MOVE_OUT && m->how != MOVE_DROP && m->how != MOVE_INTO)
+	if (m->how != MOVE_OUT && m->how != MOVE_DROP &&
+	    m->how != MOVE_INTO && m->how != MOVE_EDIT)
 		return 1;
 	paths = xcalloc(n, sizeof(*paths));
 	for (i = 0; i < n; i++)

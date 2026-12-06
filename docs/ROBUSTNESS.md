@@ -81,16 +81,17 @@ must leave something of its commit. The checks run after the rewrite.
 A failed check rolls the whole operation back.
 
 **Moves without the work tree.** With git 2.44 or newer a drop, a move
-out of a commit and a move into another commit are made on trees: the
-commit gets its new tree from objects, `git replay` makes the commits
-after it, and only the files of the move are written, the only ones
-that differ between the old tip and the new one. Your other changes are not touched at all.
-Its tree check runs before the branch moves, so a failed check changes
-nothing. Where it cannot do exactly what the rebase does (a conflict, a
-commit left empty, a file of yours in the way, signed commits, a
-`post-rewrite` hook or `notes.rewriteRef`, which only the rebase
-serves) the rebase does it. `tests/scenario/move-fast.sh` checks that both make the
-same commits, ids included.
+out of a commit, a move into another commit and an edit of a commit's
+lines are made on trees: the commit gets its new tree from objects,
+`git replay` makes the commits after it, and only the files of the move
+are written, the only ones that differ between the old tip and the new
+one. Your other changes are not touched at all. Its tree check runs
+before the branch moves, so a failed check changes nothing. Where it
+cannot do exactly what the rebase does (a conflict, a commit left empty,
+a file of yours in the way, signed commits, a `post-rewrite` hook or
+`notes.rewriteRef`, which only the rebase serves) the rebase does it.
+`tests/scenario/move-fast.sh` checks that both make the same commits,
+ids included.
 
 A new message for an older commit goes the same way, and touches no
 file at all: the commit is written again with its tree and the new

@@ -1,9 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# A drop, a move out and a move into an older or a newer commit go without
-# a rebase (git replay, git 2.44 and newer) and make the very commits the
-# rebase makes: the same ids, as the dates are fixed here, the same index
-# and the same files. Changes of yours elsewhere stay, staged, unstaged or
+# A drop, a move out, a move into an older or a newer commit and an edit
+# of a commit's lines go without a rebase (git replay, git 2.44 and newer)
+# and make the very commits the rebase makes: the same ids, as the dates
+# are fixed here, the same index and the same files. Changes of yours elsewhere stay, staged, unstaged or
 # intent-to-add. Where the files it changes have changes of yours, or a
 # later commit conflicts, the rebase does it as before.
 . "$(dirname "$0")/../lib.sh"
@@ -37,19 +37,25 @@ fast() {
 		fail "$1: a rebase ran"
 	return 0
 }
+printf 'l 30 edited\n' >"$tmp/edited"
+printf 'l 20 one\nl 20 two\n' >"$tmp/edited2"
 dirty='echo "l 1 mine" >c.c && echo staged >>b.c && git add b.c'
 for setup in : "$dirty"; do
 	same_as_rebase "drop ($setup)" "$setup" drop HEAD~2 a.c o30,n30
 	same_as_rebase "out ($setup)" "$setup" move HEAD~2 a.c o30,n30 --out
 	same_as_rebase "into older ($setup)" "$setup" move HEAD~2 a.c o30,n30 --into HEAD~3
 	same_as_rebase "into newer ($setup)" "$setup" move HEAD~2 a.c o30,n30 --into HEAD~1
+	same_as_rebase "edit ($setup)" "$setup" edit HEAD~2 a.c n30 "$tmp/edited"
+	same_as_rebase "edit more lines ($setup)" "$setup" \
+		edit HEAD~2 a.c n20 "$tmp/edited2"
 done
 
 # each of those went without a rebase
 cd "$tmp" && rm -rf one && cp -R "$src" one && cd one || fail cd
 for args in "drop HEAD~2 a.c o30,n30" "move HEAD~2 a.c o20,n20 --out" \
 	"move HEAD~2 a.c o20,n20 --into HEAD~3" \
-	"move HEAD~2 a.c o20,n20 --into HEAD~1"; do
+	"move HEAD~2 a.c o20,n20 --into HEAD~1" \
+	"edit HEAD~2 a.c n30 $tmp/edited"; do
 	: >"$tmp/trace.last"
 	# shellcheck disable=SC2086
 	env GIT_CARVE_TRACE="$tmp/trace.last" "$CARVE_CLI" $args >/dev/null ||

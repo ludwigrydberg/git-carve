@@ -24,7 +24,7 @@
  * until the branch moved:
  *
  *   tip        HEAD before it
- *   how        out or drop
+ *   how        out, drop or edit
  *   fast       the new tip
  *   fastpaths  the files it changes, one per line
  */
@@ -257,9 +257,15 @@ static int emptied(struct repo *r, const char *new, const char *old, long n)
 	return rc;
 }
 
+/* Whether the move writes its files in the work tree (drop, edit). */
+static bool to_worktree(enum move_how how)
+{
+	return how == MOVE_DROP || how == MOVE_EDIT;
+}
+
 /*
  * Whether the files are as HEAD has them, staged and in the work tree
- * (drop), or staged only (out), one git status.
+ * (drop, edit), or staged only (out), one git status.
  */
 static int files_clean(struct repo *r, const struct move_fast *f)
 {
@@ -279,7 +285,7 @@ static int files_clean(struct repo *r, const struct move_fast *f)
 		goto out;
 	}
 	for (p = out.buf, end = out.buf + out.len; p && p < end;) {
-		if (p[0] != ' ' || f->how == MOVE_DROP) {
+		if (p[0] != ' ' || to_worktree(f->how)) {
 			repo_err(r, "your changes touch the files");
 			rc = 1;
 			break;
@@ -294,7 +300,10 @@ out:
 	return rc;
 }
 
-/* Lines out of the commit, into the work tree or gone with it. */
+/*
+ * Lines out of the commit, into the work tree or gone with it, or (edit)
+ * the commit's lines as you edited them, in the work tree too.
+ */
 static int move_out(struct repo *r, const struct move_fast *f,
 		    const char *branch, const struct cmeta *c,
 		    const struct cmeta *tip, struct strbuf *new_tip)
@@ -311,9 +320,9 @@ static int move_out(struct repo *r, const struct move_fast *f,
 	jobs[0].tree = c->tree;
 	jobs[1].tree = tip->tree;
 	for (i = 0; i < 2; i++) {
-		jobs[i].patch = f->rem;
-		jobs[i].len = f->remlen;
-		jobs[i].reverse = true;
+		jobs[i].patch = f->how == MOVE_EDIT ? f->add : f->rem;
+		jobs[i].len = f->how == MOVE_EDIT ? f->addlen : f->remlen;
+		jobs[i].reverse = f->how != MOVE_EDIT;
 		jobs[i].paths = f->paths;
 		jobs[i].npaths = f->npaths;
 	}
@@ -344,7 +353,9 @@ static int move_out(struct repo *r, const struct move_fast *f,
 	}
 	rc = -1;
 	if (state_str_set(r, "op", "move") || state_str_set(r, "tip", f->head) ||
-	    state_str_set(r, "how", f->how == MOVE_DROP ? "drop" : "out") ||
+	    state_str_set(r, "how", f->how == MOVE_DROP ? "drop" :
+				    f->how == MOVE_EDIT ? "edit" :
+							  "out") ||
 	    state_write(r, "fastpaths", paths.buf, paths.len) ||
 	    state_str_set(r, "fast", new_tip->buf)) {
 		state_remove(r);
@@ -354,13 +365,14 @@ static int move_out(struct repo *r, const struct move_fast *f,
 	/*
 	 * Only the files of the move differ between the tips, as the tree
 	 * check made sure, and they are clean: restore them from the new
-	 * tip, staged, and for a drop in the work tree too. A git read-tree
+	 * tip, staged, and for a drop or an edit in the work tree too. A git
+	 * read-tree
 	 * of both tips would walk both trees whole.
 	 */
 	sb_addf(&src, "--source=%s", new_tip->buf);
 	argv_pushl(&a, "--literal-pathspecs", "restore", src.buf, "--staged",
 		   NULL);
-	if (f->how == MOVE_DROP)
+	if (to_worktree(f->how))
 		argv_push(&a, "--worktree");
 	argv_push(&a, "--");
 	for (i = 0; i < f->npaths; i++)
@@ -762,7 +774,7 @@ int move_fast_recover(struct repo *r, bool *done)
 		sb_addf(&src, "--source=%s", tip);
 		argv_pushl(&a, "--literal-pathspecs", "restore", src.buf,
 			   "--staged", NULL);
-		if (how && !strcmp(how, "drop"))
+		if (how && (!strcmp(how, "drop") || !strcmp(how, "edit")))
 			argv_push(&a, "--worktree");
 		argv_push(&a, "--");
 		p = paths.buf;

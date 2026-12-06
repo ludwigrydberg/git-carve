@@ -6,12 +6,13 @@
 #include "ops/move.h"
 
 /*
- * A move of lines out of a commit of the series (out, drop) or into
- * another (into), made on trees instead of through a rebase: the commit
+ * A move of lines out of a commit of the series (out, drop), into another
+ * (into), or the commit's lines as you edited them (edit), made on trees
+ * instead of through a rebase: the commit
  * changed with the patches of move.c (shared/treeedit.h), the commits
  * after it replayed with git replay, the branch moved, and the files of
  * the move, the only ones that differ between the tips, restored from the
- * new tip into the index and (drop) the work tree. The work tree's other
+ * new tip into the index and (drop, edit) the work tree. The work tree's other
  * changes stay where they are.
  *
  * It takes the rebase's place only where it does the same: git 2.44 or
@@ -21,7 +22,7 @@
  * the one the move must make, and the files it changes clean.
  */
 struct move_fast {
-	enum move_how how; /* MOVE_OUT, MOVE_DROP or MOVE_INTO */
+	enum move_how how; /* MOVE_OUT, MOVE_DROP, MOVE_INTO or MOVE_EDIT */
 	const char *head;  /* HEAD */
 	const char *commit;
 	const char *dest; /* MOVE_INTO */
