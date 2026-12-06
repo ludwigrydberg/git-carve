@@ -3,6 +3,7 @@
 #define CARVE_TREEBUILD_H
 
 #include "base/git.h"
+#include "change/snapshot.h"
 
 #include <sys/types.h>
 
@@ -40,6 +41,16 @@ void tree_builder_end(struct tree_builder *b);
  */
 int tree_build(struct repo *r, struct tree_builder *b, const char *tree,
 	       struct tree_change *c, size_t n, struct strbuf *out);
+/*
+ * The tree of the index copy after, made from tree, the tree of the copy
+ * before, and the entries that differ, by one git mktree: write-tree
+ * would write the whole index for it (30 ms on a kernel tree). NULL when
+ * that cannot be done (a conflict, a split or sparse index, a file where
+ * a folder was). intent-to-add entries are in no tree.
+ */
+char *index_tree_from(struct repo *r, const char *tree,
+		      const struct index_copy *before,
+		      const struct index_copy *after);
 /*
  * The mode and id of path in tree, of any kind, or *found false when there
  * is none. mode has room for 8 bytes.

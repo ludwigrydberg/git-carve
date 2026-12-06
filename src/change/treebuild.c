@@ -10,7 +10,9 @@
 #include <unistd.h>
 
 #include "base/catfile.h"
+#include "base/revs.h"
 #include "base/spawn.h"
+#include "change/snapshot.h"
 
 int tree_not_simple(struct repo *r, const char *path)
 {
@@ -323,4 +325,72 @@ int tree_build(struct repo *r, struct tree_builder *b, const char *tree,
 {
 	qsort(c, n, sizeof(*c), cmp_change);
 	return build(r, b, tree, c, n, 0, out);
+}
+
+char *index_tree_from(struct repo *r, const char *tree,
+		      const struct index_copy *before,
+		      const struct index_copy *after)
+{
+	size_t hashlen = strlen(repo_empty_tree(r)) / 2, na, nb, i = 0, k = 0;
+	struct tree_builder b = TREE_BUILDER_INIT;
+	struct strbuf out = STRBUF_INIT;
+	struct tree_change *c = NULL;
+	struct ientry *va, *vb;
+	char *res = NULL;
+	size_t nc = 0;
+
+	if (index_entries(before, hashlen, &vb, &nb))
+		return NULL;
+	if (index_entries(after, hashlen, &va, &na)) {
+		ientries_free(vb, nb);
+		return NULL;
+	}
+	c = xcalloc(na + nb + 1, sizeof(*c));
+	while (i < nb || k < na) {
+		const struct ientry *eb = i < nb ? &vb[i] : NULL;
+		const struct ientry *ea = k < na ? &va[k] : NULL;
+		int cmp = !eb ? 1 : !ea ? -1 : strcmp(eb->path, ea->path);
+
+		if ((eb && eb->stage) || (ea && ea->stage))
+			goto out;
+		if (cmp < 0)
+			ea = NULL, i++;
+		else if (cmp > 0)
+			eb = NULL, k++;
+		else
+			i++, k++;
+		/* intent-to-add is in no tree */
+		if (eb && eb->ita)
+			eb = NULL;
+		if (ea && ea->ita)
+			ea = NULL;
+		if (!ea && !eb)
+			continue;
+		if (ea && eb && !strcmp(ea->mode, eb->mode) &&
+		    !strcmp(ea->oid, eb->oid))
+			continue;
+		c[nc].path = ea ? ea->path : eb->path;
+		if (ea) {
+			snprintf(c[nc].mode, sizeof(c[nc].mode), "%s", ea->mode);
+			c[nc].oid = xstrdup(ea->oid);
+		}
+		nc++;
+	}
+	if (!nc) {
+		res = xstrdup(tree);
+		goto out;
+	}
+	if (!tree_builder_start(r, &b) &&
+	    !tree_build(r, &b, tree, c, nc, &out))
+		res = sb_detach(&out);
+	tree_builder_end(&b);
+	sb_reset(&r->err);
+out:
+	for (i = 0; i < nc; i++)
+		free(c[i].oid);
+	free(c);
+	ientries_free(va, na);
+	ientries_free(vb, nb);
+	sb_release(&out);
+	return res;
 }

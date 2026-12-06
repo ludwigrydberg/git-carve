@@ -98,76 +98,16 @@ static char *copy_tree(struct repo *r)
 
 /*
  * The tree of the copy done, made from the tree of the start copy
- * (txn_before) and the entries that differ, by one git mktree. write-tree
- * would write the whole index again for it (30 ms on a kernel tree). NULL
- * when that cannot be done (a conflict, a split or sparse index, a file
- * where a folder was), and copy_tree then.
+ * (txn_before) and the entries that differ. write-tree would write the
+ * whole index again for it (30 ms on a kernel tree). NULL when that
+ * cannot be done, and copy_tree then.
  */
 static char *built_tree(struct repo *r, const struct txn *t,
 			const struct index_copy *done)
 {
-	size_t hashlen = strlen(repo_empty_tree(r)) / 2, na, nb, i = 0, k = 0;
-	struct tree_builder b = TREE_BUILDER_INIT;
-	struct strbuf out = STRBUF_INIT;
-	struct tree_change *c = NULL;
-	struct ientry *va, *vb;
-	char *tree = NULL;
-	size_t nc = 0;
-
-	if (!r->txn_before || index_entries(&t->start, hashlen, &vb, &nb))
-		return NULL;
-	if (index_entries(done, hashlen, &va, &na)) {
-		ientries_free(vb, nb);
-		return NULL;
-	}
-	c = xcalloc(na + nb + 1, sizeof(*c));
-	while (i < nb || k < na) {
-		const struct ientry *eb = i < nb ? &vb[i] : NULL;
-		const struct ientry *ea = k < na ? &va[k] : NULL;
-		int cmp = !eb ? 1 : !ea ? -1 : strcmp(eb->path, ea->path);
-
-		if ((eb && eb->stage) || (ea && ea->stage))
-			goto out;
-		if (cmp < 0)
-			ea = NULL, i++;
-		else if (cmp > 0)
-			eb = NULL, k++;
-		else
-			i++, k++;
-		/* intent-to-add is in no tree */
-		if (eb && eb->ita)
-			eb = NULL;
-		if (ea && ea->ita)
-			ea = NULL;
-		if (!ea && !eb)
-			continue;
-		if (ea && eb && !strcmp(ea->mode, eb->mode) &&
-		    !strcmp(ea->oid, eb->oid))
-			continue;
-		c[nc].path = ea ? ea->path : eb->path;
-		if (ea) {
-			snprintf(c[nc].mode, sizeof(c[nc].mode), "%s", ea->mode);
-			c[nc].oid = xstrdup(ea->oid);
-		}
-		nc++;
-	}
-	if (!nc) {
-		tree = xstrdup(r->txn_before);
-		goto out;
-	}
-	if (!tree_builder_start(r, &b) &&
-	    !tree_build(r, &b, r->txn_before, c, nc, &out))
-		tree = sb_detach(&out);
-	tree_builder_end(&b);
-	sb_reset(&r->err);
-out:
-	for (i = 0; i < nc; i++)
-		free(c[i].oid);
-	free(c);
-	ientries_free(va, na);
-	ientries_free(vb, nb);
-	sb_release(&out);
-	return tree;
+	return r->txn_before ?
+		       index_tree_from(r, r->txn_before, &t->start, done) :
+		       NULL;
 }
 
 int txn_begin(struct repo *r, struct txn *t)
