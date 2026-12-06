@@ -13,6 +13,7 @@ struct squash_commit {
 	int nparents;
 	char kind;   /* 'f' fixup!, 'a' amend!, 's' squash!, 0 */
 	long target; /* the index of its commit, or -1 for none */
+	int msg;     /* amend!: the number of its message file, in the todo */
 };
 
 /* What squash would do, the commits oldest first and the rebase's todo. */

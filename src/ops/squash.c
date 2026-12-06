@@ -273,7 +273,8 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 			if (p->c[j].kind != 'a')
 				continue;
 			/* amend!: its message replaces the commit's */
-			snprintf(name, sizeof(name), "squash-msg-%zu", ++nmsg);
+			p->c[j].msg = (int)++nmsg;
+			snprintf(name, sizeof(name), "squash-msg-%zu", nmsg);
 			path = carve_path(r, name);
 			sb_adds(&p->todo, AMEND_EXEC);
 			sq_quote(&p->todo, path);
@@ -384,14 +385,17 @@ int squash_run(struct repo *r, struct squash_plan *p)
 	    state_str_set(r, "expect-tree", tree) ||
 	    state_write(r, "squash-todo", p->todo.buf, p->todo.len))
 		goto fail;
+	/* each amend! message under the number the todo has for it */
 	for (i = p->first; i < p->n; i++) {
 		char name[32];
 
-		if (p->c[i].kind != 'a')
+		if (p->c[i].kind != 'a' || !p->c[i].msg)
 			continue;
-		snprintf(name, sizeof(name), "squash-msg-%zu", ++nmsg);
+		snprintf(name, sizeof(name), "squash-msg-%d", p->c[i].msg);
 		if (state_write(r, name, p->c[i].body, strlen(p->c[i].body)))
 			goto fail;
+		if ((size_t)p->c[i].msg > nmsg)
+			nmsg = (size_t)p->c[i].msg;
 	}
 	/* squash into: the message of the result, after the amend! ones */
 	if (p->msg) {

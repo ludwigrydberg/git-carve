@@ -133,4 +133,28 @@ touch -t 203001020304 base.c
 (GIT_CARVE_TEST_FLAGS=no-fast-move && export GIT_CARVE_TEST_FLAGS &&
 	carve squash >"$tmp/out" 2>&1) || fail "touched: $(cat "$tmp/out")"
 git log --format=%s up..HEAD | grep -q 'fixup!' && fail "touched: fixup left"
+
+# two amend! commits made in another order than their commits: each
+# message goes to its own commit, through the rebase too
+for flags in no-fast-move ""; do
+	git reset -q --hard up
+	echo 1 >one.c
+	commit_all "drv: one"
+	echo 2 >two.c
+	commit_all "drv: two"
+	echo 2b >>two.c
+	git commit -q -am "amend! drv: two
+
+drv: two reworded"
+	echo 1b >>one.c
+	git commit -q -am "amend! drv: one
+
+drv: one reworded"
+	(GIT_CARVE_TEST_FLAGS=$flags && export GIT_CARVE_TEST_FLAGS &&
+		carve squash >"$tmp/out" 2>&1) ||
+		fail "amend! ($flags): $(cat "$tmp/out")"
+	[ "$(git log --format=%s up..HEAD | tr '\n' ' ')" = \
+		"drv: two reworded drv: one reworded " ] ||
+		fail "amend! ($flags): $(git log --format=%s up..HEAD)"
+done
 exit 0
