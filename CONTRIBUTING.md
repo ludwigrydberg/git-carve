@@ -6,8 +6,9 @@ The TUI tests need `tmux` and are skipped without it. The performance
 test needs `perl` for its timing. `make check`
 runs the lint and analysis tools that are installed and skips the
 others. They are `clang-format` 22, `shellcheck`, `codespell`, `lizard`,
-`clang-tidy` and `cppcheck`. `pip install --user lizard clang-tidy`
-installs two of them. `make sizes` needs `cloc`.
+`clang-tidy` and `cppcheck`. `pip install --user lizard clang-tidy
+'clang-format==22.*'` installs three of them, clang-format 22 next to
+another version, which formats some lines differently. `make sizes` needs `cloc`.
 
 | Target | What it does |
 |---|---|
@@ -20,7 +21,7 @@ installs two of them. `make sizes` needs `cloc`.
 | `make fuzz`, `make fuzz-long` | longer fuzzing runs (`FUZZ_ITERS`, `FUZZ_SEED`, `FUZZ_SEEDS`) |
 | `make install` / `make uninstall` | binary and man page under `PREFIX` (`DESTDIR` for packaging) |
 | `make dist` | `git-carve-<version>.tar.gz` of the committed tree |
-| `make format` | format the sources with `clang-format` |
+| `make format` | format the sources with `clang-format` of that version |
 | `make lint` | the formatting, the comments and declaration order (`tools/style.pl`), `shellcheck`, `codespell`, and a complexity limit per function (`lizard`, at most 40, the exceptions in `tools/complexity.allow`) |
 | `make analyze` | `clang-tidy` with `.clang-tidy` (else `clang --analyze`), `cppcheck` and `gcc -fanalyzer`, whichever are installed (checked false positives of gcc in `tools/analyzer.supp`) |
 | `make sizes` | the lines of code of every module, biggest first (`cloc`) |
@@ -91,7 +92,7 @@ docs/           git-carve.1 (man page), git-carve-cli.1, KPI.md,
   moves below the declarations.
 - `make check` and `make lint` check all three with
   `tests/scenario/style.sh`. The clang-format part runs only with the
-  version `.clang-format` names.
+  version `.clang-format` names, which `tools/clang-format.sh` finds.
 - Only POSIX APIs. No `/proc`, and no glibc-only functions without a
   fallback. It must build and pass `make check` on Linux and macOS, with
   gcc and clang, `-Wall -Wextra -Werror`.

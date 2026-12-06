@@ -2,9 +2,12 @@
 # SPDX-License-Identifier: MIT
 # The code style, kernel comments and reverse xmas tree declarations
 # (tools/style.pl), and clang-format of the version the tree is formatted
-# with, which .clang-format names. Another version formats some lines
-# differently and is then left out.
+# with, which .clang-format names (tools/clang-format.sh finds it). Another
+# version formats some lines differently, and without it that is left out.
 . "$(dirname "$0")/../lib.sh"
+# before new_repo, which gives HOME and so pip's directory to the test
+cf_ok=1
+cf=$(cd "$TESTS_DIR/.." && sh tools/clang-format.sh) || cf_ok=0
 new_repo
 top=$(cd "$TESTS_DIR/.." && pwd)
 cd "$top" || fail "cd $top"
@@ -17,19 +20,16 @@ perl tools/style.pl $files >"$tmp/style" ||
 	fail "style (CONTRIBUTING.md):
 $(cat "$tmp/style")"
 
-want=$(sed -n 's/.*formatted with clang-format \([0-9]*\).*/\1/p' .clang-format)
-[ -n "$want" ] || fail ".clang-format names no clang-format version"
-if command -v clang-format >/dev/null 2>&1; then
-	have=$(clang-format --version | sed -n 's/.*version \([0-9]*\).*/\1/p')
-	if [ "$have" = "$want" ]; then
-		for f in $files; do
-			clang-format --dry-run --Werror "$f" >/dev/null 2>&1 ||
-				echo "$f" >>"$tmp/unformatted"
-		done
-		[ -s "$tmp/unformatted" ] &&
-			fail "not formatted (make format): $(cat "$tmp/unformatted")"
-	else
-		echo "style: clang-format $have, not $want: formatting not checked"
-	fi
+grep -q 'formatted with clang-format [0-9]' .clang-format ||
+	fail ".clang-format names no clang-format version"
+if [ "$cf_ok" = 1 ]; then
+	for f in $files; do
+		"$cf" --dry-run --Werror "$f" >/dev/null 2>&1 ||
+			echo "$f" >>"$tmp/unformatted"
+	done
+	[ -s "$tmp/unformatted" ] &&
+		fail "not formatted (make format): $(cat "$tmp/unformatted")"
+else
+	echo "style: $cf: formatting not checked"
 fi
 exit 0

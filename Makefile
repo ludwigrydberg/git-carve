@@ -297,7 +297,8 @@ lint analyze coverage fuzz-long sizes:
 	@sh tools/quality.sh $@
 
 format:
-	clang-format -i $(STYLE_FILES)
+	@cf=$$(sh tools/clang-format.sh) || { echo "format: $$cf" >&2; exit 1; }; \
+	$$cf -i $(STYLE_FILES)
 
 clean:
 	rm -f git-carve git-carve-cli git-carve-serve vim/bin/git-carve-serve $(UNIT_BINS) $(FUZZ_BIN) $(FLAGS_STAMP) \

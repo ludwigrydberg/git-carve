@@ -43,20 +43,13 @@ cflags() {
 }
 
 lint_format() {
-	want=$(sed -n 's/.*formatted with clang-format \([0-9]*\).*/\1/p' \
-		.clang-format)
-	have clang-format || {
-		skip_part format "clang-format is not installed"
+	cf=$(sh tools/clang-format.sh) || {
+		skip_part format "$cf"
 		return 0
 	}
-	ver=$(clang-format --version | sed -n 's/.*version \([0-9]*\).*/\1/p')
-	if [ "$ver" != "$want" ]; then
-		skip_part format "clang-format $ver formats differently than $want"
-		return 0
-	fi
 	rc=0
 	for f in $SOURCES; do
-		if ! clang-format --dry-run --Werror "$f" >/dev/null 2>&1; then
+		if ! "$cf" --dry-run --Werror "$f" >/dev/null 2>&1; then
 			echo "lint: $f is not formatted (make format)"
 			rc=1
 		fi
