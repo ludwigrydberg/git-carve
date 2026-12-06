@@ -26,9 +26,9 @@ commit gits 6 reads 2 scans 1 # git commit; undo (for-each-ref, the index tree f
 commit-amend gits 5 reads 1 scans 1 # git commit --amend; undo (for-each-ref, the index tree from the last entry or the changed entries, else one write-tree, commit-tree, update-ref)
 fixup gits 7 reads 2 scans 1 # rev-list (the commit in the series), git commit; undo (for-each-ref, the index tree from the last entry or the changed entries, else one write-tree, commit-tree, update-ref)
 squash-plan gits 2 reads 0 scans 0
-squash gits 8 reads 7+1c scans 1 # rev-parse, one log of the series, stash create, the rebase; undo (for-each-ref, the index tree from the last entry or the changed entries, else one write-tree, commit-tree, update-ref)
+squash gits 10 reads 0 scans 0 # without a rebase (shared/treeseq.c): rev-parse, one log of the series, one merge-tree for every merge, var for the committer, one fast-import for every commit, update-ref of the branch and the temporary ref. Two more than the rebase, which reads the index 7 times and scans the work tree; git var stays, as its rules for who you are and the date are git's own; undo (for-each-ref, commit-tree, update-ref)
 squash-into-plan gits 4 reads 0 scans 0
-squash-into gits 9 reads 7+1c scans 1 # as squash, with the target resolved
+squash-into gits 11 reads 0 scans 0 # as squash, with the target resolved
 absorb-plan gits 6 reads 2 scans 1 # diff-index, rev-parse, rev-list, diff, blame per file, log of the targets
 absorb gits 33 reads 23+1c scans 6 # the plan, the fixup commits in a temporary index (read-tree, apply, write-tree, commit-tree), stash create, update-ref and reset of the work tree, the rebase, then status, diff-tree, reset and update-ref -d; undo (for-each-ref, the index tree from the last entry or the changed entries, else one write-tree, commit-tree, update-ref)
 move gits 14 reads 2 scans 0 # without a rebase (ops/movefast.c): rev-list, diff, the tree of the commit (apply in a folder, hash-object, mktree), commit-tree, replay, status of the files, restore of them, update-ref; undo (for-each-ref, the index tree from the entries the restore changed, commit-tree, update-ref)

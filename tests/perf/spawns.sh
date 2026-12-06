@@ -267,7 +267,7 @@ budget cli_commit "cli commit" 10 "git commit; $undo_cli"
 budget cli_fixup "cli fixup" 11 "rev-list (the commit in the series), git commit; $undo_cli; open, cat-file workers; nothing staged: diff-index only after git commit failed"
 budget cli_drop_clean "cli drop (clean)" 25 "the commit and its diff (rev-list, diff, diff-files), status, the expected tree (apply into a copy of the index, write-tree), the rebase and its continue, at the break apply, commit --amend and rev-parse (the commit not left empty); $undo_cli with the work-tree file saved (hash-object, mktree, commit-tree); open, cat-file workers. Measured on the kernel in PLAN-1.3.md 0.2"
 budget cli_drop "cli drop" 34 "as cli drop (clean) (only unstaged changes: the expected tree from a copy of the index too), with stash create, update-ref and reset --hard before the rebase, and after it the staged diff, diff-tree and restore of the paths that differ, reset, write-tree, update-ref -d, and apply of the lines to your files"
-budget cli_squash "cli squash" 12 "upstream, one log of the series, stash create (clean: no reset, no update-ref), the rebase; $undo_cli; open, cat-file workers"
+budget cli_squash "cli squash" 13 "upstream, one log of the series, config for whether it can go without a rebase, merge-tree, var for the committer, fast-import, update-ref (shared/treeseq.c); $undo_cli; open, cat-file workers"
 
 measure 1000 8 12
 big=$(all)

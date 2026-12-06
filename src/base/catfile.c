@@ -186,6 +186,17 @@ char *repo_rev(struct repo *r, const char *rev)
 	return oid;
 }
 
+char *repo_tree(struct repo *r, const char *rev)
+{
+	struct strbuf spec = STRBUF_INIT;
+	char *t;
+
+	sb_addf(&spec, "%s^{tree}", rev);
+	t = repo_rev(r, spec.buf);
+	sb_release(&spec);
+	return t;
+}
+
 /* A cat-file --batch header "<oid> <type> <size>": its type and size. */
 static int batch_header(const char *h, char type[16], long *size)
 {

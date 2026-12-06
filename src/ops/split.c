@@ -69,17 +69,6 @@ static char *orig_commit(struct repo *r)
 
 static char *target_tree(struct repo *r, const char *orig);
 
-static char *tree_of(struct repo *r, const char *rev)
-{
-	struct strbuf spec = STRBUF_INIT;
-	char *t;
-
-	sb_addf(&spec, "%s^{tree}", rev);
-	t = repo_rev(r, spec.buf);
-	sb_release(&spec);
-	return t;
-}
-
 static char *index_tree(struct repo *r)
 {
 	return git_line(r, "write-tree", NULL);
@@ -255,7 +244,7 @@ int carve_commit(struct repo *r, const struct commit_opts *o)
 	}
 	state_read(r, "msg", &msg);
 	itree = index_tree(r);
-	otree = tree_of(r, orig);
+	otree = repo_tree(r, orig);
 	first = n == 0;
 	last = itree && otree && !strcmp(itree, otree);
 	pol = keep_policy(r);
@@ -435,8 +424,8 @@ int split_state_load_clean(struct repo *r, struct split_state *st, int clean)
 		counts(r)->added = st->added;
 		counts(r)->removed = st->removed;
 	}
-	htree = head ? tree_of(r, "HEAD") : NULL;
-	otree = tree_of(r, st->orig);
+	htree = head ? repo_tree(r, "HEAD") : NULL;
+	otree = repo_tree(r, st->orig);
 	st->done =
 		htree && otree &&
 		(!strcmp(htree, otree) || (ttree && !strcmp(htree, ttree))) &&
@@ -824,8 +813,8 @@ int split_finish(struct repo *r, struct strbuf *out)
 
 	if (!orig)
 		return repo_err(r, "no split in progress");
-	htree = have_head(r) ? tree_of(r, "HEAD") : NULL;
-	otree = tree_of(r, orig);
+	htree = have_head(r) ? repo_tree(r, "HEAD") : NULL;
+	otree = repo_tree(r, orig);
 	ttree = target_tree(r, orig);
 	if (!htree || !otree ||
 	    (strcmp(htree, otree) && (!ttree || strcmp(htree, ttree)))) {
@@ -1012,8 +1001,8 @@ out:
 static int unrelated_changes(struct repo *r, const char *orig,
 			     struct strbuf *what)
 {
+	char *otree = repo_tree(r, orig);
 	struct strbuf out = STRBUF_INIT;
-	char *otree = tree_of(r, orig);
 	char *ttree = NULL;
 	int rc = -1;
 
@@ -1327,7 +1316,7 @@ static char *target_tree(struct repo *r, const char *orig)
 	if (t.len)
 		return sb_detach(&t);
 	sb_release(&t);
-	return tree_of(r, orig);
+	return repo_tree(r, orig);
 }
 
 /* "<mode> <blob>" of path in tree, or NULL when it is not there. */

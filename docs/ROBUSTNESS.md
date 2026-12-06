@@ -120,6 +120,15 @@ and checked, so it never opens for a move the rebase then does. A defer
 needs no clean work tree this way. `tests/scenario/move-fast.sh` checks
 the same ids for both.
 
+squash and squash into touch no file either. They run the rebase's
+steps on trees: one `git merge-tree` for every merge and one `git
+fast-import` for every commit, so their cost does not grow with the work
+tree. A fixup keeps the message of its commit as the rebase does, an
+amend! or a message of yours is cleaned up as `git commit -F` does it.
+A squash! commit, which opens the editor, a conflict, or a commit made
+empty go to the rebase. `tests/scenario/squash-fast.sh` checks the same
+ids.
+
 **A last point of refusal.** Before an operation saves the work tree
 and starts to rewrite, it checks everything that could make it refuse:
 the commit still exists and is in the series, HEAD has not moved, a

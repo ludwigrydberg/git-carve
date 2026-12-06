@@ -22,6 +22,8 @@ int read_blob(struct repo *r, const char *oid, struct strbuf *out);
  * go to git rev-parse instead.
  */
 char *repo_rev(struct repo *r, const char *rev);
+/* The tree of rev (rev^{tree}), as repo_rev. */
+char *repo_tree(struct repo *r, const char *rev);
 
 /* The size of the object rev names, or -1 if none. */
 long repo_size(struct repo *r, const char *rev);

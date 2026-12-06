@@ -4,6 +4,8 @@
  * the tree of the series kept.
  */
 #include "ops/squash.h"
+#include "shared/rewrite.h"
+#include "shared/treeseq.h"
 #include "ops/series.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
@@ -287,6 +289,73 @@ out:
 	return rc;
 }
 
+/*
+ * The squash made on trees without a rebase (treeseq.h), where it does
+ * the same: no squash! commit, and git commit makes nothing else of a new
+ * message. The series' tree stays, so only the branch moves. Returns as
+ * tseq_run.
+ */
+static int squash_fast(struct repo *r, const struct squash_plan *p)
+{
+	char *branch = fast_branch(r), *onto = NULL, *was = NULL, *now = NULL;
+	struct strbuf tip = STRBUF_INIT;
+	bool msgs = p->msg != NULL;
+	struct tseq_step *s = NULL;
+	size_t i, j, n = 0;
+	int rc = 1;
+
+	if (!branch)
+		goto out;
+	for (i = p->first; i < p->n; i++) {
+		if (p->c[i].kind == 's')
+			goto out;
+		msgs |= p->c[i].kind == 'a';
+	}
+	if (msgs && !commit_as_git(r))
+		goto out;
+	/* as the todo: each commit, its fixups, and a squash into's message */
+	s = xcalloc(p->n - p->first + 1, sizeof(*s));
+	for (i = p->first; i < p->n; i++) {
+		if (p->c[i].kind)
+			continue;
+		s[n++].pick = p->c[i].id;
+		for (j = i + 1; j < p->n; j++) {
+			if (!p->c[j].kind || p->c[j].target != (long)i)
+				continue;
+			s[n].change = p->c[j].id;
+			if (p->c[j].kind == 'a')
+				s[n].msg = p->c[j].body;
+			n++;
+		}
+		if (i == p->first && p->msg)
+			s[n++].msg = p->msg;
+	}
+	sb_addf(&tip, "%s^", p->c[p->first].id);
+	onto = repo_rev(r, tip.buf);
+	rc = onto ? tseq_run(r, onto, s, n, &tip) : -1;
+	if (rc)
+		goto out;
+	/* the series' content stays */
+	was = repo_tree(r, p->tip);
+	now = repo_tree(r, tip.buf);
+	if (!was || !now || strcmp(was, now)) {
+		git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+		rc = 1;
+		goto out;
+	}
+	rc = tseq_finish(r, p->tip, tip.buf, "carve: squash");
+out:
+	if (rc > 0)
+		sb_reset(&r->err);
+	free(branch);
+	free(onto);
+	free(was);
+	free(now);
+	free(s);
+	sb_release(&tip);
+	return rc;
+}
+
 int squash_run(struct repo *r, struct squash_plan *p)
 {
 	struct strbuf seq = STRBUF_INIT;
@@ -298,6 +367,10 @@ int squash_run(struct repo *r, struct squash_plan *p)
 		return repo_err(r, REBASE_BUSY_MSG);
 	if (op_in_progress(r))
 		return repo_err(r, OP_BUSY_MSG);
+	rc = squash_fast(r, p);
+	if (rc <= 0)
+		return rc;
+	rc = -1;
 	/* the same content in other commits, and the tree must not change */
 	sb_addf(&seq, "%s^{tree}", p->tip);
 	tree = repo_rev(r, seq.buf);
