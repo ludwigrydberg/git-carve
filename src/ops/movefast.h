@@ -51,6 +51,15 @@ int move_fast(struct repo *r, const struct move_fast *f);
 int reword_fast(struct repo *r, const char *head, const char *commit,
 		const char *msg);
 
+/*
+ * fixup-to on trees: target, an older commit than head, again with tree
+ * (its tree with the staged change), the commits after it replayed. The
+ * new tip, which must have the tree want, goes into new_tip. Nothing else
+ * changes: the caller moves the branch. Returns as move_fast.
+ */
+int fixup_fast(struct repo *r, const char *head, const char *target,
+	       const char *tree, const char *want, struct strbuf *new_tip);
+
 /* Whether a move_fast was cut off, its state left behind. */
 bool move_fast_pending(struct repo *r);
 /*

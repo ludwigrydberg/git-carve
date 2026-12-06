@@ -8,6 +8,7 @@
 #include "base/testpoint.h"
 #include "change/txn.h"
 #include "ops/fixup.h"
+#include "ops/movefast.h"
 #include "read/diffscan.h"
 #include "read/diffjson.h"
 #include "change/patch.h"
@@ -469,15 +470,35 @@ out:
 }
 
 /*
+ * The tree of the index whose staged change moves (seen, read from the
+ * live index), which the series must end in: of exactly the staging the
+ * caller published when it is known, else undo's tree of the index when
+ * it is the same, else git write-tree.
+ */
+static char *expect_tree(struct repo *r, const struct index_copy *seen)
+{
+	char *stamp;
+
+	if (repo_index_bound(r))
+		return txn_made_tree(r);
+	stamp = index_stamp_of(seen->data.buf, seen->data.len);
+	if (stamp && r->undo_tree && r->undo_stamp &&
+	    !strcmp(stamp, r->undo_stamp)) {
+		free(stamp);
+		return xstrdup(r->undo_tree);
+	}
+	free(stamp);
+	return git_line(r, "write-tree", NULL);
+}
+
+/*
  * Record a fixup of the staged change into full about to start, with the
- * tip to replay, the change and the tree it makes.
+ * tip to replay, the change and the tree it makes (expect).
  */
 static int fixup_record(struct repo *r, const char *full, const char *head,
-			bool was_clean, const struct strbuf *patch)
+			bool was_clean, const struct strbuf *patch,
+			const char *expect)
 {
-	/* of exactly the staging the caller published, when it is known */
-	char *expect = repo_index_bound(r) ? txn_made_tree(r) :
-					     git_line(r, "write-tree", NULL);
 	int rc = -1;
 
 	if (!expect || state_str_set(r, "op", "fixup") ||
@@ -488,7 +509,6 @@ static int fixup_record(struct repo *r, const char *full, const char *head,
 		goto out;
 	rc = 0;
 out:
-	free(expect);
 	return rc;
 }
 
@@ -566,6 +586,38 @@ static int handoff(struct repo *r, const struct index_copy *seen)
 	return 0;
 }
 
+/*
+ * fixup-to without a rebase (fixup_fast): the target with the change, the
+ * commits after it replayed and the branch moved. The index is the new
+ * tip's tree already, so neither it nor the work tree changes. Returns 0
+ * when done, 1 when the rebase has to do it, -1 when refused.
+ */
+static int fixup_without_rebase(struct repo *r, const char *head,
+				const char *full, const char *tree,
+				const char *want, const struct index_copy *seen)
+{
+	struct strbuf tip = STRBUF_INIT;
+	int rc;
+
+	rc = fixup_fast(r, head, full, tree, want, &tip);
+	if (!rc && handoff(r, seen))
+		rc = -1;
+	if (!rc && git_quiet(r, "update-ref", "-m", "carve: fixup-to", "HEAD",
+			     tip.buf, head, NULL))
+		rc = -1;
+	if (!rc) {
+		state_remove(r);
+		free(r->op_head);
+		free(r->op_index);
+		free(r->op_stamp);
+		r->op_head = sb_detach(&tip);
+		r->op_index = xstrdup(want);
+		r->op_stamp = index_stamp_of(seen->data.buf, seen->data.len);
+	}
+	sb_release(&tip);
+	return rc;
+}
+
 /* The staged change into HEAD (head), all or nothing. */
 static int amend_into(struct repo *r, const char *head)
 {
@@ -615,7 +667,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 {
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT, msg = STRBUF_INIT;
 	char *full = NULL, *head = NULL, *fix = NULL, *tree = NULL,
-	     *subject = NULL;
+	     *subject = NULL, *want = NULL;
 	struct index_copy seen = INDEX_COPY_INIT;
 	bool begun = false, in_bound = false;
 	struct txn bound = TXN_INIT;
@@ -664,8 +716,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 		repo_err(r, NOTHING_TO_MOVE_MSG, full);
 		goto unstage;
 	}
-	if (fixup_record(r, full, head, was_clean, &patch) ||
-	    index_save(r, &seen))
+	if (index_save(r, &seen))
 		goto fail;
 
 	/*
@@ -676,7 +727,17 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 	 */
 	test_point("fixup:onto");
 	tree = staged_change_onto(r, full);
+	want = expect_tree(r, &seen);
 	end_bound(r, &bound, &in_bound);
+	if (tree && want) {
+		rc = fixup_without_rebase(r, head, full, tree, want, &seen);
+		if (rc < 0)
+			goto fail;
+		if (!rc)
+			goto out;
+	}
+	if (fixup_record(r, full, head, was_clean, &patch, want))
+		goto fail;
 	subject = series_subject(r, full);
 	if (tree) {
 		sb_addf(&msg, "fixup! %s", subject);
@@ -737,6 +798,7 @@ out:
 	free(fix);
 	free(tree);
 	free(subject);
+	free(want);
 	argv_clear(&a);
 	index_copy_release(&seen);
 	sb_release(&patch);
@@ -755,9 +817,9 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 {
 	struct strbuf patch = STRBUF_INIT, seq = STRBUF_INIT,
 		      pairs = STRBUF_INIT;
+	char *full = NULL, *head = NULL, *want = NULL;
 	struct index_copy seen = INDEX_COPY_INIT;
 	bool begun = false, in_bound = false;
-	char *full = NULL, *head = NULL;
 	struct txn bound = TXN_INIT;
 	struct argv a = ARGV_INIT;
 	int rc = -1, run_rc;
@@ -780,8 +842,11 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		repo_err(r, NO_STAGED_CHANGE_MSG);
 		goto unstage;
 	}
-	if (fixup_record(r, full, head, was_clean, &patch) ||
-	    state_str_set(r, "fixup-mode", "direct") || index_save(r, &seen))
+	if (index_save(r, &seen))
+		goto fail;
+	want = expect_tree(r, &seen);
+	if (fixup_record(r, full, head, was_clean, &patch, want) ||
+	    state_str_set(r, "fixup-mode", "direct"))
 		goto fail;
 	/* every target + its change, a commit to go right after it */
 	for (i = 0; i < n; i++) {
@@ -829,6 +894,7 @@ unstage:
 out:
 	free(full);
 	free(head);
+	free(want);
 	argv_clear(&a);
 	index_copy_release(&seen);
 	sb_release(&patch);

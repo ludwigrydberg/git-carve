@@ -327,10 +327,18 @@ need_git_replay() {
 	have_git_replay || skip "git replay needs git 2.44"
 }
 
+# dir_state <dir>: HEAD, the index and the files of a copy, every one git
+# knows of
+dir_state() {
+	(cd "$1" && git rev-parse HEAD && git write-tree &&
+		git status --porcelain &&
+		git ls-files -co --exclude-standard -z | xargs -0 cat 2>/dev/null)
+}
+
 # same_as_rebase <name> <setup> <carve args...>: carve in two copies of
 # $src, after <setup>, without and with the rebase (no-fast-move). They
-# must end alike by ${state_of:-dir_state} <dir>, a function of the test,
-# and say the same. The trace of the first is in $tmp/trace.
+# must end alike by ${state_of:-dir_state} <dir> and say the same. The
+# trace of the first is in $tmp/trace.
 same_as_rebase() {
 	_n=$1 _setup=$2
 	shift 2

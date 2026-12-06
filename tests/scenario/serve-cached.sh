@@ -126,7 +126,8 @@ must_fail carve undo
 [ "$(git rev-parse :b)" = "$staged_b" ] || fail "undo unstaged b"
 
 # a hook stages b as the fixup cleans up after the rewrite: the undo entry
-# holds HEAD's tree, so undo refuses, and b stays staged
+# holds HEAD's tree, so undo refuses, and b stays staged. The rebase saves
+# your files in refs/worktree/carve/worktree, where the hook acts.
 git reset -q
 git checkout -q -- a b
 printf 'A3\n2\n3\nt\n' >a
@@ -152,7 +153,8 @@ chmod +x .git/hooks/reference-transaction
 rm -f "$tmp/hook-ran"
 pause_at undo:after
 printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}\n' "$target" "$id" |
-	GIT_CARVE_PAUSE="$PAUSE" "$SERVE" >"$tmp/out" 2>"$tmp/err" &
+	GIT_CARVE_TEST_FLAGS=no-fast-move GIT_CARVE_PAUSE="$PAUSE" "$SERVE" \
+	>"$tmp/out" 2>"$tmp/err" &
 pid=$!
 pause_reached $pid
 chmod u+r .git/HEAD
@@ -169,6 +171,38 @@ elif git version | awk '{ split($3, v, "."); exit !(v[1] > 2 || (v[1] == 2 && v[
 	fail "the reference-transaction hook did not run"
 else
 	echo "SKIP: no reference-transaction hook before git 2.28"
+fi
+
+# without a rebase the branch moves last, and a hook stages b then: undo
+# refuses as well, and b stays staged
+if have_git_replay; then
+	git reset -q
+	git checkout -q -- a b
+	printf 'A5\n2\n3\nt\n' >a
+	git add a
+	serve_one '{"op":"diff","all":true,"cached":true}'
+	id=$(sed 's/.*"all_id":"\([0-9a-f]*\)".*/\1/' "$tmp/out")
+	target=$(git rev-parse HEAD~2)
+	cat >.git/hooks/reference-transaction <<EOF2
+#!/bin/sh
+[ "\$1" = committed ] || exit 0
+while read -r old new ref; do
+	case \$ref in
+	refs/heads/*)
+		printf 'b hook2\\n' >b && git add b && : >"$tmp/hook-ran" ;;
+	esac
+done
+EOF2
+	chmod +x .git/hooks/reference-transaction
+	rm -f "$tmp/hook-ran"
+	serve_one "$(printf '{"op":"fixup-to","commit":"%s","cached":true,"expect":"%s"}' "$target" "$id")"
+	rm .git/hooks/reference-transaction
+	grep -qF '"ok":true' "$tmp/out" || fail "fast fixup with the hook: $(cat "$tmp/out")"
+	[ -e "$tmp/hook-ran" ] || fail "fast: the hook did not run"
+	[ "$(git show :b)" = "b hook2" ] || fail "fast: the hook's b is not staged"
+	staged_b=$(git rev-parse :b)
+	carve undo >/dev/null 2>&1
+	[ "$(git rev-parse :b)" = "$staged_b" ] || fail "fast: undo unstaged the hook's b"
 fi
 git reset -q
 git checkout -q -- b
@@ -197,6 +231,11 @@ grep -qF '"ok":false' "$tmp/out" || fail "went through: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "HEAD moved"
 [ "$(carve undo --list | wc -l)" -eq "$n" ] || fail "the refusal has an undo entry"
 [ "$(git rev-parse :b)" = "$staged_b" ] || fail "b not staged as left"
+
+# From here on the rebase, which saves your files while it runs. Without
+# it (git replay) nothing is saved, and none of this can happen.
+GIT_CARVE_TEST_FLAGS=no-fast-move
+export GIT_CARVE_TEST_FLAGS
 
 # b saved by another program (and in the second run staged too) as the
 # rebase ends, before git carve puts the files back: both stay, and the

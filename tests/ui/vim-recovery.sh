@@ -14,6 +14,9 @@ plugin=$(cd "$TESTS_DIR/../vim" && pwd)
 new_repo
 GIT_EDITOR=false EDITOR=false
 export GIT_EDITOR EDITOR
+# the rebase, which saves your files while it runs (git replay saves none)
+GIT_CARVE_TEST_FLAGS=no-fast-move
+export GIT_CARVE_TEST_FLAGS
 
 printf '1\n2\n3\n' >a
 printf 'b0\n' >b

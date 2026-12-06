@@ -25,13 +25,6 @@ edit "l 35" "l 35 P3"; commit_all P3
 echo "c 1" >c.c; commit_all P4
 src=$(pwd)
 
-# dir_state <dir>: HEAD, the index and the files of a copy
-# shellcheck disable=SC2329 # called by same_as_rebase
-dir_state() {
-	(cd "$1" && git rev-parse HEAD && git write-tree &&
-		git status --porcelain && cat a.c b.c c.c new.c 2>/dev/null)
-}
-
 # fast: the last run went without a rebase
 fast() {
 	grep -q ' git replay ' "$tmp/trace.last" ||

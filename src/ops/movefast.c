@@ -603,6 +603,75 @@ out:
 	return rc;
 }
 
+/* How many first parents below tip commit is (0 for tip), 1 if none. */
+static int parents_to(struct repo *r, const char *tip, const char *commit,
+		      long *n)
+{
+	struct strbuf at = STRBUF_INIT;
+	int rc = 0;
+
+	*n = 0;
+	sb_adds(&at, tip);
+	while (strcmp(at.buf, commit)) {
+		struct cmeta c;
+
+		if (cmeta_read(r, at.buf, &c)) {
+			rc = -1;
+			break;
+		}
+		sb_reset(&at);
+		sb_adds(&at, c.parent ? c.parent : "");
+		cmeta_release(&c);
+		if (!at.len) {
+			rc = 1;
+			break;
+		}
+		(*n)++;
+	}
+	sb_release(&at);
+	return rc;
+}
+
+int fixup_fast(struct repo *r, const char *head, const char *target,
+	       const char *tree, const char *want, struct strbuf *new_tip)
+{
+	struct cmeta c = { 0 }, t = { 0 };
+	struct strbuf nc = STRBUF_INIT;
+	char *branch = fast_branch(r);
+	long depth;
+	int rc = 1;
+
+	if (!branch)
+		goto out;
+	rc = parents_to(r, head, target, &depth);
+	if (!rc)
+		rc = cmeta_read(r, target, &c);
+	if (rc)
+		goto out;
+	if (!c.plain) {
+		rc = 1;
+		goto out;
+	}
+	rc = commit_again(r, &c, tree, c.parent, &nc);
+	if (!rc)
+		rc = replay(r, nc.buf, target, branch, new_tip);
+	if (!rc)
+		rc = emptied(r, new_tip->buf, head, depth + 1);
+	if (!rc && (rc = cmeta_read(r, new_tip->buf, &t)) == 0 &&
+	    strcmp(t.tree, want)) {
+		repo_err(r, NOT_EXPECTED);
+		rc = 1;
+	}
+out:
+	if (rc > 0)
+		sb_reset(&r->err);
+	free(branch);
+	cmeta_release(&c);
+	cmeta_release(&t);
+	sb_release(&nc);
+	return rc;
+}
+
 /* Whether git commit would run a hook of yours on the message. */
 static bool commit_hooks(struct repo *r)
 {

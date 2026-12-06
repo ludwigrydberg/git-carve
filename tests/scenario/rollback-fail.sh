@@ -103,7 +103,10 @@ carve status | grep -q 'nothing in progress' || fail "defer: state left"
 # --- the snapshot ref cannot be removed after a fixup that worked --------
 # The files are back, the fixup is done, and a warning names the ref. It
 # counts as files still to put back: the next fixup that saves files is
-# refused, saying so, until the ref is dropped.
+# refused, saying so, until the ref is dropped. Only the rebase saves
+# files.
+GIT_CARVE_TEST_FLAGS=no-fast-move
+export GIT_CARVE_TEST_FLAGS
 printf 'z\n' >>f.c
 cp f.c "$tmp/f.c"
 printf 'ONE\ntwo\nthree\n' >m.c

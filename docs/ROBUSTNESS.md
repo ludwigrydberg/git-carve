@@ -103,6 +103,13 @@ more (a pre-commit, prepare-commit-msg, commit-msg or post-commit hook,
 own choice) the rebase does it. `tests/scenario/reword-fast.sh` checks
 the same ids.
 
+fixup-to into an older commit goes that way too and touches neither the
+index nor a file: the commit is written again with the staged change,
+`git replay` makes the commits after it, and the series must then end
+in the tree of your index, which it already is. A conflict falls back
+to the rebase as for a move. `tests/scenario/fixup-fast.sh` checks the
+same ids.
+
 **A last point of refusal.** Before an operation saves the work tree
 and starts to rewrite, it checks everything that could make it refuse:
 the commit still exists and is in the series, HEAD has not moved, a
