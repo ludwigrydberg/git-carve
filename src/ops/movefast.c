@@ -14,6 +14,7 @@
 #include "base/testpoint.h"
 #include "change/snapshot.h"
 #include "change/treebuild.h"
+#include "shared/commit.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
@@ -542,6 +543,39 @@ out:
 	return rc;
 }
 
+/* Whether git commit would run a hook of yours on the message. */
+static bool commit_hooks(struct repo *r)
+{
+	static const char *const hooks[] = {
+		"hooks/pre-commit", "hooks/prepare-commit-msg",
+		"hooks/commit-msg", "hooks/post-commit",
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(hooks) / sizeof(*hooks); i++) {
+		const char *path = repo_git_path(r, hooks[i]);
+
+		if (path && !access(path, X_OK))
+			return true;
+	}
+	return false;
+}
+
+/*
+ * Whether a message made here is what git commit would make: git commit
+ * does more with hooks of yours, commit.cleanup, an encoding or a comment
+ * character of its choice, and the rebase does it then.
+ */
+static bool commit_as_git(struct repo *r)
+{
+	const char *cc = repo_config(r, "core.commentChar");
+
+	return !commit_hooks(r) && !repo_config(r, "commit.cleanup") &&
+	       !repo_config(r, "i18n.commitEncoding") &&
+	       !repo_config(r, "core.commentString") &&
+	       !(cc && !strcmp(cc, "auto"));
+}
+
 /*
  * Whether something follows rewritten commits: a post-rewrite hook, or
  * notes copied to them (notes.rewriteRef). git rebase serves both and git
@@ -672,127 +706,6 @@ out:
 	return rc;
 }
 
-/* Whether git commit would run a hook of yours on the message. */
-static bool commit_hooks(struct repo *r)
-{
-	static const char *const hooks[] = {
-		"hooks/pre-commit", "hooks/prepare-commit-msg",
-		"hooks/commit-msg", "hooks/post-commit",
-	};
-	size_t i;
-
-	for (i = 0; i < sizeof(hooks) / sizeof(*hooks); i++) {
-		const char *path = repo_git_path(r, hooks[i]);
-
-		if (path && !access(path, X_OK))
-			return true;
-	}
-	return false;
-}
-
-/*
- * msg as git commit leaves it, as git stripspace does: no line starting
- * with the comment character cc (none for 0, as with -m), no trailing
- * whitespace on a line, one empty line where there were more, none at the
- * start or the end.
- */
-static void stripspace(const char *msg, char cc, struct strbuf *out)
-{
-	const char *p = msg;
-	size_t empties = 0;
-
-	while (*p) {
-		size_t len = strcspn(p, "\n"), n = len;
-
-		if (cc && *p == cc) {
-			p += len + (p[len] ? 1 : 0);
-			continue;
-		}
-
-		while (n && strchr(" \t\r", p[n - 1]))
-			n--;
-		if (n) {
-			if (empties && out->len)
-				sb_addch(out, '\n');
-			empties = 0;
-			sb_add(out, p, n);
-			sb_addch(out, '\n');
-		} else {
-			empties++;
-		}
-		p += len + (p[len] ? 1 : 0);
-	}
-}
-
-/* msg up to a scissors line of comment character cc, into out. */
-static void cut_scissors(const char *msg, char cc, struct strbuf *out)
-{
-	const char *p = msg;
-
-	while (*p) {
-		size_t n = strcspn(p, "\n");
-
-		if (n > 2 && p[0] == cc && p[1] == ' ' &&
-		    !strncmp(p + 2, SCISSORS_LINE, strlen(SCISSORS_LINE)))
-			break;
-		sb_add(out, p, n + (p[n] ? 1 : 0));
-		p += n + (p[n] ? 1 : 0);
-	}
-}
-
-/*
- * The commit's message old in the editor, as git commit -e has it, into
- * out as you left it. With scissors (signed off, as git commit
- * --cleanup=scissors in carve_commit) everything from the scissors line
- * on goes and comment lines above it stay.
- */
-static int edit_new_message(struct repo *r, const char *old, bool scissors,
-			struct strbuf *out)
-{
-	const char *path = repo_git_path(r, "COMMIT_EDITMSG");
-	char cc = commit_comment_char(r);
-	struct strbuf cut = STRBUF_INIT;
-	struct strbuf t = STRBUF_INIT;
-	int rc = -1;
-
-	if (!path) {
-		repo_err(r, "cannot find COMMIT_EDITMSG");
-		goto out;
-	}
-	sb_adds(&t, old);
-	sb_addch(&t, '\n');
-	if (scissors)
-		add_scissors(&t, cc);
-	else
-		sb_addf(&t,
-			"%c Please enter the commit message for your changes. "
-			"Lines starting\n%c with '%c' will be ignored, and an "
-			"empty message aborts the commit.\n",
-			cc, cc, cc);
-	if (write_file(path, t.buf, t.len)) {
-		repo_err(r, "cannot write %s", path);
-		goto out;
-	}
-	if (run_editor(r, path, 0))
-		goto out;
-	sb_reset(&t);
-	if (read_file(path, &t)) {
-		repo_err(r, "cannot read %s", path);
-		goto out;
-	}
-	if (scissors) {
-		cut_scissors(sb_str(&t), cc, &cut);
-		stripspace(sb_str(&cut), 0, out);
-	} else {
-		stripspace(sb_str(&t), cc, out);
-	}
-	rc = 0;
-out:
-	sb_release(&t);
-	sb_release(&cut);
-	return rc;
-}
-
 /*
  * The message of a reword as git commit makes it, into out: msg, or old
  * in the editor when msg is NULL or empty.
@@ -809,11 +722,11 @@ static int reword_message(struct repo *r, const char *msg, const char *old,
 	if (!rc && signed_off.len)
 		text = signed_off.buf;
 	if (!rc && msg && *msg)
-		stripspace(text, 0, out);
+		message_cleanup(text, 0, out);
 	else if (!rc)
-		rc = edit_new_message(r, text, signed_off.len > 0, out);
+		rc = commit_edit(r, text, signed_off.len > 0, out);
 	if (!rc && !out->len)
-		rc = repo_err(r, "the message is empty: nothing done");
+		rc = repo_err(r, EMPTY_MESSAGE);
 	sb_release(&signed_off);
 	return rc;
 }
@@ -825,14 +738,9 @@ int reword_fast(struct repo *r, const char *head, const char *commit,
 		      new_tip = STRBUF_INIT;
 	struct cmeta c = { 0 }, tip = { 0 }, t = { 0 };
 	char *branch = NULL;
-	const char *cc;
 	int rc = 1;
 
-	/* what git commit would do besides the message, the rebase does */
-	cc = repo_config(r, "core.commentChar");
-	if (commit_hooks(r) || repo_config(r, "commit.cleanup") ||
-	    repo_config(r, "i18n.commitEncoding") ||
-	    repo_config(r, "core.commentString") || (cc && !strcmp(cc, "auto")))
+	if (!commit_as_git(r))
 		goto out;
 	branch = fast_branch(r);
 	if (!branch)

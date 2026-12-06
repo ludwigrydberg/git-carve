@@ -2,6 +2,7 @@
 #include "shared/commit.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
+#include "base/config.h"
 #include "base/spawn.h"
 #include "base/revs.h"
 #include "base/catfile.h"
@@ -64,6 +65,67 @@ int commit_run(struct repo *r, const struct commit_opts *o, const char *file,
 	}
 	sb_release(&err);
 	return rc ? -1 : 0;
+}
+
+/* Whether msg has a scissors line of comment character cc. */
+static bool has_scissors(const char *msg, char cc)
+{
+	struct strbuf cut = STRBUF_INIT;
+	bool has;
+
+	message_cut(msg, cc, &cut);
+	has = cut.len < strlen(msg);
+	sb_release(&cut);
+	return has;
+}
+
+int commit_edit(struct repo *r, const char *text, bool scissors,
+		struct strbuf *out)
+{
+	const char *path = repo_git_path(r, "COMMIT_EDITMSG");
+	char cc = commit_comment_char(r);
+	struct strbuf cut = STRBUF_INIT;
+	struct strbuf t = STRBUF_INIT;
+	int rc = -1;
+
+	if (!path) {
+		repo_err(r, "cannot find COMMIT_EDITMSG");
+		goto out;
+	}
+	sb_adds(&t, text);
+	sb_addch(&t, '\n');
+	if (scissors) {
+		if (!has_scissors(text, cc))
+			add_scissors(&t, cc);
+	} else {
+		sb_addf(&t,
+			"%c Please enter the commit message for your changes. "
+			"Lines starting\n%c with '%c' will be ignored, and an "
+			"empty message aborts the commit.\n",
+			cc, cc, cc);
+	}
+	if (write_file(path, t.buf, t.len)) {
+		repo_err(r, "cannot write %s", path);
+		goto out;
+	}
+	if (run_editor(r, path, 0))
+		goto out;
+	sb_reset(&t);
+	if (read_file(path, &t)) {
+		repo_err(r, "cannot read %s", path);
+		goto out;
+	}
+	if (scissors) {
+		message_cut(sb_str(&t), cc, &cut);
+		message_cleanup(sb_str(&cut), 0, out);
+	} else {
+		message_cleanup(sb_str(&t), cc, out);
+	}
+	rc = 0;
+out:
+	sb_release(&t);
+	sb_release(&cut);
+	return rc;
 }
 
 /*

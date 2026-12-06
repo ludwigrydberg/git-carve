@@ -361,47 +361,41 @@ static void vote(char ***pre, int **count, size_t *n, size_t *alloc,
 	}
 }
 
-/* HEAD's committer time (through the cat-file worker), 0 if unknown. */
-static long long head_time(struct repo *r)
+/* rev's committer time (through the cat-file worker), 0 if unknown. */
+static long long commit_time(struct repo *r, const char *rev)
 {
 	struct strbuf c = STRBUF_INIT;
 	const char *l, *gt;
 	long long t = 0;
 
-	if (!repo_cat(r, "HEAD", &c, NULL) &&
+	if (!repo_cat(r, rev, &c, NULL) &&
 	    (l = strstr(sb_str(&c), "\ncommitter ")) && (gt = strchr(l, '>')))
 		t = strtoll(gt + 1, NULL, 10);
 	sb_release(&c);
 	return t;
 }
 
-char *suggest_prefix(struct repo *r)
+/*
+ * The prefix for the files paths from the history of rev: the first
+ * PREFIX_FILES count, and above PREFIX_MAX there is none.
+ */
+static char *suggest_prefix_of(struct repo *r, const char *rev,
+			       const char *const *paths, size_t np)
 {
-	size_t n = 0, alloc = 0, alloc2 = 0, len, i, np = 0, palloc = 0;
-	char **pre = NULL, **paths = NULL, *best = NULL, *subj = NULL;
-	bool off = !repo_config_bool(r, "carve.suggestPrefix", true);
-	struct strbuf files = STRBUF_INIT, log = STRBUF_INIT;
+	char **pre = NULL, *best = NULL, *subj = NULL;
+	size_t n = 0, alloc = 0, alloc2 = 0, len, i;
 	int *count = NULL, *seen = NULL, bestn = 0;
+	struct strbuf log = STRBUF_INIT;
 	char window[32], since[48];
 	struct argv a = ARGV_INIT;
 	const char *pos, *end, *l;
 	long long t;
 
-	/* new files have no history to vote with */
-	if (off ||
-	    git_out(r, &files, GIT_PLAIN, "diff", "--cached", "--name-only",
-		    "--no-renames", "--diff-filter=a", NULL))
+	if (!np || np > PREFIX_MAX ||
+	    !repo_config_bool(r, "carve.suggestPrefix", true))
 		goto out;
-	if (count_lines(files.buf, files.len) > PREFIX_MAX)
-		goto out;
-	pos = sb_str(&files);
-	end = sb_str(&files) + files.len;
-	while (np < PREFIX_FILES && (l = next_line(&pos, end, &len))) {
-		ALLOC_GROW(paths, np + 1, palloc);
-		paths[np++] = xstrndup(l, len);
-	}
-	if (!np)
-		goto out;
+	if (np > PREFIX_FILES)
+		np = PREFIX_FILES;
 	/*
 	 * The most frequent prefix in the recent history of these files.
 	 * One git log covers them all, and each file votes with the
@@ -412,16 +406,16 @@ char *suggest_prefix(struct repo *r)
 	argv_pushl(&a, GIT_PLAIN, "log", "-n", window, "--no-merges",
 		   "--no-renames", "--format=%x01%s", NULL);
 	/*
-	 * the years before HEAD, not before now, since a repository may be
+	 * the years before rev, not before now, since a repository may be
 	 * old
 	 */
-	t = head_time(r);
+	t = commit_time(r, rev);
 	if (t > PREFIX_YEARS * 366LL * 86400) {
 		snprintf(since, sizeof(since), "--since=%lld",
 			 t - PREFIX_YEARS * 366LL * 86400);
 		argv_push(&a, since);
 	}
-	argv_pushl(&a, "--name-only", "--", NULL);
+	argv_pushl(&a, "--name-only", rev, "--", NULL);
 	for (i = 0; i < np; i++)
 		argv_push(&a, paths[i]);
 	if (run_git(&a, NULL, &log, NULL))
@@ -452,16 +446,43 @@ out:
 	sb_reset(&r->err);
 	for (i = 0; i < n; i++)
 		free(pre[i]);
-	for (i = 0; i < np; i++)
-		free(paths[i]);
 	free(pre);
-	free(paths);
 	free(count);
 	free(seen);
 	free(subj);
 	argv_clear(&a);
-	sb_release(&files);
 	sb_release(&log);
+	return best;
+}
+
+char *suggest_prefix(struct repo *r)
+{
+	bool off = !repo_config_bool(r, "carve.suggestPrefix", true);
+	struct strbuf files = STRBUF_INIT;
+	char **paths = NULL, *best = NULL;
+	size_t len, i, np = 0, palloc = 0;
+	const char *pos, *end, *l;
+
+	/* new files have no history to vote with */
+	if (off ||
+	    git_out(r, &files, GIT_PLAIN, "diff", "--cached", "--name-only",
+		    "--no-renames", "--diff-filter=a", NULL))
+		goto out;
+	if (count_lines(files.buf, files.len) > PREFIX_MAX)
+		goto out;
+	pos = sb_str(&files);
+	end = sb_str(&files) + files.len;
+	while (np < PREFIX_FILES && (l = next_line(&pos, end, &len))) {
+		ALLOC_GROW(paths, np + 1, palloc);
+		paths[np++] = xstrndup(l, len);
+	}
+	best = suggest_prefix_of(r, "HEAD", (const char *const *)paths, np);
+out:
+	sb_reset(&r->err);
+	for (i = 0; i < np; i++)
+		free(paths[i]);
+	free(paths);
+	sb_release(&files);
 	return best;
 }
 
@@ -493,6 +514,49 @@ void draft_remove(struct repo *r)
 
 	if (path)
 		unlink(path);
+}
+
+void message_cleanup(const char *msg, char cc, struct strbuf *out)
+{
+	const char *p = msg;
+	size_t empties = 0;
+
+	while (*p) {
+		size_t len = strcspn(p, "\n"), n = len;
+
+		if (cc && *p == cc) {
+			p += len + (p[len] ? 1 : 0);
+			continue;
+		}
+
+		while (n && strchr(" \t\r", p[n - 1]))
+			n--;
+		if (n) {
+			if (empties && out->len)
+				sb_addch(out, '\n');
+			empties = 0;
+			sb_add(out, p, n);
+			sb_addch(out, '\n');
+		} else {
+			empties++;
+		}
+		p += len + (p[len] ? 1 : 0);
+	}
+}
+
+void message_cut(const char *msg, char cc, struct strbuf *out)
+{
+	const char *p = msg;
+
+	while (*p) {
+		size_t n = strcspn(p, "\n");
+
+		if (n > 2 && p[0] == cc && p[1] == ' ' &&
+		    !strncmp(p + 2, SCISSORS_LINE, strlen(SCISSORS_LINE)))
+			break;
+		sb_add(out, p, n + (p[n] ? 1 : 0));
+		p += n + (p[n] ? 1 : 0);
+	}
 }
 
 void message_strip(const char *msg, char c, struct strbuf *out)

@@ -65,6 +65,15 @@ void draft_remove(struct repo *r);
  * without trailing blank lines.
  */
 void message_strip(const char *msg, char c, struct strbuf *out);
+/*
+ * msg as git commit leaves it, as git stripspace does: no line starting
+ * with the comment character cc (none for 0, as with -m), no trailing
+ * whitespace on a line, one empty line where there were more, none at the
+ * start or the end.
+ */
+void message_cleanup(const char *msg, char cc, struct strbuf *out);
+/* msg up to a scissors line of comment character cc, into out. */
+void message_cut(const char *msg, char cc, struct strbuf *out);
 
 /* The scissors line and what it means, as comment lines c. */
 void add_scissors(struct strbuf *out, char c);

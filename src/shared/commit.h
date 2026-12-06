@@ -43,6 +43,15 @@ int commit_run(struct repo *r, const struct commit_opts *o, const char *file,
  * starts from the subsystem prefix the staged files' history suggests.
  */
 int commit_plain(struct repo *r, const struct commit_opts *o);
+#define EMPTY_MESSAGE "the message is empty: nothing done"
+/*
+ * text in the editor (COMMIT_EDITMSG), as git commit -e has it, into out
+ * as you left it. With scissors (git commit --cleanup=scissors)
+ * everything from the scissors line on goes and comment lines above it
+ * stay, else comment lines go.
+ */
+int commit_edit(struct repo *r, const char *text, bool scissors,
+		struct strbuf *out);
 
 /*
  * Amend head with what is staged, by git commit --amend --no-edit (hooks,
