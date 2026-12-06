@@ -1200,8 +1200,10 @@ static bool series_iteration(unsigned long it, uint64_t seed)
 		fdiff_free(fd);
 		free(fd);
 		sb_release(&sel);
+		/* refusals: lines that cancel out change nothing */
 		if (rc < 0 && (strstr(repo.err.buf, "nothing would be left") ||
-			       strstr(repo.err.buf, "nothing to defer"))) {
+			       strstr(repo.err.buf, "nothing to defer") ||
+			       strstr(repo.err.buf, "changes nothing in"))) {
 			sb_reset(&repo.err);
 			goto done;
 		}
