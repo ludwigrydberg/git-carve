@@ -248,6 +248,16 @@ In a Linux v7.2 checkout with one changed file, git-carve took
 on a MacBook Pro M2 (median of seven runs). See [benchmarks](docs/KPI.md)
 for measurements with about 15,000 changed files, including bulk staging.
 
+On a tree that size, git's own `git config feature.manyFiles true`
+helps git-carve too: it makes git write a smaller index (version 4)
+without its checksum (`index.skipHash`) and keep an untracked cache.
+On a Linux tree it took 2.2 s off the 15.3 s that every action of
+git-carve takes in a row (`make kpi-actions`), most of it in the
+operations on older commits that still rebase. Writing the index
+without its checksum costs git-carve one `git write-tree` after an
+unstage (about 25 ms), as it can no longer tell the index from its
+checksum. git applies the setting the next time it writes the index.
+
 ## Configuration
 
 Set these with `git config [--global] carve.<name> <value>`.
