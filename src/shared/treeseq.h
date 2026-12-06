@@ -44,5 +44,7 @@ int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
  */
 int tseq_finish(struct repo *r, const char *old, const char *new_tip,
 		const char *why);
+/* Remove TSEQ_REF after a tseq_run that is not to be finished. */
+void tseq_drop(struct repo *r);
 
 #endif

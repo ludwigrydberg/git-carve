@@ -340,7 +340,7 @@ static int squash_fast(struct repo *r, const struct squash_plan *p)
 	was = repo_tree(r, p->tip);
 	now = repo_tree(r, tip.buf);
 	if (!was || !now || strcmp(was, now)) {
-		git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+		tseq_drop(r);
 		rc = 1;
 		goto out;
 	}

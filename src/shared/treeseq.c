@@ -348,3 +348,8 @@ int tseq_finish(struct repo *r, const char *old, const char *new_tip,
 	sb_release(&in);
 	return rc ? -1 : 0;
 }
+
+void tseq_drop(struct repo *r)
+{
+	git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+}

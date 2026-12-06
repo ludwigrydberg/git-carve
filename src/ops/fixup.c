@@ -892,7 +892,7 @@ static int trees_without_rebase(struct repo *r, const char *head,
 	/* the series must end in the tree of your index */
 	now = repo_tree(r, tip.buf);
 	if (!now || strcmp(now, want)) {
-		git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+		tseq_drop(r);
 		rc = 1;
 		goto out;
 	}
@@ -908,7 +908,7 @@ static int trees_without_rebase(struct repo *r, const char *head,
 		r->op_index = xstrdup(want);
 		r->op_stamp = index_stamp_of(seen->data.buf, seen->data.len);
 	} else {
-		git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+		tseq_drop(r);
 		rc = -1;
 	}
 out:
