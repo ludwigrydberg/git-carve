@@ -4,11 +4,16 @@
 
 The TUI tests need `tmux` and are skipped without it. The performance
 test needs `perl` for its timing. `make check`
-runs the lint and analysis tools that are installed and skips the
-others. They are `clang-format` 22, `shellcheck`, `codespell`, `lizard`,
-`clang-tidy` and `cppcheck`. `pip install --user lizard clang-tidy
+runs the lint and analysis tools too, and fails when one of them is
+missing, so that no check goes away unnoticed. They are `clang-format`
+22, `shellcheck`, `codespell`, `lizard`, `cloc`, `clang-tidy`,
+`cppcheck` and a gcc with `-fanalyzer` (Homebrew's `gcc-<version>` on
+macOS). `pip install --user lizard==1.26.0 clang-tidy
 'clang-format==22.*'` installs three of them, clang-format 22 next to
-another version, which formats some lines differently. `make sizes` needs `cloc`.
+another version, which formats some lines differently. A run that
+cannot have one names it in `CARVE_SKIP_TOOLS` (`clang-format
+shellcheck codespell lizard cloc clang-tidy cppcheck gcc-analyzer
+gcov`), as the CI jobs do that leave them to the job that runs them.
 
 | Target | What it does |
 |---|---|
@@ -23,8 +28,8 @@ another version, which formats some lines differently. `make sizes` needs `cloc`
 | `make install` / `make uninstall` | binary and man page under `PREFIX` (`DESTDIR` for packaging) |
 | `make dist` | `git-carve-<version>.tar.gz` of the committed tree |
 | `make format` | format the sources with `clang-format` of that version |
-| `make lint` | the formatting, the comments and declaration order (`tools/style.pl`), `shellcheck`, `codespell`, and a complexity limit per function (`lizard`, at most 40, the exceptions in `tools/complexity.allow`) |
-| `make analyze` | `clang-tidy` with `.clang-tidy` (else `clang --analyze`), `cppcheck` and `gcc -fanalyzer`, whichever are installed (checked false positives of gcc in `tools/analyzer.supp`) |
+| `make lint` | the formatting, the comments and declaration order (`tools/style.pl`), `shellcheck`, `codespell`, and limits (`lizard`, `cloc`): per function a complexity of 40, 7 parameters and 100 lines of code, per module 600 lines of code, and no block of code that is the same in two places. `tools/*.allow` hold what is above them as it is, with its number. Every number may only go down: more fails, and less fails until the file follows |
+| `make analyze` | `clang-tidy` with `.clang-tidy`, `cppcheck` and `gcc -fanalyzer` (checked false positives of gcc in `tools/analyzer.supp`) |
 | `make sizes` | the lines of code of every module, biggest first (`cloc`) |
 | `make coverage` | line coverage of all test stages with gcov or llvm-cov, a total, annotated sources in `coverage/` (`COVERAGE_MIN=<percent>` fails under it) |
 | `make kpi` | the KPI suite on a huge change set, with the time and git processes of each step against `tests/perf/kpi-full.txt` (see [`docs/KPI.md`](docs/KPI.md)) |
@@ -92,11 +97,12 @@ docs/           git-carve.1 (man page), git-carve-cli.1, KPI.md,
   after that one. When the order needs it elsewhere, its initialization
   moves below the declarations.
 - `make check` and `make lint` check all three with
-  `tests/scenario/style.sh`. The clang-format part runs only with the
-  version `.clang-format` names, which `tools/clang-format.sh` finds.
+  `tests/scenario/style.sh`. The clang-format part needs the version
+  `.clang-format` names, which `tools/clang-format.sh` finds.
 - Only POSIX APIs. No `/proc`, and no glibc-only functions without a
   fallback. It must build and pass `make check` on Linux and macOS, with
-  gcc and clang, `-Wall -Wextra -Werror`.
+  gcc and clang, `-Wall -Wextra -Werror` and the further warnings the
+  Makefile names.
 - The only runtime dependency is ncursesw.
 - git is always run as the `git` binary, never through a library. The
   user's configuration, hooks, filters and fsmonitor then apply. `src/base/spawn.c`

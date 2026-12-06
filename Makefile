@@ -308,7 +308,8 @@ dist:
 	git archive --format=tar.gz --prefix=git-carve-$(VERSION)/ \
 		-o git-carve-$(VERSION).tar.gz HEAD
 
-# Local quality checks (tools/quality.sh): SKIP when a tool is missing.
+# Local quality checks (tools/quality.sh). A missing tool fails them
+# unless CARVE_SKIP_TOOLS names it.
 lint analyze coverage fuzz-long sizes:
 	@sh tools/quality.sh $@
 

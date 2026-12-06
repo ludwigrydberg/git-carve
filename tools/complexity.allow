@@ -1,12 +1,13 @@
-# Functions above the complexity limit (lizard CCN 40) that are known:
-# the list may only shrink. diff_parse is a state machine with golden
-# tests; the others are to be split.
-diff_parse
-load_rows
-list_overlay
-move_by_rebase
-draw
-reload_from
-blame_change
-staged_change_onto
-exchange
+# Functions above the complexity limit (lizard CCN 40) as they are.
+# tools/quality.sh lint fails when one grows or a new one comes, and
+# when one shrinks until the number here is lowered too. diff_parse is
+# a state machine with golden tests, the others are to be split.
+src/base/spawn.c:exchange 45
+src/ops/absorb.c:blame_change 48
+src/ops/fixup.c:staged_change_onto 42
+src/ops/move.c:move_by_rebase 51
+src/read/diff.c:diff_parse 65
+src/ui/actions/overlay.c:list_overlay 60
+src/ui/draw/draw.c:draw 49
+src/ui/view/dpload.c:load_rows 61
+src/ui/view/state.c:reload_from 47

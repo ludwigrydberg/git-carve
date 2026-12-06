@@ -1,0 +1,11 @@
+# Files with blocks of code that lizard -Eduplicate finds in more than
+# one place, and how many such blocks each has a part of, as they are
+# (see complexity.allow).
+src/cli/cmds/changes.c 8
+src/cli/cmds/changes.h 2
+src/cli/cmds/commits.h 1
+src/cli/cmds/history.c 4
+src/cli/cmds/history.h 2
+src/serve/req_change.c 2
+src/serve/req_series.c 1
+src/serve/serve.c 2

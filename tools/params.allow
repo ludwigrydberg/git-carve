@@ -1,0 +1,11 @@
+# Functions with more than 7 parameters as they are (see complexity.allow).
+src/change/conflictview.c:conflict_side 8
+src/ops/fixup.c:trees_without_rebase 8
+src/ops/move.c:move_patches 8
+src/ops/move.c:try_fast 10
+src/ops/undo.c:write_entry 10
+src/read/status.c:status_splice 8
+src/shared/cdiff.c:commit_patch 8
+src/shared/cdiff.c:patches 8
+src/shared/message.c:vote 8
+src/ui/actions/overlay.c:list_overlay 8

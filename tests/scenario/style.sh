@@ -3,7 +3,8 @@
 # The code style, kernel comments and reverse xmas tree declarations
 # (tools/style.pl), and clang-format of the version the tree is formatted
 # with, which .clang-format names (tools/clang-format.sh finds it). Another
-# version formats some lines differently, and without it that is left out.
+# version formats some lines differently. Without it the test fails,
+# unless CARVE_SKIP_TOOLS names clang-format.
 . "$(dirname "$0")/../lib.sh"
 # before new_repo, which gives HOME and so pip's directory to the test
 cf_ok=1
@@ -30,6 +31,9 @@ if [ "$cf_ok" = 1 ]; then
 	[ -s "$tmp/unformatted" ] &&
 		fail "not formatted (make format): $(cat "$tmp/unformatted")"
 else
-	echo "style: $cf: formatting not checked"
+	case " ${CARVE_SKIP_TOOLS:-} " in
+	*" clang-format "*) echo "style: $cf: formatting not checked" ;;
+	*) fail "$cf (or name clang-format in CARVE_SKIP_TOOLS)" ;;
+	esac
 fi
 exit 0

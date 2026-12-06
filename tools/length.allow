@@ -1,0 +1,17 @@
+# Functions with more than 100 lines of code as they are (see
+# complexity.allow).
+src/base/spawn.c:exchange 106
+src/base/spawn.c:spawn_wait 104
+src/ops/absorb.c:blame_change 103
+src/ops/defer.c:defer_lines 118
+src/ops/defer.c:defer_run 138
+src/ops/fixup.c:fixup_to 125
+src/ops/move.c:move_by_rebase 117
+src/ops/split.c:carve_commit 103
+src/ops/split.c:split_here 103
+src/read/diff.c:diff_parse 175
+src/ui/actions/overlay.c:list_overlay 127
+src/ui/draw/diffpane.c:draw_rows 106
+src/ui/draw/draw.c:draw 127
+src/ui/view/dpload.c:load_rows 137
+src/ui/view/state.c:reload_from 116

@@ -16,15 +16,32 @@ SHELL_FILES=$(ls tests/*.sh tests/*/*.sh tools/*.sh)
 user_bin=$(python3 -m site --user-base 2>/dev/null)/bin
 PATH=$PATH:$user_bin
 export PATH
-# the limit of a function's cyclomatic complexity (lizard's CCN)
+# The limits of a function (lizard's cyclomatic complexity, parameters and
+# lines of code) and of a module (lines of code as cloc counts them).
+# tools/*.allow know the functions and modules above them as they are, and
+# none may grow (ratchet).
 CCN_MAX=40
+PARAMS_MAX=7
+NLOC_MAX=100
+MODULE_MAX=600
 
 have() {
 	command -v "$1" >/dev/null 2>&1
 }
 
-skip_part() {
-	echo "SKIP $1: $2"
+# missing <tool> <why>: a tool that is not there fails the check, unless
+# the run names it in CARVE_SKIP_TOOLS (clang-format shellcheck codespell
+# lizard cloc clang-tidy cppcheck gcc-analyzer gcov), so that no check
+# goes away unnoticed.
+missing() {
+	case " ${CARVE_SKIP_TOOLS:-} " in
+	*" $1 "*)
+		echo "SKIP $1: $2"
+		return 0
+		;;
+	esac
+	echo "quality: $1: $2 (install it, or name it in CARVE_SKIP_TOOLS)"
+	return 1
 }
 
 ncurses_cflags() {
@@ -44,8 +61,8 @@ cflags() {
 
 lint_format() {
 	cf=$(sh tools/clang-format.sh) || {
-		skip_part format "$cf"
-		return 0
+		missing clang-format "$cf"
+		return
 	}
 	rc=0
 	for f in $SOURCES; do
@@ -59,8 +76,8 @@ lint_format() {
 
 lint_shell() {
 	have shellcheck || {
-		skip_part shellcheck "shellcheck is not installed"
-		return 0
+		missing shellcheck "not installed"
+		return
 	}
 	# SC1091, the libraries are sourced by path. SC2154, their
 	# variables. SC2034, variables the libraries read. SC2015, "a && b
@@ -73,38 +90,93 @@ lint_shell() {
 
 lint_spelling() {
 	have codespell || {
-		skip_part spelling "codespell is not installed"
-		return 0
+		missing codespell "not installed"
+		return
 	}
 	codespell src tests docs tools README.md CONTRIBUTING.md Makefile
 }
 
-# Functions above CCN_MAX, except those tools/complexity.allow knows. A
-# known one under the limit again must leave the list.
-lint_complexity() {
-	have lizard || {
-		skip_part complexity "lizard is not installed (pip install lizard)"
-		return 0
+# ratchet <what> <max> <allow file> <measures>: whatever the measures
+# ("name number" lines) have above max must be in the allow file with its
+# number. More fails, and less too, so that the number follows it down. A
+# known one within the limit again must leave the file.
+ratchet() {
+	awk -v what="$1" -v max="$2" -v allow="$3" '
+	NR == FNR {
+		if ($0 !~ /^#/ && NF == 2)
+			known[$1] = $2
+		next
 	}
-	lizard -C "$CCN_MAX" -L 100000 -a 100 -w src 2>/dev/null |
-		sed -n 's/.*: warning: \([A-Za-z_0-9]*\) has .* \([0-9]*\) CCN.*/\1 \2/p' \
-		>"$tmp/ccn"
+	$2 > max + 0 {
+		over[$1] = 1
+		if (!($1 in known)) {
+			printf "lint: %s has %s %d, at most %d\n", $1, what,
+				$2, max
+			bad = 1
+		} else if ($2 > known[$1] + 0) {
+			printf "lint: %s has %s %d, more than the %d of %s:" \
+				" make it smaller, or raise that number in a" \
+				" commit that says why\n", $1, what, $2,
+				known[$1], allow
+			bad = 1
+		} else if ($2 < known[$1] + 0) {
+			printf "lint: %s has %s %d now: lower it in %s\n", $1,
+				what, $2, allow
+			bad = 1
+		}
+	}
+	END {
+		for (k in known)
+			if (!(k in over)) {
+				printf "lint: %s is within the %s limit now:" \
+					" drop it from %s\n", k, what, allow
+				bad = 1
+			}
+		exit bad
+	}' "$3" "$4"
+}
+
+# The functions' complexity, parameters and length, the modules' size and
+# the blocks of code that are the same in several places, each against
+# its limit and tools/*.allow.
+lint_measures() {
+	have lizard || {
+		missing lizard "not installed (pip install --user lizard)"
+		return
+	}
+	have cloc || {
+		missing cloc "not installed"
+		return
+	}
+	lizard --csv src 2>/dev/null >"$tmp/fn.csv"
+	awk -F, '{ gsub(/"/, ""); print $7 ":" $8, $2 }' "$tmp/fn.csv" >"$tmp/ccn"
+	awk -F, '{ gsub(/"/, ""); print $7 ":" $8, $4 }' "$tmp/fn.csv" >"$tmp/par"
+	awk -F, '{ gsub(/"/, ""); print $7 ":" $8, $1 }' "$tmp/fn.csv" >"$tmp/nloc"
+	cloc --quiet --by-file --csv --include-ext=c src |
+		awk -F, '$2 ~ /^src\// { print $2, $5 }' >"$tmp/size"
+	# the number of duplicate blocks each file has a part of. The order of
+	# the files changes what lizard finds, and so it is the same everywhere.
+	# shellcheck disable=SC2046
+	lizard -Eduplicate $(find src -name '*.[ch]' | LC_ALL=C sort) \
+		2>/dev/null |
+		awk '/^Duplicate block/ { split("", seen); next }
+		/^src\/.*:[0-9]+ ~ [0-9]+$/ {
+			f = $1
+			sub(/:[0-9]+$/, "", f)
+			if (!(f in seen)) {
+				seen[f] = 1
+				n[f]++
+			}
+		}
+		END { for (f in n) print f, n[f] }' >"$tmp/dup"
 	rc=0
-	while read -r name ccn; do
-		grep -qx "$name" tools/complexity.allow || {
-			echo "lint: $name has complexity $ccn (at most $CCN_MAX)"
-			rc=1
-		}
-	done <"$tmp/ccn"
-	grep -v '^#' tools/complexity.allow >"$tmp/allow"
-	while read -r name; do
-		grep -q "^$name " "$tmp/ccn" || {
-			echo "lint: $name is under the limit now: drop it from" \
-				"tools/complexity.allow"
-			echo bad >"$tmp/stale"
-		}
-	done <"$tmp/allow"
-	[ -f "$tmp/stale" ] && rc=1
+	ratchet complexity "$CCN_MAX" tools/complexity.allow "$tmp/ccn" || rc=1
+	ratchet parameters "$PARAMS_MAX" tools/params.allow "$tmp/par" || rc=1
+	ratchet "lines of code" "$NLOC_MAX" tools/length.allow "$tmp/nloc" ||
+		rc=1
+	ratchet "lines of code" "$MODULE_MAX" tools/sizes.allow "$tmp/size" ||
+		rc=1
+	ratchet "duplicate blocks" 0 tools/duplicates.allow "$tmp/dup" || rc=1
 	return $rc
 }
 
@@ -117,7 +189,7 @@ lint() {
 	perl tools/style.pl $SOURCES || bad=1
 	lint_shell || bad=1
 	lint_spelling || bad=1
-	lint_complexity || bad=1
+	lint_measures || bad=1
 	rm -rf "$tmp"
 	[ $bad = 0 ] && echo "lint: ok"
 	return $bad
@@ -144,8 +216,9 @@ clang_one() {
 		-o /dev/null "$1" 2>&1
 }
 gcc_one() {
-	# shellcheck disable=SC2046
-	LC_ALL=C $CC -std=gnu11 -fanalyzer -O1 -Wall -Wextra \
+	# shellcheck disable=SC2046,SC2086
+	LC_ALL=C $GCC_ANALYZER -std=gnu11 -fanalyzer $GCC_ANALYZER_FLAGS \
+		-O1 -Wall -Wextra \
 		-Wno-unused-parameter $(ncurses_cflags) -DCARVE_VERSION='"x"' \
 		-Isrc -c "$1" -o /dev/null 2>&1
 }
@@ -157,11 +230,10 @@ analyze_clang() {
 		each_file tidy-one | grep -E ': (error|warning):' && return 1
 		return 0
 	fi
-	have clang || {
-		skip_part clang "neither clang-tidy nor clang is installed"
-		return 0
-	}
-	skip_part clang-tidy "not installed (pip install clang-tidy); clang --analyze only"
+	missing clang-tidy "not installed (pip install --user clang-tidy)" ||
+		return 1
+	have clang || return 0
+	echo "analyze: clang --analyze instead"
 	out=$(mktemp) || exit 1
 	each_file clang-one | grep 'warning:' >"$out"
 	rc=0
@@ -170,8 +242,29 @@ analyze_clang() {
 	return $rc
 }
 
+# A gcc with -fanalyzer: CC, else gcc or gcc-<version> on PATH.
+analyzer_gcc() {
+	for c in "$CC" gcc $(seq 20 -1 10 | sed 's/^/gcc-/'); do
+		have "$c" || continue
+		if "$c" -fanalyzer -x c -c /dev/null -o /dev/null 2>/dev/null; then
+			echo "$c"
+			return 0
+		fi
+	done
+	return 1
+}
+
 analyze_gcc() {
-	$CC -fanalyzer -x c -c /dev/null -o /dev/null 2>/dev/null || return 0
+	GCC_ANALYZER=$(analyzer_gcc) || {
+		missing gcc-analyzer "no gcc with -fanalyzer (a gcc of version 10 or newer)"
+		return
+	}
+	# gcc 16 takes two free(NULL) of different variables for a double
+	# free. gcc 13 and 15 (CI and tests/linux) still check it.
+	GCC_ANALYZER_FLAGS=
+	[ "$("$GCC_ANALYZER" -dumpversion | cut -d. -f1)" -ge 16 ] &&
+		GCC_ANALYZER_FLAGS=-Wno-analyzer-double-free
+	export GCC_ANALYZER GCC_ANALYZER_FLAGS
 	out=$(mktemp) || exit 1
 	each_file gcc-one | grep 'warning:' >"$out"
 	# drop the checked findings of tools/analyzer.supp (LC_ALL=C above
@@ -206,6 +299,8 @@ analyze() {
 			--enable=warning,portability,performance \
 			--suppress=varFuncNullUB \
 			--std=c11 -Isrc src || bad=1
+	else
+		missing cppcheck "not installed" || bad=1
 	fi
 	analyze_gcc || bad=1
 	[ $bad = 0 ] && echo "analyze: ok"
@@ -230,7 +325,10 @@ gcov_cmd() {
 # COVERAGE_MIN percent, if that is set, it fails.
 coverage() {
 	gc=$(gcov_cmd)
-	[ -n "$gc" ] || { skip_part coverage "no gcov or llvm-cov"; return 0; }
+	[ -n "$gc" ] || {
+		missing gcov "no gcov or llvm-cov"
+		return
+	}
 	dir=$top/coverage
 	rm -rf "$dir.build" "$dir"
 	mkdir -p "$dir.build" "$dir" || exit 1
@@ -274,7 +372,10 @@ fuzz_long() {
 # The lines of code of every module, biggest first, without blank lines and
 # comments as cloc counts them.
 sizes() {
-	have cloc || { skip_part sizes "cloc is not installed"; return 0; }
+	have cloc || {
+		missing cloc "not installed"
+		return
+	}
 	cloc --quiet --by-file --csv --include-ext=c src |
 		awk -F, '$2 ~ /^src\// { printf "%6d  %s\n", $5, $2 }' | sort -rn
 }
