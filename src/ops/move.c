@@ -1090,6 +1090,37 @@ static int try_fast(struct repo *r, const struct move_req *m, const char *head,
  * touched, with a break where each step is done. move_lines() takes the
  * ways without a rebase first, and try_fast before the rebase.
  */
+/*
+ * The commit m->dest of a move into it or after it, and its depth, or -1
+ * with an error.
+ */
+static int dest_of(struct repo *r, const struct move_req *m, const char *full,
+		   char **dest, long *dd)
+{
+	if (!m->dest || check_series_commit(r, m->dest, dest))
+		return -1;
+	*dd = depth_of(r, *dest);
+	if (m->how == MOVE_INTO && !strcmp(*dest, full))
+		return repo_err(r, "the lines are in %.7s already", full);
+	return 0;
+}
+
+/*
+ * What the editor of a new commit says, below the message: which lines,
+ * the patch add, and from which commit.
+ */
+static void new_commit_note(struct repo *r, const char *full,
+			    const struct strbuf *add, struct strbuf *note)
+{
+	char *subj = repo_commit_subject(r, full);
+
+	sb_addf(note,
+		"Lines moved out of %.7s \"%s\",\ninto this new commit:\n",
+		full, subj ? subj : "");
+	free(subj);
+	commit_note_patch(note, sb_str(add));
+}
+
 static int move_by_rebase(struct repo *r, const struct move_req *m,
 			  const char *head, struct strbuf *msg)
 {
@@ -1113,29 +1144,14 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 	if (check_series_commit(r, m->commit, &full))
 		goto out;
 	dc = depth_of(r, full);
-	if (how == MOVE_INTO || how == MOVE_NEW) {
-		if (!m->dest || check_series_commit(r, m->dest, &dest))
-			goto out;
-		dd = depth_of(r, dest);
-		if (how == MOVE_INTO && !strcmp(dest, full)) {
-			repo_err(r, "the lines are in %.7s already", full);
-			goto out;
-		}
-	}
+	if ((how == MOVE_INTO || how == MOVE_NEW) &&
+	    dest_of(r, m, full, &dest, &dd))
+		goto out;
 	/* the patches, checked before anything changes */
 	if (rebase_patches(r, m, full, dd >= 0 && dd <= dc, &rem, &add))
 		goto out;
-	/* the editor of a new commit says which lines, and from where */
-	if (how == MOVE_NEW) {
-		char *subj = repo_commit_subject(r, full);
-
-		sb_addf(&note,
-			"Lines moved out of %.7s \"%s\",\ninto this new "
-			"commit:\n",
-			full, subj ? subj : "");
-		free(subj);
-		commit_note_patch(&note, sb_str(&add));
-	}
+	if (how == MOVE_NEW)
+		new_commit_note(r, full, &add, &note);
 	rc = try_fast(r, m, head, full, dest, dc, dd, &rem, &add,
 		      note.len ? note.buf : NULL);
 	if (rc > 0 && m->fast_only) {

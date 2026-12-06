@@ -281,6 +281,28 @@ static int defer_fast(struct repo *r, const char *full, const char *path,
 	return rc;
 }
 
+/* The commit after, which must be newer than full, or NULL with an error. */
+static char *after_commit_of(struct repo *r, const char *full,
+			     const char *after)
+{
+	struct strbuf range = STRBUF_INIT, out = STRBUF_INIT;
+	char *aft = resolve_commit(r, after);
+
+	if (aft) {
+		sb_addf(&range, "%s..HEAD", full);
+		list_commits(r, range.buf, &out);
+	}
+	if (!aft || !strstr(sb_str(&out), aft)) {
+		repo_err(r, "%s is not a commit between %.7s and HEAD", after,
+			 full);
+		free(aft);
+		aft = NULL;
+	}
+	sb_release(&range);
+	sb_release(&out);
+	return aft;
+}
+
 int defer_lines(struct repo *r, const char *commit, const char *path,
 		const char *spec, const char *after, const char *msg)
 {
@@ -298,24 +320,8 @@ int defer_lines(struct repo *r, const char *commit, const char *path,
 		repo_err(r, "cannot read HEAD");
 		goto out;
 	}
-	if (after) {
-		struct strbuf range = STRBUF_INIT, out = STRBUF_INIT;
-
-		aft = resolve_commit(r, after);
-		if (aft) {
-			sb_addf(&range, "%s..HEAD", full);
-			list_commits(r, range.buf, &out);
-		}
-		if (!aft || !strstr(sb_str(&out), aft)) {
-			repo_err(r, "%s is not a commit between %.7s and HEAD",
-				 after, full);
-			sb_release(&range);
-			sb_release(&out);
-			goto out;
-		}
-		sb_release(&range);
-		sb_release(&out);
-	}
+	if (after && !(aft = after_commit_of(r, full, after)))
+		goto out;
 	/* HEAD is amended without a rebase below */
 	if (strcmp(head, full)) {
 		rc = defer_fast(r, full, path, spec, aft, msg);
