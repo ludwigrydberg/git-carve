@@ -107,8 +107,9 @@ fixup-to into an older commit goes that way too and touches neither the
 index nor a file: the commit is written again with the staged change,
 `git replay` makes the commits after it, and the series must then end
 in the tree of your index, which it already is. A conflict falls back
-to the rebase as for a move. `tests/scenario/fixup-fast.sh` checks the
-same ids.
+to the rebase as for a move. absorb, which moves changes into several
+commits at once, runs the steps of the rebase on trees as squash does.
+`tests/scenario/fixup-fast.sh` checks the same ids for both.
 
 Lines into a new commit, and a defer, touch no file either. Into a new
 commit after an older one, that commit gets the lines on its tree.

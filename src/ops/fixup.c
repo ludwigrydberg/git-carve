@@ -9,6 +9,8 @@
 #include "change/txn.h"
 #include "ops/fixup.h"
 #include "ops/movefast.h"
+#include "shared/rewrite.h"
+#include "shared/treeseq.h"
 #include "read/diffscan.h"
 #include "read/diffjson.h"
 #include "change/patch.h"
@@ -812,6 +814,119 @@ char *change_tree_onto(struct repo *r, const char *commit)
 	return staged_change_onto(r, commit);
 }
 
+/*
+ * The commits of the series from full on, oldest first, into ids, each
+ * of them a string of its own.
+ */
+static int series_from(struct repo *r, const char *full, struct argv *ids)
+{
+	struct strbuf range = STRBUF_INIT, out = STRBUF_INIT;
+	const char *pos, *end, *l;
+	size_t len;
+	int rc;
+
+	argv_push(ids, full);
+	sb_addf(&range, "%s..HEAD", full);
+	rc = list_commits(r, range.buf, &out);
+	pos = sb_str(&out);
+	end = pos + out.len;
+	while (!rc && (l = next_line(&pos, end, &len))) {
+		char *id = xstrndup(l, len);
+
+		argv_push(ids, id);
+		free(id);
+	}
+	sb_release(&range);
+	sb_release(&out);
+	return rc;
+}
+
+/*
+ * fixup_trees made on trees (shared/treeseq.h): every commit of the
+ * series from full picked, each target followed by its change, the
+ * branch moved, nothing else touched. Returns as tseq_run.
+ */
+static int trees_without_rebase(struct repo *r, const char *head,
+				const char *full, char *const *targets,
+				char *const *trees, size_t n, const char *want,
+				const struct index_copy *seen)
+{
+	char *branch = fast_branch(r), *onto = NULL, *now = NULL;
+	struct strbuf tip = STRBUF_INIT, rev = STRBUF_INIT;
+	char **bases = xcalloc(n, sizeof(*bases));
+	size_t i, j, k = 0, found = 0;
+	struct argv ids = ARGV_INIT;
+	struct tseq_step *s = NULL;
+	int rc = 1;
+
+	if (!branch)
+		goto out;
+	rc = series_from(r, full, &ids);
+	for (i = 0; !rc && i < n; i++) {
+		bases[i] = repo_tree(r, targets[i]);
+		if (!bases[i])
+			rc = -1;
+	}
+	if (rc)
+		goto out;
+	s = xcalloc(ids.n + n, sizeof(*s));
+	for (i = 0; i < ids.n; i++) {
+		s[k++].pick = ids.v[i];
+		for (j = 0; j < n; j++) {
+			if (strcmp(targets[j], ids.v[i]))
+				continue;
+			s[k].base = bases[j];
+			s[k++].to = trees[j];
+			found++;
+		}
+	}
+	/* a target the series does not have: the rebase says so */
+	rc = 1;
+	if (found != n)
+		goto out;
+	sb_addf(&rev, "%s^", full);
+	onto = repo_rev(r, rev.buf);
+	rc = onto ? tseq_run(r, onto, s, k, &tip) : -1;
+	if (rc)
+		goto out;
+	/* the series must end in the tree of your index */
+	now = repo_tree(r, tip.buf);
+	if (!now || strcmp(now, want)) {
+		git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+		rc = 1;
+		goto out;
+	}
+	rc = handoff(r, seen);
+	if (!rc)
+		rc = tseq_finish(r, head, tip.buf, "carve: fixup-to");
+	if (!rc) {
+		state_remove(r);
+		free(r->op_head);
+		free(r->op_index);
+		free(r->op_stamp);
+		r->op_head = sb_detach(&tip);
+		r->op_index = xstrdup(want);
+		r->op_stamp = index_stamp_of(seen->data.buf, seen->data.len);
+	} else {
+		git_quiet(r, "update-ref", "-d", TSEQ_REF, NULL);
+		rc = -1;
+	}
+out:
+	if (rc > 0)
+		sb_reset(&r->err);
+	for (i = 0; i < n; i++)
+		free(bases[i]);
+	free(bases);
+	free(branch);
+	free(onto);
+	free(now);
+	free(s);
+	argv_clear(&ids);
+	sb_release(&tip);
+	sb_release(&rev);
+	return rc;
+}
+
 int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		size_t n, bool was_clean)
 {
@@ -845,6 +960,14 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 	if (index_save(r, &seen))
 		goto fail;
 	want = expect_tree(r, &seen);
+	if (want) {
+		rc = trees_without_rebase(r, head, full, targets, trees, n,
+					  want, &seen);
+		if (rc < 0)
+			goto fail;
+		if (!rc)
+			goto out;
+	}
 	if (fixup_record(r, full, head, was_clean, &patch, want) ||
 	    state_str_set(r, "fixup-mode", "direct"))
 		goto fail;
