@@ -255,6 +255,69 @@ bool takes_out_nothing(const struct fdiff *fd)
 	return true;
 }
 
+/* The two sides of a hunk of a patch, as text, and their last lines. */
+struct sides {
+	struct strbuf old, new;
+	bool old_eol, new_eol; /* the last line has no newline */
+	char last;	       /* the op of the line before */
+};
+
+/* Whether the hunk in s reads the same on both sides, then empty it. */
+static bool sides_same(struct sides *s)
+{
+	bool same = s->old.len == s->new.len &&
+		    !memcmp(sb_str(&s->old), sb_str(&s->new), s->old.len) &&
+		    s->old_eol == s->new_eol;
+	sb_reset(&s->old);
+	sb_reset(&s->new);
+	s->old_eol = s->new_eol = false;
+	return same;
+}
+
+bool patch_changes_nothing(const struct strbuf *patch)
+{
+	struct sides s = { STRBUF_INIT, STRBUF_INIT, false, false, 0 };
+	const char *pos = sb_str(patch), *end = pos + patch->len, *l;
+	bool same = true, hunk = false;
+	size_t len;
+
+	while (same && (l = next_line(&pos, end, &len))) {
+		if (len >= 2 && !memcmp(l, "@@", 2)) {
+			same = !hunk || sides_same(&s);
+			hunk = true;
+			continue;
+		}
+		if (!hunk || !len)
+			continue;
+		if (*l == '\\') {
+			s.old_eol |= s.last != '+';
+			s.new_eol |= s.last != '-';
+			continue;
+		}
+		if (*l != ' ' && *l != '-' && *l != '+') {
+			same = sides_same(&s);
+			hunk = false;
+			continue;
+		}
+		s.last = *l;
+		if (*l != '+') {
+			sb_add(&s.old, l + 1, len - 1);
+			sb_addch(&s.old, '\n');
+			s.old_eol = false;
+		}
+		if (*l != '-') {
+			sb_add(&s.new, l + 1, len - 1);
+			sb_addch(&s.new, '\n');
+			s.new_eol = false;
+		}
+	}
+	if (same && hunk)
+		same = sides_same(&s);
+	sb_release(&s.old);
+	sb_release(&s.new);
+	return same && hunk;
+}
+
 int git_apply(struct repo *r, const struct strbuf *patch, unsigned flags)
 {
 	struct run_opts o = { .in = patch->buf, .inlen = patch->len };
@@ -308,6 +371,10 @@ int apply_selection(struct repo *r, const struct fdiff *fd, enum patch_dir dir)
 		rc = repo_err(r, "%s", err.buf);
 	} else if (!nh) {
 		rc = repo_err(r, "nothing selected");
+	} else if (patch_changes_nothing(&patch)) {
+		/* lines that cancel out: no git, and nothing to undo */
+		sb_reset(&r->last_patch);
+		rc = 0;
 	} else {
 		char *from = repo_index_stamp(r);
 

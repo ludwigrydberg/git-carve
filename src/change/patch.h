@@ -30,6 +30,12 @@ int build_patch(const struct fdiff *fd, enum patch_dir dir, struct strbuf *out,
  * same line that gets one for a line added after it.
  */
 bool takes_out_nothing(const struct fdiff *fd);
+/*
+ * Whether every hunk of patch reads the same on both sides, as when the
+ * selection removes a line and adds it again in the same place. Applying it
+ * changes nothing. False for a patch without hunks.
+ */
+bool patch_changes_nothing(const struct strbuf *patch);
 
 /* git apply --cached [--reverse] --recount --whitespace=nowarn - */
 /*

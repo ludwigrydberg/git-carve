@@ -239,6 +239,46 @@ static const char end[] =
 	"@@ -1,2 +1,2 @@\n a\n-b\n\\ No newline at end of file\n"
 	"+b\n";
 
+/* Whether staging (or unstaging) sel of text builds a patch of no change. */
+static int nothing(const char *text, const char *sel, enum patch_dir dir)
+{
+	struct strbuf err = STRBUF_INIT, out = STRBUF_INIT;
+	struct fdiff *fd = parse1(text);
+	int rc = -1;
+
+	if (fd && sel_apply(fd, sel, &err) > 0 &&
+	    build_patch(fd, dir, &out, &err) > 0)
+		rc = patch_changes_nothing(&out);
+	if (fd) {
+		fdiff_free(fd);
+		free(fd);
+	}
+	sb_release(&out);
+	sb_release(&err);
+	return rc;
+}
+
+/* a and b swap places */
+static const char swap[] = "diff --git a/n b/n\n--- a/n\n+++ b/n\n"
+			   "@@ -1,3 +1,3 @@\n x\n-a\n-b\n+b\n+a\n";
+
+static void test_changes_nothing(void)
+{
+	struct strbuf none = STRBUF_INIT;
+
+	CHECK_INT(nothing(swap, "o3,n2", PATCH_STAGE), 1);
+	CHECK_INT(nothing(swap, "o3,n2", PATCH_UNSTAGE), 1);
+	CHECK_INT(nothing(swap, "o3,n3", PATCH_STAGE), 0);
+	CHECK_INT(nothing(swap, "o2,n2", PATCH_STAGE), 0);
+	CHECK_INT(nothing(swap, "o2,o3,n2,n3", PATCH_STAGE), 0);
+	CHECK_INT(nothing(mod, "o2,n2", PATCH_STAGE), 0);
+	CHECK_INT(nothing(mod, "n2", PATCH_UNSTAGE), 0);
+	/* the newline of b counts, as b is the last line */
+	CHECK_INT(nothing(end, "o2,n2", PATCH_STAGE), 0);
+	CHECK_INT(nothing(eol, "o2,n2", PATCH_UNSTAGE), 1);
+	CHECK_INT(patch_changes_nothing(&none), 0);
+}
+
 static void test_takes_out_nothing(void)
 {
 	CHECK_INT(noop(eol, "o2,n2"), 1);
@@ -254,5 +294,6 @@ int main(void)
 	RUN(test_cases);
 	RUN(test_refuse);
 	RUN(test_takes_out_nothing);
+	RUN(test_changes_nothing);
 	return unit_done("patch");
 }
