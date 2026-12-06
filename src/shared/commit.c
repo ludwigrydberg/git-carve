@@ -129,43 +129,58 @@ out:
 }
 
 /*
- * A commit in the editor that starts from "prefix: ", the subsystem the
- * staged files' history uses. Left unedited, git aborts as usual.
+ * The template of a new commit in the editor that starts from "prefix: ",
+ * the subsystem the staged files' history uses, then the sign-off and the
+ * note below a scissors line.
  */
-static int prefixed_commit(struct repo *r, const struct commit_opts *o,
-			   const char *prefix)
+static int new_template(struct repo *r, const struct commit_opts *o,
+			const char *prefix, struct strbuf *t)
 {
-	struct strbuf t = STRBUF_INIT;
-	char *path, *line = NULL;
-	int rc = -1;
+	char *line = NULL;
 
 	if (prefix)
-		sb_addf(&t, "%s: \n", prefix);
+		sb_addf(t, "%s: \n", prefix);
 	else
-		sb_addch(&t, '\n');
+		sb_addch(t, '\n');
 	if (o->signoff) {
 		line = signoff_line(r);
 		if (!line)
-			goto out;
-		sb_addf(&t, "\n%s\n", line);
+			return -1;
+		sb_addf(t, "\n%s\n", line);
+		free(line);
 	}
 	if (o->note) {
 		char cc = commit_comment_char(r);
 		const char *p = o->note;
 
-		sb_addch(&t, '\n');
-		add_scissors(&t, cc);
+		sb_addch(t, '\n');
+		add_scissors(t, cc);
 		while (*p) {
 			size_t n = strcspn(p, "\n");
 
 			if (n)
-				sb_addf(&t, "%c %.*s\n", cc, (int)n, p);
+				sb_addf(t, "%c %.*s\n", cc, (int)n, p);
 			else
-				sb_addf(&t, "%c\n", cc);
+				sb_addf(t, "%c\n", cc);
 			p += n + (p[n] ? 1 : 0);
 		}
 	}
-	if (state_write(r, "COMMIT_TEMPLATE", t.buf, t.len))
+	return 0;
+}
+
+/*
+ * A commit in the editor on new_template. Left unedited, git aborts as
+ * usual.
+ */
+static int prefixed_commit(struct repo *r, const struct commit_opts *o,
+			   const char *prefix)
+{
+	struct strbuf t = STRBUF_INIT;
+	int rc = -1;
+	char *path;
+
+	if (new_template(r, o, prefix, &t) ||
+	    state_write(r, "COMMIT_TEMPLATE", t.buf, t.len))
 		goto out;
 	path = carve_path(r, "COMMIT_TEMPLATE");
 	rc = commit_run(r, o, path, MSG_TEMPLATE);
@@ -174,8 +189,62 @@ static int prefixed_commit(struct repo *r, const struct commit_opts *o,
 	/* the directory goes unless an operation keeps state in it */
 	rmdir(r->carve_dir);
 out:
+	sb_release(&t);
+	return rc;
+}
+
+int commit_message(struct repo *r, const struct commit_opts *o,
+		   const char *prefix, struct strbuf *out)
+{
+	struct strbuf t = STRBUF_INIT, e = STRBUF_INIT, cut = STRBUF_INIT,
+		      clean = STRBUF_INIT;
+	char cc = commit_comment_char(r);
+	char *line = NULL;
+	int rc = -1;
+
+	if (o->message) {
+		/* git commit -m, cleaned up as git commit does it then */
+		if (o->signoff) {
+			if (add_signoff(r, o->message, &t))
+				goto out;
+		} else {
+			sb_adds(&t, o->message);
+		}
+		message_cleanup(sb_str(&t), 0, out);
+	} else if (prefix || o->note) {
+		/* git commit -t with --cleanup=scissors */
+		if (new_template(r, o, prefix, &t) ||
+		    commit_edit(r, sb_str(&t), true, out))
+			goto out;
+		message_cut(sb_str(&t), cc, &cut);
+		message_cleanup(sb_str(&cut), 0, &clean);
+		if (!strcmp(sb_str(out), sb_str(&clean))) {
+			repo_err(r, "you did not edit the message: nothing "
+				    "done");
+			goto out;
+		}
+	} else {
+		/* git commit [-s] in the editor */
+		if (o->signoff) {
+			line = signoff_line(r);
+			if (!line)
+				goto out;
+			sb_addf(&t, "\n\n%s\n", line);
+		}
+		if (commit_edit(r, sb_str(&t), false, out))
+			goto out;
+	}
+	if (!out->len) {
+		repo_err(r, EMPTY_MESSAGE);
+		goto out;
+	}
+	rc = 0;
+out:
 	free(line);
 	sb_release(&t);
+	sb_release(&e);
+	sb_release(&cut);
+	sb_release(&clean);
 	return rc;
 }
 

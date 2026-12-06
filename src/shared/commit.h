@@ -52,6 +52,15 @@ int commit_plain(struct repo *r, const struct commit_opts *o);
  */
 int commit_edit(struct repo *r, const char *text, bool scissors,
 		struct strbuf *out);
+/*
+ * The message commit_plain would commit for a new commit with o, made
+ * without git commit: o->message signed off when o->signoff, or with
+ * prefix or o->note the editor on its template (an unedited one refused
+ * as git refuses it), or the editor on nothing but the sign-off. An empty
+ * message is refused.
+ */
+int commit_message(struct repo *r, const struct commit_opts *o,
+		   const char *prefix, struct strbuf *out);
 
 /*
  * Amend head with what is staged, by git commit --amend --no-edit (hooks,

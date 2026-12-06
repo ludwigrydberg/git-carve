@@ -7,8 +7,8 @@
 
 /*
  * A move of lines out of a commit of the series (out, drop), into another
- * (into), or the commit's lines as you edited them (edit), made on trees
- * instead of through a rebase: the commit
+ * (into) or a new one (new), or the commit's lines as you edited them
+ * (edit), made on trees instead of through a rebase: the commit
  * changed with the patches of move.c (shared/treeedit.h), the commits
  * after it replayed with git replay, the branch moved, and the files of
  * the move, the only ones that differ between the tips, restored from the
@@ -22,15 +22,23 @@
  * the one the move must make, and the files it changes clean.
  */
 struct move_fast {
-	enum move_how how; /* MOVE_OUT, MOVE_DROP, MOVE_INTO or MOVE_EDIT */
+	enum move_how how; /* any but MOVE_REWORD */
 	const char *head;  /* HEAD */
 	const char *commit;
-	const char *dest; /* MOVE_INTO */
+	const char *dest; /* MOVE_INTO, MOVE_NEW */
 	long dc, dd;	  /* their depths below HEAD, 0 for HEAD */
 	const char *rem, *add;
 	size_t remlen, addlen;
 	const char *const *paths;
 	size_t npaths;
+	/*
+	 * MOVE_NEW: the new commit's message into out, asked for once the
+	 * commits around it are made and checked, as it may open the editor
+	 * (editor)
+	 */
+	int (*message)(struct repo *r, void *ctx, struct strbuf *out);
+	void *ctx;
+	bool editor;
 };
 
 /*

@@ -375,12 +375,8 @@ static long long commit_time(struct repo *r, const char *rev)
 	return t;
 }
 
-/*
- * The prefix for the files paths from the history of rev: the first
- * PREFIX_FILES count, and above PREFIX_MAX there is none.
- */
-static char *suggest_prefix_of(struct repo *r, const char *rev,
-			       const char *const *paths, size_t np)
+char *suggest_prefix_of(struct repo *r, const char *rev,
+			const char *const *paths, size_t np)
 {
 	char **pre = NULL, *best = NULL, *subj = NULL;
 	size_t n = 0, alloc = 0, alloc2 = 0, len, i;

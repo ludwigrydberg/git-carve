@@ -576,6 +576,133 @@ static bool commit_as_git(struct repo *r)
 	       !(cc && !strcmp(cc, "auto"));
 }
 
+/* A new commit of yours with tree, parent and msg, as git commit makes it. */
+static int commit_with(struct repo *r, const char *tree, const char *parent,
+		       const char *msg, struct strbuf *out)
+{
+	sb_reset(out);
+	if (git_in(r, msg, strlen(msg), out, "commit-tree", "--no-gpg-sign",
+		   tree, "-p", parent, NULL))
+		return -1;
+	sb_rtrim(out);
+	return 0;
+}
+
+/*
+ * The commits of old..branch, depth of them, replayed onto onto, as
+ * replay. With none (old is the tip) the tip is onto.
+ */
+static int replay_above(struct repo *r, const char *onto, const char *old,
+			long depth, const char *branch, struct strbuf *out)
+{
+	if (depth > 0)
+		return replay(r, onto, old, branch, out);
+	sb_reset(out);
+	sb_adds(out, onto);
+	return 0;
+}
+
+/*
+ * Lines into a new commit right after dest. dest older than the commit:
+ * the new commit is dest's tree with them, and the commits after it are
+ * replayed, so the commit they came from no longer adds them. Else they
+ * leave the commit, the commits up to dest are replayed without them,
+ * and the new commit after dest gets dest's old tree back, so from there
+ * on every tree is as it was. The tip's tree stays. With the editor the
+ * commits are made and checked first and the message asked for after,
+ * so that the editor never opens for a move the rebase then does.
+ */
+static int move_new(struct repo *r, const struct move_fast *f,
+		    const char *branch, const struct cmeta *c,
+		    const struct cmeta *tip, struct strbuf *new_tip)
+{
+	struct strbuf nc = STRBUF_INIT, mid = STRBUF_INIT, base = STRBUF_INIT,
+		      n = STRBUF_INIT, msg = STRBUF_INIT;
+	struct cmeta d = { 0 }, b = { 0 }, t = { 0 };
+	struct tree_job job = { 0 };
+	bool older = f->dd > f->dc;
+	const char *ntree;
+	int rc;
+
+	rc = cmeta_read(r, f->dest, &d);
+	if (rc)
+		goto out;
+	job.tree = older ? d.tree : c->tree;
+	job.patch = older ? f->add : f->rem;
+	job.len = older ? f->addlen : f->remlen;
+	job.reverse = !older;
+	job.paths = f->paths;
+	job.npaths = f->npaths;
+	rc = trees_apply(r, &job, 1);
+	if (rc)
+		goto out;
+	if (older) {
+		sb_adds(&base, f->dest);
+		ntree = job.out;
+	} else {
+		rc = commit_again(r, c, job.out, c->parent, &nc);
+		/*
+		 * dest, replayed without the lines. git replay names no
+		 * commit below the branch's tip, so it replays all of them
+		 * and dest is the one so far down. Right after the commit
+		 * itself nothing is replayed, and nothing above it can
+		 * conflict on its way.
+		 */
+		if (!rc && f->dd == f->dc) {
+			sb_adds(&base, nc.buf);
+		} else if (!rc) {
+			rc = replay_above(r, nc.buf, f->commit, f->dc, branch,
+					  &mid);
+			if (!rc)
+				rc = nth_parent(r, mid.buf, f->dd, &base);
+		}
+		if (!rc)
+			rc = emptied(r, base.buf, f->dest, f->dc - f->dd + 1);
+		ntree = d.tree;
+	}
+	/* the new commit must have something */
+	if (!rc && (rc = cmeta_read(r, base.buf, &b)) == 0 &&
+	    !strcmp(b.tree, ntree))
+		rc = 1;
+	if (!rc && !f->editor && f->message(r, f->ctx, &msg))
+		rc = -1;
+	while (!rc) {
+		rc = commit_with(r, ntree, base.buf,
+				 msg.len ? msg.buf : "carve", &n);
+		if (!rc)
+			rc = replay_above(r, n.buf, f->dest, f->dd, branch,
+					  new_tip);
+		if (!rc)
+			rc = emptied(r, new_tip->buf, f->head, f->dd);
+		cmeta_release(&t);
+		if (!rc && (rc = cmeta_read(r, new_tip->buf, &t)) == 0 &&
+		    strcmp(t.tree, tip->tree)) {
+			repo_err(r, NOT_EXPECTED);
+			rc = 1;
+		}
+		if (rc || msg.len)
+			break;
+		/* all checked: now the message, and the commits again */
+		if (f->message(r, f->ctx, &msg))
+			rc = -1;
+	}
+	/* the tip's tree is the same: no file changes, only the branch */
+	if (!rc && git_quiet(r, "update-ref", "-m", "carve: move", "HEAD",
+			     new_tip->buf, f->head, NULL))
+		rc = -1;
+out:
+	free(job.out);
+	cmeta_release(&d);
+	cmeta_release(&b);
+	cmeta_release(&t);
+	sb_release(&nc);
+	sb_release(&mid);
+	sb_release(&base);
+	sb_release(&n);
+	sb_release(&msg);
+	return rc;
+}
+
 /*
  * Whether something follows rewritten commits: a post-rewrite hook, or
  * notes copied to them (notes.rewriteRef). git rebase serves both and git
@@ -624,9 +751,14 @@ int move_fast(struct repo *r, const struct move_fast *f)
 	}
 	if (!c.plain)
 		goto out;
-	rc = f->how == MOVE_INTO ?
-		     move_into(r, f, branch, &c, &tip, &new_tip) :
-		     move_out(r, f, branch, &c, &tip, &new_tip);
+	if (f->how == MOVE_NEW && !commit_as_git(r))
+		rc = 1;
+	else if (f->how == MOVE_NEW)
+		rc = move_new(r, f, branch, &c, &tip, &new_tip);
+	else if (f->how == MOVE_INTO)
+		rc = move_into(r, f, branch, &c, &tip, &new_tip);
+	else
+		rc = move_out(r, f, branch, &c, &tip, &new_tip);
 out:
 	if (rc > 0)
 		sb_reset(&r->err);

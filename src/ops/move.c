@@ -21,6 +21,7 @@
 #include "ops/series.h"
 #include "ops/split.h"
 #include "ops/movefast.h"
+#include "shared/commit.h"
 #include "shared/message.h"
 #include "read/status.h"
 #include "shared/opstate.h"
@@ -1001,6 +1002,47 @@ static void say_done(enum move_how how, const char *full, struct strbuf *msg)
 		sb_addf(msg, done[how], full);
 }
 
+/* What the message of a new commit of a move is made from. */
+struct new_msg {
+	const struct move_req *m;
+	const char *dest; /* where the new commit goes after */
+	const char *add;  /* the lines, as a patch of the new commit */
+	const char *note; /* for its editor */
+};
+
+/*
+ * The message of the new commit, as commit_step has git commit make it in
+ * the rebase: the prefix from the history of the files it changes (not
+ * those it adds), the sign-off and the note.
+ */
+static int new_message(struct repo *r, void *ctx, struct strbuf *out)
+{
+	const struct new_msg *x = ctx;
+	struct commit_opts co = { 0 };
+	const char **paths = NULL;
+	struct fdiff *fds = NULL;
+	size_t n = 0, np = 0, i;
+	char *pfx = NULL;
+	int rc;
+
+	co.message = x->m->co ? x->m->co->message : NULL;
+	co.signoff = config_signoff(r);
+	co.note = x->note;
+	if (!co.message &&
+	    !diff_parse(x->add, strlen(x->add), &fds, &n, NULL)) {
+		paths = xcalloc(n + 1, sizeof(*paths));
+		for (i = 0; i < n; i++)
+			if (!fds[i].is_new && fds[i].new_path)
+				paths[np++] = fds[i].new_path;
+		pfx = suggest_prefix_of(r, x->dest, paths, np);
+	}
+	rc = commit_message(r, &co, pfx, out);
+	free(pfx);
+	free(paths);
+	fdiff_free_array(fds, n);
+	return rc;
+}
+
 /*
  * Lines out of a commit or into another on trees, without the rebase,
  * where that does the same (movefast.h). Returns 1 when the rebase has to
@@ -1009,8 +1051,9 @@ static void say_done(enum move_how how, const char *full, struct strbuf *msg)
 static int try_fast(struct repo *r, const struct move_req *m,
 		    const char *head, const char *full, const char *dest,
 		    long dc, long dd, const struct strbuf *rem,
-		    const struct strbuf *add)
+		    const struct strbuf *add, const char *note)
 {
+	struct new_msg nm = { m, dest, sb_str(add), note };
 	size_t n = m->nfiles ? m->nfiles : 1, i;
 	struct move_fast f = { 0 };
 	const char **paths;
@@ -1019,9 +1062,9 @@ static int try_fast(struct repo *r, const struct move_req *m,
 	if (m->how == MOVE_REWORD)
 		return reword_fast(r, head, full,
 				   m->co ? m->co->message : NULL);
-	if (m->how != MOVE_OUT && m->how != MOVE_DROP &&
-	    m->how != MOVE_INTO && m->how != MOVE_EDIT)
-		return 1;
+	f.message = new_message;
+	f.ctx = &nm;
+	f.editor = !(m->co && m->co->message);
 	paths = xcalloc(n, sizeof(*paths));
 	for (i = 0; i < n; i++)
 		paths[i] = m->nfiles ? m->files[i].path : m->path;
@@ -1057,19 +1100,24 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 					    "new", "reword", "edit" };
 	char *full = NULL, *dest = NULL, *base = NULL;
 	const char *at[2], *what[2];
+	enum move_how how = m->how;
 	bool dirty, staged;
 	size_t nsteps = 0;
 	long dc, dd = -1;
 	int rc = -1;
 
+	if ((size_t)how >= sizeof(hows) / sizeof(*hows)) {
+		repo_err(r, "no such move");
+		goto out;
+	}
 	if (check_series_commit(r, m->commit, &full))
 		goto out;
 	dc = depth_of(r, full);
-	if (m->how == MOVE_INTO || m->how == MOVE_NEW) {
+	if (how == MOVE_INTO || how == MOVE_NEW) {
 		if (!m->dest || check_series_commit(r, m->dest, &dest))
 			goto out;
 		dd = depth_of(r, dest);
-		if (m->how == MOVE_INTO && !strcmp(dest, full)) {
+		if (how == MOVE_INTO && !strcmp(dest, full)) {
 			repo_err(r, "the lines are in %.7s already", full);
 			goto out;
 		}
@@ -1077,22 +1125,34 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 	/* the patches, checked before anything changes */
 	if (rebase_patches(r, m, full, dd >= 0 && dd <= dc, &rem, &add))
 		goto out;
-	rc = try_fast(r, m, head, full, dest, dc, dd, &rem, &add);
+	/* the editor of a new commit says which lines, and from where */
+	if (how == MOVE_NEW) {
+		char *subj = repo_commit_subject(r, full);
+
+		sb_addf(&note,
+			"Lines moved out of %.7s \"%s\",\ninto this new "
+			"commit:\n",
+			full, subj ? subj : "");
+		free(subj);
+		commit_note_patch(&note, sb_str(&add));
+	}
+	rc = try_fast(r, m, head, full, dest, dc, dd, &rem, &add,
+		      note.len ? note.buf : NULL);
 	if (rc <= 0) {
 		if (!rc)
-			say_done(m->how, full, msg);
+			say_done(how, full, msg);
 		goto out;
 	}
 	rc = -1;
 	/* the steps, in the order the rebase gets to them (oldest first) */
-	if (m->how == MOVE_REWORD || m->how == MOVE_EDIT) {
+	if (how == MOVE_REWORD || how == MOVE_EDIT) {
 		at[nsteps] = full;
-		what[nsteps++] = m->how == MOVE_EDIT ? "amend-add" : "reword";
-	} else if (m->how == MOVE_OUT || m->how == MOVE_DROP) {
+		what[nsteps++] = how == MOVE_EDIT ? "amend-add" : "reword";
+	} else if (how == MOVE_OUT || how == MOVE_DROP) {
 		at[nsteps] = full;
 		what[nsteps++] = "amend-remove";
 	} else {
-		const char *dstep = m->how == MOVE_INTO ? "amend-add" : "new";
+		const char *dstep = how == MOVE_INTO ? "amend-add" : "new";
 
 		if (dd > dc) {
 			/*
@@ -1110,19 +1170,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 			what[nsteps++] = dstep;
 		}
 	}
-	/* the editor of a new commit says which lines, and from where */
-	if (m->how == MOVE_NEW) {
-		char *subj = repo_commit_subject(r, full);
-
-		sb_addf(&note,
-			"Lines moved out of %.7s \"%s\",\ninto this new "
-			"commit:\n",
-			full, subj ? subj : "");
-		free(subj);
-		commit_note_patch(&note, sb_str(&add));
-	}
 	/* from the parent of the oldest commit touched */
-	base = parent_of(r, (m->how == MOVE_INTO || m->how == MOVE_NEW) &&
+	base = parent_of(r, (how == MOVE_INTO || how == MOVE_NEW) &&
 					    dd > dc ?
 				    dest :
 				    full);
@@ -1130,7 +1179,7 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		goto out;
 	dirty = !tree_is_clean_staged(r, &staged);
 	if (state_str_set(r, "op", "move") || state_str_set(r, "tip", head) ||
-	    state_str_set(r, "how", hows[m->how]) ||
+	    state_str_set(r, "how", hows[how]) ||
 	    state_write(r, "steps", steps.buf, steps.len) ||
 	    state_str_set(r, "step", "0") ||
 	    state_write(r, "remove", rem.buf, rem.len) ||
@@ -1145,8 +1194,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 	}
 	/* what the tip must be after it, the same or without the lines */
 	expected_tree(r, head, !staged,
-		      m->how == MOVE_OUT || m->how == MOVE_DROP ? 1 :
-		      m->how == MOVE_EDIT			? 2 :
+		      how == MOVE_OUT || how == MOVE_DROP ? 1 :
+		      how == MOVE_EDIT			? 2 :
 								  0,
 		      &expect);
 	/*
@@ -1171,7 +1220,7 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		roll_back(r);
 	}
 	if (!rc)
-		say_done(m->how, full, msg);
+		say_done(how, full, msg);
 	goto out;
 fail:
 	roll_back(r);

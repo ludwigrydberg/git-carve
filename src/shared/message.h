@@ -49,6 +49,12 @@ bool config_signoff(struct repo *r);
  * most, or NULL when there is none or carve.suggestPrefix is false.
  */
 char *suggest_prefix(struct repo *r);
+/*
+ * The same for the files paths from the history of rev: the first 50
+ * count, and above 500 there is none.
+ */
+char *suggest_prefix_of(struct repo *r, const char *rev,
+			const char *const *paths, size_t np);
 
 /*
  * The commit message being written, kept while you stage (the TUI's
