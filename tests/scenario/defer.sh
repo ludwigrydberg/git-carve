@@ -4,7 +4,9 @@
 # after it (or after a later commit). The new commit's tree equals the
 # original commit's tree, and the commits above keep their trees (I7).
 # A selection whose taking out changes nothing is refused, and nothing
-# changes.
+# changes. With git replay (2.44) it goes without a rebase, touches no
+# file and so works with changes of yours too, where the rebase refuses
+# them.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -51,8 +53,30 @@ git show HEAD~1:b.c | grep -q b2 && fail "b2 in C4"
 # refusals
 must_fail carve defer HEAD~1 nothere.c n1
 printf 'x\n' >>a.c
-must_fail carve defer HEAD~1 c4.c n1
+(GIT_CARVE_TEST_FLAGS=no-fast-move && export GIT_CARVE_TEST_FLAGS &&
+	must_fail carve defer HEAD~1 c4.c n1)
 grep -q 'commit or stash' "$tmp/must_fail.out" || fail "dirty message"
+if have_git_replay; then
+	rm -rf "$tmp/dirty"
+	cp -R . "$tmp/dirty"
+	(cd "$tmp/dirty" && printf 'p1\np2\n' >p.c && echo r1 >r.c && git add p.c r.c &&
+		git commit -q -m "P: p and r" && echo q >q.c &&
+		git add q.c && git commit -q -m Q &&
+		carve defer HEAD~1 p.c n2 -m "p: p2") \
+		>/dev/null || fail "dirty, without a rebase"
+	[ "$(git -C "$tmp/dirty" log -1 --format=%s HEAD~1)" = "p: p2" ] ||
+		fail "dirty: $(git -C "$tmp/dirty" log --format=%s)"
+	[ "$(tail -1 "$tmp/dirty/a.c")" = x ] || fail "dirty: your change"
+	# left as it was, the editor's template is an empty message
+	before=$(git -C "$tmp/dirty" rev-parse HEAD)
+	(cd "$tmp/dirty" && must_fail carve defer HEAD~2 r.c n1)
+	grep -q 'message is empty' "$tmp/must_fail.out" ||
+		fail "unedited: $(cat "$tmp/must_fail.out")"
+	[ "$(git -C "$tmp/dirty" rev-parse HEAD)" = "$before" ] ||
+		fail "unedited: HEAD moved"
+	(cd "$tmp/dirty" && carve status) | grep -q 'nothing in progress' ||
+		fail "unedited: state left"
+fi
 git checkout -q a.c
 # taking the whole commit leaves nothing
 printf 'int a;\nint a3;\n' >a.c
@@ -63,7 +87,10 @@ grep -q 'nothing would be left' "$tmp/must_fail.out" ||
 [ "$(git rev-parse HEAD)" = "$(git rev-parse main)" ] || fail "moved"
 carve status | grep -q 'nothing in progress' || fail "state after refusal"
 
-# the new commit's message editor gives up (EDITOR=true): resumable
+# the new commit's message editor gives up (EDITOR=true): the rebase can
+# be resumed
+GIT_CARVE_TEST_FLAGS=no-fast-move
+export GIT_CARVE_TEST_FLAGS
 printf 'int a;\nint a3;\nint a6;\n' >a.c
 printf 'int b;\nint b2;\nint b6;\n' >b.c
 commit_all "C6: a6 and b6"

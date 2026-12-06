@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# A drop, a move out, a move into an older or a newer commit or a new one
+# A drop, a move out, a move into an older or a newer commit or a new one,
 # a defer and an edit of a commit's lines go without a rebase (git replay,
 # git 2.44 and newer) and make the very commits the rebase makes: the same
 # ids, as the dates are fixed here, the same index and the same files.
@@ -47,6 +47,12 @@ same_as_rebase "new, signed off" "git config carve.signoff true" \
 same_as_rebase "new, signed off, editor" \
 	"git config carve.signoff true && GIT_EDITOR=$tmp/neweditor &&
 	export GIT_EDITOR" move HEAD~2 a.c o30,n30 --new-after HEAD~1
+
+# defer by the rebase refuses changes of yours
+same_as_rebase "defer" : defer HEAD~2 a.c n30 -m "P2: x"
+same_as_rebase "defer after" : defer HEAD~2 a.c n30 --after HEAD~1 -m "P2: x"
+same_as_rebase "defer, editor" \
+	"GIT_EDITOR=$tmp/neweditor && export GIT_EDITOR" defer HEAD~2 a.c n30
 
 for setup in : "$dirty"; do
 	same_as_rebase "drop ($setup)" "$setup" drop HEAD~2 a.c o30,n30

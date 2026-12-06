@@ -4,6 +4,9 @@
  * new commit after it gets them.
  */
 #include "ops/defer.h"
+#include "ops/move.h"
+#include "shared/commit.h"
+#include "shared/message.h"
 #include "ops/series.h"
 #include "read/status.h"
 #include "read/diff.h"
@@ -24,6 +27,16 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* The template of the new commit's message, made from target, into t. */
+static void defer_template(struct repo *r, const char *target,
+			   struct strbuf *t)
+{
+	char *subject = series_subject(r, target);
+
+	sb_addf(t, "\n\n# Split out of %.7s \"%s\".\n", target, subject);
+	free(subject);
+}
+
 static int commit_new(struct repo *r, const char *target)
 {
 	struct run_opts o = { .tty = true };
@@ -32,17 +45,13 @@ static int commit_new(struct repo *r, const char *target)
 	struct strbuf err = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
 	char *path = NULL;
-	char *subject;
 	int rc;
-
-	subject = series_subject(r, target);
 
 	argv_pushl(&a, "commit", "-q", NULL);
 	if (msg && *msg) {
 		argv_pushl(&a, "-m", msg, NULL);
 	} else {
-		sb_addf(&tmpl, "\n\n# Split out of %.7s \"%s\".\n", target,
-			subject);
+		defer_template(r, target, &tmpl);
 		state_write(r, "COMMIT_TEMPLATE", tmpl.buf, tmpl.len);
 		path = carve_path(r, "COMMIT_TEMPLATE");
 		argv_pushl(&a, "-t", path, NULL);
@@ -55,7 +64,6 @@ static int commit_new(struct repo *r, const char *target)
 	sb_release(&err);
 	argv_clear(&a);
 	free(msg);
-	free(subject);
 	free(path);
 	sb_release(&tmpl);
 	return rc ? -1 : 0;
@@ -213,6 +221,67 @@ out:
 	return rc;
 }
 
+/* What the message of the deferred commit is made from. */
+struct defer_msg {
+	const char *msg; /* given, or NULL or empty for the editor */
+	const char *target;
+};
+
+/*
+ * The deferred commit's message as commit_new has git commit make it: msg
+ * cleaned up as with git commit -m, or the editor on the template. The
+ * template is comments only, so left as it was it is an empty message.
+ */
+static int defer_message(struct repo *r, void *ctx, struct strbuf *out)
+{
+	const struct defer_msg *x = ctx;
+	struct strbuf t = STRBUF_INIT;
+	int rc = -1;
+
+	if (x->msg && *x->msg) {
+		message_cleanup(x->msg, 0, out);
+	} else {
+		defer_template(r, x->target, &t);
+		if (commit_edit(r, sb_str(&t), false, out))
+			goto out;
+	}
+	if (!out->len) {
+		repo_err(r, EMPTY_MESSAGE);
+		goto out;
+	}
+	rc = 0;
+out:
+	sb_release(&t);
+	return rc;
+}
+
+/*
+ * The defer without a rebase, as a move of the lines into a new commit
+ * right after the commit, or after after (move_lines). Nothing in the
+ * index or the work tree changes. Returns as move_lines with fast_only.
+ */
+static int defer_fast(struct repo *r, const char *full, const char *path,
+		      const char *spec, const char *after, const char *msg)
+{
+	struct defer_msg x = { msg, full };
+	struct strbuf said = STRBUF_INIT;
+	struct move_req m = { 0 };
+	int rc;
+
+	m.how = MOVE_NEW;
+	m.commit = full;
+	m.path = path;
+	m.sel = spec;
+	m.dest = after ? after : full;
+	m.message = defer_message;
+	m.ctx = &x;
+	m.editor = !(msg && *msg);
+	m.fast_only = true;
+	rc = move_lines(r, &m, &said);
+	sb_release(&said);
+	return rc;
+}
+
 int defer_lines(struct repo *r, const char *commit, const char *path,
 		const char *spec, const char *after, const char *msg)
 {
@@ -225,10 +294,6 @@ int defer_lines(struct repo *r, const char *commit, const char *path,
 
 	if (check_series_commit(r, commit, &full))
 		return -1;
-	if (!tree_is_clean(r, NULL)) {
-		refuse_dirty(r);
-		goto out;
-	}
 	head = repo_rev(r, "HEAD");
 	if (!head) {
 		repo_err(r, "cannot read HEAD");
@@ -251,6 +316,17 @@ int defer_lines(struct repo *r, const char *commit, const char *path,
 		}
 		sb_release(&range);
 		sb_release(&out);
+	}
+	/* HEAD is amended without a rebase below */
+	if (strcmp(head, full)) {
+		rc = defer_fast(r, full, path, spec, aft, msg);
+		if (rc != 2)
+			goto out;
+		rc = -1;
+	}
+	if (!tree_is_clean(r, NULL)) {
+		refuse_dirty(r);
+		goto out;
 	}
 	/* validate the selection before touching anything */
 	if (load_commit_diff(r, full, path, NULL, &fd))

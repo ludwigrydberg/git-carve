@@ -41,11 +41,22 @@ struct move_req {
 	const struct commit_opts *co; /* MOVE_NEW, MOVE_REWORD */
 	const char *content; /* the file as it is to be, for MOVE_EDIT */
 	size_t len;
+	/*
+	 * MOVE_NEW: the new commit's message from this instead of co, as
+	 * movefast.h asks for it (editor: it may open the editor), and only
+	 * without a rebase: where that cannot be, move_lines returns 2 and
+	 * changes nothing. For a caller with a rebase of its own (defer).
+	 */
+	int (*message)(struct repo *r, void *ctx, struct strbuf *out);
+	void *ctx;
+	bool editor;
+	bool fast_only;
 };
 
 /*
  * Returns 0 when done (*msg says what), 1 when stopped on a conflict
- * (r->err says how to go on), -1 on errors (nothing changed).
+ * (r->err says how to go on), -1 on errors (nothing changed), 2 for
+ * fast_only when the rebase would do it.
  */
 int move_lines(struct repo *r, const struct move_req *m, struct strbuf *msg);
 /*

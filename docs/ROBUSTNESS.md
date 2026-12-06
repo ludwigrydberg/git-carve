@@ -110,14 +110,15 @@ in the tree of your index, which it already is. A conflict falls back
 to the rebase as for a move. `tests/scenario/fixup-fast.sh` checks the
 same ids.
 
-Lines into a new commit touch no file either. Into a new
+Lines into a new commit, and a defer, touch no file either. Into a new
 commit after an older one, that commit gets the lines on its tree.
 After the commit itself or a newer one, the commit loses them and the
 new commit gets back the tree the newer one had, so every commit above
 keeps its tree. The message is made as `git commit` makes it, with the
 same template in the editor, which opens only once the commits are made
-and checked, so it never opens for a move the rebase then does.
-`tests/scenario/move-fast.sh` checks the same ids.
+and checked, so it never opens for a move the rebase then does. A defer
+needs no clean work tree this way. `tests/scenario/move-fast.sh` checks
+the same ids for both.
 
 **A last point of refusal.** Before an operation saves the work tree
 and starts to rewrite, it checks everything that could make it refuse:

@@ -264,6 +264,9 @@ split is finished.
 Move the selected lines of an older commit's diff out of it into a new
 commit right after it (or after a later commit). The new commit's tree
 equals the original commit's, and commits above keep their trees.
+With git 2.44 or newer and the conditions of a move without the work
+tree, it touches no file and works with changes of yours. Otherwise the
+index and the work tree must be clean.
 .TP
 .BR gc " [" \-\-force ]
 Remove what git carve left behind and is provably dead. That is state files

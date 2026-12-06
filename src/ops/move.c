@@ -1062,9 +1062,9 @@ static int try_fast(struct repo *r, const struct move_req *m,
 	if (m->how == MOVE_REWORD)
 		return reword_fast(r, head, full,
 				   m->co ? m->co->message : NULL);
-	f.message = new_message;
-	f.ctx = &nm;
-	f.editor = !(m->co && m->co->message);
+	f.message = m->message ? m->message : new_message;
+	f.ctx = m->message ? m->ctx : &nm;
+	f.editor = m->message ? m->editor : !(m->co && m->co->message);
 	paths = xcalloc(n, sizeof(*paths));
 	for (i = 0; i < n; i++)
 		paths[i] = m->nfiles ? m->files[i].path : m->path;
@@ -1138,6 +1138,10 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 	}
 	rc = try_fast(r, m, head, full, dest, dc, dd, &rem, &add,
 		      note.len ? note.buf : NULL);
+	if (rc > 0 && m->fast_only) {
+		rc = 2;
+		goto out;
+	}
 	if (rc <= 0) {
 		if (!rc)
 			say_done(how, full, msg);

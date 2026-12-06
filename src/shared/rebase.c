@@ -211,9 +211,9 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 {
 	struct strbuf range = STRBUF_INIT, out = STRBUF_INIT;
 	struct strbuf obj = STRBUF_INIT;
+	char *id, *head = NULL;
 	bool ancestor, merges;
 	int np = 0, rc = -1;
-	char *id;
 
 	*full = NULL;
 	if (foreign_rebase(r))
@@ -244,8 +244,15 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 	 * and the boundary, which shows up when it is an ancestor.
 	 */
 	sb_addf(&range, "%s..HEAD", id);
-	if (git_out(r, &out, "rev-list", "--parents", "--boundary", range.buf,
-		    NULL))
+	head = repo_rev(r, "HEAD");
+	/* the same commit asked for again, with HEAD where it was */
+	if (head && sl_cache(r)->id && sl_cache(r)->head &&
+	    !strcmp(sl_cache(r)->id, id) &&
+	    !strcmp(sl_cache(r)->head, head))
+		sb_add(&out, sb_str(&sl_cache(r)->list),
+		       sl_cache(r)->list.len);
+	else if (git_out(r, &out, "rev-list", "--parents", "--boundary",
+			 range.buf, NULL))
 		goto out;
 	if (!series_check(sb_str(&out), id, &ancestor, &merges))
 		goto out;
@@ -264,7 +271,8 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 	free(sl_cache(r)->id);
 	free(sl_cache(r)->head);
 	sl_cache(r)->id = xstrdup(id);
-	sl_cache(r)->head = repo_rev(r, "HEAD");
+	sl_cache(r)->head = head;
+	head = NULL;
 	sb_release(&sl_cache(r)->list);
 	sb_add(&sl_cache(r)->list, sb_str(&out), out.len);
 	*full = id;
@@ -272,6 +280,7 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 	rc = 0;
 out:
 	free(id);
+	free(head);
 	sb_release(&range);
 	sb_release(&out);
 	sb_release(&obj);
