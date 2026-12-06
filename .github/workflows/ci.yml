@@ -81,6 +81,25 @@ jobs:
       - name: make coverage
         run: make coverage COVERAGE_MIN=85
 
+  # The instructions git carve executes in each action, exact under
+  # cachegrind, against tests/perf/instructions.txt
+  instructions:
+    name: instructions
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      CC: gcc
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libncurses-dev pkg-config valgrind
+
+      - name: make kpi-insn
+        run: make kpi-insn
+
   # The run before a release: on a release-* branch (pushed before the
   # tag), every week and by hand.
   torture:

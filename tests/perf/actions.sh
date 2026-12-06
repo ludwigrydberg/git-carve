@@ -19,6 +19,9 @@
 #                         against tests/perf/targets.txt, the median of
 #                         ACTIONS_RUNS runs (3), and nothing else checked
 #                         (make kpi-actions)
+#   ACTIONS_INSN=1        the instructions of git carve itself in each
+#                         step instead, against tests/perf/instructions.txt
+#                         (make kpi-insn, see insn_run)
 . "$(dirname "$0")/../lib.sh"
 
 SERVE=$TESTS_DIR/../git-carve-serve
@@ -78,6 +81,8 @@ c() { git log --format=%H --grep="^s: commit $1\$" -1; }
 # --- the server and the steps ---------------------------------------------
 
 serve_start() {
+	: >"$tmp/insn"
+	[ -z "$ACTIONS_INSN" ] || return 0
 	rm -f "$tmp/req" "$tmp/answers" "$tmp/trace" "$tmp/trace2"
 	mkfifo "$tmp/req" "$tmp/answers"
 	env GIT_CARVE_TRACE="$tmp/trace" GIT_TRACE2_EVENT="$tmp/trace2" \
@@ -88,15 +93,48 @@ serve_start() {
 }
 
 serve_stop() {
+	[ -z "$ACTIONS_INSN" ] || return 0
 	exec 3>&- 4<&-
 	wait "$serve_pid"
 }
 
+# insn_run <step> <command...>: run the command with the instructions it
+# executes itself (not those of its gits) added to $tmp/insn as
+# "<step> <count>". cachegrind counts them exactly, where valgrind runs.
+# macOS has no valgrind on arm64, and the instructions retired that
+# time -l gives vary by a few percent from run to run there, good for a
+# look but not for the check.
+insn_run() {
+	_s=$1
+	shift
+	if command -v valgrind >/dev/null; then
+		valgrind -q --tool=cachegrind --cache-sim=no \
+			--cachegrind-out-file="$tmp/cg.out" "$@"
+		_rc=$?
+		_i=$(sed -n 's/^summary: *//p' "$tmp/cg.out")
+	else
+		/usr/bin/time -l -o "$tmp/time.out" "$@"
+		_rc=$?
+		_i=$(awk '/instructions retired/ { print $1 }' "$tmp/time.out")
+	fi
+	echo "$_s ${_i:-?}" >>"$tmp/insn"
+	return $_rc
+}
+
 # act_req <name> <request> [stopped]: one request, which must succeed, or
-# with stopped stop at a conflict
+# with stopped stop at a conflict. With ACTIONS_INSN each request has a
+# server of its own, so that its instructions are counted apart.
 act_req() {
-	printf '%s\n' "$2" >&3
-	IFS= read -r _a <&4 || fail "$1: the server ended: $(cat "$tmp/serve.err")"
+	if [ -n "$ACTIONS_INSN" ]; then
+		printf '%s\n' "$2" | insn_run "$1" "$SERVE" >"$tmp/answer" \
+			2>"$tmp/serve.err"
+		IFS= read -r _a <"$tmp/answer" ||
+			fail "$1: the server ended: $(cat "$tmp/serve.err")"
+	else
+		printf '%s\n' "$2" >&3
+		IFS= read -r _a <&4 ||
+			fail "$1: the server ended: $(cat "$tmp/serve.err")"
+	fi
 	case $3:$_a in
 	:'{"ok":true'*) ;;
 	stopped:'{"ok":false,"stopped":true'*) ;;
@@ -110,9 +148,13 @@ act_req() {
 act_cli() {
 	_n=$1
 	shift
-	env GIT_CARVE_TRACE="$tmp/trace" GIT_TRACE2_EVENT="$tmp/trace2" \
-		"$CARVE_CLI" "$@" >"$tmp/cli.out" 2>&1 ||
-		fail "$_n: git-carve-cli $*: $(cat "$tmp/cli.out")"
+	if [ -n "$ACTIONS_INSN" ]; then
+		insn_run "$_n" "$CARVE_CLI" "$@" >"$tmp/cli.out" 2>&1
+	else
+		env GIT_CARVE_TRACE="$tmp/trace" \
+			GIT_TRACE2_EVENT="$tmp/trace2" \
+			"$CARVE_CLI" "$@" >"$tmp/cli.out" 2>&1
+	fi || fail "$_n: git-carve-cli $*: $(cat "$tmp/cli.out")"
 	echo "$_n" >>"$tmp/steps"
 }
 
@@ -209,6 +251,7 @@ run() {
 	git reset -q
 	git checkout -q a.c
 	act_cli defer defer "$(c 2)" s2.c n1 -m "s: deferred"
+	[ -z "$ACTIONS_INSN" ] || return 0
 
 	awk -v whole="$whole" -f "$TESTS_DIR/perf/actions.awk" \
 		"$tmp/trace" "$tmp/trace2" >"$tmp/rows"
@@ -247,6 +290,41 @@ if [ -n "$ACTIONS_KERNEL" ]; then
 	awk -f "$TESTS_DIR/perf/kernel.awk" "$TESTS_DIR/perf/targets.txt" \
 		"$out"/run.*
 	rm -rf "$out"
+	exit 0
+fi
+
+# --- the instructions -----------------------------------------------------
+
+# Each step's instructions against tests/perf/instructions.txt, which
+# holds those of the Linux job of CI (gcc, cachegrind). More than 3 % above
+# fails, and so does a step without a count there. Without the file the
+# counts are only printed. ACTIONS_SAVE=1 writes them.
+if [ -n "$ACTIONS_INSN" ]; then
+	insn=$TESTS_DIR/perf/instructions.txt
+	run 1100 3
+	if [ -n "$ACTIONS_SAVE" ]; then
+		cp "$tmp/insn" "$insn"
+		echo "wrote $insn"
+	fi
+	if [ ! -f "$insn" ]; then
+		echo "the instructions of each step (no $insn to check them against):"
+		sed 's/^/	/' "$tmp/insn"
+		exit 0
+	fi
+	awk 'FILENAME == ARGV[1] { want[$1] = $2; next }
+		{ w = want[$1]
+		  if (w == "")
+			  printf "	%-20s %12s  no count in instructions.txt\n", $1, $2
+		  else if ($2 !~ /^[0-9]+$/ || $2 > w * 1.03)
+			  printf "	%-20s %12s  was %s\n", $1, $2, w }' \
+		"$insn" "$tmp/insn" >"$tmp/over"
+	awk '{ s += $2 } END { printf "%d steps, %d instructions\n", NR, s }' \
+		"$tmp/insn"
+	[ ! -s "$tmp/over" ] || {
+		echo "instructions over tests/perf/instructions.txt by more than 3 % (ACTIONS_SAVE=1 takes them, with the reason in the commit):"
+		cat "$tmp/over"
+		fail "instructions"
+	}
 	exit 0
 fi
 

@@ -201,6 +201,12 @@ kpi-actions: git-carve-cli git-carve-serve
 	@test -n "$(ACTIONS_KERNEL)" || { echo "give ACTIONS_KERNEL=<linux repo>"; exit 2; }
 	@ACTIONS_KERNEL="$(ACTIONS_KERNEL)" sh tests/perf/actions.sh
 
+# the instructions of git carve itself in every step of
+# tests/perf/actions.sh, under cachegrind, against
+# tests/perf/instructions.txt (the Linux job of CI)
+kpi-insn: git-carve-cli git-carve-serve
+	@ACTIONS_INSN=1 sh tests/perf/actions.sh
+
 kpi-save: git-carve git-carve-cli
 	@KPI_FULL=1 KPI_SAVE=1 sh tests/perf/kpi.sh
 
@@ -300,5 +306,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes

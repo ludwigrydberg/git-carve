@@ -50,6 +50,17 @@ the objects of the checkout and nothing else, so the branches, stash and
 refs of the run stay in it. `make profile STEP=<step>
 ACTIONS_KERNEL=<linux checkout>` profiles one step there.
 
+`make kpi-insn` counts the instructions git carve itself executes in
+each step, without those of its gits, under cachegrind: the same on any
+machine and at any load, unlike times. Each step runs in a
+git-carve-serve or git-carve-cli of its own, so the counts include the
+start of the program. The CI job `instructions` (Linux, gcc) fails when
+a step is more than 3 % over `tests/perf/instructions.txt`;
+`ACTIONS_SAVE=1` writes the file from a run. Without valgrind, as on
+macOS on arm64, the counts are the instructions retired that `time -l`
+reports, which vary by a few percent from run to run: a look, not a
+check.
+
 ## The steps of the TUI
 
 | KPI | What it measures |
