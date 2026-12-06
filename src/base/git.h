@@ -32,6 +32,14 @@ struct repo {
 	 * changed meanwhile: undo_run records none then.
 	 */
 	bool untouched;
+	/*
+	 * Set by an operation that changed commits and refs, and of the
+	 * index, the work tree and the tree of HEAD only what status_paths
+	 * says (nothing when empty), so that a frontend asks the status of
+	 * those paths alone (repo_status_paths).
+	 */
+	bool status_paths_set;
+	struct argv status_paths;
 	/* how often this process holds the lock of git carve (carvelock.h) */
 	int lock_depth;
 	int lock_taken; /* how often it was taken, nesting not counted */
@@ -151,6 +159,8 @@ int repo_err(struct repo *r, const char *fmt, ...) PRINTF_LIKE(2, 3);
  * it when it fills its cache, and once is enough.
  */
 void repo_on_release(struct repo *r, void (*fn)(struct repo *r));
+/* What the operation changed: status_paths, as n paths (none: NULL, 0). */
+void repo_status_paths(struct repo *r, const char *const *paths, size_t n);
 /* Whether the repository has remote-tracking branches, usually without git. */
 bool repo_has_remotes(struct repo *r);
 /* After repo_err(), keep what git printed as the error's detail. */

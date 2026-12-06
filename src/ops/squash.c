@@ -344,6 +344,8 @@ static int squash_fast(struct repo *r, const struct squash_plan *p)
 		goto out;
 	}
 	rc = tseq_finish(r, p->tip, tip.buf, "carve: squash");
+	if (!rc)
+		repo_status_paths(r, NULL, 0);
 out:
 	if (rc > 0)
 		sb_reset(&r->err);

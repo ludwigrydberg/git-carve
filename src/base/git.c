@@ -24,6 +24,16 @@ int repo_err(struct repo *r, const char *fmt, ...)
 	return -1;
 }
 
+void repo_status_paths(struct repo *r, const char *const *paths, size_t n)
+{
+	size_t i;
+
+	argv_clear(&r->status_paths);
+	for (i = 0; i < n; i++)
+		argv_push(&r->status_paths, paths[i]);
+	r->status_paths_set = true;
+}
+
 void repo_on_release(struct repo *r, void (*fn)(struct repo *r))
 {
 	size_t i;
@@ -335,6 +345,7 @@ void repo_release(struct repo *r)
 	sb_release(&r->ie_line);
 	free(r->ix_tree);
 	free(r->ix_tree_stamp);
+	argv_clear(&r->status_paths);
 	for (i = 0; i < r->ngpath; i++) {
 		free(r->gpath_name[i]);
 		free(r->gpath[i]);

@@ -624,6 +624,11 @@ int move_fast(struct repo *r, const struct move_fast *f)
 		rc = move_into(r, f, branch, &c, &tip, &new_tip);
 	else
 		rc = move_out(r, f, branch, &c, &tip, &new_tip);
+	/* into another commit or a new one, the tip's tree stays */
+	if (!rc && (f->how == MOVE_INTO || f->how == MOVE_NEW))
+		repo_status_paths(r, NULL, 0);
+	else if (!rc)
+		repo_status_paths(r, f->paths, f->npaths);
 out:
 	if (rc > 0)
 		sb_reset(&r->err);
@@ -764,6 +769,8 @@ int reword_fast(struct repo *r, const char *head, const char *commit,
 	if (!rc && git_quiet(r, "update-ref", "-m", "carve: reword", "HEAD",
 			     new_tip.buf, head, NULL))
 		rc = -1;
+	if (!rc)
+		repo_status_paths(r, NULL, 0);
 out:
 	if (rc > 0)
 		sb_reset(&r->err);

@@ -473,15 +473,54 @@ static bool after_split_status(void)
 }
 
 /*
+ * After an operation that said what it changed (status_paths) the status
+ * is what it was with the status of those paths now, and the untracked
+ * files are as they were.
+ */
+static bool paths_status(const struct file_status *was, size_t n)
+{
+	struct file_status *v, *fresh = NULL, *old = NULL;
+	const struct argv *p = &ui.r->status_paths;
+	size_t nfresh = 0, nold = 0, i;
+	bool cand = false;
+
+	if (!ui.r->status_paths_set)
+		return false;
+	if (p->n && load_status_paths(ui.r, (const char *const *)p->v, p->n,
+				      &fresh, &nfresh))
+		return false;
+	v = xcalloc(n + 1, sizeof(*v));
+	for (i = 0; i < n; i++) {
+		v[i] = was[i];
+		v[i].path = xstrdup(was[i].path);
+		v[i].from_x = was[i].from_x ? xstrdup(was[i].from_x) : NULL;
+		v[i].from_y = was[i].from_y ? xstrdup(was[i].from_y) : NULL;
+	}
+	for (i = 0; i < nfresh; i++)
+		cand |= rename_letters(&fresh[i]);
+	ui.ntracked = status_splice(&v, n, (const char *const *)p->v, p->n,
+				    fresh, nfresh, &old, &nold);
+	ui.tracked = v;
+	for (i = 0; i < nold; i++)
+		cand |= rename_letters(&old[i]);
+	free_status(old, nold);
+	ui.keep_renames = !cand;
+	ui.skip_scan = true;
+	return true;
+}
+
+/*
  * The status that follows from what was just done, without git, when it
  * can. Each shortcut is good for the next reload only.
  */
 static bool status_known(const struct file_status *before, size_t n)
 {
-	bool known = (ui.after_commit && after_commit_status(before, n)) ||
+	bool known = paths_status(before, n) ||
+		     (ui.after_commit && after_commit_status(before, n)) ||
 		     (ui.after_split && after_split_status());
 
 	ui.after_commit = ui.after_split = false;
+	ui.r->status_paths_set = false;
 	return known;
 }
 
