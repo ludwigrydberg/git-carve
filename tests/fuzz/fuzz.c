@@ -39,6 +39,7 @@
 #include "ops/defer.h"
 #include "read/diffload.h"
 #include "change/pathdiff.h"
+#include "base/gitver.h"
 
 static uint64_t rng_state;
 
@@ -1326,7 +1327,8 @@ int main(void)
 	if ((s = getenv("FUZZ_START")))
 		start = strtoul(s, NULL, 10);
 	run_start = start;
-	if (repo_open(&repo)) {
+	/* the version too, as the frontends, for what newer git can do */
+	if (repo_open(&repo) || check_git_version_cached(&repo)) {
 		fprintf(stderr, "fuzz: %s\n", repo.err.buf);
 		return 1;
 	}
