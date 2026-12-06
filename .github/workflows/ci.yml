@@ -58,6 +58,23 @@ jobs:
           make clean
           make check SANITIZE=1
 
+  # The git of an Ubuntu release, in a container (tests/linux/run.sh).
+  # 24.04 has git 2.43, without git replay, where every change of the
+  # series goes through the rebase. 26.04 has a git with it.
+  git-versions:
+    name: ${{ matrix.image }} git
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'ubuntu:26.04']
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: make check with gcc and clang
+        run: sh tests/linux/run.sh -i ${{ matrix.image }} check
+
   quality:
     name: lint, analyze, coverage
     runs-on: ubuntu-latest
@@ -135,3 +152,24 @@ jobs:
 
       - name: make torture
         run: make torture
+
+  # make torture with the git of each Ubuntu release, as git-versions
+  torture-git-versions:
+    name: torture ${{ matrix.image }} git
+    if: >-
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/heads/release-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:24.04', 'ubuntu:26.04']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: make torture
+        run: sh tests/linux/run.sh -i ${{ matrix.image }} -c gcc torture

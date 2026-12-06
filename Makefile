@@ -172,6 +172,13 @@ check: check-build
 torture: check-build
 	@sh tests/torture.sh $(CHECK_TESTS)
 
+# make check and make torture in Linux containers (Docker), with the git
+# of Ubuntu 24.04 and of 26.04, gcc and clang (tests/linux/run.sh).
+check-linux:
+	@sh tests/linux/run.sh check
+torture-linux:
+	@sh tests/linux/run.sh torture
+
 check-commits:
 	@sh tests/check-commits.sh $(BASE)
 
@@ -309,5 +316,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-linux torture-linux check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes
