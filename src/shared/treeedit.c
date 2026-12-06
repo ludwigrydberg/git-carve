@@ -130,7 +130,9 @@ static int rewrite_patch(struct repo *r, const struct tree_job *j, size_t k,
 			const char *m = memchr(l, ' ', len);
 
 			m = memchr(m + 1, ' ', len - (size_t)(m + 1 - l));
-			m = memchr(m + 1, ' ', len - (size_t)(m + 1 - l)) + 1;
+			m = (const char *)memchr(m + 1, ' ',
+						 len - (size_t)(m + 1 - l)) +
+			    1;
 			if (len - (size_t)(m - l) != 6 ||
 			    (memcmp(m, "100644", 6) && memcmp(m, "100755", 6)))
 				return tree_not_simple(r, "a link or a submodule");

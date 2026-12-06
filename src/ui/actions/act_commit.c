@@ -269,7 +269,7 @@ void act_fixup_commit(bool amend)
 		return;
 	}
 	if (!amend && !staged_any()) {
-		if (dp == &ui.dp[0] && dp->fd && !dp->too_big &&
+		if (dp && dp == &ui.dp[0] && dp->fd && !dp->too_big &&
 		    fdiff_line_ops(dp->fd, NULL)) {
 			size_t a, b;
 

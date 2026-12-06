@@ -369,11 +369,13 @@ char *index_tree_from(struct repo *r, const char *tree,
 		if (ea && eb && !strcmp(ea->mode, eb->mode) &&
 		    !strcmp(ea->oid, eb->oid))
 			continue;
-		c[nc].path = ea ? ea->path : eb->path;
-		if (ea) {
-			snprintf(c[nc].mode, sizeof(c[nc].mode), "%s", ea->mode);
-			c[nc].oid = xstrdup(ea->oid);
+		if (!ea) {
+			c[nc++].path = eb->path;
+			continue;
 		}
+		c[nc].path = ea->path;
+		snprintf(c[nc].mode, sizeof(c[nc].mode), "%s", ea->mode);
+		c[nc].oid = xstrdup(ea->oid);
 		nc++;
 	}
 	if (!nc) {
