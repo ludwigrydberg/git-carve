@@ -405,6 +405,25 @@ out:
  * up to the newer one are replayed without them, and from the newer one
  * on every tree is as it was. The tip's tree stays.
  */
+/*
+ * The tree a move into dest d or after it starts from: d's with the lines
+ * added for an older dest, else c's without them. In job->out.
+ */
+static int dest_or_commit_tree(struct repo *r, const struct move_fast *f,
+			       const struct cmeta *c, const struct cmeta *d,
+			       struct tree_job *job)
+{
+	bool older = f->dd > f->dc;
+
+	job->tree = older ? d->tree : c->tree;
+	job->patch = older ? f->add : f->rem;
+	job->len = older ? f->addlen : f->remlen;
+	job->reverse = !older;
+	job->paths = f->paths;
+	job->npaths = f->npaths;
+	return trees_apply(r, job, 1);
+}
+
 static int move_into(struct repo *r, const struct move_fast *f,
 		     const char *branch, const struct cmeta *c,
 		     const struct cmeta *tip, struct strbuf *new_tip)
@@ -422,13 +441,7 @@ static int move_into(struct repo *r, const struct move_fast *f,
 	}
 	if (rc)
 		goto out;
-	job.tree = older ? d.tree : c->tree;
-	job.patch = older ? f->add : f->rem;
-	job.len = older ? f->addlen : f->remlen;
-	job.reverse = !older;
-	job.paths = f->paths;
-	job.npaths = f->npaths;
-	rc = trees_apply(r, &job, 1);
+	rc = dest_or_commit_tree(r, f, c, &d, &job);
 	if (rc)
 		goto out;
 	if (older) {
@@ -521,13 +534,7 @@ static int move_new(struct repo *r, const struct move_fast *f,
 	rc = cmeta_read(r, f->dest, &d);
 	if (rc)
 		goto out;
-	job.tree = older ? d.tree : c->tree;
-	job.patch = older ? f->add : f->rem;
-	job.len = older ? f->addlen : f->remlen;
-	job.reverse = !older;
-	job.paths = f->paths;
-	job.npaths = f->npaths;
-	rc = trees_apply(r, &job, 1);
+	rc = dest_or_commit_tree(r, f, c, &d, &job);
 	if (rc)
 		goto out;
 	if (older) {
