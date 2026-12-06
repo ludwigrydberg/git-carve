@@ -5,7 +5,8 @@
 # series ends in the same tree, the work tree and index stay as they were,
 # and a fixup without its commit stays where it is. --dry-run only lists. A
 # conflict stops, with SQUASH in the status, abort puts all back and
-# continue goes on. undo takes a squash back.
+# continue goes on. undo takes a squash back. A file only touched does
+# not stop it.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -120,4 +121,16 @@ done
 git log --format=%s up..HEAD | grep -q 'fixup!' && fail "fixup left"
 [ "$(git show HEAD:b.c)" = "x = 3" ] || fail "content after continue"
 carve status | grep -q "nothing in progress" || fail "still in progress"
+
+# a file only touched: the stash of the rebase runs once the index is
+# refreshed (git 2.50 fails it once before)
+printf 'y\n' >y.c
+git add y.c
+git commit -q -m "drv: add y"
+printf 'y\ny2\n' >y.c
+git commit -q -am "fixup! drv: add y"
+touch -t 203001020304 base.c
+(GIT_CARVE_TEST_FLAGS=no-fast-move && export GIT_CARVE_TEST_FLAGS &&
+	carve squash >"$tmp/out" 2>&1) || fail "touched: $(cat "$tmp/out")"
+git log --format=%s up..HEAD | grep -q 'fixup!' && fail "touched: fixup left"
 exit 0

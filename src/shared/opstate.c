@@ -100,6 +100,20 @@ out:
 }
 
 /*
+ * git stash create into out. git 2.50 fails once on files that were only
+ * touched, until the index is refreshed: then it runs again.
+ */
+static int stash_create(struct repo *r, struct strbuf *out)
+{
+	if (!git_out(r, out, "stash", "create", "git carve", NULL))
+		return 0;
+	sb_reset(out);
+	if (git_quiet(r, "update-index", "-q", "--refresh", NULL))
+		sb_reset(&r->err);
+	return git_out(r, out, "stash", "create", "git carve", NULL);
+}
+
+/*
  * Snapshot the index and work tree with git stash create, which makes a
  * commit whose tree is the work tree and whose second parent is the index,
  * and keep it in a ref, as this operation's (state "snapshot"). The caller
@@ -113,8 +127,7 @@ int save_worktree(struct repo *r)
 	struct strbuf out = STRBUF_INIT;
 	int rc = 0;
 
-	if (git_out(r, &out, "stash", "create", "git carve", NULL) &&
-	    (sb_reset(&out), save_with_ita(r, &out))) {
+	if (stash_create(r, &out) && (sb_reset(&out), save_with_ita(r, &out))) {
 		free(pending);
 		sb_release(&out);
 		return repo_err(r, "cannot save the work tree state (git "
