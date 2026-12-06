@@ -9,9 +9,7 @@
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
-major=$(git version | sed 's/git version \([0-9]*\)\..*/\1/')
-minor=$(git version | sed 's/git version [0-9]*\.\([0-9]*\).*/\1/')
-[ "$major" -gt 2 ] || [ "$minor" -ge 44 ] || skip "git replay needs git 2.44"
+need_git_replay
 
 i=1; while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
 printf 'b 1\nb 2\n' >b.c
@@ -25,32 +23,10 @@ echo "c 1" >c.c; commit_all P4
 src=$(pwd)
 
 # dir_state <dir>: HEAD, the index and the files of a copy
+# shellcheck disable=SC2329 # called by same_as_rebase
 dir_state() {
 	(cd "$1" && git rev-parse HEAD && git write-tree &&
 		git status --porcelain && cat a.c b.c c.c new.c 2>/dev/null)
-}
-
-# both <name> <setup> <carve args...>: the same in a copy without and in
-# one with the rebase, which must end alike, the first without a rebase
-both() {
-	_n=$1 _setup=$2
-	shift 2
-	rm -rf "$tmp/fast" "$tmp/slow"
-	cp -R "$src" "$tmp/fast"
-	cp -R "$src" "$tmp/slow"
-	(cd "$tmp/fast" && eval "$_setup" &&
-		env GIT_CARVE_TRACE="$tmp/trace" "$CARVE_CLI" "$@") \
-		>"$tmp/out.fast" 2>&1 || fail "$_n: $(cat "$tmp/out.fast")"
-	(cd "$tmp/slow" && eval "$_setup" &&
-		env GIT_CARVE_TEST_FLAGS=no-fast-move "$CARVE_CLI" "$@") \
-		>"$tmp/out.slow" 2>&1 || fail "$_n, rebase: $(cat "$tmp/out.slow")"
-	[ "$(dir_state "$tmp/fast")" = "$(dir_state "$tmp/slow")" ] ||
-		fail "$_n: not as the rebase makes it
-without: $(dir_state "$tmp/fast")
-rebase:  $(dir_state "$tmp/slow")"
-	cmp -s "$tmp/out.fast" "$tmp/out.slow" ||
-		fail "$_n: says $(cat "$tmp/out.fast"), the rebase $(cat "$tmp/out.slow")"
-	rm -f "$tmp/trace"
 }
 
 # fast: the last run went without a rebase
@@ -63,10 +39,10 @@ fast() {
 }
 dirty='echo "l 1 mine" >c.c && echo staged >>b.c && git add b.c'
 for setup in : "$dirty"; do
-	both "drop ($setup)" "$setup" drop HEAD~2 a.c o30,n30
-	both "out ($setup)" "$setup" move HEAD~2 a.c o30,n30 --out
-	both "into older ($setup)" "$setup" move HEAD~2 a.c o30,n30 --into HEAD~3
-	both "into newer ($setup)" "$setup" move HEAD~2 a.c o30,n30 --into HEAD~1
+	same_as_rebase "drop ($setup)" "$setup" drop HEAD~2 a.c o30,n30
+	same_as_rebase "out ($setup)" "$setup" move HEAD~2 a.c o30,n30 --out
+	same_as_rebase "into older ($setup)" "$setup" move HEAD~2 a.c o30,n30 --into HEAD~3
+	same_as_rebase "into newer ($setup)" "$setup" move HEAD~2 a.c o30,n30 --into HEAD~1
 done
 
 # each of those went without a rebase

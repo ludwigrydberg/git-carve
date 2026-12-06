@@ -337,6 +337,42 @@ kernel_worktree() {
 	unset GIT_AUTHOR_DATE GIT_COMMITTER_DATE
 }
 
+# have_git_replay: whether git is 2.44 or newer, for git replay, and
+# need_git_replay skips the test without it
+have_git_replay() {
+	_major=$(git version | sed 's/git version \([0-9]*\)\..*/\1/')
+	_minor=$(git version | sed 's/git version [0-9]*\.\([0-9]*\).*/\1/')
+	[ "$_major" -gt 2 ] || [ "$_minor" -ge 44 ]
+}
+need_git_replay() {
+	have_git_replay || skip "git replay needs git 2.44"
+}
+
+# same_as_rebase <name> <setup> <carve args...>: carve in two copies of
+# $src, after <setup>, without and with the rebase (no-fast-move). They
+# must end alike by ${state_of:-dir_state} <dir>, a function of the test,
+# and say the same. The trace of the first is in $tmp/trace.
+same_as_rebase() {
+	_n=$1 _setup=$2
+	shift 2
+	rm -rf "$tmp/fast" "$tmp/slow" "$tmp/trace"
+	cp -R "$src" "$tmp/fast"
+	cp -R "$src" "$tmp/slow"
+	(cd "$tmp/fast" && eval "$_setup" &&
+		env GIT_CARVE_TRACE="$tmp/trace" "$CARVE_CLI" "$@") \
+		>"$tmp/out.fast" 2>&1 || fail "$_n: $(cat "$tmp/out.fast")"
+	(cd "$tmp/slow" && eval "$_setup" &&
+		env GIT_CARVE_TEST_FLAGS=no-fast-move "$CARVE_CLI" "$@") \
+		>"$tmp/out.slow" 2>&1 || fail "$_n, rebase: $(cat "$tmp/out.slow")"
+	_fast=$("${state_of:-dir_state}" "$tmp/fast")
+	_slow=$("${state_of:-dir_state}" "$tmp/slow")
+	[ "$_fast" = "$_slow" ] || fail "$_n: not as the rebase makes it
+without: $_fast
+rebase:  $_slow"
+	cmp -s "$tmp/out.fast" "$tmp/out.slow" ||
+		fail "$_n: says $(cat "$tmp/out.fast"), the rebase $(cat "$tmp/out.slow")"
+}
+
 # kernel_clone <repo> <rev> <dir>: a clone of a Linux checkout at <rev>
 # in <dir>, the current directory then, sharing its objects (git clone
 # --shared) but nothing else. Branches, the stash and undo refs made in it
