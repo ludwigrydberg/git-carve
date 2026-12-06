@@ -989,17 +989,28 @@ static int rebase_patches(struct repo *r, const struct move_req *m,
 /* What a move of how did to full, into msg. */
 static void say_done(enum move_how how, const char *full, struct strbuf *msg)
 {
-	static const char *const done[] = {
-		TAKEN_OUT_MSG,
-		"dropped from %.7s",
-		"moved from %.7s",
-		"moved from %.7s into a new commit",
-		"%.7s has its new message",
-		"%.7s has the lines as edited",
-	};
-
-	if (msg)
-		sb_addf(msg, done[how], full);
+	if (!msg)
+		return;
+	switch (how) {
+	case MOVE_OUT:
+		sb_addf(msg, TAKEN_OUT_MSG, full);
+		break;
+	case MOVE_DROP:
+		sb_addf(msg, "dropped from %.7s", full);
+		break;
+	case MOVE_INTO:
+		sb_addf(msg, "moved from %.7s", full);
+		break;
+	case MOVE_NEW:
+		sb_addf(msg, "moved from %.7s into a new commit", full);
+		break;
+	case MOVE_REWORD:
+		sb_addf(msg, "%.7s has its new message", full);
+		break;
+	case MOVE_EDIT:
+		sb_addf(msg, "%.7s has the lines as edited", full);
+		break;
+	}
 }
 
 /* What the message of a new commit of a move is made from. */

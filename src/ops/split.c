@@ -528,9 +528,9 @@ static void save_abort_index(struct repo *r)
 static int split_here(struct repo *r, const char *mode)
 {
 	struct strbuf raw = STRBUF_INIT, par = STRBUF_INIT;
-	char *head = NULL, *parents = NULL, *msg, *sym;
+	char *head = NULL, *parents = NULL, *sym;
 	int nparents = 0, rc = -1;
-	const char *p, *q;
+	const char *msg, *p, *q;
 	bool known;
 
 	head = repo_rev(r, "HEAD^{commit}");

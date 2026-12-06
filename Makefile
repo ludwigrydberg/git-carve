@@ -42,6 +42,13 @@ endif
 CFLAGS ?= -O2 -g
 WERROR ?= 1
 WARN := -Wall -Wextra -Wshadow -Wno-unused-parameter
+# what gcc and clang both check without a finding in the tree, so that
+# none comes in (-Wwrite-strings and -Wcast-qual are left out, the test
+# tables put string constants in char pointers)
+WARN += -Wmissing-prototypes -Wstrict-prototypes -Wmissing-declarations \
+	-Wold-style-definition -Wredundant-decls -Wvla -Wundef \
+	-Wpointer-arith -Wcast-align -Wdouble-promotion -Wformat=2 \
+	-Wimplicit-fallthrough -Wunused-macros
 ifeq ($(WERROR),1)
 WARN += -Werror
 endif
