@@ -10,10 +10,9 @@
 #                           counts compared with tests/perf/kpi-full.txt
 #   make kpi-save           the same, writing the results as the baseline
 #   KPI_KERNEL=<linux repo> KPI_FROM=v7.1 KPI_TO=v7.2 make kpi
-#                           a real kernel increment instead, in a temporary
-#                           worktree of that repository, which is not
-#                           touched otherwise, against
-#                           tests/perf/kpi-kernel.txt
+#                           a real kernel increment instead, in a shared
+#                           clone of that repository, which is not touched
+#                           otherwise, against tests/perf/kpi-kernel.txt
 #   make check              a small tree, process counts only, against
 #                           tests/perf/kpi-quick.txt
 #
@@ -86,11 +85,15 @@ kpi_tree() {
 	git reset -q main
 }
 
-# kernel_tree makes a detached worktree of KPI_KERNEL at KPI_TO, reset to
-# KPI_FROM, and removes it at the end.
+# kernel_tree makes a shared clone of KPI_KERNEL at KPI_TO, reset to
+# KPI_FROM on a branch whose upstream is KPI_FROM. The series keys write
+# refs, and a clone keeps them out of KPI_KERNEL.
 kernel_tree() {
-	kernel_worktree "$KPI_KERNEL" "${KPI_TO:-v7.2}" "$tmp/kernel"
+	kernel_clone "$KPI_KERNEL" "${KPI_TO:-v7.2}" "$tmp/kernel"
 	git reset -q "${KPI_FROM:-v7.1}"
+	git checkout -q -b kpi
+	git branch -q up
+	git branch -q --set-upstream-to=up
 	skip_case_twins
 	# the line the search looks for, in the last changed file
 	_last=$(git diff --name-only | tail -1)
@@ -164,6 +167,7 @@ until_screen() {
 		if [ "$(perl -e "print $(now) > $_end ? 1 : 0")" = 1 ]; then
 			echo "$kpi - -" >>"$results"
 			printf '  %-22s timed out waiting for %s\n' "$kpi" "$1"
+			screen 2>/dev/null | sed 's/^/	/'
 			return 1
 		fi
 		sleep 0.05
@@ -291,6 +295,31 @@ until_screen "SPLIT"
 start split-abort
 keys X y
 until_screen "split aborted"
+
+# 10. a new message for the commit below HEAD, then u, and the first
+# changed line of its diff dropped from it, then u. HEAD has every other
+# change of the tree.
+cat >"$tmp/editor" <<'X'
+#!/bin/sh
+printf 'kpi: reworded\n' >"$1"
+X
+keys J J
+wait_screen "Commit ~1 ("
+start reword
+keys r
+until_screen "has its new message"
+start undo-reword
+keys u
+until_screen "undid "
+tui_focus "Commit ~1:"
+step_keys g g ')' d
+wait_screen "Drop the "
+start drop
+keys y
+until_screen "dropped from "
+start undo-drop
+keys u
+until_screen "undid "
 tui_quit
 
 # --- the results ----------------------------------------------------------

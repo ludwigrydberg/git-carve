@@ -12,3 +12,7 @@ unstage-all 6 0.46
 commit-all 8 0.17
 split 16 0.32
 split-abort 10 0.18
+reword 17 0.26
+undo-reword 10 0.18
+drop 25 0.34
+undo-drop 15 0.19

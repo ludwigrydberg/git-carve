@@ -10,7 +10,7 @@ result of common actions with about 15,000 changed files.
 | `make check` | process counts only, on a small tree of 450 changed files, against `tests/perf/kpi-quick.txt` |
 | `make kpi` | time common actions on a generated tree (20,000 files with 15,000 changed and 1,500 new), against `tests/perf/kpi-full.txt` |
 | `make kpi-save` | the same, saving the results as the new baseline (`KPI_SHOW=<step>` prints the git processes of one step) |
-| `KPI_KERNEL=<linux repo> KPI_FROM=v7.1 KPI_TO=v7.2 make kpi` | a real kernel increment, in a temporary worktree of that repository, against `tests/perf/kpi-kernel.txt` |
+| `KPI_KERNEL=<linux repo> KPI_FROM=v7.1 KPI_TO=v7.2 make kpi` | a real kernel increment, in a shared clone of that repository, against `tests/perf/kpi-kernel.txt` |
 
 A step's git processes are those its keys cause, from the TUI waiting
 idle before them until it is idle again (`GIT_CARVE_IDLE`), and they
@@ -78,6 +78,10 @@ check.
 | commit-all | `c` with everything staged |
 | split | `s` on that commit |
 | split-abort | `X` on that split |
+| reword | `r` on the commit below HEAD, which HEAD's big commit is replayed over |
+| undo-reword | `u` after it |
+| drop | `d` on the first changed line of that commit's diff |
+| undo-drop | `u` after it |
 | rss-kb | memory of the TUI after startup |
 
 ## Results

@@ -14,7 +14,7 @@
 #   ACTIONS_SHOW=<step>   print the gits of one step
 #   ACTIONS_TIMES=1       print the times and index writes of the bigger
 #                         tree too (writes vary with timing, see run)
-#   ACTIONS_KERNEL=<repo> the steps on a worktree of a Linux checkout at
+#   ACTIONS_KERNEL=<repo> the steps on a shared clone of a Linux checkout at
 #                         ACTIONS_REV (its last tag), with the times
 #                         against tests/perf/targets.txt, the median of
 #                         ACTIONS_RUNS runs (3), and nothing else checked

@@ -14,10 +14,7 @@ tui_start() {
 		GIT_CARVE_IDLE=$tmp/idle ${TUI_ENV} \
 		$CARVE 2>>$tmp/tui.err" ||
 		fail "tmux new-session"
-	# TUI_CLEANUP is more to do on exit, since a script's own trap is
-	# replaced
-	trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; eval "${TUI_CLEANUP:-:}";
-		cleanup_tmp' EXIT
+	trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 	# the first screen can be slow on a cold machine
 	wait_screen "Files" 150
 }
