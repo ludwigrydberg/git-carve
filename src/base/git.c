@@ -488,11 +488,12 @@ char *repo_index_path(struct repo *r)
 void repo_txn_forget(struct repo *r)
 {
 	free(r->txn_expect);
-	free(r->txn_expect_tree);
+	free(r->undo_tree);
+	free(r->undo_stamp);
 	free(r->txn_before);
 	free(r->txn_after);
 	free(r->txn_after_stamp);
-	r->txn_expect = r->txn_expect_tree = r->txn_before = NULL;
+	r->txn_expect = r->txn_before = r->undo_tree = r->undo_stamp = NULL;
 	r->txn_after = r->txn_after_stamp = NULL;
 	r->txn_done = false;
 	while (r->txn_nfiles) {

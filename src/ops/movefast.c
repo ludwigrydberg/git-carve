@@ -12,6 +12,8 @@
 #include "base/gitver.h"
 #include "base/spawn.h"
 #include "base/testpoint.h"
+#include "change/snapshot.h"
+#include "change/treebuild.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
@@ -301,6 +303,55 @@ out:
 }
 
 /*
+ * The index before the restore into pre, when it is the one undo found
+ * the tree of (by stamp). Otherwise pre stays empty.
+ */
+static void index_before(struct repo *r, struct index_copy *pre)
+{
+	char *stamp;
+
+	if (!r->undo_tree || !r->undo_stamp || index_save(r, pre))
+		return;
+	stamp = index_stamp_of(pre->data.buf, pre->data.len);
+	if (!stamp || strcmp(stamp, r->undo_stamp))
+		index_copy_release(pre);
+	free(stamp);
+}
+
+/*
+ * The HEAD and index the move made, for its undo entry: the index's tree
+ * from undo's tree before it and the entries the restore changed, so undo
+ * runs no git write-tree (45 ms on a kernel tree).
+ */
+static void note_made(struct repo *r, const struct index_copy *pre,
+		      const char *new_tip)
+{
+	struct index_copy post = INDEX_COPY_INIT;
+	char *tree;
+
+	if (!pre->exists || index_save(r, &post))
+		return;
+	tree = index_tree_from(r, r->undo_tree, pre, &post);
+	if (tree && test_flag("check-index-tree")) {
+		char *want = git_line(r, "write-tree", NULL);
+
+		if (!want || strcmp(want, tree))
+			repo_warn(r, "check-index-tree: %s, not %s\n",
+				  want ? want : "none", tree);
+		free(want);
+	}
+	if (tree) {
+		free(r->op_head);
+		free(r->op_index);
+		free(r->op_stamp);
+		r->op_head = xstrdup(new_tip);
+		r->op_index = tree;
+		r->op_stamp = index_stamp_of(post.data.buf, post.data.len);
+	}
+	index_copy_release(&post);
+}
+
+/*
  * Lines out of the commit, into the work tree or gone with it, or (edit)
  * the commit's lines as you edited them, in the work tree too.
  */
@@ -310,6 +361,7 @@ static int move_out(struct repo *r, const struct move_fast *f,
 {
 	struct strbuf nc = STRBUF_INIT, paths = STRBUF_INIT, e = STRBUF_INIT,
 		      src = STRBUF_INIT;
+	struct index_copy pre = INDEX_COPY_INIT;
 	struct tree_job jobs[2] = { 0 };
 	struct argv a = ARGV_INIT;
 	struct cmeta t = { 0 };
@@ -369,6 +421,7 @@ static int move_out(struct repo *r, const struct move_fast *f,
 	 * read-tree
 	 * of both tips would walk both trees whole.
 	 */
+	index_before(r, &pre);
 	sb_addf(&src, "--source=%s", new_tip->buf);
 	argv_pushl(&a, "--literal-pathspecs", "restore", src.buf, "--staged",
 		   NULL);
@@ -389,6 +442,7 @@ static int move_out(struct repo *r, const struct move_fast *f,
 	}
 	test_point("move:fast-ref");
 	state_remove(r);
+	note_made(r, &pre, new_tip->buf);
 	rc = 0;
 	goto out;
 undo:
@@ -405,6 +459,7 @@ undo:
 out:
 	for (i = 0; i < 2; i++)
 		free(jobs[i].out);
+	index_copy_release(&pre);
 	cmeta_release(&t);
 	argv_clear(&a);
 	sb_release(&nc);

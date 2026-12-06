@@ -140,9 +140,9 @@ int txn_begin(struct repo *r, struct txn *t)
 					     t->start.data.len);
 		char hex[65];
 
-		if (stamp && r->txn_expect_tree &&
-		    !strcmp(stamp, r->txn_expect))
-			r->txn_before = xstrdup(r->txn_expect_tree);
+		if (stamp && r->undo_tree && r->undo_stamp &&
+		    !strcmp(stamp, r->undo_stamp))
+			r->txn_before = xstrdup(r->undo_tree);
 		else if (index_root_tree(&t->start,
 					 strlen(repo_empty_tree(r)) / 2, hex))
 			r->txn_before = xstrdup(hex);

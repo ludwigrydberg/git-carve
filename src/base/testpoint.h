@@ -26,7 +26,8 @@ void test_point(const char *name);
  * index-copy-fails (no private copy of the index at all), no-fast-move
  * (a move through the rebase where it would go without one), or
  * check-index-tree (a transaction checks the tree it made from the
- * changed entries against write-tree and fails on a difference). False
+ * changed entries against write-tree and fails on a difference, a move
+ * without a rebase warns). False
  * otherwise.
  */
 bool test_flag(const char *name);

@@ -120,15 +120,19 @@ static int capture_head(struct repo *r, struct undo_state *st, bool report,
 
 		st->head = h ? h : xstrdup("-");
 	}
-	if (r->ix_tree && r->ix_tree_stamp) {
+	if ((r->ix_tree && r->ix_tree_stamp) ||
+	    (r->undo_tree && r->undo_stamp)) {
 		char *now = repo_index_stamp(r);
-		bool same;
+		const char *tree = NULL;
 
-		same = now && !strcmp(now, r->ix_tree_stamp);
-
+		/* the index of the frontend's status, or the one before */
+		if (now && r->ix_tree_stamp && !strcmp(now, r->ix_tree_stamp))
+			tree = r->ix_tree;
+		else if (now && r->undo_stamp && !strcmp(now, r->undo_stamp))
+			tree = r->undo_tree;
 		free(now);
-		if (same) {
-			st->index = xstrdup(r->ix_tree);
+		if (tree) {
+			st->index = xstrdup(tree);
 			return 0;
 		}
 	}
@@ -1914,12 +1918,17 @@ void undo_txn_expect(struct repo *r, const struct undo_state *before,
 {
 	/* a transaction of the operation tells what it began and published */
 	repo_txn_forget(r);
-	if (!before->index ||
-	    (!index_only(op) && op_table[op_by_name(op)].undo != UNDO_WORKTREE))
+	if (!before->index)
+		return;
+	/* for any change of the index from there, by stamp */
+	if (before->stamp) {
+		r->undo_tree = xstrdup(before->index);
+		r->undo_stamp = xstrdup(before->stamp);
+	}
+	if (!index_only(op) && op_table[op_by_name(op)].undo != UNDO_WORKTREE)
 		return;
 	/* the index the before state's tree is of */
 	r->txn_expect = xstrdup(before->stamp ? before->stamp : "-");
-	r->txn_expect_tree = xstrdup(before->index);
 }
 
 /* An operation with no undo entry, since its index has no tree. */

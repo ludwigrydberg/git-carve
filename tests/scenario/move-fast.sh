@@ -10,6 +10,9 @@
 new_repo
 
 need_git_replay
+# the index tree for undo checked against write-tree, a warning otherwise
+GIT_CARVE_TEST_FLAGS=check-index-tree
+export GIT_CARVE_TEST_FLAGS
 
 i=1; while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
 printf 'b 1\nb 2\n' >b.c
