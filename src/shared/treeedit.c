@@ -261,6 +261,7 @@ static int store_files(struct repo *r, const char *top,
 out:
 	sb_release(&f);
 	sb_release(&paths);
+	sb_release(&oids);
 	return rc;
 }
 
