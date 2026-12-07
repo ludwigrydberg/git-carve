@@ -34,8 +34,7 @@ git branch -q --set-upstream-to=up
 edit "l 5" "l 5 W"
 i=0; while [ $i -le 100 ]; do echo $i >u$i.t; i=$((i + 1)); done
 
-TMUX_SOCK="carve-test-$$"
-unset TMUX
+tmux_sock
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \

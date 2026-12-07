@@ -20,13 +20,12 @@ commit_all base
 printf 'a 1\na 2 HEAD\n' >a.c
 commit_all "drv: head"
 
-TMUX_SOCK="carve-test-$$"
-unset TMUX
+tmux_sock
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 
 # open_carve: Vim with :Carve in the repository
 open_carve() {
-	tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+	tmux_sock
 	tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 		"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 		--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \

@@ -15,8 +15,7 @@ echo l >a.c
 commit_all base
 echo l2 >>a.c
 
-TMUX_SOCK="carve-test-$$"
-unset TMUX
+tmux_sock
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \

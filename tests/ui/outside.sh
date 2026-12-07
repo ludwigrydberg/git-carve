@@ -41,8 +41,7 @@ command -v vim >/dev/null 2>&1 || exit 0
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa || exit 0
 stopped
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
-TMUX_SOCK="carve-test-$$"
-unset TMUX
+tmux_sock
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 160 -y 40 -s t \
 	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \

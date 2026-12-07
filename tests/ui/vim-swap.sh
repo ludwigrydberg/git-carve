@@ -29,8 +29,7 @@ done
 kill -9 $left
 wait $left 2>/dev/null
 
-TMUX_SOCK="carve-test-$$"
-unset TMUX
+tmux_sock
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'set directory=$tmp/swap' \

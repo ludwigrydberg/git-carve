@@ -68,16 +68,17 @@ keys : 4 Enter Space
 wait_index f.c 'one\ntwo\nTWO\nthree\nfour\n'
 tui_quit
 
-# --- a resize while the editor has the terminal
+# --- a resize while the editor has the terminal, written once the socket
+# of the session is known
+export GIT_EDITOR="$tmp/editor"
+tui_start
 cat >"$tmp/editor" <<X
 #!/bin/sh
-tmux -L "carve-test-$$" resize-window -t t -x 90 -y 26
+tmux -L "$TMUX_SOCK" resize-window -t t -x 90 -y 26
 sleep 0.3
 exit 0
 X
 chmod +x "$tmp/editor"
-export GIT_EDITOR="$tmp/editor"
-tui_start
 wait_screen "M f.c"
 keys e
 # the status line on the last row of the new size once the editor is done.
@@ -93,7 +94,7 @@ tui_quit
 export GIT_EDITOR=true
 
 # --- Ctrl-Z and fg from an interactive shell
-TMUX_SOCK="carve-test-$$"
+tmux_sock
 tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 100 -y 30 -s t \
 	"PS1='SHELL> ' LC_ALL=C TERM=screen sh -i" ||
 	fail "tmux shell"

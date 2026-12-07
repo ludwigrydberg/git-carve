@@ -4,10 +4,21 @@
 . "$(dirname "$0")/../lib.sh"
 command -v tmux >/dev/null 2>&1 || skip "tmux not installed"
 
+# tmux_sock: a socket of its own for the next tmux server, the one before
+# stopped. A server exits when its last session ends, and a client that
+# meets it then fails with "server exited unexpectedly".
+tmux_sock() {
+	if [ -n "${TMUX_SOCK:-}" ]; then
+		tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+	fi
+	tmux_n=$((${tmux_n:-0} + 1))
+	TMUX_SOCK="carve-test-$$-$tmux_n"
+	unset TMUX
+}
+
 # tui_start runs git carve in a 120x40 detached session in the cwd.
 tui_start() {
-	TMUX_SOCK="carve-test-$$"
-	unset TMUX
+	tmux_sock
 	: >"$tmp/idle"
 	tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x "${TUI_W:-120}" -y "${TUI_H:-40}" \
 		-s t "LC_ALL=${TUI_LOCALE:-C} TERM=${TUI_TERM:-screen} \
