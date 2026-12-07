@@ -302,8 +302,8 @@ fi
 
 # Each step's instructions against tests/perf/instructions.txt, which
 # holds those of the Linux job of CI (gcc, cachegrind). More than 3 % above
-# fails, and so does a step without a count there. Without the file the
-# counts are only printed. ACTIONS_SAVE=1 writes them.
+# fails, and so does a step without a count there or no file at all.
+# ACTIONS_SAVE=1 writes them.
 if [ -n "$ACTIONS_INSN" ]; then
 	insn=$TESTS_DIR/perf/instructions.txt
 	run 1100 3
@@ -312,9 +312,9 @@ if [ -n "$ACTIONS_INSN" ]; then
 		echo "wrote $insn"
 	fi
 	if [ ! -f "$insn" ]; then
-		echo "the instructions of each step (no $insn to check them against):"
+		echo "the instructions of each step:"
 		sed 's/^/	/' "$tmp/insn"
-		exit 0
+		fail "no $insn to check them against (ACTIONS_SAVE=1 writes it)"
 	fi
 	awk 'FILENAME == ARGV[1] { want[$1] = $2; next }
 		{ w = want[$1]

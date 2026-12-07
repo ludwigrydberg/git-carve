@@ -104,11 +104,13 @@ jobs:
         run: make coverage COVERAGE_MIN=85
 
   # The instructions git carve executes in each action, exact under
-  # cachegrind, against tests/perf/instructions.txt
+  # cachegrind, against tests/perf/instructions.txt. They depend on the
+  # compiler and the C library, so the release is the one the file came
+  # from (tests/linux/run.sh -i ubuntu:24.04 -c gcc kpi-insn).
   instructions:
     name: instructions
     if: github.event_name == 'push' || github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       CC: gcc
     steps:
