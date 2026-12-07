@@ -606,7 +606,8 @@ static int start_rebase(struct repo *r, const char *base, const char *todo)
 	}
 	/* git runs it as sh -c '<editor> "$@"': our todo over its own */
 	sb_addf(&ed, "cp '%s'", file);
-	rc = rebase_start(r, base, ed.buf, false, &e);
+	/* a commit the lines leave empty goes, as without a rebase */
+	rc = rebase_start(r, base, ed.buf, REBASE_DROP_EMPTY, &e);
 	if (rc && !rebase_in_progress(r))
 		rc = git_fail(r, "git rebase", &e);
 	else

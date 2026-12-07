@@ -88,11 +88,30 @@ carve continue >/dev/null || fail "continue: $(carve status)"
 [ "$(git log -1 --format=%s)" = P4 ] || fail "after continue: $(subjects)"
 grep -q '^l 30 P4$' a.c || fail "P4 lost"
 carve status 2>&1 | grep -q '^MOVE' && fail "still in progress"
-# and abort takes it all back
+# all the lines of P2 into P1 leave P2 out, through the rebase too
 p4=$(git rev-parse HEAD)
-must_fail carve move HEAD~2 a.c o20,n20 --into HEAD~3
+for flags in "" no-fast-move; do
+	GIT_CARVE_TEST_FLAGS=$flags carve move HEAD~2 a.c o20,n20 \
+		--into HEAD~3 >"$tmp/out" 2>&1 ||
+		fail "all of P2 ($flags): $(cat "$tmp/out")"
+	[ "$(subjects)" = "P4 P3 P1 base " ] ||
+		fail "all of P2 ($flags): $(subjects)"
+	[ "$(tree_of HEAD)" = "$(tree_of "$p4")" ] ||
+		fail "all of P2 ($flags): the tip changed"
+	git reset -q --hard "$p4"
+done
+# and abort takes a move that stops all back: P6 changes line 32 next to
+# line 31 of P5, which leaves P5
+edit "l 5" "l 5 P5"
+edit "l 31" "l 31 P5"
+commit_all P5
+edit "l 32" "l 32 P6"
+commit_all P6
+p6=$(git rev-parse HEAD)
+must_fail carve move HEAD~1 a.c o31,n31 --out
+carve status | grep -q "^MOVE " || fail "no stop: $(cat "$tmp/must_fail.out")"
 carve abort >/dev/null 2>&1
-[ "$(git rev-parse HEAD)" = "$p4" ] || fail "abort: $(subjects)"
+[ "$(git rev-parse HEAD)" = "$p6" ] || fail "abort: $(subjects)"
 # nothing of the moves left behind in $GIT_DIR/carve
 carve move HEAD a.c o20,n20 --into HEAD~1 >/dev/null 2>&1 || :
 left=

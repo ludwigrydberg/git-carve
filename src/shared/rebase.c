@@ -642,7 +642,7 @@ long series_count(struct repo *r, const char *tip, const char *base)
 }
 
 int rebase_start(struct repo *r, const char *base, const char *seq,
-		 bool autosquash, struct strbuf *err)
+		 unsigned int flags, struct strbuf *err)
 {
 	const char *env[] = { NULL, GIT_EDITOR_QUIET, NULL };
 	struct run_opts o = { .env = env };
@@ -653,8 +653,12 @@ int rebase_start(struct repo *r, const char *base, const char *seq,
 	sb_addf(&envs, "GIT_SEQUENCE_EDITOR=%s", seq ? seq : "true");
 	env[0] = envs.buf;
 	argv_pushl(&a, "rebase", "-i", "--no-autostash",
-		   autosquash ? "--autosquash" : "--no-autosquash",
-		   base ? base : "--root", NULL);
+		   flags & REBASE_AUTOSQUASH ? "--autosquash" :
+					       "--no-autosquash",
+		   NULL);
+	if (flags & REBASE_DROP_EMPTY)
+		argv_push(&a, "--empty=drop");
+	argv_push(&a, base ? base : "--root");
 	rc = run_git(&a, &o, NULL, err);
 	argv_clear(&a);
 	sb_release(&envs);
@@ -682,7 +686,7 @@ int rebase_edit_at(struct repo *r, const char *commit, const char *break_after)
 		"&& index(b, $2) == 1 { print \"break\" }"
 		"' \"$1\" >\"$1.carve\" && mv \"$1.carve\" \"$1\" #",
 		commit, break_after ? break_after : "\"\"");
-	rebase_start(r, parent, ed.buf, false, &e);
+	rebase_start(r, parent, ed.buf, 0, &e);
 	head = repo_rev(r, "HEAD");
 	if (!rebase_in_progress(r) || !head || strcmp(head, commit)) {
 		git_fail(r, "git rebase", &e);
@@ -753,7 +757,8 @@ int rebase_from(struct repo *r, const char *target, const char *seq,
 	struct strbuf e = STRBUF_INIT;
 	int rc;
 
-	rc = rebase_start(r, parent, seq, autosquash, &e);
+	rc = rebase_start(r, parent, seq, autosquash ? REBASE_AUTOSQUASH : 0,
+			  &e);
 	if (rebase_in_progress(r))
 		rc = 1;
 	else if (rc)

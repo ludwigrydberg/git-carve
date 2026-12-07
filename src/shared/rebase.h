@@ -10,13 +10,21 @@
  */
 int check_series_commit(struct repo *r, const char *commit, char **full);
 
+/* What rebase_start asks of the rebase besides its todo. */
+enum rebase_flags {
+	REBASE_AUTOSQUASH = 1 << 0,
+	/* a commit that becomes empty is left out, where -i stops */
+	REBASE_DROP_EMPTY = 1 << 1,
+};
+
 /*
  * git rebase -i onto base, or --root for NULL, with seq as the sequence
  * editor and quiet message editors. A NULL seq leaves git's todo as it is.
- * Returns git's exit status, with its stderr in err.
+ * flags are of enum rebase_flags. Returns git's exit status, with its
+ * stderr in err.
  */
 int rebase_start(struct repo *r, const char *base, const char *seq,
-		 bool autosquash, struct strbuf *err);
+		 unsigned int flags, struct strbuf *err);
 /*
  * Start a rebase that stops at commit (edit), optionally with a break
  * right after break_after.
