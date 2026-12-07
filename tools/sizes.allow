@@ -5,7 +5,7 @@ src/change/patch.c 627
 src/ops/absorb.c 670
 src/ops/fixup.c 892
 src/ops/move.c 1244
-src/ops/movefast.c 696
+src/ops/movefast.c 699
 src/ops/split.c 1238
 src/ops/undo.c 1608
 src/shared/rebase.c 648
