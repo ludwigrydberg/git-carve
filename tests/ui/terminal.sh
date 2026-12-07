@@ -99,11 +99,25 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 100 -y 30 -s t \
 	fail "tmux shell"
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 wait_screen "SHELL>"
+fg_command() {
+	tmux -L "$TMUX_SOCK" display -p -t t '#{pane_current_command}'
+}
+shell_command=$(fg_command)
+# wait_shell: until the shell has the terminal again, git carve stopped or
+# gone. Prompts of earlier runs on the screen say nothing about that, and
+# keys sent before it would go to git carve.
+wait_shell() {
+	_n=$WAIT_TRIES
+	while [ "$(fg_command)" != "$shell_command" ]; do
+		_n=$((_n - 1))
+		[ "$_n" -gt 0 ] || fail "git carve did not stop: $(screen)"
+		sleep 0.1
+	done
+}
 keys "cd '$PWD' && '$CARVE' 2>>'$tmp/tui.err'" Enter
 wait_screen "M f.c"
 keys C-z
-wait_gone "Tab: pane"
-wait_screen "SHELL>"
+wait_shell
 # resize while stopped, then come back
 tui_resize 90 28
 keys fg Enter
@@ -111,7 +125,7 @@ wait_row 'Tab: pane' 27
 keys g g Enter
 wait_screen "Staged (1)"
 keys q
-wait_screen "SHELL>"
+wait_shell
 
 # Ctrl-Z while a git runs (a slow diff of an untracked file) stops git
 # carve once that git is done, with no key after it
@@ -122,13 +136,12 @@ wait_screen "M f.c"
 keys / n.t Enter
 wait_screen "loading the diff of n.t"
 keys C-z
-wait_gone "Tab: pane"
-wait_screen "SHELL>"
+wait_shell
 rm "$tmp/bin/git"
 keys fg Enter
 wait_screen "Tab: pane"
 keys q
-wait_screen "SHELL>"
+wait_shell
 
 # Ctrl-Z while git carve waits for the answer of a cat-file worker, which
 # the terminal stops too. The worker goes on, and git carve stops once it
@@ -155,11 +168,10 @@ while [ ! -e "$tmp/asked" ]; do
 done
 keys C-z
 : >"$tmp/go"
-wait_gone "Tab: pane"
-wait_screen "SHELL>"
+wait_shell
 rm "$tmp/bin/git"
 keys fg Enter
 wait_screen "Tab: pane"
 keys q
-wait_screen "SHELL>"
+wait_shell
 check_sanitizers
