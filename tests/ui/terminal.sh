@@ -129,4 +129,37 @@ keys fg Enter
 wait_screen "Tab: pane"
 keys q
 wait_screen "SHELL>"
+
+# Ctrl-Z while git carve waits for the answer of a cat-file worker, which
+# the terminal stops too. The worker goes on, and git carve stops once it
+# has its answer. The worker that starts after the others are killed
+# waits for go.
+git_shim "case \"\$*\" in *'cat-file --batch'*)
+	echo \$\$ >>'$tmp/cat.pids'
+	if [ -e '$tmp/hold' ]; then
+		: >'$tmp/asked'
+		while [ ! -e '$tmp/go' ]; do sleep 0.1; done
+	fi ;;
+esac"
+keys "'$CARVE' 2>>'$tmp/tui.err'" Enter
+wait_screen "M f.c"
+: >"$tmp/hold"
+# shellcheck disable=SC2046
+kill $(cat "$tmp/cat.pids") 2>/dev/null || :
+keys r
+_n=$WAIT_TRIES
+while [ ! -e "$tmp/asked" ]; do
+	_n=$((_n - 1))
+	[ "$_n" -gt 0 ] || fail "no cat-file worker asked after r"
+	sleep 0.1
+done
+keys C-z
+: >"$tmp/go"
+wait_gone "Tab: pane"
+wait_screen "SHELL>"
+rm "$tmp/bin/git"
+keys fg Enter
+wait_screen "Tab: pane"
+keys q
+wait_screen "SHELL>"
 check_sanitizers

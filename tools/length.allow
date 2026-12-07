@@ -1,7 +1,7 @@
 # Functions with more than 100 lines of code as they are (see
 # complexity.allow).
-src/base/spawn.c:exchange 106
-src/base/spawn.c:spawn_wait 104
+src/base/spawn.c:exchange 104
+src/base/spawn.c:spawn_wait 101
 src/ops/absorb.c:blame_change 103
 src/ops/defer.c:defer_lines 118
 src/ops/defer.c:defer_run 138

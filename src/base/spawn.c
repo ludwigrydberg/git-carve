@@ -117,14 +117,11 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 			   o->lim.progress || (watch && !armed) ? 300 : -1);
 		if (prc < 0) {
 			/*
-			 * Ctrl-Z stops the git too, and what it runs, all in
-			 * the terminal's process group of git carve: they go
-			 * on, and git carve stops once they are done
+			 * Ctrl-Z, whose handler of the TUI lets the git go on
+			 * (term.c)
 			 */
-			if (errno == EINTR) {
-				kill(0, SIGCONT);
+			if (errno == EINTR)
 				continue;
-			}
 			break;
 		}
 		if (!prc) {
@@ -406,13 +403,9 @@ static int spawn_wait(const char *const *argv, const struct run_opts *o,
 		close(perr[0]);
 	}
 
-	while (!reaped && waitpid(pid, &status, 0) < 0) {
+	while (!reaped && waitpid(pid, &status, 0) < 0)
 		if (errno != EINTR)
 			return -1;
-		/* as in exchange, but a child on the terminal stops with us */
-		if (!o->tty)
-			kill(0, SIGCONT);
-	}
 	trace(argv, t0);
 	if (out && !out->buf)
 		sb_add(out, "", 0);

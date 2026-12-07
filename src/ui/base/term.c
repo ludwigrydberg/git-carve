@@ -89,8 +89,17 @@ volatile sig_atomic_t want_stop;
 
 static void on_sigtstp(int sig)
 {
+	int e = errno;
+
 	(void)sig;
 	want_stop = 1;
+	/*
+	 * The terminal stopped the gits we run too, which are in our process
+	 * group. They go on, since we may be waiting for one, and we stop
+	 * once nothing is waited for.
+	 */
+	kill(0, SIGCONT);
+	errno = e;
 }
 
 void set_tstp(bool ours)
