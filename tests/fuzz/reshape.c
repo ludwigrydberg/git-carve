@@ -12,7 +12,7 @@
  *       model takes them out of its file
  *   I12 move, squash and squash into keep the tip's tree and the commits
  *       below the oldest one changed, and a new commit after a newer one
- *       has its tree
+ *       has its tree. A move that takes all the commit has leaves it out.
  *   I13 absorb leaves the work tree as it was with nothing staged and the
  *       series as long, and moves the tip only when it moved a block
  *   I14 a conflict aborted leaves HEAD, the index and the files as before
@@ -315,6 +315,35 @@ static void blob_at(const char *commit, const char *path, struct strbuf *out)
 	sb_release(&spec);
 }
 
+/*
+ * Whether commit changes nothing but path, and its parent has path as
+ * without has it. A move of the lines then leaves nothing of the commit.
+ */
+static bool emptied(const char *commit, const char *path,
+		    const struct strbuf *without)
+{
+	struct strbuf names = STRBUF_INIT, range = STRBUF_INIT,
+		      blob = STRBUF_INIT;
+	char *parent;
+	bool gone;
+
+	sb_addf(&range, "%s^", commit);
+	parent = rev(range.buf);
+	if (git_out(&repo, &names, "diff", "--name-only", "-z", parent, commit,
+		    NULL))
+		fatal("diff --name-only");
+	gone = names.len == strlen(path) + 1 && !strcmp(sb_str(&names), path);
+	if (gone) {
+		blob_at(parent, path, &blob);
+		gone = sb_same(&blob, without);
+	}
+	free(parent);
+	sb_release(&names);
+	sb_release(&range);
+	sb_release(&blob);
+	return gone;
+}
+
 static void same_tree(const char *a, const char *b, const char *what)
 {
 	struct strbuf sa = STRBUF_INIT, sb = STRBUF_INIT;
@@ -498,6 +527,63 @@ static void add_fixups(void)
 	}
 }
 
+/* The commit of base..HEAD with this subject, or NULL. */
+static char *find_subject(const char *base, const char *subject)
+{
+	struct strbuf range = STRBUF_INIT, log = STRBUF_INIT;
+	size_t n = strlen(subject);
+	const char *p, *nl;
+	char *found = NULL;
+
+	sb_addf(&range, "%s..HEAD", base);
+	if (git_out(&repo, &log, "log", "--format=%H %s", range.buf, NULL))
+		fatal("log");
+	for (p = sb_str(&log); *p && !found; p = *nl ? nl + 1 : nl) {
+		nl = strchr(p, '\n');
+		if (!nl)
+			nl = p + strlen(p);
+		if ((size_t)(nl - p) == 41 + n && !strncmp(p + 41, subject, n))
+			found = xstrndup(p, 40);
+	}
+	sb_release(&range);
+	sb_release(&log);
+	return found;
+}
+
+/* The commit that was HEAD~i, found by its subject, or NULL. */
+static char *series_at(const char *base, int i)
+{
+	char subject[32];
+
+	snprintf(subject, sizeof(subject), "series %d", 3 - i);
+	return find_subject(base, subject);
+}
+
+/*
+ * How many commits newer than the oldest one a move changed (HEAD~k and
+ * HEAD~d) left the series. The change can leave nothing of them, and the
+ * rebase and git replay leave them out. Any other commit must stay, and
+ * the commit itself unless gone.
+ */
+static int left_out(const struct op *o, int k, int d, bool gone)
+{
+	int i, lost = 0, oldest = k > d ? k : d;
+	char *c;
+
+	for (i = 0; i < 4; i++) {
+		c = series_at(o->base, i);
+		if (c) {
+			free(c);
+			continue;
+		}
+		if (i == k ? !gone :
+			     i >= oldest || (o->shape == INTO && i == d))
+			fatal("I12: a commit left the series");
+		lost += i != k;
+	}
+	return lost;
+}
+
 /*
  * I11 to I13 on what o did from start to end, the series from base, which
  * had before commits. The commit was HEAD~k, dest HEAD~d.
@@ -507,17 +593,27 @@ static void check(const struct op *o, const struct snap *start,
 		  const struct strbuf *without, int k, int d)
 {
 	struct strbuf blob = STRBUF_INIT, log = STRBUF_INIT;
+	bool moved = o->shape == INTO || o->shape == NEW;
 	int now = count_since(o->base);
+	int lost = 0;
+	bool gone;
 	char *c;
+
+	/* the commit is left out, a drop of all of it is refused */
+	gone = moved && emptied(o->m.commit, o->m.path, without);
+	if (moved || o->shape == DROP)
+		lost = left_out(o, k, d, gone);
 
 	switch (o->shape) {
 	case DROP:
 	case INTO:
-		if (now != before)
+		if (now != before - gone - lost)
 			fatal("I12: the series has another length");
 		if (o->shape == INTO)
 			same_tree("HEAD", start->head, "I12: tip tree changed");
-		c = at(k);
+		if (gone)
+			break;
+		c = series_at(o->base, k);
 		if (o->shape == DROP || d < k) {
 			/* the commit lost the lines */
 			blob_at(c, o->m.path, &blob);
@@ -530,12 +626,14 @@ static void check(const struct op *o, const struct snap *start,
 		free(c);
 		break;
 	case NEW:
-		if (now != before + 1)
+		if (now != before + 1 - gone - lost)
 			fatal("I12: no new commit");
 		same_tree("HEAD", start->head, "I12: tip tree changed");
 		if (d <= k) {
 			/* the new commit, after the commit or a newer one */
-			c = at(d);
+			c = find_subject(o->base, "new piece");
+			if (!c)
+				fatal("I12: no new commit");
 			same_tree(c, o->m.dest, "I12: the new commit's tree");
 			free(c);
 		}
