@@ -82,6 +82,15 @@ new_repo() {
 	if [ -n "$CARVE_HOSTILE" ]; then
 		write_hostile_config "$GIT_CONFIG_GLOBAL"
 	fi
+	# No housekeeping of git after a commit. From git 2.56 it writes the
+	# commit graph once there are enough commits, and the gits a test
+	# counts would depend on how many it made.
+	cat >>"$GIT_CONFIG_GLOBAL" <<-EOF
+	[maintenance]
+		auto = false
+	[gc]
+		auto = 0
+	EOF
 	ln -s "$CARVE" "$tmp/bin/git-carve"
 	PATH="$tmp/bin:$PATH"
 	export PATH
