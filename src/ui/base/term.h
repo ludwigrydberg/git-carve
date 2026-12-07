@@ -16,6 +16,11 @@ bool ask_yes(struct strbuf *q);
 void show_warnings(void);
 /* Ctrl-Z handled by us (leaving curses first), or by the default. */
 void set_tstp(bool ours);
+/*
+ * Until a key can be read, ms pass (-1 for ever) or a Ctrl-Z came, also
+ * one that came just before.
+ */
+void wait_key(int ms);
 /* Leave curses for a child that needs the terminal, and come back. */
 void suspend_curses(void);
 void resume_curses(void);

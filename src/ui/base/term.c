@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* Terminal handling, prompts and the list overlay. */
 #include "ui/base/term.h"
+#include <fcntl.h>
+#include <poll.h>
 #include "ops/undo.h"
 #include "ui/base/text.h"
 #include "ui/base/msg.h"
@@ -86,6 +88,11 @@ static void sync_size(void)
  * properly.
  */
 volatile sig_atomic_t want_stop;
+/*
+ * A byte for every Ctrl-Z, so that wait_key wakes up even when the signal
+ * came just before it waited (the self-pipe trick)
+ */
+static int stop_pipe[2] = { -1, -1 };
 
 static void on_sigtstp(int sig)
 {
@@ -99,17 +106,40 @@ static void on_sigtstp(int sig)
 	 * once nothing is waited for.
 	 */
 	kill(0, SIGCONT);
+	if (stop_pipe[1] >= 0) {
+		ssize_t n = write(stop_pipe[1], "z", 1);
+
+		(void)n;
+	}
 	errno = e;
 }
 
 void set_tstp(bool ours)
 {
 	struct sigaction sa;
+	int i;
 
+	if (ours && stop_pipe[0] < 0 && !pipe(stop_pipe))
+		for (i = 0; i < 2; i++) {
+			fcntl(stop_pipe[i], F_SETFL,
+			      fcntl(stop_pipe[i], F_GETFL) | O_NONBLOCK);
+			fcntl(stop_pipe[i], F_SETFD, FD_CLOEXEC);
+		}
 	memset(&sa, 0, sizeof(sa));
 	sa.sa_handler = ours ? on_sigtstp : SIG_DFL;
 	sigemptyset(&sa.sa_mask);
 	sigaction(SIGTSTP, &sa, NULL);
+}
+
+void wait_key(int ms)
+{
+	struct pollfd p[2] = { { .fd = STDIN_FILENO, .events = POLLIN },
+			       { .fd = stop_pipe[0], .events = POLLIN } };
+	char buf[64];
+
+	if (poll(p, stop_pipe[0] >= 0 ? 2 : 1, ms) > 0 && p[1].revents)
+		while (read(stop_pipe[0], buf, sizeof(buf)) > 0)
+			;
 }
 
 /* Leave curses for a child that needs the terminal. */

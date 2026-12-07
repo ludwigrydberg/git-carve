@@ -84,11 +84,19 @@ static int next_key(void)
 		 */
 		if (want_stop)
 			wait = 0;
-		timeout(wait);
 		/* nothing pending, only a key wakes us */
 		if (wait < 0)
 			note_wait(wait);
+		/*
+		 * a key curses has already, else the wait, which a Ctrl-Z
+		 * also ends whenever it came
+		 */
+		timeout(0);
 		c = getch();
+		if (c == ERR && !want_stop && wait) {
+			wait_key(wait);
+			c = getch();
+		}
 		if (want_stop) {
 			/*
 			 * Ctrl-Z gives the terminal back and stops, and fg
