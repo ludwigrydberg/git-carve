@@ -247,9 +247,10 @@ static int store_files(struct repo *r, const char *top,
 				}
 				c->oid = xstrndup(line, len);
 				if (!*c->mode)
-					strcpy(c->mode, *newmode[i][k] ?
-								newmode[i][k] :
-								"100644");
+					snprintf(c->mode, sizeof(c->mode), "%s",
+						 *newmode[i][k] ?
+							 newmode[i][k] :
+							 "100644");
 			}
 		if (!pass && paths.len &&
 		    git_in(r, paths.buf, paths.len, &oids, "hash-object", "-w",

@@ -725,7 +725,7 @@ static int edit_patch(struct repo *r, const char *commit, const char *path,
 	    tree_entry_of(r, ctree, path, mode, &old, &found))
 		goto out;
 	if (!found)
-		strcpy(mode, "100644");
+		snprintf(mode, sizeof(mode), "100644");
 	ch.path = path;
 	memcpy(ch.mode, mode, sizeof(ch.mode));
 	ch.oid = blob.buf;
