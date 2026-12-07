@@ -86,8 +86,7 @@ done <"$tmp/edges"
 			"allowed_edges" >&2
 done
 # tsort reports longer cycles
-cat "$tmp/edges" |
-	grep -vxF "$allowed_edges" | tsort >/dev/null 2>"$tmp/tsort"
+grep -vxF "$allowed_edges" "$tmp/edges" | tsort >/dev/null 2>"$tmp/tsort"
 [ -s "$tmp/tsort" ] && problem "a cycle between modules: $(cat "$tmp/tsort")"
 
 # --- only spawn.c starts processes
