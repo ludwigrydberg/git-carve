@@ -277,6 +277,44 @@ out:
 	sb_release(&e);
 }
 
+/*
+ * The last step of an edit or a drop with your files saved, after they are
+ * back: the lines change in the files too, and your edits stay. again
+ * when a fresh start finishes a move killed around it, where the lines may
+ * have changed already.
+ */
+static void lines_in_worktree(struct repo *r, const char *how, bool again)
+{
+	bool drop = how && !strcmp(how, "drop");
+	struct strbuf patch = STRBUF_INIT;
+	struct run_opts o = { 0 };
+	struct argv a = ARGV_INIT;
+
+	if (!how || (!drop && strcmp(how, "edit")) ||
+	    state_read(r, drop ? "remove" : "add", &patch))
+		goto out;
+	o.in = patch.buf;
+	o.inlen = patch.len;
+	argv_pushl(&a, "apply", "--whitespace=nowarn", "-", NULL);
+	if (drop)
+		argv_push(&a, "--reverse");
+	if (!run_git(&a, &o, NULL, NULL))
+		goto out;
+	argv_clear(&a);
+	/* done already, when the other way round applies */
+	argv_pushl(&a, "apply", "--check", "-", NULL);
+	if (!drop)
+		argv_push(&a, "--reverse");
+	if (again && !run_git(&a, &o, NULL, NULL))
+		goto out;
+	repo_warn(r, drop ? WT_KEPT_MSG :
+			    "your work tree has the lines as they were (your "
+			    "edits touch them)");
+out:
+	argv_clear(&a);
+	sb_release(&patch);
+}
+
 /* Back to where the move started, the work tree as it was. */
 /*
  * Back to the tip with your files as they were. It stops at the first
@@ -310,6 +348,18 @@ static int roll_back(struct repo *r)
 	 * take them.
 	 */
 	untouched = dirty && !worktree_saved(r) && !rebase_in_progress(r);
+	/*
+	 * Done but for the last step, killed after your files were back:
+	 * HEAD moved, and an edit or a drop still changes their lines.
+	 */
+	if (untouched && saved && !strcmp(saved, "1") && tip) {
+		char *head = repo_rev(r, "HEAD"), *how = state_str(r, "how");
+
+		if (head && strcmp(head, tip))
+			lines_in_worktree(r, how, true);
+		free(head);
+		free(how);
+	}
 
 	if (!untouched &&
 	    ((rebase_in_progress(r) && rebase_abort(r)) ||
@@ -372,7 +422,6 @@ static int finish(struct repo *r)
 	char *how = state_str(r, "how"), *expect = state_str(r, "expect"),
 	     *conflicted = state_str(r, "conflicted"),
 	     *saved = state_str(r, "saved"), *tree = NULL;
-	struct strbuf patch = STRBUF_INIT;
 	int rc = -1;
 
 	tree = repo_rev(r, "HEAD^{tree}");
@@ -437,32 +486,8 @@ static int finish(struct repo *r)
 				  tip);
 		free(tip);
 	}
-	if (how && !strcmp(how, "edit") && saved && !strcmp(saved, "1") &&
-	    !state_read(r, "add", &patch)) {
-		struct run_opts o = { .in = patch.buf, .inlen = patch.len };
-		/* your edits are kept, and the lines change in the files too */
-		struct argv a = ARGV_INIT;
-
-		argv_pushl(&a, "apply", "--whitespace=nowarn", "-", NULL);
-		if (run_git(&a, &o, NULL, NULL))
-			repo_warn(r,
-				  "your work tree has the lines as they were "
-				  "(your edits touch them)");
-		argv_clear(&a);
-		sb_reset(&patch);
-	}
-	if (how && !strcmp(how, "drop") && saved && !strcmp(saved, "1") &&
-	    !state_read(r, "remove", &patch)) {
-		struct run_opts o = { .in = patch.buf, .inlen = patch.len };
-		/* your edits are kept, and the lines leave the files too */
-		struct argv a = ARGV_INIT;
-
-		argv_pushl(&a, "apply", "--reverse", "--whitespace=nowarn", "-",
-			   NULL);
-		if (run_git(&a, &o, NULL, NULL))
-			repo_warn(r, WT_KEPT_MSG);
-		argv_clear(&a);
-	}
+	if (saved && !strcmp(saved, "1"))
+		lines_in_worktree(r, how, false);
 	state_remove(r);
 	rc = 0;
 out:
@@ -471,7 +496,6 @@ out:
 	free(conflicted);
 	free(saved);
 	free(tree);
-	sb_release(&patch);
 	return rc;
 }
 
