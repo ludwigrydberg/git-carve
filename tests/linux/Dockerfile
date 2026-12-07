@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
 	build-essential gcc clang libncurses-dev tmux pkg-config git \
 	perl python3 python3-pip python3-venv shellcheck codespell cppcheck cloc \
-	valgrind ca-certificates locales && \
+	valgrind vim ca-certificates locales && \
 	sed -i 's/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen && \
 	rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/tools && \
