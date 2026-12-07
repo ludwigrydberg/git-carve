@@ -74,7 +74,9 @@ printf 'z\n' >>f.c
 before=$(snapshot)
 rm -f "${FAIL_DIR:?}"/*
 
-must_fail env FAIL_ONCE="rebase -i|reset -q --hard $tip" "$CARVE_CLI" \
+# through the rebase, which newer git replay does without
+must_fail env FAIL_ONCE="rebase -i|reset -q --hard $tip" \
+	GIT_CARVE_TEST_FLAGS=no-fast-move "$CARVE_CLI" \
 	move HEAD m.c n2 --into HEAD~1
 grep -q "'git-carve-cli abort' tries again" "$tmp/must_fail.out" ||
 	fail "move: no abort: $(cat "$tmp/must_fail.out")"
