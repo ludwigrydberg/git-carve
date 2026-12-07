@@ -5,7 +5,9 @@
 # command) and has its gits, and the reads of the
 # whole index among them and its scans of the work tree
 # (tests/perf/actions.awk), in
-# tests/perf/actions.txt. A count other than the one there fails, and so
+# tests/perf/actions.txt (actions-rebase.txt with a git before 2.44,
+# where the series changes through the rebase). A count other than the
+# one there fails, and so
 # does one that depends on the size of the tree, a step that does not
 # succeed, and a request of the server without a step.
 #
@@ -25,7 +27,10 @@
 . "$(dirname "$0")/../lib.sh"
 
 SERVE=$TESTS_DIR/../git-carve-serve
+# git before 2.44 has no git replay, and every change of the series goes
+# through the rebase, with counts of its own
 table=$TESTS_DIR/perf/actions.txt
+have_git_replay || table=$TESTS_DIR/perf/actions-rebase.txt
 failed=
 
 # --- the repository -------------------------------------------------------
@@ -400,14 +405,14 @@ awk 'FILENAME == ARGV[1] { sub(/ # .*/, ""); want[$1] = $0; next }
 	END { for (s in want) if (!(s in seen)) print "no longer measured: " s }' \
 	"$table" "$tmp/table.now" >"$tmp/changed"
 if [ -s "$tmp/changed" ]; then
-	echo "counts other than in tests/perf/actions.txt (ACTIONS_SAVE=1 takes them, with a reason for a rise):"
+	echo "counts other than in $table (ACTIONS_SAVE=1 takes them, with a reason for a rise):"
 	sed 's/^/	/' "$tmp/changed"
 	failed="$failed table"
 fi
 awk '$3 + 0 > 5 && !/ # / { print "	" $1 ": " $3 " gits without a reason" }' \
 	"$table" >"$tmp/noreason"
 if [ -s "$tmp/noreason" ]; then
-	echo "steps over 5 gits need a reason in tests/perf/actions.txt:"
+	echo "steps over 5 gits need a reason in $table:"
 	cat "$tmp/noreason"
 	failed="$failed reasons"
 fi

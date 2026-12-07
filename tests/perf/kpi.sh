@@ -14,7 +14,8 @@
 #                           clone of that repository, which is not touched
 #                           otherwise, against tests/perf/kpi-kernel.txt
 #   make check              a small tree, process counts only, against
-#                           tests/perf/kpi-quick.txt
+#                           tests/perf/kpi-quick.txt (kpi-quick-rebase.txt
+#                           with a git before 2.44)
 #
 # KPI_FILES, KPI_CHANGED and KPI_NEW size the generated tree. A count above
 # the baseline fails, and so does a time above twice the baseline plus
@@ -25,6 +26,8 @@
 if [ "${KPI_FULL:-0}" != 1 ]; then
 	files=${KPI_FILES:-600} changed=${KPI_CHANGED:-450} new=${KPI_NEW:-250}
 	base_file=$TESTS_DIR/perf/kpi-quick.txt
+	# without git replay (before 2.44) the series goes through the rebase
+	have_git_replay || base_file=$TESTS_DIR/perf/kpi-quick-rebase.txt
 	times=0
 else
 	files=${KPI_FILES:-20000} changed=${KPI_CHANGED:-15000}
