@@ -49,8 +49,9 @@ carve squash-into --squash HEAD~3 HEAD HEAD~2 >/dev/null || fail "--squash"
 git log -1 --format=%B HEAD~1 >"$tmp/msg"
 [ "$(grep -v '^$' "$tmp/msg" | tr '\n' '|')" = "A: one|Body of A.|B: two|D: four|" ] ||
 	fail "--squash: $(cat "$tmp/msg")"
-[ "$(git log -1 --format='%an %ad' --date=iso-strict HEAD~1)" = \
-	"Ann 2021-03-03T03:00:00Z" ] || fail "--squash: the author changed"
+# 2021-03-03T03:00:00Z as seconds (git 2.43 writes Z as +00:00)
+[ "$(git log -1 --format='%an %at' HEAD~1)" = "Ann 1614740400" ] ||
+	fail "--squash: the author changed"
 git reset -q --hard "$tip"
 echo mine >>s.c
 
