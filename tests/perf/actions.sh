@@ -17,10 +17,11 @@
 #   ACTIONS_TIMES=1       print the times and index writes of the bigger
 #                         tree too (writes vary with timing, see run)
 #   ACTIONS_KERNEL=<repo> the steps on a shared clone of a Linux checkout at
-#                         ACTIONS_REV (its last tag), with the times
-#                         against tests/perf/targets.txt, the median of
-#                         ACTIONS_RUNS runs (3), and nothing else checked
-#                         (make kpi-actions)
+#                         ACTIONS_REV (the tag of kernel-times.txt), the
+#                         median of ACTIONS_RUNS runs (3), against
+#                         tests/perf/targets.txt and kernel-times.txt,
+#                         and nothing else checked (make kpi-actions, see
+#                         the kernel)
 #   ACTIONS_INSN=1        the instructions of git carve itself in each
 #                         step instead, against tests/perf/instructions.txt
 #                         (make kpi-insn, see insn_run)
@@ -281,8 +282,26 @@ run() {
 
 # --- the kernel -----------------------------------------------------------
 
-# The median of each step's times over the runs, against its target.
+# The median of each step's times over the runs, against its target, and
+# against tests/perf/kernel-times.txt, the medians of an earlier run on the
+# kernel and the machine it names. A step more than ACTIONS_SLACK percent
+# (SLACK_PCT) and ACTIONS_SLACK_MS (SLACK_MS) over its time there fails, and
+# so does a step without one or a run on another machine. ACTIONS_SAVE=1
+# writes the file, with the reason for a slower step in the commit.
+SLACK_PCT=25
+SLACK_MS=30
+# machine: what the times depend on besides git carve
+machine() {
+	echo "$(uname -s) $(sysctl -n hw.model 2>/dev/null || uname -m)" \
+		"$(getconf _NPROCESSORS_ONLN) cpus"
+}
 if [ -n "$ACTIONS_KERNEL" ]; then
+	times=$TESTS_DIR/perf/kernel-times.txt
+	[ -n "$ACTIONS_REV" ] || [ -n "$ACTIONS_SAVE" ] || [ ! -f "$times" ] ||
+		ACTIONS_REV=$(awk '$2 == "kernel" { print $3 }' "$times")
+	ACTIONS_REV=${ACTIONS_REV:-$(git -C "$ACTIONS_KERNEL" describe --tags \
+		--abbrev=0)}
+	export ACTIONS_REV
 	out=$(mktemp -d "${TMPDIR:-/tmp}/carve-actions.XXXXXX") || exit 1
 	k=1
 	while [ $k -le "${ACTIONS_RUNS:-3}" ]; do
@@ -291,10 +310,44 @@ if [ -n "$ACTIONS_KERNEL" ]; then
 		cd / && rm -rf "$tmp"
 		k=$((k + 1))
 	done
-	echo "the kernel ($(git -C "$ACTIONS_KERNEL" describe --tags --abbrev=0)), median of ${ACTIONS_RUNS:-3} runs, times in ms:"
-	awk -f "$TESTS_DIR/perf/kernel.awk" "$TESTS_DIR/perf/targets.txt" \
-		"$out"/run.*
+	echo "the kernel ($ACTIONS_REV), median of ${ACTIONS_RUNS:-3} runs, times in ms:"
+	awk -v medians="$out/medians" -f "$TESTS_DIR/perf/kernel.awk" \
+		"$TESTS_DIR/perf/targets.txt" "$out"/run.*
+	if [ -n "$ACTIONS_SAVE" ]; then
+		{
+			echo "# the median wall time in ms of each step of"
+			echo "# tests/perf/actions.sh on the kernel (make kpi-actions)"
+			echo "# kernel $ACTIONS_REV"
+			echo "# machine $(machine)"
+			echo "# git $(git --version | cut -d' ' -f3-)"
+			cat "$out/medians"
+		} >"$times"
+		echo "wrote $times"
+	elif [ ! -f "$times" ]; then
+		failed="no $times (ACTIONS_SAVE=1 writes it)"
+	elif [ "$(awk '$2 == "machine" { sub(/^# machine /, ""); print }' \
+		"$times")" != "$(machine)" ]; then
+		failed="the times of $times are of another machine (ACTIONS_SAVE=1 takes them here)"
+	else
+		awk -v pct="${ACTIONS_SLACK:-$SLACK_PCT}" \
+			-v ms="${ACTIONS_SLACK_MS:-$SLACK_MS}" '
+			FILENAME == ARGV[1] { if (!/^#/) was[$1] = $2; next }
+			{ w = was[$1]
+			  if (w == "")
+				  printf "	%-20s %8.1f ms  no time in kernel-times.txt\n", $1, $2
+			  else if ($2 > w * (1 + pct / 100) + ms)
+				  printf "	%-20s %8.1f ms  was %s\n", $1, $2, w }' \
+			"$times" "$out/medians" >"$out/over"
+		if [ -s "$out/over" ]; then
+			echo "slower than tests/perf/kernel-times.txt:"
+			cat "$out/over"
+			failed="slower steps"
+		else
+			echo "no step slower than tests/perf/kernel-times.txt"
+		fi
+	fi
 	rm -rf "$out"
+	[ -z "$failed" ] || fail "$failed"
 	exit 0
 fi
 

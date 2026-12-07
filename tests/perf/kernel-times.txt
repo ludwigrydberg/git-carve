@@ -1,0 +1,61 @@
+# the median wall time in ms of each step of
+# tests/perf/actions.sh on the kernel (make kpi-actions)
+# kernel v7.3-rc4
+# machine Darwin Mac14,7 8 cpus
+# git 2.50.1 (Apple Git-155)
+hello 7.9
+files 103.6
+untracked 197.7
+status 10.0
+series 23.4
+commit-files 14.1
+commit-message 8.7
+diff 33.3
+diff-all 122.0
+show 12.0
+message 0.0
+template 14.5
+help 0.1
+set-message 0.1
+clear-message 0.1
+stage 137.5
+unstage 134.2
+stage-file 126.3
+unstage-file 121.2
+substitute 78.8
+discard 174.2
+discard-file 163.9
+ignore 17.0
+remove 180.9
+commit 184.8
+commit-amend 135.5
+fixup 193.7
+squash-plan 20.2
+squash 99.4
+squash-into-plan 39.4
+squash-into 102.7
+absorb-plan 127.4
+absorb 736.1
+move 229.7
+drop 338.8
+edit 267.2
+reword 86.0
+fixup-to 458.1
+undo 38.8
+split 372.7
+split-abort 148.2
+split-again 337.7
+split-finish 128.1
+fixup-to-conflict 1158.0
+conflicts 0.0
+resolve 208.7
+continue 694.1
+resolve-2 210.7
+continue-2 840.2
+fixup-to-conflict2 1177.2
+abort 473.3
+move-into 172.2
+unstage-move 268.6
+stage-move 169.6
+set-staged 203.0
+defer 222.4

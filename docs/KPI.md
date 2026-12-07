@@ -8,17 +8,21 @@ result of common actions with about 15,000 changed files.
 | Command | What it does |
 |---|---|
 | `make check` | process counts only, on a small tree of 450 changed files, against `tests/perf/kpi-quick.txt` |
-| `make kpi` | time common actions on a generated tree (20,000 files with 15,000 changed and 1,500 new), against `tests/perf/kpi-full.txt` |
-| `make kpi-save` | the same, saving the results as the new baseline (`KPI_SHOW=<step>` prints the git processes of one step) |
-| `KPI_KERNEL=<linux repo> KPI_FROM=v7.1 KPI_TO=v7.2 make kpi` | a real kernel increment, in a shared clone of that repository, against `tests/perf/kpi-kernel.txt` |
+| `make kpi` | time common actions on a generated tree (20,000 files with 15,000 changed and 1,500 new), three runs, against `tests/perf/kpi-full.txt` |
+| `make kpi-save` | the same, saving the median of each step as the new baseline (`KPI_SHOW=<step>` prints the git processes of one step) |
+| `KPI_KERNEL=<linux repo> KPI_FROM=v7.1 KPI_TO=v7.2 make kpi` | a real kernel increment, in a shared clone of that repository, against `tests/perf/kpi-kernel.txt` (`make kpi-save` with the same variables saves it) |
 
 A step's git processes are those its keys cause, from the TUI waiting
 idle before them until it is idle again (`GIT_CARVE_IDLE`), and they
-are the same on every machine. A step fails when it runs more git
-processes than its baseline, or takes more than twice its baseline time
-plus 0.3 s. Full runs compare timings with the baseline for the same
-machine. Use `KPI_TIMES=0` to skip timing comparisons on other
-machines.
+are the same on every machine. `make kpi` takes the median of three
+runs, as one run can be far off, and a step fails when it runs more git
+processes than its baseline, or takes more than 1.5 times its baseline
+time plus 0.1 s. The same build varies by up to a third from day to day
+on the generated tree, so less would fail on noise. Full runs compare
+timings with the baseline for the same machine. Use `KPI_TIMES=0` to
+skip timing comparisons on other machines. Without git replay (git
+before 2.44) the counts are those of `tests/perf/kpi-full-rebase.txt`,
+from Ubuntu 24.04, without times.
 
 ## Every action
 
@@ -40,15 +44,23 @@ each, then what takes the time inside each git from git's own trace2
 and the wall, CPU and git CPU times and index writes of every step.
 
 `make kpi-actions ACTIONS_KERNEL=<linux checkout>` runs the same steps
-on a shared clone of the kernel at its last tag, with the same small
-series on top, and prints for each step its counts and the median wall,
-CPU and git CPU times of three runs (`ACTIONS_RUNS`) against its target
-in `tests/perf/targets.txt`: under 50 ms for what only shows, 100 ms for
+on a shared clone of the kernel at the tag of
+`tests/perf/kernel-times.txt`, with the same small series on top, and
+prints for each step its counts and the median wall, CPU and git CPU
+times of three runs (`ACTIONS_RUNS`) against its target in
+`tests/perf/targets.txt`: under 50 ms for what only shows, 100 ms for
 staging, commit and undo, 300 ms for operations on the series. It ends
-with the steps over their target, the latest first. The clone shares
+with the steps over their target, the latest first. A step more than
+25 % and 30 ms slower than its time in `kernel-times.txt` fails, and so
+does a run on another machine than the one the file names (two runs on
+the same day differ by up to 12 %). `ACTIONS_SAVE=1` writes the file. The clone shares
 the objects of the checkout and nothing else, so the branches, stash and
 refs of the run stay in it. `make profile STEP=<step>
 ACTIONS_KERNEL=<linux checkout>` profiles one step there.
+
+`make torture` runs `make kpi`, and with `ACTIONS_KERNEL=<linux
+checkout>` the actions and the KPI suite on that kernel, so that a
+release cannot slip.
 
 `make kpi-insn` counts the instructions git carve itself executes in
 each step, without those of its gits, under cachegrind: the same on any
@@ -88,23 +100,24 @@ check.
 
 ## Results
 
-Measured on November 28, 2026, on a MacBook Pro M2 with Git 2.50.1, on
-mains power. The generated tree's column is the median of three runs,
-the kernel's one run. Since November 22 staging and committing run on a
-copy of the index, which commit-one (0.13 s on the generated tree) and
-stage-all (0.08 s) pay for; the other steps are within noise of the
-build before it.
+Measured on December 7, 2026, on a MacBook Pro M2 with Git 2.50.1, on
+mains power, the median of three runs each (the baselines). commit-one
+varies most, from 2.1 to 3.2 s on the kernel between runs.
 
 | KPI | generated tree (15,000 changed) | kernel v7.2 reset to v7.1 (14,900 changed, 1,535 new) |
 |---|---|---|
-| startup | 0.51 s | 1.79 s |
+| startup | 0.51 s | 1.62 s |
 | untracked-scan | 0.02 s | 0.02 s |
-| search | 0.49 s | 1.49 s |
-| refresh | 0.49 s | 1.85 s |
-| stage-file | 0.19 s | 0.42 s |
-| commit-one | 0.80 s | 2.68 s |
-| stage-all | 0.56 s | 2.13 s |
-| unstage-all | 0.57 s | 1.96 s |
-| commit-all | 0.18 s | 0.30 s |
-| split | 0.35 s | 0.96 s |
-| split-abort | 0.19 s | 0.35 s |
+| search | 0.49 s | 1.45 s |
+| refresh | 0.48 s | 1.65 s |
+| stage-file | 0.18 s | 0.32 s |
+| commit-one | 0.78 s | 2.08 s |
+| stage-all | 0.56 s | 2.05 s |
+| unstage-all | 0.58 s | 1.89 s |
+| commit-all | 0.17 s | 0.29 s |
+| split | 0.35 s | 0.77 s |
+| split-abort | 0.19 s | 0.32 s |
+| reword | 0.18 s | 0.24 s |
+| undo-reword | 0.19 s | 0.19 s |
+| drop | 0.25 s | 0.39 s |
+| undo-drop | 0.18 s | 0.34 s |

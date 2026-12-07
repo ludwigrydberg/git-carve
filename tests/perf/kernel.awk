@@ -4,6 +4,7 @@
 # (tests/perf/actions.awk, after the step's name). Prints per step the
 # counts, the median wall, CPU and git CPU times, the target and whether
 # the step is over it, then the steps over their target by how much.
+# With medians set, writes each step's median wall time to that file.
 function median(s, n,   v, i, j, t) {
 	n = split(s, v, " ")
 	for (i = 2; i <= n; i++)
@@ -41,6 +42,8 @@ END {
 		printf "%-20s %-7s %5s %5s %5s %8.1f %7.1f %8.1f %7s%s\n", s,
 			kind[s], gits[s], reads[s], scans[s], w,
 			median(cpu[s]), median(gcpu[s]), t, over ? "  OVER" : ""
+		if (medians != "")
+			printf "%s %.1f\n", s, w >medians
 		if (over) {
 			by[++m] = w - t
 			late[m] = sprintf("%8.1f ms  %-20s (target %s)", w - t,

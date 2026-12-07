@@ -13,13 +13,14 @@ macOS). `pip install --user lizard==1.26.0 clang-tidy
 another version, which formats some lines differently. A run that
 cannot have one names it in `CARVE_SKIP_TOOLS` (`clang-format
 shellcheck codespell lizard cloc clang-tidy cppcheck gcc-analyzer
-gcov`), as the CI jobs do that leave them to the job that runs them.
+gcov`, and `kernel` for the KPIs on a kernel checkout in `make
+torture`), as the CI jobs do that leave them to the job that runs them.
 
 | Target | What it does |
 |---|---|
 | `make` | build `git-carve` (`make WERROR=0` if an unfamiliar compiler warns) |
 | `make check` | unit, scenario, fuzz, TUI and performance tests side by side in a few minutes, then `make lint` and `make analyze` |
-| `make torture` | `make check` with 25 times the fuzzing and every crash point, the TUI tests three more times, everything under the sanitizers, and every commit since the last tag built (about an hour) |
+| `make torture` | `make check` with 25 times the fuzzing and every crash point, the TUI tests three more times, everything under the sanitizers, the KPIs against their baselines (`ACTIONS_KERNEL=<linux checkout>` for those on a kernel), and every commit since the last tag built (about an hour and a half) |
 | `make check-linux`, `torture-linux` | `make check` or `make torture` in Linux containers (Docker) with gcc and clang, on Ubuntu 24.04 (git 2.43, where every change of the series goes through the rebase) and 26.04 (git 2.53, where it goes without), as CI runs them (`tests/linux/run.sh`) |
 | `make check-commits` | every commit since the last tag (`BASE=<commit>`) built on its own, `UNIT=1` for its unit tests too, `CHECK=1` for `make check` on each |
 | `make check-unit`, `check-scenario`, `check-fuzz`, `check-ui`, `check-perf` | one stage of the tests |
@@ -32,8 +33,9 @@ gcov`), as the CI jobs do that leave them to the job that runs them.
 | `make analyze` | `clang-tidy` with `.clang-tidy`, `cppcheck` and `gcc -fanalyzer` (checked false positives of gcc in `tools/analyzer.supp`) |
 | `make sizes` | the lines of code of every module, biggest first (`cloc`) |
 | `make coverage` | line coverage of all test stages with gcov or llvm-cov, a total, annotated sources in `coverage/` (`COVERAGE_MIN=<percent>` fails under it) |
-| `make kpi` | the KPI suite on a huge change set, with the time and git processes of each step against `tests/perf/kpi-full.txt` (see [`docs/KPI.md`](docs/KPI.md)) |
-| `make kpi-save` | the same, saving the results as the baseline |
+| `make kpi` | the KPI suite on a huge change set, the median of three runs, with the time and git processes of each step against `tests/perf/kpi-full.txt` (see [`docs/KPI.md`](docs/KPI.md)) |
+| `make kpi-save` | the same, saving the medians as the baseline |
+| `make kpi-actions` | every action on a kernel checkout (`ACTIONS_KERNEL`), against its target in `tests/perf/targets.txt` and its time in `tests/perf/kernel-times.txt` (`ACTIONS_SAVE=1` saves them) |
 
 ## Layout
 
@@ -194,7 +196,10 @@ A new operation:
     shows it in a box with the second part on its own lines. A failure
     from git keeps git's output with `repo_err_detail()`. *checked*
 18. Count the git processes (below). Anything on a performance path is
-    measured with `make kpi` before and after.
+    measured with `make kpi` before and after. A baseline (`kpi-*.txt`,
+    `kernel-times.txt`, `instructions.txt`) changes only in a commit
+    that says why: a step got faster, or the reason it is slower.
+    `make torture` fails a step that slipped.
 
 Removing:
 

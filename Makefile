@@ -205,11 +205,18 @@ check-ui: git-carve git-carve-cli git-carve-serve
 check-perf: git-carve git-carve-cli git-carve-serve
 	@JOBS=1 sh tests/run.sh perf tests/perf/*.sh
 
-# The KPI suite on a huge change set (tests/perf/kpi.sh) compares timings
-# and git processes with the baseline. kpi-save makes the results the
-# baseline.
+# The KPI suite on a huge change set (tests/perf/kpi.sh) compares the
+# median of three runs, timings and git processes, with the baseline.
+# kpi-save makes the medians the baseline.
 kpi: git-carve git-carve-cli
-	@KPI_FULL=1 sh tests/perf/kpi.sh
+	@rm -rf .kpi-runs && mkdir .kpi-runs && \
+	for i in 1 2 3; do \
+		KPI_FULL=1 KPI_RESULTS=$(CURDIR)/.kpi-runs/$$i sh tests/perf/kpi.sh || exit 1; \
+	done && \
+	awk -f tests/perf/median.awk .kpi-runs/1 .kpi-runs/2 .kpi-runs/3 \
+		>.kpi-runs/median && \
+	KPI_FULL=1 KPI_CHECK=$(CURDIR)/.kpi-runs/median sh tests/perf/kpi.sh; \
+	rc=$$?; rm -rf .kpi-runs; exit $$rc
 
 # every step of tests/perf/actions.sh on a Linux checkout, against the
 # targets of tests/perf/targets.txt: make kpi-actions ACTIONS_KERNEL=<repo>
@@ -223,8 +230,17 @@ kpi-actions: git-carve-cli git-carve-serve
 kpi-insn: git-carve-cli git-carve-serve
 	@ACTIONS_INSN=1 sh tests/perf/actions.sh
 
+# the median of three runs, as one run can be far off, into the baseline
+# of the generated tree or with KPI_KERNEL that of the kernel
+KPI_BASE = tests/perf/$(if $(KPI_KERNEL),kpi-kernel.txt,kpi-full.txt)
 kpi-save: git-carve git-carve-cli
-	@KPI_FULL=1 KPI_SAVE=1 sh tests/perf/kpi.sh
+	@rm -rf .kpi-runs && mkdir .kpi-runs && \
+	for i in 1 2 3; do \
+		KPI_FULL=1 KPI_RESULTS=$(CURDIR)/.kpi-runs/$$i sh tests/perf/kpi.sh || exit 1; \
+	done && \
+	awk -f tests/perf/median.awk .kpi-runs/1 .kpi-runs/2 .kpi-runs/3 \
+		>$(KPI_BASE) && \
+	rm -rf .kpi-runs && echo "saved the medians as $(KPI_BASE)"
 
 # the gits of one step of tests/perf/actions.sh with their times and what
 # takes the time inside them, and the times of every step: make profile

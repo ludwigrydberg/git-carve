@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: MIT
 # make torture: every test of make check with 25 times the fuzzing and
 # every crash point, the TUI tests TORTURE_REPEAT times more to find the
-# flaky ones, all of it again under AddressSanitizer and UBSan,
-# and every commit since the last tag built
+# flaky ones, all of it again under AddressSanitizer and UBSan, the KPIs
+# against their baselines (make kpi, and on the Linux checkout in
+# ACTIONS_KERNEL make kpi-actions and make kpi on its v7.1 to v7.2), and
+# every commit since the last tag built
 # (tests/check-commits.sh). usage: tests/torture.sh <tests of make check>
 top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top" || exit 1
@@ -32,6 +34,23 @@ make -s clean && make -s -j"$jobs" SANITIZE=1 check-build >/dev/null &&
 	FUZZ_ITERS=${SAN_FUZZ_ITERS:-1000} CRASH_MODES="before after step" \
 		sh tests/run.sh sanitize "$@" || bad="$bad sanitize"
 make -s clean && make -s -j"$jobs" check-build >/dev/null || bad="$bad rebuild"
+
+step "the KPIs against their baselines"
+make -s kpi || bad="$bad kpi"
+if [ -n "$ACTIONS_KERNEL" ]; then
+	make -s kpi-actions ACTIONS_KERNEL="$ACTIONS_KERNEL" ||
+		bad="$bad kpi-actions"
+	KPI_KERNEL=$ACTIONS_KERNEL KPI_FROM=v7.1 KPI_TO=v7.2 make -s kpi ||
+		bad="$bad kpi-kernel"
+else
+	case " ${CARVE_SKIP_TOOLS:-} " in
+	*" kernel "*) echo "SKIP kernel: the actions on a kernel tree" ;;
+	*)
+		echo "no kernel checkout for the KPIs: give ACTIONS_KERNEL=<linux repo>, or name kernel in CARVE_SKIP_TOOLS"
+		bad="$bad kpi-kernel"
+		;;
+	esac
+fi
 
 step "every commit since the last tag"
 sh tests/check-commits.sh || bad="$bad commits"

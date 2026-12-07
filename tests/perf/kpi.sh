@@ -8,7 +8,9 @@
 #
 #   make kpi                a full run on a generated tree, timings and
 #                           counts compared with tests/perf/kpi-full.txt
-#   make kpi-save           the same, writing the results as the baseline
+#   make kpi-save           three such runs, writing the median of each time
+#                           as the baseline (KPI_RESULTS=<file> writes the
+#                           results of one run there without comparing)
 #   KPI_KERNEL=<linux repo> KPI_FROM=v7.1 KPI_TO=v7.2 make kpi
 #                           a real kernel increment instead, in a shared
 #                           clone of that repository, which is not touched
@@ -18,9 +20,10 @@
 #                           with a git before 2.44)
 #
 # KPI_FILES, KPI_CHANGED and KPI_NEW size the generated tree. A count above
-# the baseline fails, and so does a time above twice the baseline plus
-# 0.3 s. Times are compared only in a full run on the machine the baseline
-# came from, and KPI_TIMES=0 skips them elsewhere.
+# the baseline fails, and so does a time above 1.5 times the baseline plus
+# 0.1 s: the same build varies by up to a third from day to day on the
+# generated tree. Times are compared only in a full run on the machine the
+# baseline came from, and KPI_TIMES=0 skips them elsewhere.
 . "$(dirname "$0")/../lib-tmux.sh"
 
 if [ "${KPI_FULL:-0}" != 1 ]; then
@@ -33,9 +36,59 @@ else
 	files=${KPI_FILES:-20000} changed=${KPI_CHANGED:-15000}
 	new=${KPI_NEW:-1500}
 	base_file=${KPI_BASELINE:-$TESTS_DIR/perf/kpi-full.txt}
+	# the counts of a run on Ubuntu 24.04, without times, which come from
+	# the machine of kpi-full.txt
+	have_git_replay ||
+		base_file=${KPI_BASELINE:-$TESTS_DIR/perf/kpi-full-rebase.txt}
 	times=${KPI_TIMES:-1}
 fi
+
+# check_results: the results in $results against the baseline. A count
+# above it fails, and with times a time above 1.5 times it plus 0.1 s.
+check_results() {
+	[ -f "$base_file" ] || fail "no baseline ($base_file): make kpi-save"
+
+	bad=
+	while read -r name procs secs; do
+		b=$(awk -v n="$name" '$1 == n { print $2, $3 }' "$base_file")
+		[ -n "$b" ] || {
+			bad="$bad $name(no-baseline)"
+			continue
+		}
+		bp=${b% *} bt=${b#* }
+		if [ "$name" = rss-kb ]; then
+			# memory up to twice the baseline, in full runs only, since
+			# the sanitizers take far more
+			[ "$times" = 1 ] && [ "$procs" != - ] && [ "$bp" != - ] &&
+				[ "$procs" -gt $((bp * 2)) ] &&
+				bad="$bad $name(${procs}kB>2x${bp})"
+			continue
+		fi
+		if [ "$procs" = - ]; then
+			[ "$bp" != - ] && bad="$bad $name(timed-out)"
+			continue
+		fi
+		# A step's processes do not depend on the machine (start), and a
+		# count above the baseline is a regression. tests/perf/spawns.sh
+		# keeps the budgets of the single keys.
+		lim=$bp
+		[ "$bp" != - ] && [ "$procs" -gt "$lim" ] &&
+			bad="$bad $name(git:$procs>$lim)"
+		[ "$times" = 1 ] && [ "$secs" != - ] && [ "$bt" != - ] &&
+			[ "$(perl -e "print $secs > 1.5 * $bt + 0.1 ? 1 : 0")" = 1 ] &&
+			bad="$bad $name(${secs}s>1.5x${bt}s)"
+	done <"$results"
+	[ -z "$bad" ] || fail "regressions:$bad"
+	echo "no regression against $(basename "$base_file")"
+	exit 0
+}
 [ -n "$KPI_KERNEL" ] && base_file=${KPI_BASELINE:-$TESTS_DIR/perf/kpi-kernel.txt}
+# KPI_CHECK=<results>: no run, only those results checked (make kpi gives
+# it the median of three runs)
+if [ -n "${KPI_CHECK:-}" ]; then
+	results=$KPI_CHECK
+	check_results
+fi
 
 # --- the tree -------------------------------------------------------------
 
@@ -327,40 +380,13 @@ tui_quit
 
 # --- the results ----------------------------------------------------------
 
+[ -n "${KPI_RESULTS:-}" ] && {
+	cp "$results" "$KPI_RESULTS"
+	exit 0
+}
 [ "${KPI_SAVE:-0}" = 1 ] && {
 	cp "$results" "$base_file"
 	echo "saved as $base_file"
 	exit 0
 }
-[ -f "$base_file" ] || { echo "no baseline ($base_file): make kpi-save"; exit 0; }
-
-bad=
-while read -r name procs secs; do
-	b=$(awk -v n="$name" '$1 == n { print $2, $3 }' "$base_file")
-	[ -n "$b" ] || continue
-	bp=${b% *} bt=${b#* }
-	if [ "$name" = rss-kb ]; then
-		# memory up to twice the baseline, in full runs only, since
-		# the sanitizers take far more
-		[ "$times" = 1 ] && [ "$procs" != - ] && [ "$bp" != - ] &&
-			[ "$procs" -gt $((bp * 2)) ] &&
-			bad="$bad $name(${procs}kB>2x${bp})"
-		continue
-	fi
-	if [ "$procs" = - ]; then
-		[ "$bp" != - ] && bad="$bad $name(timed-out)"
-		continue
-	fi
-	# A step's processes do not depend on the machine (start), and a
-	# count above the baseline is a regression. tests/perf/spawns.sh
-	# keeps the budgets of the single keys.
-	lim=$bp
-	[ "$bp" != - ] && [ "$procs" -gt "$lim" ] &&
-		bad="$bad $name(git:$procs>$lim)"
-	[ "$times" = 1 ] && [ "$secs" != - ] && [ "$bt" != - ] &&
-		[ "$(perl -e "print $secs > 2 * $bt + 0.3 ? 1 : 0")" = 1 ] &&
-		bad="$bad $name(${secs}s>2x${bt}s)"
-done <"$results"
-[ -z "$bad" ] || fail "regressions:$bad"
-echo "no regression against $(basename "$base_file")"
-exit 0
+check_results

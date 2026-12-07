@@ -16,3 +16,4 @@
 /coverage.build/
 *.d
 /tests/.times
+/.kpi-runs/
