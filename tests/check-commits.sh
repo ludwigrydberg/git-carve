@@ -1,13 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Every commit from BASE (by default the last tag) to HEAD builds, each
+# Every commit from BASE (by default the last tag before HEAD, so that
+# the commits of a release tagged on HEAD are checked too) to HEAD builds, each
 # on its own in a worktree of its own, so that git bisect can stop on any
 # of them. Its message has a subject "subsystem: summary" and no , ' ; or
 # : after that prefix (CONTRIBUTING.md, Commits). UNIT=1 runs the unit tests of each too, and CHECK=1 make check
 # on each, for a short range. usage: tests/check-commits.sh [<base>]
 top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top" || exit 1
-base=${1:-${BASE:-$(git describe --tags --abbrev=0 2>/dev/null)}}
+base=${1:-${BASE:-$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null)}}
 [ -n "$base" ] || { echo "check-commits: no tag, give a base"; exit 2; }
 wt=$(mktemp -d "${TMPDIR:-/tmp}/carve-commits.XXXXXX") || exit 1
 git worktree add -q --detach "$wt/tree" HEAD || exit 1
