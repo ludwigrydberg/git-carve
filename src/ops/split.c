@@ -244,7 +244,8 @@ int carve_commit(struct repo *r, const struct commit_opts *o)
 	}
 	state_read(r, "msg", &msg);
 	itree = index_tree(r);
-	otree = repo_tree(r, orig);
+	/* the tree the split adds up to, without the lines taken out */
+	otree = target_tree(r, orig);
 	first = n == 0;
 	last = itree && otree && !strcmp(itree, otree);
 	pol = keep_policy(r);

@@ -3,7 +3,8 @@
 # Taking lines out of a split commit. Lines discarded during a split of
 # HEAD stop being part of what the split must add up to. Finishing accepts
 # the original tree or the original minus those lines, and nothing else.
-# Undo, abort and a file edited during the split keep working.
+# Undo, abort and a file edited during the split keep working, and the
+# last part keeps the Change-Id.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -71,4 +72,20 @@ grep -q 'only while splitting HEAD' "$tmp/must_fail.out" ||
 	fail "older: $(cat "$tmp/must_fail.out")"
 carve split --abort >/dev/null || fail "abort older"
 git reset -q --hard "$orig"
+
+# --- carve.keepChangeId last gives the id to the part that ends a split
+# whose lines were taken out ---
+git commit -q --amend -m "C1: fix" \
+	-m "Change-Id: I0123456789abcdef0123456789abcdef01234567"
+git config carve.keepChangeId last
+carve split >/dev/null || fail "split 5"
+carve discard a.c "n$(new_no a.c debug)" >/dev/null || fail "discard 5"
+carve stage a.c "n$(new_no a.c fix)" && carve commit -m one >/dev/null ||
+	fail "commit 5"
+git log -1 --format=%B | grep -q Change-Id && fail "first part has the id"
+carve stage-file a.c && carve commit -m two >/dev/null || fail "commit 6"
+git log -1 --format=%B | grep -q '^Change-Id: I0123456789abcdef' ||
+	fail "last part has no id: $(git log -1 --format=%B)"
+carve split --finish >/dev/null || fail "finish 5"
+git config --unset carve.keepChangeId
 exit 0
