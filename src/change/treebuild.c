@@ -181,9 +181,8 @@ static int mktree_one(struct repo *r, struct tree_builder *mk,
 		      const struct tentries *e, struct strbuf *oid)
 {
 	struct strbuf in = STRBUF_INIT;
-	int rc = 0;
 	size_t i;
-	char c;
+	int rc;
 
 	for (i = 0; i < e->n; i++) {
 		const char *m = e->v[i].mode;
@@ -195,8 +194,19 @@ static int mktree_one(struct repo *r, struct tree_builder *mk,
 			e->v[i].name);
 		sb_addch(&in, '\0');
 	}
-	sb_addch(&in, '\0');
-	if (write_fd(mk->in, in.buf, in.len))
+	rc = tree_builder_one(r, mk, in.buf, in.len, oid);
+	sb_release(&in);
+	return rc;
+}
+
+int tree_builder_one(struct repo *r, struct tree_builder *mk, const char *in,
+		     size_t len, struct strbuf *oid)
+{
+	int rc = 0;
+	char c;
+
+	/* the NUL that ends the tree */
+	if (write_fd(mk->in, in, len) || write_fd(mk->in, "", 1))
 		rc = repo_err(r, "git mktree went away");
 	sb_reset(oid);
 	while (!rc) {
@@ -212,7 +222,6 @@ static int mktree_one(struct repo *r, struct tree_builder *mk,
 			break;
 		sb_addch(oid, c);
 	}
-	sb_release(&in);
 	return rc;
 }
 

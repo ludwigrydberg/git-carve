@@ -4,6 +4,7 @@
 #include "base/testpoint.h"
 #include "base/spawn.h"
 #include "base/revs.h"
+#include "change/cachetree.h"
 #include "change/treebuild.h"
 
 #define READ_COPY_MSG "cannot read the copy of the index"
@@ -130,26 +131,13 @@ int txn_begin(struct repo *r, struct txn *t)
 	/*
 	 * the undo entry (txn_expect set by undo_txn_expect) starts from the
 	 * tree of exactly this copy: the tree undo found for it when the copy
-	 * is the index undo looked at, the root of its tree cache when that
-	 * is valid, else write-tree of it
+	 * is the index undo looked at, the tree from its tree cache when it
+	 * has one, else write-tree of it
 	 */
 	free(r->txn_before);
 	r->txn_before = NULL;
-	if (r->txn_expect) {
-		char *stamp =
-			index_stamp_of(t->start.data.buf, t->start.data.len);
-		char hex[65];
-
-		if (stamp && r->undo_tree && r->undo_stamp &&
-		    !strcmp(stamp, r->undo_stamp))
-			r->txn_before = xstrdup(r->undo_tree);
-		else if (index_root_tree(&t->start,
-					 strlen(repo_empty_tree(r)) / 2, hex))
-			r->txn_before = xstrdup(hex);
-		else
-			r->txn_before = copy_tree(r);
-		free(stamp);
-	}
+	if (r->txn_expect)
+		r->txn_before = txn_start_tree(r, t);
 	return 0;
 }
 
@@ -168,8 +156,8 @@ int txn_commit(struct repo *r, struct txn *t)
 		char *want = copy_tree(r);
 
 		if (!want || strcmp(want, tree))
-			rc = repo_err(r, "the tree of the index is %s, not %s",
-				      want ? want : "none", tree);
+			rc = repo_err(r, TREE_CHECK_MSG, want ? want : "none",
+				      tree);
 		free(want);
 	}
 	if (!rc && !tree && r->txn_expect) {
@@ -492,11 +480,23 @@ int txn_begin_bound(struct repo *r, struct txn *t)
 	return 0;
 }
 
+/* The tree undo found for the index c, when it has one. */
+static char *undo_tree_of(struct repo *r, const struct index_copy *c)
+{
+	char *stamp = index_stamp_of(c->data.buf, c->data.len), *tree = NULL;
+
+	if (stamp && r->undo_tree && r->undo_stamp &&
+	    !strcmp(stamp, r->undo_stamp))
+		tree = xstrdup(r->undo_tree);
+	free(stamp);
+	return tree;
+}
+
 char *txn_start_tree(struct repo *r, const struct txn *t)
 {
-	char hex[65];
+	char *tree = undo_tree_of(r, &t->start);
 
-	if (index_root_tree(&t->start, strlen(repo_empty_tree(r)) / 2, hex))
-		return xstrdup(hex);
-	return copy_tree(r);
+	if (!tree)
+		tree = index_tree_cached(r, &t->start);
+	return tree ? tree : copy_tree(r);
 }

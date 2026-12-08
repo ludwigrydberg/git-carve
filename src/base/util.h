@@ -62,6 +62,8 @@ void sb_addf(struct strbuf *sb, const char *fmt, ...) PRINTF_LIKE(2, 3);
 void sb_vaddf(struct strbuf *sb, const char *fmt, va_list ap) PRINTF_LIKE(2, 0);
 /* Empty it and keep the memory for reuse. */
 void sb_reset(struct strbuf *sb);
+/* Cut sb back to len bytes, no more than it has. */
+void sb_setlen(struct strbuf *sb, size_t len);
 /* Free the memory and start over. */
 void sb_release(struct strbuf *sb);
 char *sb_detach(struct strbuf *sb);

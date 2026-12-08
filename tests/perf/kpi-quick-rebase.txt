@@ -5,8 +5,8 @@ hold-j-files 0 -
 hold-j-series 3 -
 search 0 0.01
 refresh 6 0.07
-stage-file 7 0.08
-commit-one 10 0.08
+stage-file 8 0.08
+commit-one 9 0.08
 stage-all 9 0.09
 unstage-all 7 0.09
 commit-all 9 0.09

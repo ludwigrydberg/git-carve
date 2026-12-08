@@ -51,6 +51,20 @@ int index_save(struct repo *r, struct index_copy *c)
 	return 0;
 }
 
+void index_save_if(struct repo *r, struct index_copy *c, const char *stamp)
+{
+	size_t err = r->err.len;
+	char *now = NULL;
+
+	if (stamp && !index_save(r, c) && c->exists)
+		now = index_stamp_of(c->data.buf, c->data.len);
+	if (!now || strcmp(now, stamp))
+		index_copy_release(c);
+	free(now);
+	/* what index_save said is no error of the caller's command */
+	sb_setlen(&r->err, err);
+}
+
 /* Whether the index at path is c. */
 static bool index_is(const char *path, const struct index_copy *c)
 {
@@ -326,43 +340,52 @@ void iwalk_end(struct iwalk *w)
 	sb_release(&w->prev);
 }
 
-bool index_root_tree(const struct index_copy *c, size_t hashlen, char *hex)
+const unsigned char *index_ext(const struct index_copy *c, size_t hashlen,
+			       const char *sig, size_t *size)
 {
 	const unsigned char *d = (const unsigned char *)c->data.buf;
-	size_t len = c->data.len, pos, end, i;
+	size_t len = c->data.len, pos, end;
 	uint32_t ver;
 
 	if (!c->exists || len < 12 + hashlen || memcmp(d, "DIRC", 4))
-		return false;
+		return NULL;
 	ver = be32(d + 4);
 	if (ver < 2 || ver > 4)
-		return false;
+		return NULL;
 	pos = entries_end(d, len, ver, be32(d + 8), hashlen);
 	if (!pos)
-		return false;
+		return NULL;
 	end = len - hashlen;
 	while (pos + 8 <= end) {
-		const unsigned char *t = d + pos + 8, *nl;
-		uint32_t size = be32(d + pos + 4);
+		uint32_t n = be32(d + pos + 4);
 
-		if (pos + 8 + size > end)
-			return false;
-		if (memcmp(d + pos, "TREE", 4)) {
-			pos += 8 + size;
-			continue;
+		if (pos + 8 + n > end)
+			return NULL;
+		if (!memcmp(d + pos, sig, 4)) {
+			*size = n;
+			return d + pos + 8;
 		}
-		/* the root first: "" NUL "<entries> <subtrees>" LF <oid> */
-		if (!size || t[0])
-			return false;
-		nl = memchr(t, '\n', size);
-		if (!nl || t[1] == '-' || (size_t)(nl + 1 - t) + hashlen > size)
-			return false;
-		for (i = 0; i < hashlen; i++) {
-			hex[2 * i] = "0123456789abcdef"[nl[1 + i] >> 4];
-			hex[2 * i + 1] = "0123456789abcdef"[nl[1 + i] & 15];
-		}
-		hex[2 * hashlen] = '\0';
-		return true;
+		pos += 8 + n;
 	}
-	return false;
+	return NULL;
+}
+
+bool index_root_tree(const struct index_copy *c, size_t hashlen, char *hex)
+{
+	const unsigned char *t, *nl;
+	size_t size, i;
+
+	t = index_ext(c, hashlen, "TREE", &size);
+	/* the root first: "" NUL "<entries> <subtrees>" LF <oid> */
+	if (!t || !size || t[0])
+		return false;
+	nl = memchr(t, '\n', size);
+	if (!nl || t[1] == '-' || (size_t)(nl + 1 - t) + hashlen > size)
+		return false;
+	for (i = 0; i < hashlen; i++) {
+		hex[2 * i] = "0123456789abcdef"[nl[1 + i] >> 4];
+		hex[2 * i + 1] = "0123456789abcdef"[nl[1 + i] & 15];
+	}
+	hex[2 * hashlen] = '\0';
+	return true;
 }

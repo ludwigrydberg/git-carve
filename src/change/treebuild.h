@@ -35,6 +35,12 @@ struct tree_builder {
 int tree_builder_start(struct repo *r, struct tree_builder *b);
 void tree_builder_end(struct tree_builder *b);
 /*
+ * The tree of in (len bytes), entries "<mode> <type> <oid>\t<name>" each
+ * ending in NUL, into oid.
+ */
+int tree_builder_one(struct repo *r, struct tree_builder *mk, const char *in,
+		     size_t len, struct strbuf *oid);
+/*
  * Tree tree (NULL for none) with the changes c (sorted here) into out.
  * Returns 0, 1 when a change puts a file where a folder is or the other
  * way round (r->err says where), -1 on errors.

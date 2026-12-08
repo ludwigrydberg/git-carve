@@ -5,6 +5,8 @@
  * stay one module for it.
  */
 #include "base/carvelock.h"
+#include "change/cachetree.h"
+#include "change/snapshot.h"
 #include "ops/undo.h"
 
 #include <errno.h>
@@ -21,7 +23,9 @@ static void undo_queue_free(struct repo *r);
  * What undo keeps between commands. The index file's stamp and its tree
  * as undo last saw them. quiet says no operation was in progress when the
  * history was last read. The undo refs as undo_begin listed them, for its
- * undo_end. The queued entries undo_flush writes together.
+ * undo_end. The queued entries undo_flush writes together. The index file
+ * as it was when the command began, whose tree undo_begin found, for the
+ * tree after the command (index_file_tree).
  */
 struct undo_cache {
 	char *stamp, *index;
@@ -31,6 +35,7 @@ struct undo_cache {
 	int refs_lock; /* the take of the lock that read refs */
 	struct undo_queued *q;
 	size_t nq, aq;
+	struct index_copy was;
 };
 
 static void uc_release(struct repo *r)
@@ -43,6 +48,7 @@ static void uc_release(struct repo *r)
 	free(c->stamp);
 	free(c->index);
 	sb_release(&c->refs);
+	index_copy_release(&c->was);
 	free(c);
 	r->undo = NULL;
 }
@@ -64,7 +70,6 @@ static struct undo_cache *uc(struct repo *r)
 #include "base/testpoint.h"
 #include "base/revs.h"
 #include "change/txn.h"
-#include "change/snapshot.h"
 
 /* the files of a command could not be saved, so it did not run */
 #define SAVE_FAILED_MSG "cannot save %s for undo; nothing changed"
@@ -82,33 +87,12 @@ static const char *const undo_ident[] = {
 };
 
 /*
- * The tree of the index from the index file's own tree cache when its root
- * is valid, which it is whenever a git wrote the tree (write-tree, commit,
- * a refresh after them): the tree write-tree would give, without a git
- * and without writing the index (30 ms on a kernel tree).
- */
-static char *cached_index_tree(struct repo *r)
-{
-	char *path = repo_index_path(r), *tree = NULL;
-	struct index_copy c = INDEX_COPY_INIT;
-	char hex[65];
-
-	if (path && !read_file(path, &c.data)) {
-		c.exists = true;
-		if (index_root_tree(&c, strlen(repo_empty_tree(r)) / 2, hex))
-			tree = xstrdup(hex);
-	}
-	free(path);
-	index_copy_release(&c);
-	return tree;
-}
-
-/*
- * The state, with head as HEAD if given. A failed write-tree leaves its
- * reason in r->err when report is set.
+ * The state, with head as HEAD if given, and before the state at the start
+ * of the command when there is one, for index_file_tree. A failed write-tree
+ * leaves its reason in r->err when report is set.
  */
 static int capture_head(struct repo *r, struct undo_state *st, bool report,
-			const char *head)
+			const char *head, const struct undo_state *before)
 {
 	struct strbuf out = STRBUF_INIT, keep = STRBUF_INIT;
 	int tries, rc = -1;
@@ -136,7 +120,8 @@ static int capture_head(struct repo *r, struct undo_state *st, bool report,
 			return 0;
 		}
 	}
-	st->index = cached_index_tree(r);
+	st->index = index_file_tree(r, before ? before->index : NULL,
+				    before ? &uc(r)->was : NULL, &st->stamp);
 	if (st->index)
 		return 0;
 	sb_add(&keep, sb_str(&r->err), r->err.len);
@@ -171,7 +156,7 @@ static int capture_head(struct repo *r, struct undo_state *st, bool report,
 
 static int capture(struct repo *r, struct undo_state *st, bool report)
 {
-	return capture_head(r, st, report, NULL);
+	return capture_head(r, st, report, NULL, NULL);
 }
 
 static int undo_capture(struct repo *r, struct undo_state *st)
@@ -798,8 +783,10 @@ static bool defer(struct repo *r, struct undo_state *before, const char *op,
 	    !before->index || before->nfiles || undo_limit(r) <= 0 ||
 	    op_file(r))
 		return false;
-	capture_head(r, &after, false, before->head);
-	after.stamp = repo_index_stamp(r);
+	capture_head(r, &after, false, before->head, before);
+	/* index_file_tree read the index for its tree, and its stamp with it */
+	if (!after.stamp)
+		after.stamp = repo_index_stamp(r);
 	remember(r, &after);
 	if (!after.index || undo_state_equal(before, &after)) {
 		undo_state_release(&after);
@@ -1036,7 +1023,8 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 		capture_head(r, after, false,
 			     before && before->head && index_only(op) ?
 				     before->head :
-				     NULL);
+				     NULL,
+			     before);
 	}
 	/* a state that cannot be captured is not recorded */
 	if (before && before->nfiles && capture_after_files(r, before, after)) {
@@ -1048,6 +1036,9 @@ static void capture_after(struct repo *r, const struct undo_state *before,
 		after->stamp = xstrdup(r->op_stamp ? r->op_stamp : "-");
 		return;
 	}
+	/* index_file_tree read the index for its tree, and its stamp with it */
+	if (after->stamp)
+		return;
 	after->stamp =
 		r->txn_done && r->txn_after && after->index &&
 				!strcmp(after->index, r->txn_after) ?
@@ -1148,7 +1139,10 @@ int undo_begin(struct repo *r, struct undo_state *before, const char *op)
 		return 0;
 	}
 	before->as_patch = false;
-	return capture_before(r, before, op);
+	if (capture_before(r, before, op))
+		return -1;
+	index_save_if(r, &uc(r)->was, before->index ? before->stamp : NULL);
+	return 0;
 }
 
 /* The index entries of path, "<mode> <blob> <stage>" separated by ",". */

@@ -53,8 +53,9 @@ char *txn_made_tree(struct repo *r);
  */
 int txn_begin_bound(struct repo *r, struct txn *t);
 /*
- * The tree of the index t began from, while t is going: the root of its
- * tree cache, else write-tree of the copy. NULL when it has conflicts.
+ * The tree of the index t began from, while t is going: the tree undo
+ * found for it, else the one from its tree cache, else write-tree of the
+ * copy. NULL when it has conflicts.
  */
 char *txn_start_tree(struct repo *r, const struct txn *t);
 

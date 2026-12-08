@@ -4,8 +4,9 @@
 # records, is made from the entries that changed instead of by git
 # write-tree. With check-index-tree every transaction compares the two
 # and fails on a difference, here for index versions 2, 3 and 4, new and
-# emptied folders, a mode change, a symlink, intent-to-add entries and a
-# staged rename. Undo then gives back each index before.
+# emptied folders, a mode change, a symlink, intent-to-add entries, a
+# staged rename and a commit of a tree cache made invalid by them. Undo
+# then gives back each index before.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 GIT_CARVE_TEST_FLAGS=check-index-tree
@@ -43,6 +44,7 @@ for v in 2 3 4; do
 	git mv top/mid/deep/a.c top/a.c
 	carve unstage-move top/mid/deep/a.c top/a.c || fail "v$v: unstage a rename"
 	carve stage-move top/mid/deep/a.c top/a.c || fail "v$v: stage a rename"
+	carve commit -m "t: all" >/dev/null || fail "v$v: commit"
 
 	# undo gives back each index before, the first one last, forced
 	# past the changes git rm and git mv made between the steps
@@ -52,6 +54,7 @@ for v in 2 3 4; do
 		[ $n -le 20 ] || fail "v$v: undo does not end"
 	done
 	[ $n -ge 8 ] || fail "v$v: only $n steps to undo"
+	[ "$(git log -1 --format=%s)" = base ] || fail "v$v: commit not undone"
 	[ "$(git write-tree)" = "$(git rev-parse HEAD^{tree})" ] ||
 		fail "v$v: undo did not give back the first index"
 done
