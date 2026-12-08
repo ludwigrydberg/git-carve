@@ -42,14 +42,6 @@ static bool resize_key(int c);
  */
 #define UNDO_PAUSE_MS 1000
 
-static long long now_ms(void)
-{
-	struct timespec t;
-
-	clock_gettime(CLOCK_MONOTONIC, &t);
-	return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
-}
-
 /*
  * Wait for a key. While background work is pending, wake up regularly
  * to collect it and redraw only when something changed.

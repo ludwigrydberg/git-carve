@@ -96,6 +96,8 @@ const char *next_line(const char **pos, const char *end, size_t *len);
 int read_file(const char *path, struct strbuf *sb);
 /* Write a whole file, replacing it, 0 or -1 with errno. */
 int write_file(const char *path, const void *data, size_t len);
+/* Milliseconds since an arbitrary start, never going back. */
+long long now_ms(void);
 
 bool starts_with(const char *s, const char *prefix);
 /*
