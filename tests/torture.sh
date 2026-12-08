@@ -11,6 +11,10 @@ top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top" || exit 1
 bad=
 jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
+# Only the KPI step times the kernel. The tests run under load and the
+# sanitizers, and actions.sh would hold their times to the baselines.
+kernel=$ACTIONS_KERNEL
+unset ACTIONS_KERNEL
 step() {
 	echo "== $1"
 }
@@ -37,10 +41,10 @@ make -s clean && make -s -j"$jobs" check-build >/dev/null || bad="$bad rebuild"
 
 step "the KPIs against their baselines"
 make -s kpi || bad="$bad kpi"
-if [ -n "$ACTIONS_KERNEL" ]; then
-	make -s kpi-actions ACTIONS_KERNEL="$ACTIONS_KERNEL" ||
+if [ -n "$kernel" ]; then
+	make -s kpi-actions ACTIONS_KERNEL="$kernel" ||
 		bad="$bad kpi-actions"
-	KPI_KERNEL=$ACTIONS_KERNEL KPI_FROM=v7.1 KPI_TO=v7.2 make -s kpi ||
+	KPI_KERNEL=$kernel KPI_FROM=v7.1 KPI_TO=v7.2 make -s kpi ||
 		bad="$bad kpi-kernel"
 else
 	case " ${CARVE_SKIP_TOOLS:-} " in
