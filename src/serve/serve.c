@@ -10,6 +10,7 @@
 #include "change/conflictview.h"
 #include "serve/requests.h"
 #include "ops/undo.h"
+#include "base/carvelock.h"
 #include "base/config.h"
 #include "shared/message.h"
 
@@ -356,12 +357,40 @@ static bool later(const struct json_obj *q)
 }
 
 /*
- * The next request line from fd into line, the scan read meanwhile so that
- * it never waits for a full pipe. Returns false at the end of the input.
+ * The undo entries of stages and unstages wait until the requests pause
+ * for this long, and are then written together, as in the TUI: an editor
+ * that stages line after line does not wait for them each time. Any other
+ * change, undo and the end of the input write them first.
  */
-static bool next_request(int fd, struct strbuf *in, struct strbuf *line,
-			 struct untracked_scan *s)
+#define UNDO_PAUSE_MS 1000
+
+/* Write the undo entries kept back, unless another git carve works. */
+static void flush_kept(struct repo *r)
 {
+	if (!undo_queued(r))
+		return;
+	if (carve_lock(r, "undo")) {
+		/* they wait for the next pause */
+		sb_reset(&r->err);
+		return;
+	}
+	if (undo_flush(r))
+		fprintf(stderr, "git-carve-serve: " UNDO_FAILED_MSG "\n",
+			sb_str(&r->err));
+	carve_unlock(r);
+	sb_reset(&r->err);
+}
+
+/*
+ * The next request line from fd into line, the scan read meanwhile so that
+ * it never waits for a full pipe, and the undo entries written in a pause.
+ * Returns false at the end of the input.
+ */
+static bool next_request(struct repo *r, int fd, struct strbuf *in,
+			 struct strbuf *line, struct untracked_scan *s)
+{
+	long long since = now_ms();
+
 	for (;;) {
 		struct pollfd p[2] = { { .fd = fd, .events = POLLIN } };
 		const char *b = sb_str(in);
@@ -383,14 +412,26 @@ static bool next_request(int fd, struct strbuf *in, struct strbuf *line,
 		/*
 		 * While the scan runs it is read too, and the input looked at
 		 * every 50 ms, since poll on macOS does not see the end of a
-		 * FIFO. Else the read waits, as for a plain line reader.
+		 * FIFO. While undo entries wait the input is looked at until
+		 * the pause. Else the read waits, as for a plain line reader.
 		 */
-		if (untracked_scan_running(s)) {
-			p[np++] = (struct pollfd){ .fd = s->bg.fd,
-						   .events = POLLIN };
-			if (poll(p, (nfds_t)np, 50) < 0 && errno != EINTR)
+		if (untracked_scan_running(s) || undo_queued(r)) {
+			long long left = since + UNDO_PAUSE_MS - now_ms();
+			int wait = 50;
+
+			if (undo_queued(r) && left <= 0) {
+				flush_kept(r);
+				since = now_ms();
+				continue;
+			}
+			if (untracked_scan_running(s))
+				p[np++] = (struct pollfd){ .fd = s->bg.fd,
+							   .events = POLLIN };
+			else if (undo_queued(r))
+				wait = (int)left;
+			if (poll(p, (nfds_t)np, wait) < 0 && errno != EINTR)
 				return false;
-			if (p[1].revents)
+			if (np > 1 && p[1].revents)
 				untracked_scan_pump(s);
 			if (!p[0].revents)
 				continue;
@@ -419,7 +460,9 @@ int serve(struct repo *r, FILE *in, FILE *out)
 	struct conflict_numbers nums = { 0 };
 	bool asks = false;
 
-	while (next_request(fileno(in), &inbuf, &req, &scan)) {
+	/* the entries of stages wait for a pause, see next_request */
+	r->undo_defer = true;
+	while (next_request(r, fileno(in), &inbuf, &req, &scan)) {
 		const char *line = sb_str(&req);
 		const char *name = NULL;
 		struct action_trace at;
@@ -470,6 +513,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 		fflush(out);
 		json_obj_release(&q);
 	}
+	flush_kept(r);
 	untracked_scan_stop(&scan);
 	conflict_numbers_free(&nums);
 	sb_release(&inbuf);

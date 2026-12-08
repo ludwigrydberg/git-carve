@@ -101,11 +101,10 @@ paused_undo() {
 	pid=$!
 	pause_reached $pid
 }
-undo_entries() { carve undo --list | wc -l | tr -d ' '; }
 
 # another git stages c while undo is at work: refused, c kept
 serve_one "$stage_ab"
-n=$(undo_entries)
+n=$(undo_count)
 paused_undo
 git add c
 pause_release
@@ -113,7 +112,7 @@ wait $pid && fail "undo went through: $(cat "$tmp/undo")"
 grep -qF 'changed by another git meanwhile' "$tmp/undo" ||
 	fail "undo: $(cat "$tmp/undo")"
 [ "$(staged_names)" = "a b c " ] || fail "undo changed the index: $(staged_names)"
-[ "$(undo_entries)" = "$n" ] || fail "entry gone"
+[ "$(undo_count)" = "$n" ] || fail "entry gone"
 git reset -q c
 carve undo >/dev/null || fail "undo after the refusal"
 [ -z "$(staged_names)" ] || fail "after the undo: $(staged_names)"
@@ -122,7 +121,7 @@ carve undo >/dev/null || fail "undo after the refusal"
 # the index as it was
 git add a
 carve commit -m "drv: a" >/dev/null || fail "commit"
-n=$(undo_entries)
+n=$(undo_count)
 paused_undo
 other=$(git commit-tree "HEAD^{tree}" -p HEAD -m other)
 git update-ref HEAD "$other"
@@ -130,6 +129,6 @@ pause_release
 wait $pid && fail "undo of the commit went through: $(cat "$tmp/undo")"
 [ "$(git rev-parse HEAD)" = "$other" ] || fail "HEAD moved"
 [ -z "$(staged_names)" ] || fail "index changed: $(staged_names)"
-[ "$(undo_entries)" = "$n" ] || fail "entry gone"
+[ "$(undo_count)" = "$n" ] || fail "entry gone"
 no_private
 exit 0

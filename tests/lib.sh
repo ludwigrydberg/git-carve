@@ -242,6 +242,9 @@ old_no() {
 # git_shim <sh-snippet>: put a git wrapper first in PATH that runs the
 # snippet (with "$@" = git's arguments) and then the real git.
 # serve_one <request>: the answer of git-carve-serve ($SERVE) in $tmp/out
+# undo_count: the number of undo entries
+undo_count() { carve undo --list | wc -l | tr -d ' '; }
+
 serve_one() {
 	printf '%s\n' "$1" | "$SERVE" >"$tmp/out" 2>"$tmp/err" ||
 		fail "git-carve-serve: $(cat "$tmp/err")"

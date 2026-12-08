@@ -104,6 +104,11 @@ Every operation that changes the index, HEAD or the work tree is one entry
 for
 .BR undo ,
 as in the TUI.
+As there, the entries of stages and unstages are written together once
+the requests pause for a second, and before any other operation, before
+.B undo
+and at the end of the input: staging line after line does not wait for
+them.
 No editor runs: a message comes with its request.
 .SH OPERATIONS
 .SS Reading

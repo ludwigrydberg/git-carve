@@ -14,10 +14,10 @@ help gits 0 reads 0 scans 0
 set-message gits 0 reads 0 scans 0
 clear-message gits 0 reads 0 scans 0
 stage gits 6 reads 2 scans 0 # diff, apply; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
-unstage gits 6 reads 2 scans 0 # diff, apply; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
-stage-file gits 5 reads 1 scans 0
-unstage-file gits 5 reads 1 scans 0
-substitute gits 8 reads 1 scans 0 # the file checked (hash-object, diff-files); undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
+unstage gits 4 reads 2 scans 0 # diff, apply; the undo entry kept back until the requests pause (as in the TUI) with its index tree from the changed entries
+stage-file gits 2 reads 1 scans 0 # git add (reset for unstage-file), mktree; the undo entry kept back until the requests pause, its index tree from the changed entries
+unstage-file gits 2 reads 1 scans 0 # git add (reset for unstage-file), mktree; the undo entry kept back until the requests pause, its index tree from the changed entries
+substitute gits 10 reads 1 scans 0 # the file checked (hash-object, diff-files); undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref). First the undo entries the stages before it kept back (hash-object, update-ref)
 discard gits 13 reads 4 scans 0 # the file checked (hash-object, two diff-files, ls-files), diff, apply; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
 discard-file gits 12 reads 4 scans 0 # the file checked (hash-object, two diff-files, ls-files), checkout-index; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
 ignore gits 1 reads 1 scans 0

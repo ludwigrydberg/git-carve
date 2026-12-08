@@ -16,7 +16,6 @@ export GIT_EDITOR EDITOR
 printf '1\n' >a
 printf '1\n' >b
 commit_all "drv: base"
-undo_count() { carve undo --list | wc -l | tr -d ' '; }
 # paused_carve_undo <point>: carve undo, stopped at point
 paused_carve_undo() {
 	pause_at "$1"
