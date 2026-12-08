@@ -58,6 +58,30 @@ the objects of the checkout and nothing else, so the branches, stash and
 refs of the run stay in it. `make profile STEP=<step>
 ACTIONS_KERNEL=<linux checkout>` profiles one step there.
 
+On a Linux v7.3-rc4 tree (96,000 files) on a MacBook Pro M2 with Git
+2.50.1, the median of three runs, December 8, 2026
+(`tests/perf/kernel-times.txt`):
+
+| step | time | target |
+|---|---|---|
+| diff of one file | 24 ms | 50 ms |
+| stage-file / unstage-file | 69 / 65 ms | 100 ms |
+| stage / unstage a line | 123 / 107 ms | 100 ms |
+| discard a line / a file | 130 / 121 ms | 100 ms |
+| remove a file | 135 ms | 100 ms |
+| commit / amend | 162 / 134 ms | 100 ms |
+| undo | 39 ms | 100 ms |
+| reword | 91 ms | 300 ms |
+| drop a line of an older commit | 280 ms | 300 ms |
+| fixup-to | 427 ms | 300 ms |
+| split | 368 ms | 300 ms |
+
+None of the steps that change the index writes it again for undo: the
+tree of the index comes from git's tree cache and the entries that
+changed, with at most one `git mktree`. git commit itself takes about
+95 ms of a commit, most of it refreshing the stat data of every file,
+and discard and remove save the files they change for undo.
+
 `make torture` runs `make kpi`, and with `ACTIONS_KERNEL=<linux
 checkout>` the actions and the KPI suite on that kernel, so that a
 release cannot slip.
@@ -100,24 +124,28 @@ check.
 
 ## Results
 
-Measured on December 7, 2026, on a MacBook Pro M2 with Git 2.50.1, on
+Measured on December 8, 2026, on a MacBook Pro M2 with Git 2.50.1, on
 mains power, the median of three runs each (the baselines). commit-one
-varies most, from 2.1 to 3.2 s on the kernel between runs.
+varies most, from 0.8 to 1.0 s on the generated tree and from 2.1 to
+2.8 s on the kernel between runs. git commit fills in the tree cache of
+the index for the folders that changed, which undo no longer does with a
+git write-tree after each staging step, so commit-all pays for that
+once where every staging step paid for it before.
 
 | KPI | generated tree (15,000 changed) | kernel v7.2 reset to v7.1 (14,900 changed, 1,535 new) |
 |---|---|---|
 | startup | 0.51 s | 1.62 s |
 | untracked-scan | 0.02 s | 0.02 s |
 | search | 0.49 s | 1.45 s |
-| refresh | 0.48 s | 1.65 s |
-| stage-file | 0.18 s | 0.32 s |
-| commit-one | 0.78 s | 2.08 s |
-| stage-all | 0.56 s | 2.05 s |
-| unstage-all | 0.58 s | 1.89 s |
-| commit-all | 0.17 s | 0.29 s |
-| split | 0.35 s | 0.77 s |
-| split-abort | 0.19 s | 0.32 s |
+| refresh | 0.49 s | 1.66 s |
+| stage-file | 0.18 s | 0.25 s |
+| commit-one | 0.96 s | 2.08 s |
+| stage-all | 0.56 s | 2.11 s |
+| unstage-all | 0.57 s | 1.89 s |
+| commit-all | 0.18 s | 0.36 s |
+| split | 0.35 s | 0.74 s |
+| split-abort | 0.19 s | 0.33 s |
 | reword | 0.18 s | 0.24 s |
 | undo-reword | 0.19 s | 0.19 s |
-| drop | 0.25 s | 0.39 s |
+| drop | 0.26 s | 0.39 s |
 | undo-drop | 0.18 s | 0.34 s |

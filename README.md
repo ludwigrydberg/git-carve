@@ -244,19 +244,21 @@ and `git update-ref -d refs/worktree/carve/worktree` drops them.
 ## Performance
 
 In a Linux v7.2 checkout with one changed file, git-carve took
-**0.18 s** to show its first screen and **0.21 s** to stage one line
-on a MacBook Pro M2 (median of seven runs). See [benchmarks](docs/KPI.md)
-for measurements with about 15,000 changed files, including bulk staging.
+**0.20 s** to show its first screen and **0.17 s** to stage one line
+on a MacBook Pro M2 (median of seven runs). On a Linux tree staging or
+unstaging a file takes about 70 ms and a line 110 to 125 ms, and
+none of them writes the whole index again for undo. See
+[benchmarks](docs/KPI.md) for every action on a kernel tree and for
+measurements with about 15,000 changed files, including bulk staging.
 
-On a tree that size, git's own `git config feature.manyFiles true`
-helps git-carve too: it makes git write a smaller index (version 4)
-without its checksum (`index.skipHash`) and keep an untracked cache.
-On a Linux tree it took 2.2 s off the 15.3 s that every action of
-git-carve takes in a row (`make kpi-actions`), most of it in the
-operations on older commits that still rebase. Writing the index
-without its checksum costs git-carve one `git write-tree` after an
-unstage (about 25 ms), as it can no longer tell the index from its
-checksum. git applies the setting the next time it writes the index.
+git's own `git config feature.manyFiles true` changes little for
+git-carve on a Linux tree. Every action of git-carve in a row took
+10.1 s with it and 10.5 s without (`make kpi-actions`). The gain comes
+from writing the index without its checksum (`index.skipHash`), which
+speeds up the operations that rebase. Without the checksum git-carve
+cannot tell one index from another, so discard, unstage and the other
+steps that change the index take 10 to 50 ms longer each. With
+`index.skipHash false` next to it the setting makes no difference.
 
 ## Configuration
 
