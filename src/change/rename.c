@@ -3,6 +3,7 @@
 #include "change/rename.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
+#include "base/indexfile.h"
 #include "read/diffload.h"
 
 #include <errno.h>
@@ -368,9 +369,11 @@ static int find_renames_now(struct repo *r, const struct file_status *fs,
 static int index_entry(struct repo *r, const char *path, char **mode,
 		       char **sha)
 {
-	char *l = git_line(r, "ls-files", "-s", "--", path, NULL);
-	char *sp, *sp2;
+	struct strbuf line = STRBUF_INIT;
+	char *l, *sp, *sp2;
 
+	l = index_entry_of(r, path, &line) == 1 ? sb_detach(&line) : NULL;
+	sb_release(&line);
 	if (!l)
 		return repo_err(r, "%s is not in the index", path);
 	sp = strchr(l, ' ');

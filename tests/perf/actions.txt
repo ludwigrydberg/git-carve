@@ -5,7 +5,7 @@ status gits 1 reads 0 scans 0
 series gits 2 reads 0 scans 0
 commit-files gits 1 reads 1 scans 0
 commit-message gits 1 reads 0 scans 0
-diff gits 2 reads 2 scans 0
+diff gits 1 reads 1 scans 0
 diff-all gits 1 reads 1 scans 1
 show gits 1 reads 0 scans 0
 message gits 0 reads 0 scans 0
@@ -17,11 +17,11 @@ stage gits 6 reads 2 scans 0 # diff, apply; undo (for-each-ref, the index tree f
 unstage gits 4 reads 2 scans 0 # diff, apply; the undo entry kept back until the requests pause (as in the TUI) with its index tree from the changed entries
 stage-file gits 2 reads 1 scans 0 # git add (reset for unstage-file), mktree; the undo entry kept back until the requests pause, its index tree from the changed entries
 unstage-file gits 2 reads 1 scans 0 # git add (reset for unstage-file), mktree; the undo entry kept back until the requests pause, its index tree from the changed entries
-substitute gits 10 reads 1 scans 0 # the file checked (hash-object, diff-files); undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref). First the undo entries the stages before it kept back (hash-object, update-ref)
-discard gits 13 reads 4 scans 0 # the file checked (hash-object, two diff-files, ls-files), diff, apply; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
-discard-file gits 12 reads 4 scans 0 # the file checked (hash-object, two diff-files, ls-files), checkout-index; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
-ignore gits 1 reads 1 scans 0
-remove gits 10 reads 3 scans 0 # the file checked (hash-object, diff-files, ls-files), git rm; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
+substitute gits 9 reads 0 scans 0 # the file checked (hash-object, the index read in place); undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref). First the undo entries the stages before it kept back (hash-object, update-ref)
+discard gits 10 reads 1 scans 0 # the file checked (hash-object, the index read in place), diff, apply; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
+discard-file gits 9 reads 1 scans 0 # the file checked (hash-object, the index read in place), checkout-index; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
+ignore gits 0 reads 0 scans 0
+remove gits 8 reads 1 scans 0 # the file checked (hash-object, the index read in place), git rm; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
 commit gits 5 reads 1 scans 1 # git commit; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 commit-amend gits 4 reads 1 scans 1 # git commit --amend; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 fixup gits 6 reads 1 scans 1 # rev-list (the commit in the series), git commit; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
@@ -32,7 +32,7 @@ squash-into gits 11 reads 0 scans 0 # as squash, with the target resolved
 absorb-plan gits 6 reads 2 scans 1 # diff-index, rev-parse, rev-list, diff, blame per file, log of the targets
 absorb gits 27 reads 11 scans 2 # the plan (blame, log, @{upstream} and the staged check twice each), the tree of each target with its change in a temporary index (read-tree, apply, write-tree), then without a rebase (shared/treeseq.c) one merge-tree, var, one fast-import and update-ref. The index and the work tree are not touched; undo (for-each-ref, commit-tree, update-ref)
 move gits 14 reads 2 scans 0 # without a rebase (ops/movefast.c): rev-list, diff, the tree of the commit (apply in a folder, hash-object, mktree), commit-tree, replay, status of the files, restore of them, update-ref; undo (for-each-ref, the index tree from the entries the restore changed, commit-tree, update-ref)
-drop gits 20 reads 3 scans 0 # as move, with the file saved for undo (hash-object, diff-files, mktree, a second commit-tree), and a write-tree before it as the git checkout of the test changed the index
+drop gits 19 reads 2 scans 0 # as move, with the file saved for undo (hash-object, mktree, a second commit-tree), and a write-tree before it as the git checkout of the test changed the index
 edit gits 18 reads 2 scans 0 # the lines of the commit (diff, cat-file, rev-list), the new tree (hash-object, mktree, diff), then as move without a rebase (apply in a folder, hash-object, mktree, commit-tree, replay, status, restore, update-ref); undo (for-each-ref, the index tree from the entries the restore changed, commit-tree, update-ref)
 reword gits 7 reads 0 scans 0 # without a rebase (ops/movefast.c): rev-list (the commit in the series), commit-tree, replay, update-ref; undo (for-each-ref, commit-tree, update-ref). The index and the work tree are not touched
 fixup-to gits 16 reads 5 scans 0 # without a rebase (ops/movefast.c): rev-list, the diffs, the commit with the change in a temporary index (read-tree, apply, write-tree), commit-tree, replay, update-ref. The index and the work tree are not touched; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
@@ -43,14 +43,14 @@ split-again gits 9 reads 3 scans 2 # as split, the undo entry already begun
 split-finish gits 6 reads 1 scans 1 # status, rev-list (the tree check), update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 fixup-to-conflict gits 18 reads 13 scans 3 # as fixup-to up to the stop, ls-files of the conflicts
 conflicts gits 0 reads 0 scans 0
-resolve gits 12 reads 5 scans 0 # ls-files, the file checked (hash-object, diff-files), checkout of the side, git add, ls-files; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
+resolve gits 9 reads 2 scans 0 # the stages and the file checked (hash-object, the index read in place), checkout of the side, git add; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
 continue gits 7 reads 7+1c scans 2 # ls-files of the conflicts, rebase --continue, ls-files of the next stop; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
-resolve-2 gits 12 reads 5 scans 0 # as resolve
+resolve-2 gits 9 reads 2 scans 0 # as resolve
 continue-2 gits 13 reads 8 scans 4 # as continue to the end, then status, diff-tree, restore, reset, update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 fixup-to-conflict2 gits 18 reads 13 scans 3 # as fixup-to-conflict
 abort gits 10 reads 6 scans 0 # ls-files, rebase --abort, reset, diff-tree, restore, read-tree, update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 move-into gits 14 reads 0 scans 0 # without a rebase (ops/movefast.c): rev-list of both commits, diff, the tree of the commit (apply in a folder, hash-object, mktree), commit-tree and replay once for the commit and once for the newer one, update-ref; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref). No file changes as the tip keeps its tree
 unstage-move gits 10 reads 1 scans 1 # git-carve-cli: rev-parse (open), the cat-file workers, reset of the new path, config (carve.undoLimit); undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
-stage-move gits 10 reads 2 scans 0 # git-carve-cli: rev-parse (open), the cat-file workers, ls-files, update-index; config; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
-set-staged gits 12 reads 3 scans 0 # git-carve-cli: rev-parse (open), the cat-file workers, ls-files, diff, hash-object, update-index; config; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
+stage-move gits 9 reads 1 scans 0 # git-carve-cli: rev-parse (open), the cat-file workers, update-index; config; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
+set-staged gits 11 reads 2 scans 0 # git-carve-cli: rev-parse (open), the cat-file workers, diff, hash-object, update-index; config; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 defer gits 17 reads 0 scans 0 # git-carve-cli without a rebase (ops/movefast.c): rev-parse (open), the cat-file workers, rev-list, diff, config, the commit without the lines (apply in a folder, hash-object, mktree, commit-tree), the new commit (commit-tree), replay, update-ref. The index and the work tree are not touched; undo (for-each-ref, the index tree from the tree cache, commit-tree, update-ref)

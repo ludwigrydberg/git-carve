@@ -4,6 +4,7 @@
  * per-worktree refs, and the work tree saved while a rebase runs.
  */
 #include "change/txn.h"
+#include "base/indexfile.h"
 #include "base/testpoint.h"
 #include "shared/opstate.h"
 #include "base/catfile.h"
@@ -57,9 +58,7 @@ static int save_with_ita(struct repo *r, struct strbuf *out)
 	struct txn t = TXN_INIT;
 	int rc = -1;
 
-	if (git_out(r, &ita, "--literal-pathspecs", "diff-files", "--name-only",
-		    "--diff-filter=A", "-z", NULL) ||
-	    !ita.len || txn_begin(r, &t))
+	if (index_ita(r, NULL, 0, &ita) || !ita.len || txn_begin(r, &t))
 		goto out;
 	if (!git_in(r, ita.buf, ita.len, &o, "--literal-pathspecs", "add",
 		    "--pathspec-from-file=-", "--pathspec-file-nul", NULL) &&

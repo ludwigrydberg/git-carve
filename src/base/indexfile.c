@@ -4,9 +4,16 @@
  * entries in place and its extensions.
  */
 #include "base/indexfile.h"
+#include "base/catfile.h"
+#include "base/git.h"
+#include "base/revs.h"
+#include "base/spawn.h"
+#include "base/testpoint.h"
 
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 static uint32_t be32(const unsigned char *p)
 {
@@ -241,4 +248,224 @@ bool index_root_tree(const char *data, size_t len, size_t hashlen, char *hex)
 	}
 	hex[2 * hashlen] = '\0';
 	return true;
+}
+
+static int path_cmp(const void *a, const void *b)
+{
+	return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+/* Whether name (len bytes) is one of the paths sorted, or in a folder of them. */
+static bool wanted(const char *const *sorted, size_t n, const char *name,
+		   size_t len, struct strbuf *tmp)
+{
+	size_t i;
+
+	if (!sorted)
+		return true;
+	sb_reset(tmp);
+	sb_add(tmp, name, len);
+	/* the name itself, then each folder it is in */
+	for (i = len; i > 0; i--) {
+		if (i < len && tmp->buf[i] != '/')
+			continue;
+		tmp->buf[i] = '\0';
+		if (bsearch(&tmp->buf, sorted, n, sizeof(*sorted), path_cmp))
+			return true;
+	}
+	return false;
+}
+
+/*
+ * What index_list lists: the entries of paths (every one for n 0), or
+ * only the intent-to-add ones, each ended by term.
+ */
+struct ilist {
+	const char *const *paths;
+	size_t n;
+	bool ita;
+	char term;
+};
+
+/* The walk of index_ls and index_ita over data, with what each wants. */
+static int index_list(const char *data, size_t len, size_t hashlen,
+		      const struct ilist *q, struct strbuf *out)
+{
+	struct strbuf tmp = STRBUF_INIT;
+	const char **sorted = NULL;
+	int got, rc = 0;
+	struct iwalk w;
+	struct stat st;
+	size_t i;
+
+	if (iwalk_start(&w, data, len, hashlen))
+		return -1;
+	if (q->n) {
+		sorted = xcalloc(q->n, sizeof(*sorted));
+		for (i = 0; i < q->n; i++)
+			sorted[i] = q->paths[i];
+		qsort(sorted, q->n, sizeof(*sorted), path_cmp);
+	}
+	while ((got = iwalk_next(&w)) > 0) {
+		const struct ientry *e = &w.e;
+
+		if ((q->ita && !e->ita) ||
+		    !wanted(sorted, q->n, e->name, e->namelen, &tmp))
+			continue;
+		if (q->ita) {
+			/* as diff-files: a file gone or a folder now is no A */
+			sb_reset(&tmp);
+			sb_add(&tmp, e->name, e->namelen);
+			if (lstat(tmp.buf, &st) || S_ISDIR(st.st_mode))
+				continue;
+			sb_add(out, e->name, e->namelen);
+			sb_addch(out, '\0');
+			continue;
+		}
+		sb_addf(out, "%06o ", (unsigned)e->mode);
+		for (i = 0; i < hashlen; i++) {
+			sb_addch(out, "0123456789abcdef"[e->oid[i] >> 4]);
+			sb_addch(out, "0123456789abcdef"[e->oid[i] & 15]);
+		}
+		sb_addf(out, " %u\t", e->stage);
+		sb_add(out, e->name, e->namelen);
+		sb_addch(out, q->term);
+	}
+	if (got < 0)
+		rc = -1;
+	iwalk_end(&w);
+	free(sorted);
+	sb_release(&tmp);
+	return rc;
+}
+
+/* What git ls-files -s or git diff-files says for q, added to out. */
+static int ask_git(struct repo *r, const struct ilist *q, struct strbuf *out)
+{
+	struct argv a = ARGV_INIT;
+	size_t i;
+	int rc;
+
+	argv_pushl(&a, "--literal-pathspecs", NULL);
+	if (q->ita)
+		argv_pushl(&a, "diff-files", "--name-only", "--diff-filter=A",
+			   "-z", NULL);
+	else
+		argv_pushl(&a, GIT_PLAIN, "ls-files", "-s", NULL);
+	if (!q->ita && !q->term)
+		argv_push(&a, "-z");
+	argv_push(&a, "--");
+	for (i = 0; i < q->n; i++)
+		argv_push(&a, q->paths[i]);
+	rc = git_argv(r, &a, out, NULL);
+	argv_clear(&a);
+	return rc;
+}
+
+/* Dies unless out (from was on) is what git says, for the tests. */
+static void check_list(struct repo *r, const struct ilist *q,
+		       const struct strbuf *out, size_t was)
+{
+	struct strbuf want = STRBUF_INIT;
+
+	if (ask_git(r, q, &want))
+		die("cannot check the index read in place");
+	if (want.len != out->len - was ||
+	    memcmp(sb_str(&want), out->buf + was, want.len))
+		die("the index read in place is\n%.*s\nnot\n%s",
+		    (int)(out->len - was), out->buf + was, sb_str(&want));
+	sb_release(&want);
+}
+
+/*
+ * index_list of the index file now (none when there is no file), git for
+ * an index the walk does not read.
+ */
+static int index_file_list(struct repo *r, const struct ilist *q,
+			   struct strbuf *out)
+{
+	struct strbuf data = STRBUF_INIT;
+	char *path = repo_index_path(r);
+	size_t was = out->len;
+	int rc = -1;
+
+	if (path && !read_file(path, &data))
+		rc = index_list(data.buf, data.len,
+				strlen(repo_empty_tree(r)) / 2, q, out);
+	else if (path && errno == ENOENT)
+		rc = 0;
+	if (rc) {
+		sb_setlen(out, was);
+		rc = ask_git(r, q, out);
+	} else if (test_flag("check-index-read")) {
+		check_list(r, q, out, was);
+	}
+	free(path);
+	sb_release(&data);
+	return rc;
+}
+
+int index_ls(struct repo *r, const char *const *paths, size_t n, char term,
+	     struct strbuf *out)
+{
+	struct ilist q = { paths, n, false, term };
+
+	return index_file_list(r, &q, out);
+}
+
+int index_ita(struct repo *r, const char *const *paths, size_t n,
+	      struct strbuf *out)
+{
+	struct ilist q = { paths, n, true, '\0' };
+
+	return index_file_list(r, &q, out);
+}
+
+int index_entry_of(struct repo *r, const char *path, struct strbuf *line)
+{
+	char *stamp = repo_index_stamp(r);
+	int rc;
+
+	/* the same index file as last time, asked for the same path */
+	if (stamp && r->ie_stamp && !strcmp(stamp, r->ie_stamp) && r->ie_path &&
+	    !strcmp(path, r->ie_path)) {
+		free(stamp);
+		if (line)
+			sb_add(line, r->ie_line.buf ? r->ie_line.buf : "",
+			       r->ie_line.len);
+		return r->ie_line.len > 0;
+	}
+	free(r->ie_stamp);
+	free(r->ie_path);
+	r->ie_stamp = r->ie_path = NULL;
+	sb_reset(&r->ie_line);
+	if (index_ls(r, &path, 1, '\n', &r->ie_line)) {
+		free(stamp);
+		sb_reset(&r->ie_line);
+		return -1;
+	}
+	rc = r->ie_line.len > 0;
+	if (line)
+		sb_add(line, sb_str(&r->ie_line), r->ie_line.len);
+	r->ie_stamp = stamp;
+	r->ie_path = stamp ? xstrdup(path) : NULL;
+	return rc;
+}
+
+long index_size(struct repo *r, const char *path)
+{
+	struct strbuf e = STRBUF_INIT;
+	const char *sp;
+	long n = -1;
+
+	/* the blob id from the ls-files answer kept */
+	if (index_entry_of(r, path, &e) == 1 &&
+	    (sp = strchr(sb_str(&e), ' '))) {
+		char *oid = xstrndup(sp + 1, strcspn(sp + 1, " "));
+
+		n = repo_size(r, oid);
+		free(oid);
+	}
+	sb_release(&e);
+	return n;
 }

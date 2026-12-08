@@ -585,38 +585,6 @@ out:
 	return res;
 }
 
-int index_entry_of(struct repo *r, const char *path, struct strbuf *line)
-{
-	char *stamp = repo_index_stamp(r);
-	int rc;
-
-	/* the same index file as last time, asked for the same path */
-	if (stamp && r->ie_stamp && !strcmp(stamp, r->ie_stamp) && r->ie_path &&
-	    !strcmp(path, r->ie_path)) {
-		free(stamp);
-		if (line)
-			sb_add(line, r->ie_line.buf ? r->ie_line.buf : "",
-			       r->ie_line.len);
-		return r->ie_line.len > 0;
-	}
-	free(r->ie_stamp);
-	free(r->ie_path);
-	r->ie_stamp = r->ie_path = NULL;
-	sb_reset(&r->ie_line);
-	if (git_out(r, &r->ie_line, "--literal-pathspecs", "ls-files", "-s",
-		    "--", path, NULL)) {
-		free(stamp);
-		sb_reset(&r->ie_line);
-		return -1;
-	}
-	rc = r->ie_line.len > 0;
-	if (line)
-		sb_add(line, sb_str(&r->ie_line), r->ie_line.len);
-	r->ie_stamp = stamp;
-	r->ie_path = stamp ? xstrdup(path) : NULL;
-	return rc;
-}
-
 char *repo_head_branch(struct repo *r, bool *known)
 {
 	const char *path = repo_git_path(r, "HEAD");

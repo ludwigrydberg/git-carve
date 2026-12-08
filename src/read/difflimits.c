@@ -2,6 +2,7 @@
 #include "read/difflimits.h"
 #include "base/catfile.h"
 #include "base/config.h"
+#include "base/indexfile.h"
 #include "read/diffload.h"
 
 #include <stdio.h>
@@ -71,8 +72,8 @@ long whole_file_size(struct repo *r, const char *path, char x, char y,
 	if (!cached && (y == '?' || y == 'A'))
 		return worktree_size(path);
 	if ((!cached && y == 'D') || (cached && x == 'A'))
-		sb_addf(&spec, ":%s", path);
-	else if (cached && x == 'D')
+		return index_size(r, path);
+	if (cached && x == 'D')
 		sb_addf(&spec, "HEAD:%s", path);
 	if (spec.len)
 		n = repo_size(r, spec.buf);

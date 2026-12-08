@@ -7,6 +7,7 @@
 #include "change/patch.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
+#include "base/indexfile.h"
 #include "read/diffload.h"
 #include "read/selection.h"
 #include "read/linemap.h"

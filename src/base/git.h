@@ -241,12 +241,6 @@ char *index_stamp_of(const char *data, size_t len);
 /* The index file of this worktree, or GIT_INDEX_FILE's. */
 char *repo_index_path(struct repo *r);
 /*
- * git ls-files -s for path, added to line if not NULL. Returns 1 when
- * path is in the index, 0 when not, -1 on error. git is asked again only
- * when the index file changed or for another path.
- */
-int index_entry_of(struct repo *r, const char *path, struct strbuf *line);
-/*
  * The branch HEAD is on ("main" for refs/heads/main), read from the HEAD
  * file without git, or NULL when HEAD is detached. *known is false when
  * the file says something else, such as another symref or a reftable

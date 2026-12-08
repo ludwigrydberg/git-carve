@@ -3,6 +3,7 @@
 #include "read/diffload.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
+#include "base/indexfile.h"
 
 #include <fnmatch.h>
 #include <stdio.h>

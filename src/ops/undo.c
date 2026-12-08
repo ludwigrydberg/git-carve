@@ -5,6 +5,7 @@
  * stay one module for it.
  */
 #include "base/carvelock.h"
+#include "base/indexfile.h"
 #include "change/cachetree.h"
 #include "change/snapshot.h"
 #include "ops/undo.h"
@@ -287,7 +288,6 @@ int undo_ita_paths(struct repo *r, const char *const *paths, size_t n,
 		   bool *ita)
 {
 	struct strbuf out = STRBUF_INIT;
-	struct argv a = ARGV_INIT;
 	const char *p, *end;
 	size_t i;
 	int rc;
@@ -296,12 +296,7 @@ int undo_ita_paths(struct repo *r, const char *const *paths, size_t n,
 		ita[i] = false;
 	if (!n)
 		return 0;
-	argv_pushl(&a, "--literal-pathspecs", "diff-files", "--name-only",
-		   "--diff-filter=A", "-z", "--", NULL);
-	for (i = 0; i < n; i++)
-		argv_push(&a, paths[i]);
-	rc = git_argv(r, &a, &out, NULL);
-	argv_clear(&a);
+	rc = index_ita(r, paths, n, &out);
 	p = sb_str(&out);
 	end = p + out.len;
 	for (; !rc && p < end; p += strlen(p) + 1)
@@ -1151,7 +1146,7 @@ static char *path_stages(struct repo *r, const char *path)
 	struct strbuf out = STRBUF_INIT, v = STRBUF_INIT;
 	const char *p, *end;
 
-	if (git_out(r, &out, "ls-files", "-s", "-z", "--", path, NULL)) {
+	if (index_ls(r, &path, 1, '\0', &out)) {
 		sb_release(&out);
 		return NULL;
 	}

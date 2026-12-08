@@ -220,22 +220,6 @@ long repo_size(struct repo *r, const char *rev)
 	char t[16];
 	char *s;
 
-	if (rev[0] == ':' && rev[1] &&
-	    !(rev[1] >= '0' && rev[1] <= '3' && rev[2] == ':')) {
-		/* an index entry's blob comes from the ls-files answer kept */
-		struct strbuf e = STRBUF_INIT;
-		const char *sp;
-
-		if (index_entry_of(r, rev + 1, &e) == 1 &&
-		    (sp = strchr(sb_str(&e), ' '))) {
-			char *oid = xstrndup(sp + 1, strcspn(sp + 1, " "));
-
-			n = repo_size(r, oid);
-			free(oid);
-		}
-		sb_release(&e);
-		return n;
-	}
 	if (!worker_can(rev)) {
 		s = git_line(r, "cat-file", "-s", rev, NULL);
 		n = number_or(s, -1);
