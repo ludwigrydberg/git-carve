@@ -427,10 +427,8 @@ int check_replayed(struct repo *r, const char *old_ids, const char *range)
 	rc = 0;
 	goto out;
 unknown:
-	sb_reset(&r->err);
-	repo_warn(r, "warning: the series is replayed, but git could not "
-		     "list it to check its trees");
-	rc = 0;
+	repo_err(r, "the series is replayed, but git could not list it to "
+		    "check its trees");
 out:
 	sb_release(&ids);
 	sb_release(&ot);

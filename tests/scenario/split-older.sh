@@ -54,6 +54,22 @@ carve split --abort >/dev/null || fail "abort older"
 [ "$(git symbolic-ref HEAD)" = refs/heads/main ] || fail "abort branch"
 [ -z "$(short_status)" ] || fail "abort status"
 
+# a finish whose replayed commits git cannot list fails and says the trees
+# went unchecked
+git_shim "case \"\$*\" in *'--no-walk=unsorted --format=%T'*)
+	[ -e '$tmp/failed' ] || { : >'$tmp/failed'; echo 'fatal: injected' >&2; exit 1; } ;;
+esac"
+carve split HEAD~2 >/dev/null || fail "split older unchecked"
+carve stage-file c3.c a.c
+carve commit -m C3 >/dev/null || fail "commit unchecked"
+must_fail carve split --finish
+grep -q 'could not list it to check its trees' "$tmp/must_fail.out" ||
+	fail "unchecked: $(cat "$tmp/must_fail.out")"
+[ -e "$tmp/failed" ] || fail "the tree check ran no git log"
+rm -f "$tmp/bin/git"
+[ "$(tree_of HEAD)" = "$(tree_of "$new_tip")" ] || fail "unchecked tip tree"
+git reset -q --hard "$new_tip"
+
 # an abort killed once the branch is back, before it forgets the split:
 # the next abort only forgets it
 carve split HEAD~2 >/dev/null || fail "split older 3"
