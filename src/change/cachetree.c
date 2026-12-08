@@ -218,7 +218,7 @@ static int has_conflict(const struct index_copy *c, size_t hashlen)
 	struct iwalk w;
 
 	memset(&w, 0, sizeof(w));
-	if (iwalk_start(&w, c, hashlen))
+	if (iwalk_copy(&w, c, hashlen))
 		rc = -1;
 	while (!rc && (got = iwalk_next(&w)) != 0)
 		rc = got < 0 ? -1 : w.e.stage != 0;
@@ -253,14 +253,14 @@ static void index_tree_check(struct repo *r, const struct index_copy *c,
 char *index_tree_cached(struct repo *r, const struct index_copy *c)
 {
 	size_t hashlen = strlen(repo_empty_tree(r)) / 2, size;
-	const unsigned char *p = index_ext(c, hashlen, "TREE", &size);
+	const unsigned char *p = copy_ext(c, hashlen, "TREE", &size);
 	struct strbuf prefix = STRBUF_INIT, oid = STRBUF_INIT;
 	char hex[65], *res = NULL;
 	size_t err = r->err.len;
 	struct ctree t = { 0 };
 	struct ctrun x;
 
-	if (index_root_tree(c, hashlen, hex))
+	if (copy_root_tree(c, hashlen, hex))
 		return xstrdup(hex);
 	/* without a cache every folder would be one more tree to make */
 	if (!p || !size)
@@ -275,7 +275,7 @@ char *index_tree_cached(struct repo *r, const struct index_copy *c)
 	x.r = r;
 	x.mk = (struct tree_builder)TREE_BUILDER_INIT;
 	x.hashlen = hashlen;
-	if (iwalk_start(&x.w, c, hashlen))
+	if (iwalk_copy(&x.w, c, hashlen))
 		goto out;
 	x.t = &t;
 	x.cur = iwalk_next(&x.w);
@@ -307,7 +307,7 @@ char *index_file_tree(struct repo *r, const char *before,
 
 	if (index_save(r, &now) || !now.exists)
 		goto cached;
-	if (index_root_tree(&now, hashlen, hex))
+	if (copy_root_tree(&now, hashlen, hex))
 		/* a git wrote the tree with the index, nothing to make */
 		tree = xstrdup(hex);
 	else if (before && was && was->exists)

@@ -380,8 +380,7 @@ static int index_changes(const struct index_copy *before,
 	*n = 0;
 	memset(&wb, 0, sizeof(wb));
 	memset(&wa, 0, sizeof(wa));
-	if (iwalk_start(&wb, before, hashlen) ||
-	    iwalk_start(&wa, after, hashlen))
+	if (iwalk_copy(&wb, before, hashlen) || iwalk_copy(&wa, after, hashlen))
 		goto out;
 	rb = iwalk_next(&wb);
 	ra = iwalk_next(&wa);
