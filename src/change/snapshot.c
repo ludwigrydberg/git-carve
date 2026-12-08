@@ -222,15 +222,16 @@ static bool has_ext(const unsigned char *d, size_t len, size_t pos,
 	return false;
 }
 
-/* One entry at pos into e, prev the path before it (version 4). */
+/*
+ * The entry at pos into e, prev the name before it (version 4). Returns
+ * where the next one starts, 0 for an entry not well-formed.
+ */
 static size_t one_entry(const unsigned char *d, size_t len, size_t pos,
 			uint32_t ver, size_t hashlen, struct strbuf *prev,
 			struct ientry *e)
 {
-	static const char hex[] = "0123456789abcdef";
-	size_t fixed = 40 + hashlen + 2, name, i;
+	size_t fixed = 40 + hashlen + 2, name;
 	unsigned flags, xflags = 0;
-	uint32_t mode;
 
 	if (pos + fixed > len)
 		return 0;
@@ -242,16 +243,11 @@ static size_t one_entry(const unsigned char *d, size_t len, size_t pos,
 		xflags = (unsigned)d[pos + fixed] << 8 | d[pos + fixed + 1];
 		fixed += 2;
 	}
-	mode = be32(d + pos + 24);
+	e->mode = be32(d + pos + 24);
 	/* a folder of a sparse index has no place in a tree of files */
-	if ((mode & 0170000) == 0040000)
+	if ((e->mode & 0170000) == 0040000)
 		return 0;
-	snprintf(e->mode, sizeof(e->mode), "%o", (unsigned)mode);
-	for (i = 0; i < hashlen; i++) {
-		e->oid[2 * i] = hex[d[pos + 40 + i] >> 4];
-		e->oid[2 * i + 1] = hex[d[pos + 40 + i] & 15];
-	}
-	e->oid[2 * hashlen] = '\0';
+	e->oid = d + pos + 40;
 	e->stage = (flags >> 12) & 3;
 	e->ita = (xflags & 0x2000) != 0;
 	if (ver == 4) {
@@ -262,10 +258,9 @@ static size_t one_entry(const unsigned char *d, size_t len, size_t pos,
 		if (!z || strip > prev->len)
 			return 0;
 		prev->len -= strip;
-		if (prev->buf)
-			prev->buf[prev->len] = '\0';
 		sb_add(prev, (const char *)p, (size_t)(z - p));
-		e->path = xstrdup(prev->buf);
+		e->name = sb_str(prev);
+		e->namelen = prev->len;
 		return (size_t)(z + 1 - d);
 	}
 	name = flags & 0xfff;
@@ -279,56 +274,56 @@ static size_t one_entry(const unsigned char *d, size_t len, size_t pos,
 	}
 	if (pos + fixed + name > len)
 		return 0;
-	e->path = xstrndup((const char *)d + pos + fixed, name);
+	e->name = (const char *)d + pos + fixed;
+	e->namelen = name;
 	/* padded with 1 to 8 NULs to a multiple of 8 */
 	pos += (fixed + name + 8) & ~(size_t)7;
 	return pos > len ? 0 : pos;
 }
 
-int index_entries(const struct index_copy *c, size_t hashlen, struct ientry **v,
-		  size_t *n)
+int iwalk_start(struct iwalk *w, const struct index_copy *c, size_t hashlen)
 {
 	const unsigned char *d = (const unsigned char *)c->data.buf;
-	size_t len = c->data.len, pos = 12, i;
-	struct strbuf prev = STRBUF_INIT;
-	uint32_t ver, count;
+	size_t len = c->data.len, end;
 
-	*v = NULL;
-	*n = 0;
+	/* no buffer for prev until a name of version 4 */
+	memset(w, 0, sizeof(*w));
 	if (!c->exists)
 		return 0;
 	if (len < 12 + hashlen || memcmp(d, "DIRC", 4))
 		return -1;
-	ver = be32(d + 4);
-	count = be32(d + 8);
-	if (ver < 2 || ver > 4)
+	w->ver = be32(d + 4);
+	if (w->ver < 2 || w->ver > 4)
 		return -1;
-	pos = entries_end(d, len, ver, count, hashlen);
+	end = entries_end(d, len, w->ver, be32(d + 8), hashlen);
 	/* the entries of a split index are in another file */
-	if (!pos || has_ext(d, len, pos, hashlen, "link"))
+	if (!end || has_ext(d, len, end, hashlen, "link"))
 		return -1;
-	*v = xcalloc(count ? count : 1, sizeof(**v));
-	for (pos = 12, i = 0; i < count; i++) {
-		pos = one_entry(d, len, pos, ver, hashlen, &prev, &(*v)[i]);
-		if (!pos) {
-			ientries_free(*v, i + 1);
-			*v = NULL;
-			sb_release(&prev);
-			return -1;
-		}
-	}
-	*n = count;
-	sb_release(&prev);
+	w->d = d;
+	w->len = len;
+	w->pos = 12;
+	w->hashlen = hashlen;
+	w->left = be32(d + 8);
 	return 0;
 }
 
-void ientries_free(struct ientry *v, size_t n)
+int iwalk_next(struct iwalk *w)
 {
-	size_t i;
+	if (!w->left)
+		return 0;
+	w->pos = one_entry(w->d, w->len, w->pos, w->ver, w->hashlen, &w->prev,
+			   &w->e);
+	if (!w->pos) {
+		w->left = 0;
+		return -1;
+	}
+	w->left--;
+	return 1;
+}
 
-	for (i = 0; v && i < n; i++)
-		free(v[i].path);
-	free(v);
+void iwalk_end(struct iwalk *w)
+{
+	sb_release(&w->prev);
 }
 
 bool index_root_tree(const struct index_copy *c, size_t hashlen, char *hex)

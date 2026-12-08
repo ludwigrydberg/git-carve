@@ -326,71 +326,128 @@ int tree_build(struct repo *r, struct tree_builder *b, const char *tree,
 	return build(r, b, tree, c, n, 0, out);
 }
 
-char *index_tree_from(struct repo *r, const char *tree,
-		      const struct index_copy *before,
-		      const struct index_copy *after)
+/* The order of the index: the bytes of the names, a shorter one first. */
+static int name_cmp(const struct ientry *a, const struct ientry *b)
 {
-	size_t hashlen = strlen(repo_empty_tree(r)) / 2, na, nb, i = 0, k = 0;
-	struct tree_builder b = TREE_BUILDER_INIT;
-	struct strbuf out = STRBUF_INIT;
-	struct tree_change *c = NULL;
-	struct ientry *va, *vb;
-	char *res = NULL;
-	size_t nc = 0;
+	size_t n = a->namelen < b->namelen ? a->namelen : b->namelen;
+	int c = memcmp(a->name, b->name, n);
 
-	if (index_entries(before, hashlen, &vb, &nb))
-		return NULL;
-	if (index_entries(after, hashlen, &va, &na)) {
-		ientries_free(vb, nb);
-		return NULL;
+	if (c)
+		return c;
+	return a->namelen < b->namelen ? -1 : a->namelen > b->namelen;
+}
+
+/* What an entry of the index after is, as a change of the tree. */
+static void entry_change(const struct ientry *e, size_t hashlen,
+			 struct tree_change *c)
+{
+	static const char hex[] = "0123456789abcdef";
+	size_t i;
+
+	c->path = xstrndup(e->name, e->namelen);
+	snprintf(c->mode, sizeof(c->mode), "%o", (unsigned)e->mode);
+	c->oid = xmalloc(2 * hashlen + 1);
+	for (i = 0; i < hashlen; i++) {
+		c->oid[2 * i] = hex[e->oid[i] >> 4];
+		c->oid[2 * i + 1] = hex[e->oid[i] & 15];
 	}
-	c = xcalloc(na + nb + 1, sizeof(*c));
-	while (i < nb || k < na) {
-		const struct ientry *eb = i < nb ? &vb[i] : NULL;
-		const struct ientry *ea = k < na ? &va[k] : NULL;
-		int cmp = !eb ? 1 : !ea ? -1 : strcmp(eb->path, ea->path);
+	c->oid[2 * hashlen] = '\0';
+}
+
+/*
+ * The entries of before and after that differ, side by side in place, as
+ * changes into c (n of them). Most entries are the same, and they cost no
+ * copy. -1 for a conflict or an index the walk does not read.
+ */
+static int index_changes(const struct index_copy *before,
+			 const struct index_copy *after, size_t hashlen,
+			 struct tree_change **c, size_t *n)
+{
+	int rb, ra, rc = -1;
+	struct iwalk wb, wa;
+	size_t cap = 0;
+
+	*c = NULL;
+	*n = 0;
+	memset(&wb, 0, sizeof(wb));
+	memset(&wa, 0, sizeof(wa));
+	if (iwalk_start(&wb, before, hashlen) ||
+	    iwalk_start(&wa, after, hashlen))
+		goto out;
+	rb = iwalk_next(&wb);
+	ra = iwalk_next(&wa);
+	while (rb > 0 || ra > 0) {
+		const struct ientry *eb = rb > 0 ? &wb.e : NULL;
+		const struct ientry *ea = ra > 0 ? &wa.e : NULL;
+		int cmp = !eb ? 1 : !ea ? -1 : name_cmp(eb, ea);
 
 		if ((eb && eb->stage) || (ea && ea->stage))
 			goto out;
+		if (cmp > 0)
+			eb = NULL;
 		if (cmp < 0)
-			ea = NULL, i++;
-		else if (cmp > 0)
-			eb = NULL, k++;
-		else
-			i++, k++;
+			ea = NULL;
 		/* intent-to-add is in no tree */
 		if (eb && eb->ita)
 			eb = NULL;
 		if (ea && ea->ita)
 			ea = NULL;
-		if (!ea && !eb)
-			continue;
-		if (ea && eb && !strcmp(ea->mode, eb->mode) &&
-		    !strcmp(ea->oid, eb->oid))
-			continue;
-		if (!ea) {
-			c[nc++].path = eb->path;
-			continue;
+		if ((ea || eb) && !(ea && eb && ea->mode == eb->mode &&
+				    !memcmp(ea->oid, eb->oid, hashlen))) {
+			ALLOC_GROW(*c, *n + 1, cap);
+			memset(&(*c)[*n], 0, sizeof(**c));
+			if (ea)
+				entry_change(ea, hashlen, &(*c)[*n]);
+			else
+				(*c)[*n].path = xstrndup(eb->name, eb->namelen);
+			(*n)++;
 		}
-		c[nc].path = ea->path;
-		snprintf(c[nc].mode, sizeof(c[nc].mode), "%s", ea->mode);
-		c[nc].oid = xstrdup(ea->oid);
-		nc++;
+		if (cmp <= 0)
+			rb = iwalk_next(&wb);
+		if (cmp >= 0)
+			ra = iwalk_next(&wa);
+	}
+	rc = rb < 0 || ra < 0 ? -1 : 0;
+out:
+	iwalk_end(&wb);
+	iwalk_end(&wa);
+	return rc;
+}
+
+static void changes_free(struct tree_change *c, size_t n)
+{
+	size_t i;
+
+	for (i = 0; i < n; i++) {
+		free((char *)c[i].path);
+		free(c[i].oid);
+	}
+	free(c);
+}
+
+char *index_tree_from(struct repo *r, const char *tree,
+		      const struct index_copy *before,
+		      const struct index_copy *after)
+{
+	size_t hashlen = strlen(repo_empty_tree(r)) / 2, nc;
+	struct tree_builder b = TREE_BUILDER_INIT;
+	struct strbuf out = STRBUF_INIT;
+	struct tree_change *c;
+	char *res = NULL;
+
+	if (index_changes(before, after, hashlen, &c, &nc)) {
+		changes_free(c, nc);
+		return NULL;
 	}
 	if (!nc) {
-		res = xstrdup(tree);
-		goto out;
+		changes_free(c, nc);
+		return xstrdup(tree);
 	}
 	if (!tree_builder_start(r, &b) && !tree_build(r, &b, tree, c, nc, &out))
 		res = sb_detach(&out);
 	tree_builder_end(&b);
 	sb_reset(&r->err);
-out:
-	for (i = 0; i < nc; i++)
-		free(c[i].oid);
-	free(c);
-	ientries_free(va, na);
-	ientries_free(vb, nb);
+	changes_free(c, nc);
 	sb_release(&out);
 	return res;
 }
