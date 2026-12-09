@@ -102,8 +102,9 @@ static void on_sigtstp(int sig)
 	want_stop = 1;
 	/*
 	 * The terminal stopped the gits we run too, which are in our process
-	 * group. They go on, since we may be waiting for one, and we stop
-	 * once nothing is waited for.
+	 * group, unless they still block SIGTSTP as spawn.c starts them. They
+	 * go on, since we may be waiting for one, and we stop once nothing is
+	 * waited for. SIGCONT also drops the SIGTSTP a blocking one holds.
 	 */
 	kill(0, SIGCONT);
 	if (stop_pipe[1] >= 0) {

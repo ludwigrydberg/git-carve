@@ -306,6 +306,31 @@ static bool tee_err(pid_t pid, int fd, struct strbuf *errb, int *status)
 	return reaped;
 }
 
+/*
+ * posix_spawnp, with SIGTSTP blocked in a child off the terminal. A Ctrl-Z
+ * reaches our whole process group, and a child stopped between its vfork
+ * and its exec would hold us in posix_spawn, where the handler of the TUI
+ * cannot let it go on (term.c).
+ */
+static int spawnp(pid_t *pid, const char *file,
+		  const posix_spawn_file_actions_t *fa, bool tty,
+		  const char *const *argv, char *const *env)
+{
+	posix_spawnattr_t at;
+	sigset_t m;
+	int rc;
+
+	posix_spawnattr_init(&at);
+	sigprocmask(SIG_BLOCK, NULL, &m);
+	sigaddset(&m, SIGTSTP);
+	posix_spawnattr_setsigmask(&at, &m);
+	posix_spawnattr_setflags(&at, POSIX_SPAWN_SETSIGMASK);
+	rc = posix_spawnp(pid, file, fa, tty ? NULL : &at, (char *const *)argv,
+			  env);
+	posix_spawnattr_destroy(&at);
+	return rc;
+}
+
 static int spawn_wait(const char *const *argv, const struct run_opts *o,
 		      struct strbuf *out, struct strbuf *errb, long long t0)
 {
@@ -355,7 +380,7 @@ static int spawn_wait(const char *const *argv, const struct run_opts *o,
 	}
 
 	env = build_env(o->env);
-	rc = posix_spawnp(&pid, argv[0], &fa, NULL, (char *const *)argv, env);
+	rc = spawnp(&pid, argv[0], &fa, o->tty, argv, env);
 	free(env);
 	posix_spawn_file_actions_destroy(&fa);
 	if (rc) {
@@ -455,7 +480,8 @@ int bg_start(struct bg_proc *bp, const struct argv *args)
 	posix_spawn_file_actions_adddup2(&fa, p[1], 1);
 	posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
 	posix_spawn_file_actions_addclose(&fa, p[0]);
-	rc = posix_spawnp(&bp->pid, "git", &fa, NULL, a.v, environ);
+	rc = spawnp(&bp->pid, "git", &fa, false, (const char *const *)a.v,
+		    environ);
 	trace((const char *const *)a.v, -1);
 	posix_spawn_file_actions_destroy(&fa);
 	argv_clear(&a);
@@ -546,8 +572,7 @@ int spawn_pipes(const char *const *argv, pid_t *pid, int *in, int *out)
 	posix_spawn_file_actions_addopen(&fa, 2, "/dev/null", O_WRONLY, 0);
 	posix_spawn_file_actions_addclose(&fa, pin[1]);
 	posix_spawn_file_actions_addclose(&fa, pout[0]);
-	rc = posix_spawnp(pid, argv[0], &fa, NULL, (char *const *)argv,
-			  environ);
+	rc = spawnp(pid, argv[0], &fa, false, argv, environ);
 	posix_spawn_file_actions_destroy(&fa);
 	trace(argv, -1);
 	close(pin[0]);
