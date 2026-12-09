@@ -138,6 +138,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+    env:
+      # the quality job runs the tools, and no runner has a kernel checkout
+      CARVE_SKIP_TOOLS: >-
+        clang-format shellcheck codespell lizard cloc clang-tidy cppcheck
+        gcc-analyzer kernel
     steps:
       - uses: actions/checkout@v7
         with:
