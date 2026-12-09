@@ -371,9 +371,9 @@ static void check_list(struct repo *r, const struct ilist *q,
 	if (ask_git(r, q, &want))
 		die("cannot check the index read in place");
 	if (want.len != out->len - was ||
-	    memcmp(sb_str(&want), out->buf + was, want.len))
+	    memcmp(sb_str(&want), sb_str(out) + was, want.len))
 		die("the index read in place is\n%.*s\nnot\n%s",
-		    (int)(out->len - was), out->buf + was, sb_str(&want));
+		    (int)(out->len - was), sb_str(out) + was, sb_str(&want));
 	sb_release(&want);
 }
 
