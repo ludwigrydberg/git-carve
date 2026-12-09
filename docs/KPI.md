@@ -92,8 +92,10 @@ machine and at any load, unlike times. Each step runs in a
 git-carve-serve or git-carve-cli of its own, so the counts include the
 start of the program. The CI job `instructions` (Linux, gcc) fails when
 a step is more than 3 % over `tests/perf/instructions.txt`, and when the
-file is missing. It runs on Ubuntu 24.04, where the file comes from, as
-the counts depend on the compiler and the C library. `ACTIONS_SAVE=1`
+file is missing. It runs in the Ubuntu 24.04 container of
+`tests/linux/run.sh`, where the file comes from, as the counts depend on
+the compiler and the C library (the CI runner itself counts a third
+more). `ACTIONS_SAVE=1`
 writes the file from a run. Without valgrind, as on
 macOS on arm64, the counts are the instructions retired that `time -l`
 reports, which vary by a few percent from run to run: a look, not a
