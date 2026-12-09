@@ -4,7 +4,7 @@ ARG BASE=ubuntu:24.04
 FROM ${BASE}
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-	build-essential gcc clang libncurses-dev tmux pkg-config git \
+	build-essential gcc clang libclang-rt-dev libncurses-dev tmux pkg-config git \
 	perl python3 python3-pip python3-venv shellcheck codespell cppcheck cloc \
 	valgrind vim ca-certificates locales && \
 	sed -i 's/^# *\(en_US.UTF-8\)/\1/' /etc/locale.gen && locale-gen && \
