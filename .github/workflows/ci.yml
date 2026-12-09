@@ -104,10 +104,10 @@ jobs:
         run: make coverage COVERAGE_MIN=85
 
   # The instructions git carve executes in each action, exact under
-  # cachegrind, against tests/perf/instructions.txt. They depend on the
-  # compiler and the C library, so the job runs in the container the file
-  # came from (tests/linux/run.sh -i ubuntu:24.04 -c gcc kpi-insn). The
-  # runner itself counts a third more on the same Ubuntu release.
+  # cachegrind, against tests/perf/instructions.txt, which holds the counts
+  # of this job. They depend on the compiler, the C library and the
+  # processor, so the job runs in the container of tests/linux/run.sh. The
+  # runner outside it counts about a quarter more.
   instructions:
     name: instructions
     if: github.event_name == 'push' || github.event_name == 'pull_request'

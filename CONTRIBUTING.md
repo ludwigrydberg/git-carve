@@ -230,10 +230,11 @@ the index or the work tree tens to hundreds of ms on a kernel tree.
 - `make profile STEP=<step>` prints the gits of one step with their
   times, and the wall, CPU and git CPU time of every step.
   `make kpi-insn` counts the instructions of git carve in every step
-  against `tests/perf/instructions.txt`, which comes from the Ubuntu
-  24.04 container with gcc that the CI job runs in too
-  (`tests/linux/run.sh -i ubuntu:24.04 -c gcc kpi-insn`). A step more than 3 % over it fails, and a
-  change that raises one says why in its commit.
+  against `tests/perf/instructions.txt`, the counts of the CI job, which
+  runs `tests/linux/run.sh -i ubuntu:24.04 -c gcc kpi-insn` on x86_64.
+  The same container on an arm64 Mac counts about 9 % fewer. A step more
+  than 3 % over it fails, and a change that raises one says why in its
+  commit.
   `GIT_CARVE_TRACE=<file>` logs every git process run and every action.
 
 ## Other writers of the repository
