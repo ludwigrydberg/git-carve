@@ -90,6 +90,10 @@ before the branch moves, so a failed check changes nothing. Where it
 cannot do exactly what the rebase does (a conflict, a commit left empty,
 a file of yours in the way, signed commits, a `post-rewrite` hook or
 `notes.rewriteRef`, which only the rebase serves) the rebase does it.
+Squash, squash into, absorb and a fixup-to into several commits run the
+steps of the rebase on trees with git 2.49 or newer, where `git
+merge-tree --stdin` answers each merge at once. With an older git they
+go through the rebase.
 `tests/scenario/move-fast.sh` checks that both make the same commits,
 ids included.
 

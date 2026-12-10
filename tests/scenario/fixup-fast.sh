@@ -6,7 +6,8 @@
 # Neither the index nor the work tree is written, so your other changes
 # stay as they are. Where a later commit conflicts, the rebase does it
 # as before. absorb into several commits runs the steps of the rebase on
-# trees (git merge-tree and git fast-import) with the same result.
+# trees (git merge-tree and git fast-import, git 2.49 and newer) with the
+# same result.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -40,9 +41,11 @@ same_as_rebase "two files" \
 # absorb into two commits at once: the steps of the rebase on trees
 absorb='edit "l 10 P1" "l 10 P1 fixed" && edit "l 35 P3" "l 35 P3 fixed"'
 same_as_rebase "absorb" "$absorb" absorb --apply
-grep -q ' git fast-import ' "$tmp/trace" ||
-	fail "absorb: not without a rebase: $(cat "$tmp/trace")"
-grep -q ' git rebase ' "$tmp/trace" && fail "absorb: a rebase ran"
+if have_merge_tree_stream; then
+	grep -q ' git fast-import ' "$tmp/trace" ||
+		fail "absorb: not without a rebase: $(cat "$tmp/trace")"
+	grep -q ' git rebase ' "$tmp/trace" && fail "absorb: a rebase ran"
+fi
 same_as_rebase "absorb, yours elsewhere" "$absorb && $mine" absorb --apply
 # the entries of the index and your files stay
 cd "$tmp" && rm -rf one && cp -R "$src" one && cd one || fail cd

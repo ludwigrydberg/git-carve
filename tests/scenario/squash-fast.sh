@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # squash and squash-into go without a rebase (git merge-tree and git
-# fast-import on trees, git 2.44 and newer) and make the very commits the
+# fast-import on trees, git 2.49 and newer) and make the very commits the
 # rebase makes: the same ids, as the dates are fixed here, the same index
 # and the same files. Your changes stay as they are. A squash! commit,
 # or a fixup that conflicts on its way, goes to the rebase as before, and
@@ -10,6 +10,7 @@
 new_repo
 
 need_git_replay
+need_merge_tree_stream
 i=1; while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
 printf 'b 1\nb 2\n' >b.c
 commit_all base

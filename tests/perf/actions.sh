@@ -6,7 +6,8 @@
 # whole index among them and its scans of the work tree
 # (tests/perf/actions.awk), in
 # tests/perf/actions.txt (actions-rebase.txt with a git before 2.44,
-# where the series changes through the rebase). A count other than the
+# where the series changes through the rebase, and actions-replay.txt
+# before 2.49, where squash and absorb do). A count other than the
 # one there fails, and so
 # does one that depends on the size of the tree, a step that does not
 # succeed, and a request of the server without a step.
@@ -29,8 +30,10 @@
 
 SERVE=$TESTS_DIR/../git-carve-serve
 # git before 2.44 has no git replay, and every change of the series goes
-# through the rebase, with counts of its own
+# through the rebase, with counts of its own. Before 2.49 squash and
+# absorb do.
 table=$TESTS_DIR/perf/actions.txt
+have_merge_tree_stream || table=$TESTS_DIR/perf/actions-replay.txt
 have_git_replay || table=$TESTS_DIR/perf/actions-rebase.txt
 failed=
 

@@ -339,6 +339,19 @@ need_git_replay() {
 	have_git_replay || skip "git replay needs git 2.44"
 }
 
+# have_merge_tree_stream: whether git is 2.49 or newer, where git
+# merge-tree --stdin answers each merge at once and squash, absorb and
+# fixup-to into several commits go without a rebase
+have_merge_tree_stream() {
+	_major=$(git version | sed 's/git version \([0-9]*\)\..*/\1/')
+	_minor=$(git version | sed 's/git version [0-9]*\.\([0-9]*\).*/\1/')
+	[ "$_major" -gt 2 ] || [ "$_minor" -ge 49 ]
+}
+need_merge_tree_stream() {
+	have_merge_tree_stream ||
+		skip "squash on trees needs git 2.49 for git merge-tree --stdin"
+}
+
 # dir_state <dir>: HEAD, the index and the files of a copy, every one git
 # knows of
 dir_state() {
