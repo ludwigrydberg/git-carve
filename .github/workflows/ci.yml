@@ -139,6 +139,9 @@ jobs:
       CARVE_SKIP_TOOLS: >-
         clang-format shellcheck codespell lizard cloc clang-tidy cppcheck
         gcc-analyzer kernel
+      # the times of the KPIs come from the machine of their baselines
+      # and only the counts hold on a runner
+      KPI_TIMES: 0
     steps:
       - uses: actions/checkout@v7
         with:
