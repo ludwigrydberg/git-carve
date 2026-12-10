@@ -62,9 +62,11 @@ jobs:
           make clean
           make check SANITIZE=1
 
-  # The git of an Ubuntu release, in a container (tests/linux/run.sh).
-  # 24.04 has git 2.43, without git replay, where every change of the
-  # series goes through the rebase. 26.04 has a git with it.
+  # The git of a release of Ubuntu or Debian, in a container
+  # (tests/linux/run.sh). Ubuntu 24.04 has git 2.43, without git replay,
+  # where every change of the series goes through the rebase. Debian 13
+  # has git 2.47, where squash and absorb still do. Ubuntu 26.04 has a git
+  # where all go without.
   git-versions:
     name: ${{ matrix.image }} git
     if: github.event_name == 'push' || github.event_name == 'pull_request'
@@ -72,7 +74,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['ubuntu:24.04', 'ubuntu:26.04']
+        image: ['ubuntu:24.04', 'debian:trixie', 'ubuntu:26.04']
     steps:
       - uses: actions/checkout@v7
 
@@ -171,7 +173,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ['ubuntu:24.04', 'ubuntu:26.04']
+        image: ['ubuntu:24.04', 'debian:trixie', 'ubuntu:26.04']
     steps:
       - uses: actions/checkout@v7
         with:

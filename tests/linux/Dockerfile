@@ -1,5 +1,6 @@
 # Linux for make check, torture, lint and analyze (tests/linux/run.sh).
-# BASE picks the Ubuntu release, and with it the git that the tests run.
+# BASE picks the release of Ubuntu or Debian, and with it the git that the
+# tests run.
 ARG BASE=ubuntu:24.04
 FROM ${BASE}
 ENV DEBIAN_FRONTEND=noninteractive

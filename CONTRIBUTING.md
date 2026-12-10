@@ -21,7 +21,7 @@ torture`), as the CI jobs do that leave them to the job that runs them.
 | `make` | build `git-carve` (`make WERROR=0` if an unfamiliar compiler warns) |
 | `make check` | unit, scenario, fuzz, TUI and performance tests side by side in a few minutes, then `make lint` and `make analyze` |
 | `make torture` | `make check` with 25 times the fuzzing and every crash point, the TUI tests three more times, everything under the sanitizers, the KPIs against their baselines (`ACTIONS_KERNEL=<linux checkout>` for those on a kernel), and every commit since the last tag built (about an hour and a half) |
-| `make check-linux`, `torture-linux` | `make check` or `make torture` in Linux containers (Docker) with gcc and clang, on Ubuntu 24.04 (git 2.43, where every change of the series goes through the rebase) and 26.04 (git 2.53, where it goes without), as CI runs them (`tests/linux/run.sh`) |
+| `make check-linux`, `torture-linux` | `make check` or `make torture` in Linux containers (Docker) with gcc and clang, on Ubuntu 24.04 (git 2.43, where every change of the series goes through the rebase), Debian 13 (git 2.47, where squash and absorb still do) and Ubuntu 26.04 (git 2.53, where all go without), as CI runs them (`tests/linux/run.sh`) |
 | `make check-commits` | every commit since the last tag (`BASE=<commit>`) built on its own, `UNIT=1` for its unit tests too, `CHECK=1` for `make check` on each |
 | `make check-unit`, `check-scenario`, `check-fuzz`, `check-ui`, `check-perf` | one stage of the tests |
 | `make check SANITIZE=1` | the same with AddressSanitizer and UBSan (macOS: `ASAN_OPTIONS=detect_leaks=0`) |

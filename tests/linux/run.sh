@@ -1,14 +1,16 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # make in Linux containers (Docker) on the work tree as it is, uncommitted
-# changes too. Each image is an Ubuntu release, and with it a git:
-# ubuntu:24.04 has git 2.43, without git replay, so that every change of
-# the series goes through the rebase, and ubuntu:26.04 has git 2.53, where
-# they go without it. CI runs the same.
+# changes too. Each image is a release of Ubuntu or Debian, and with it a
+# git: ubuntu:24.04 has git 2.43, without git replay, so that every change
+# of the series goes through the rebase, debian:trixie has git 2.47, where
+# squash and absorb still do, and ubuntu:26.04 has git 2.53, where they go
+# without it. CI runs the same.
 #
 #   tests/linux/run.sh [-i image]... [-c cc]... [make arguments]
 #
-# The images are ubuntu:24.04 and ubuntu:26.04 unless given, the compilers
+# The images are ubuntu:24.04, debian:trixie and ubuntu:26.04 unless
+# given, the compilers
 # gcc and clang, and make runs check unless given its arguments, such as
 # "check SANITIZE=1" or torture. Every image and compiler runs, and the
 # exit status says whether all passed.
@@ -27,7 +29,7 @@ while [ $# -gt 0 ]; do
 	*) break ;;
 	esac
 done
-[ -n "$images" ] || images="ubuntu:24.04 ubuntu:26.04"
+[ -n "$images" ] || images="ubuntu:24.04 debian:trixie ubuntu:26.04"
 [ -n "$ccs" ] || ccs="gcc clang"
 [ $# -gt 0 ] || set -- check
 command -v docker >/dev/null 2>&1 || {

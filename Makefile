@@ -180,7 +180,8 @@ torture: check-build
 	@sh tests/torture.sh $(CHECK_TESTS)
 
 # make check and make torture in Linux containers (Docker), with the git
-# of Ubuntu 24.04 and of 26.04, gcc and clang (tests/linux/run.sh).
+# of Ubuntu 24.04, Debian 13 and Ubuntu 26.04, gcc and clang
+# (tests/linux/run.sh).
 check-linux:
 	@sh tests/linux/run.sh check
 torture-linux:
