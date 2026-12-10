@@ -4,7 +4,8 @@
 # fast-import on trees, git 2.44 and newer) and make the very commits the
 # rebase makes: the same ids, as the dates are fixed here, the same index
 # and the same files. Your changes stay as they are. A squash! commit,
-# or a fixup that conflicts on its way, goes to the rebase as before.
+# or a fixup that conflicts on its way, goes to the rebase as before, and
+# so does every squash before git 2.49.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -77,4 +78,16 @@ edit "l 30 P3 again" "l 30 fixed"; commit_all "fixup! P3: three"
 carve squash >"$tmp/out" 2>&1 && fail "no conflict: $(cat "$tmp/out")"
 carve status | grep -q '^SQUASH' || fail "stopped: $(carve status)"
 carve abort >/dev/null || fail "abort"
+
+# before git 2.49 git merge-tree --stdin answers only at the end of its
+# input and would wait for git carve for good, so the squash takes the
+# rebase there
+git reset -q --hard HEAD~2
+edit "l 15" "l 15 fix"; commit_all "fixup! P1: one"
+src=$(pwd)
+git_shim 'case " $* " in *" version "*) echo "git version 2.48.1"; exit 0 ;; esac'
+same_as_rebase "git 2.48" : squash
+grep -q ' git rebase ' "$tmp/trace" || fail "git 2.48: no rebase"
+grep -q 'merge-tree' "$tmp/trace" && fail "git 2.48: git merge-tree ran"
+rm "$tmp/bin/git"
 exit 0

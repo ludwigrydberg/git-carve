@@ -9,6 +9,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include "base/gitver.h"
 #include "base/spawn.h"
 #include "base/util.h"
 #include "shared/message.h"
@@ -297,6 +298,12 @@ int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
 	size_t i;
 	int rc;
 
+	/*
+	 * git merge-tree --stdin answers a merge before the end of its input
+	 * since git 2.49, and before it would wait for us for good
+	 */
+	if (!git_at_least(r, 2, 49))
+		return 1;
 	sb_adds(&q.cur, onto);
 	rc = seq_tree_of(r, onto, &q.tree);
 	for (i = 0; !rc && i < n; i++)

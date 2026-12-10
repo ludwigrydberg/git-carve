@@ -124,7 +124,9 @@ int index_publish(struct repo *r, const struct index_copy *c,
 		unlink(lock.buf);
 		goto out;
 	}
-	if (write_index(fd, c->data.buf, c->data.len) || close(fd)) {
+	rc = write_index(fd, c->data.buf, c->data.len);
+	if (close(fd) || rc) {
+		rc = -1;
 		unlink(lock.buf);
 		repo_err(r, RESTORE_FAILED_MSG);
 		goto out;
