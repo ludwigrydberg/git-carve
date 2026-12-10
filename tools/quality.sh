@@ -293,11 +293,14 @@ analyze() {
 	bad=0
 	analyze_clang || bad=1
 	# varFuncNullUB: the git_* argument lists end in NULL, which the
-	# sentinel attribute in git.h checks at compile time
+	# sentinel attribute in git.h checks at compile time.
+	# normalCheckLevelMaxBranches is a note that cppcheck 2.17 counts as
+	# an error.
 	if have cppcheck; then
 		cppcheck --quiet --error-exitcode=1 --inline-suppr \
 			--enable=warning,portability,performance \
 			--suppress=varFuncNullUB \
+			--suppress=normalCheckLevelMaxBranches \
 			--std=c11 -Isrc src || bad=1
 	else
 		missing cppcheck "not installed" || bad=1
