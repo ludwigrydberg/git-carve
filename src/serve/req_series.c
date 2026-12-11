@@ -12,7 +12,7 @@
 #include "ops/undo.h"
 #include "ops/fixup.h"
 #include "ops/squash.h"
-#include "ops/signoff.h"
+#include "ops/trailer.h"
 #include "ops/ask.h"
 #include "ops/absorb.h"
 #include "ops/move.h"
@@ -243,6 +243,78 @@ int req_signoff(struct repo *r, const struct json_obj *q, struct strbuf *out)
 
 	if (!rc)
 		add_msg(out, done.buf);
+	sb_release(&done);
+	return rc;
+}
+
+/*
+ * trailer-menu: the kinds of the trailer menu, each with what its value
+ * is (self, person, commit, text), and people, those of the trailers in
+ * the history, the most frequent first.
+ */
+int req_trailer_menu(struct repo *r, const struct json_obj *q,
+		     struct strbuf *out)
+{
+	static const char *const what[] = { "self", "person", "commit",
+					    "text" };
+	struct argv people = ARGV_INIT;
+	size_t i;
+
+	if (trailer_people(r, TRAILER_PEOPLE_COMMITS, &people))
+		return -1;
+	sb_adds(out, ",\"kinds\":[");
+	for (i = 0; i < ntrailer_kinds; i++) {
+		sb_adds(out, i ? ",{\"token\":" : "{\"token\":");
+		json_add_str(out, trailer_kinds[i].token,
+			     strlen(trailer_kinds[i].token));
+		json_add_field(out, "value", what[trailer_kinds[i].value],
+			       strlen(what[trailer_kinds[i].value]));
+		sb_addch(out, '}');
+	}
+	sb_adds(out, "],\"people\":[");
+	for (i = 0; i < people.n; i++) {
+		if (i)
+			sb_addch(out, ',');
+		json_add_str(out, people.v[i], strlen(people.v[i]));
+	}
+	sb_addch(out, ']');
+	argv_clear(&people);
+	return 0;
+}
+
+/*
+ * trailer: the trailer kind with value on the commits (a list), on the
+ * message being written (draft), or on text, a message being edited,
+ * answered as text.
+ */
+int req_trailer(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	const struct argv *ids = json_get_list(q, "commits");
+	const char *text = json_get(q, "text");
+	struct strbuf done = STRBUF_INIT;
+	struct argv lines = ARGV_INIT;
+	int rc;
+
+	rc = trailer_lines(r, json_get(q, "kind"), json_get(q, "value"),
+			   &lines);
+	if (rc)
+		goto out;
+	if (text) {
+		message_add_lines(text, strlen(text), &lines, &done);
+		json_add_field(out, "text", sb_str(&done), done.len);
+	} else if (json_get_bool(q, "draft")) {
+		rc = draft_add_lines(r, &lines, &done);
+	} else if (ids && ids->n) {
+		rc = commits_add_lines(r, (const char *const *)ids->v, ids->n,
+				       &lines, &done);
+	} else {
+		rc = repo_err(r, "a trailer goes on commits, the draft or a "
+				 "text");
+	}
+	if (!rc && !text)
+		add_msg(out, done.buf);
+out:
+	argv_clear(&lines);
 	sb_release(&done);
 	return rc;
 }

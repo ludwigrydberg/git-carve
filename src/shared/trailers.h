@@ -17,6 +17,7 @@
 struct trailer {
 	char *token; /* as written, without the separator and spaces */
 	char *value; /* continuation lines joined by one space, trimmed */
+	size_t at;   /* where its first line starts in the message */
 };
 
 struct trailers {
@@ -40,6 +41,16 @@ void trailers_release(struct trailers *t);
  */
 bool trailers_add(const char *msg, size_t len, const char *line,
 		  struct strbuf *out);
+
+/*
+ * msg with first right before the trailer second, as the kernel wants a
+ * Co-developed-by before the Signed-off-by of the same person: before
+ * second where the block has it, else both at the end as trailers_add
+ * adds them. Nothing when the block has first already. Returns whether
+ * anything was added.
+ */
+bool trailers_add_pair(const char *msg, size_t len, const char *first,
+		       const char *second, struct strbuf *out);
 
 /* What may be wrong with a commit's trailers, for the Series pane. */
 enum {

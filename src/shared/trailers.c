@@ -166,7 +166,7 @@ static void trim(struct strbuf *sb)
  * unless a comment line came between (cont false).
  */
 static void push_line(struct trailers *t, const char *p, const char *e,
-		      bool cont)
+		      bool cont, size_t at)
 {
 	struct trailer *last = t->n && cont ? &t->t[t->n - 1] : NULL;
 	struct strbuf v = STRBUF_INIT;
@@ -188,6 +188,7 @@ static void push_line(struct trailers *t, const char *p, const char *e,
 	}
 	t->t = xrealloc(t->t, (t->n + 1) * sizeof(*t->t));
 	last = &t->t[t->n++];
+	last->at = at;
 	if (sep >= 1) {
 		struct strbuf tok = STRBUF_INIT;
 
@@ -214,7 +215,8 @@ void trailers_parse(const char *msg, size_t len, struct trailers *out)
 	end = msg + out->end;
 	for (p = msg + out->start; p < end; p = line_end(p, end)) {
 		if (*p != COMMENT)
-			push_line(out, p, line_end(p, end), cont);
+			push_line(out, p, line_end(p, end), cont,
+				  (size_t)(p - msg));
 		cont = *p != COMMENT;
 	}
 	if (!out->n)
@@ -289,6 +291,39 @@ bool trailers_add(const char *msg, size_t len, const char *line,
 	return true;
 }
 
+bool trailers_add_pair(const char *msg, size_t len, const char *first,
+		       const char *second, struct strbuf *out)
+{
+	struct strbuf tmp = STRBUF_INIT;
+	struct trailers t;
+	size_t i;
+
+	trailers_parse(msg, len, &t);
+	for (i = 0; i < t.n && !same_trailer(&t.t[i], first); i++)
+		;
+	if (i < t.n) {
+		trailers_release(&t);
+		sb_reset(out);
+		sb_add(out, msg, len);
+		return false;
+	}
+	for (i = 0; i < t.n && !same_trailer(&t.t[i], second); i++)
+		;
+	if (i < t.n) {
+		sb_reset(out);
+		sb_add(out, msg, t.t[i].at);
+		sb_addf(out, "%s\n", first);
+		sb_add(out, msg + t.t[i].at, len - t.t[i].at);
+		trailers_release(&t);
+		return true;
+	}
+	trailers_release(&t);
+	trailers_add(msg, len, first, &tmp);
+	trailers_add(tmp.buf, tmp.len, second, out);
+	sb_release(&tmp);
+	return true;
+}
+
 /* The items of a %(trailers:unfold,separator=%x1e) block as trailers. */
 static void block_items(const char *block, struct trailers *t)
 {
@@ -300,7 +335,7 @@ static void block_items(const char *block, struct trailers *t)
 		if (!e)
 			e = p + strlen(p);
 		if (e > p)
-			push_line(t, p, e, true);
+			push_line(t, p, e, true, 0);
 		p = *e ? e + 1 : e;
 	}
 }

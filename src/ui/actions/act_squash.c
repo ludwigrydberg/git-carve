@@ -4,7 +4,7 @@
  * cursor, squashed into an older commit picked from a list (gs).
  */
 #include "ui/actions/act_squash.h"
-#include "ops/signoff.h"
+#include "ops/trailer.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"

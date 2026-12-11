@@ -256,6 +256,26 @@ refused. The series ends in the same tree as before, staged and unstaged
 changes stay, and a conflict stops as for
 .BR squash .
 .TP
+.BI "trailer " "\fR[\fB\-v \fIvalue\fR] (\fB\-\-draft \fIkind\fR | \fIkind commit\fR...)"
+Add a trailer of
+.I kind
+(Signed-off-by, Reviewed-by, Tested-by, Acked-by, Reported-by,
+Suggested-by, Co-developed-by, Fixes, Link or Closes, in any case) to the
+message being written or to the commits, first-parent commits of HEAD
+on a branch. Signed-off-by is yours and takes no value. A person is
+"Name <email>". Fixes takes a commit and writes
+.BR "Fixes: <12 hex> (\(dqsubject\(dq)" .
+Co-developed-by goes right before the person's Signed-off-by, or adds
+both. A trailer already there is not added again. The commits are made
+again with the same trees, without a rebase, in one rewrite and one
+undo entry. Merges in the way, commit.gpgsign and an operation in
+progress are refused.
+.TP
+.BI "trailer-people " "\fR[\fB\-n \fIcount\fR]"
+The people in the trailers of HEAD's last
+.I count
+commits (2000), "Name <email>", the most frequent first.
+.TP
 .BI "fixup-to " "commit path sel" ", fixup-to \-\-cached " commit
 Move the selected unstaged lines (or everything staged) into an older
 commit. Commits above it that touch the same lines stop with a

@@ -33,6 +33,7 @@ const struct op_info op_table[NOPERS] = {
 	[OPER_STAGE_FILE] = { "stage-file", UNDO_INDEX, true },
 	[OPER_STAGE_MOVE] = { "stage-move", UNDO_INDEX, false },
 	[OPER_SUBSTITUTE] = { "substitute", UNDO_WORKTREE, false },
+	[OPER_TRAILER] = { "trailer", UNDO_INDEX, false },
 	[OPER_UNSTAGE] = { "unstage", UNDO_INDEX, true },
 	[OPER_UNSTAGE_FILE] = { "unstage-file", UNDO_INDEX, true },
 	[OPER_UNSTAGE_MOVE] = { "unstage-move", UNDO_INDEX, false },

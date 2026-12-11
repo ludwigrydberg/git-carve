@@ -65,6 +65,9 @@ static const char usage_text[] =
 	"   squash [--dry-run] [<base>]      squash the fixup!/amend! commits into theirs\n"
 	"   squash-into [--squash | -m <msg>] <target> <commit>...\n"
 	"                                    squash commits into an older one\n"
+	"   trailer [-v <value>] (--draft <kind> | <kind> <commit>...)\n"
+	"                                    a trailer on the message or commits\n"
+	"   trailer-people [-n <count>]      the people in the history's trailers\n"
 	"   fixup-to <commit> <path> <sel>   move unstaged lines into an older commit\n"
 	"   defer <commit> <path> <sel>      move lines of a commit into a new one\n"
 	"   move <commit> <path> [<sel>] --out|--into <c>|--new-after <c>|--new-before <c>\n"
@@ -212,6 +215,8 @@ static const struct cmd cmds[] = {
 	{ "signoff", cmd_signoff, 0, OPER_SIGNOFF },
 	{ "squash", cmd_squash, 0, OPER_SQUASH },
 	{ "squash-into", cmd_squash_into, 0, OPER_SQUASH_INTO },
+	{ "trailer", cmd_trailer, 0, OPER_TRAILER },
+	{ "trailer-people", cmd_trailer_people, 0, OPER_NONE },
 	{ "stage", cmd_stage, 0, OPER_STAGE },
 	{ "stage-file", cmd_stage_file, 0, OPER_STAGE_FILE },
 	{ "stage-move", cmd_stage_move, 0, OPER_STAGE_MOVE },

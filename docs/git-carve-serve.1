@@ -497,6 +497,44 @@ set to
 .BR squash ,
 else the target's own.
 .TP
+.B signoff
+Your Signed-off-by on every commit of the series (or of
+.BR base ..HEAD)
+that has none, as git-carve-cli signoff does.
+.TP
+.BR trailer-menu ", " trailer
+.B trailer-menu
+answers
+.BR kinds ,
+the trailers of the menu in its order, each with its
+.B token
+and what its
+.B value
+is
+.RB ( self ,
+.BR person ,
+.B commit
+or
+.BR text ),
+and
+.BR people ,
+those in the trailers of the last 2000 commits, the most frequent
+first.
+.B trailer
+adds the trailer
+.B kind
+with
+.B value
+to
+.BR commits ,
+a list, as git-carve-cli trailer does, or to the message being written
+with
+.B draft
+set, or to
+.BR text ,
+a message being edited, answered as
+.BR text .
+.TP
 .BR absorb-plan ", " absorb
 .B plan
 and
