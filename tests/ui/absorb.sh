@@ -41,4 +41,14 @@ keys Enter
 wait_screen "absorbed 1 change block"
 git show HEAD~1 | grep -q '^+l 5 C1 fixed$' || fail "C1 not fixed"
 git diff | grep -q '^+l 25 new$' || fail "the other block moved"
+
+# a block changed while the plan is shown is not moved by its place
+sed 's/^l 20 C2$/l 20 C2 fixed/' a.c >a.tmp && mv a.tmp a.c
+keys g a
+wait_screen "Absorb 1 of 2"
+sed 's/^l 20 C2 fixed$/l 20 C2 other/' a.c >a.tmp && mv a.tmp a.c
+keys Enter
+wait_screen "files changed since the plan: absorb again"
+git show HEAD | grep -q 'C2 other' && fail "the changed block moved"
+grep -q '^l 20 C2 other$' a.c || fail "the change lost"
 tui_quit

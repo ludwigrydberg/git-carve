@@ -54,6 +54,7 @@ static struct absorb_cache *ab_cache(struct repo *r)
 #include "read/diffload.h"
 #include "read/diffscan.h"
 #include "read/selection.h"
+#include "ops/absorbmatch.h"
 
 void absorb_plan_free(struct absorb_hunk *v, size_t n)
 {
@@ -64,6 +65,7 @@ void absorb_plan_free(struct absorb_hunk *v, size_t n)
 		free(v[i].spec);
 		free(v[i].target);
 		free(v[i].why);
+		free(v[i].body);
 	}
 	free(v);
 }
@@ -293,20 +295,6 @@ static void hunk_target(const struct blame_range *br,
 	ah->target = xstrdup(id);
 }
 
-/* The selection of a -U0 hunk, such as "o5-7,n5-8". */
-static char *hunk_spec(const struct hunk *hk)
-{
-	struct strbuf spec = STRBUF_INIT;
-
-	if (hk->old_count)
-		sb_addf(&spec, "o%d-%d", hk->old_start,
-			hk->old_start + hk->old_count - 1);
-	if (hk->new_count)
-		sb_addf(&spec, "%sn%d-%d", spec.len ? "," : "", hk->new_start,
-			hk->new_start + hk->new_count - 1);
-	return sb_detach(&spec);
-}
-
 /* Plan the hunks of one file, with one blame for all of them. */
 static void plan_file(struct repo *r, const struct fdiff *fd, const char *path,
 		      const struct strbuf *commits, struct absorb_hunk **v,
@@ -332,7 +320,8 @@ static void plan_file(struct repo *r, const struct fdiff *fd, const char *path,
 		ah->line = hk->new_count ? hk->new_start : hk->old_start;
 		ah->new_start = hk->new_start;
 		ah->new_count = hk->new_count;
-		ah->spec = hunk_spec(hk);
+		ah->spec = absorb_hunk_spec(hk);
+		ah->body = absorb_hunk_body(hk);
 		if (failed && br[h].a)
 			sb_adds(&why[h], "git blame failed");
 		else
@@ -434,38 +423,6 @@ void absorb_describe(struct repo *r, const struct absorb_hunk *v, size_t n,
 }
 
 /*
- * The selection of target's hunks of path in the unstaged -U0 diff now.
- * Planned hunks are found again by their work-tree lines, which moving
- * other hunks into commits does not change.
- */
-static void target_spec(const struct absorb_hunk *v, size_t n,
-			const char *target, const struct fdiff *fd,
-			struct strbuf *spec, int *count)
-{
-	const char *path = fd->new_path ? fd->new_path : fd->old_path;
-	size_t i, h;
-
-	for (i = 0; path && i < n; i++) {
-		if (!v[i].target || strcmp(v[i].target, target) ||
-		    strcmp(v[i].path, path))
-			continue;
-		for (h = 0; h < fd->nhunks; h++) {
-			const struct hunk *hk = &fd->hunks[h];
-			char *s;
-
-			if (hk->new_start != v[i].new_start ||
-			    hk->new_count != v[i].new_count)
-				continue;
-			s = hunk_spec(hk);
-			sb_addf(spec, "%s%s", spec->len ? "," : "", s);
-			free(s);
-			(*count)++;
-			break;
-		}
-	}
-}
-
-/*
  * Stage the hunks of the targets given (ended by NULL) as fds has them,
  * with one patch for all files and one git apply. fds are diffs of the
  * work tree as it is, and no file is diffed again.
@@ -483,7 +440,8 @@ static int stage_targets(struct repo *r, const struct absorb_hunk *v, size_t n,
 		struct fdiff fd;
 
 		for (t = 0; targets[t]; t++)
-			target_spec(v, n, targets[t], &fds[f], &spec, count);
+			absorb_target_spec(v, n, targets[t], &fds[f], &spec,
+					   count);
 		if (spec.len) {
 			fdiff_dup(&fds[f], &fd);
 			if (sel_apply(&fd, spec.buf, &err) < 0 ||
@@ -573,7 +531,8 @@ static int apply_at_once(struct repo *r, const struct absorb_hunk *v, size_t n,
 
 	all = xcalloc(nt + 1, sizeof(*all));
 
-	if (load_diff_all(r, false, &zero, &fds, &nf))
+	if (load_diff_all(r, false, &zero, &fds, &nf) ||
+	    absorb_plan_holds(r, v, n, targets, nt, fds, nf))
 		goto out;
 	for (t = 0; t < nt; t++) {
 		all[t] = targets[t];
@@ -619,6 +578,7 @@ int absorb_apply_plan(struct repo *r, const char *range,
 		v[i].spec = plan[i].spec ? xstrdup(plan[i].spec) : NULL;
 		v[i].target = plan[i].target ? xstrdup(plan[i].target) : NULL;
 		v[i].why = plan[i].why ? xstrdup(plan[i].why) : NULL;
+		v[i].body = plan[i].body ? xstrdup(plan[i].body) : NULL;
 	}
 	/*
 	 * The targets oldest first (the commits come newest first), all

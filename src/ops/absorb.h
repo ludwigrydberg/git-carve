@@ -19,6 +19,7 @@ struct absorb_hunk {
 	int new_start, new_count; /* its work-tree lines (the -U0 hunk) */
 	char *target;		  /* full commit id, or NULL */
 	char *why;		  /* why it stays, when no target */
+	char *body;		  /* its place and lines, to know it again */
 };
 
 /*
