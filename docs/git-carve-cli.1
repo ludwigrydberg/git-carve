@@ -267,6 +267,9 @@ with
 .B \-m
 the message
 .IR msg .
+The target's Gerrit Change-Id stays its only one, as with
+.BR squash 's
+amend! commits.
 A commit that is not newer than the target or not in the series is
 refused. The series ends in the same tree as before, staged and unstaged
 changes stay, and a conflict stops as for

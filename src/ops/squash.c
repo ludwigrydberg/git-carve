@@ -4,6 +4,7 @@
  * the tree of the series kept.
  */
 #include "ops/squash.h"
+#include "shared/trailers.h"
 #include "shared/rewrite.h"
 #include "shared/treeseq.h"
 #include "ops/series.h"
@@ -102,6 +103,7 @@ void squash_plan_release(struct squash_plan *p)
 		free(p->c[i].id);
 		free(p->c[i].subject);
 		free(p->c[i].body);
+		free(p->c[i].cid);
 	}
 	free(p->c);
 	free(p->tip);
@@ -115,6 +117,34 @@ void squash_plan_release(struct squash_plan *p)
  * The commits of the series into p, oldest first, and p->tip. The series
  * is base..HEAD, or else series_revs. Returns -1 with nothing in p.
  */
+/* The Change-Id of the message msg (len bytes), NULL for none. */
+static char *change_id_of(const char *msg, size_t len)
+{
+	struct strbuf id = STRBUF_INIT;
+	char *v = NULL;
+
+	if (trailers_change_id(msg, len, &id))
+		v = xstrdup(id.buf);
+	sb_release(&id);
+	return v;
+}
+
+/*
+ * *msg with the Change-Id of commit t only, as Gerrit knows the result by
+ * the target's id. A message joined from several, or an amend!'s that a
+ * hook gave an id of its own, keeps the target's.
+ */
+static void keep_target_id(const struct squash_plan *p, long t, char **msg)
+{
+	struct strbuf out = STRBUF_INIT;
+
+	if (!*msg || t < 0 || !p->c[t].cid)
+		return;
+	message_keep_change_id(*msg, p->c[t].cid, &out);
+	free(*msg);
+	*msg = sb_detach(&out);
+}
+
 static int list_series(struct repo *r, const char *base, struct squash_plan *p)
 {
 	struct strbuf out = STRBUF_INIT, range = STRBUF_INIT;
@@ -172,6 +202,7 @@ static int list_series(struct repo *r, const char *base, struct squash_plan *p)
 			c->nparents++;
 		c->subject = xstrndup(us1 + 1, (size_t)(us2 - us1 - 1));
 		strip_fixup(c->subject, &c->kind);
+		c->cid = change_id_of(us2 + 1, (size_t)(rec_end - us2 - 1));
 		if (c->kind == 'a') {
 			const char *msg = us2 + 1, *rest;
 			/* the new message follows the subject's paragraph */
@@ -243,6 +274,8 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 			if (first < 0 || p->c[i].target < first)
 				first = p->c[i].target;
 		}
+		if (p->c[i].kind == 'a')
+			keep_target_id(p, p->c[i].target, &p->c[i].body);
 	}
 	if (first < 0) {
 		repo_err(r, "no fixup!, amend! or squash! commit to squash%s",
@@ -616,6 +649,14 @@ int squash_into_message(struct repo *r, const struct squash_plan *p,
 		     repo_err(r, "cannot read the messages") :
 		     0;
 	argv_clear(&a);
+	/* the target's Change-Id only, as the result keeps it */
+	if (!rc && p->c[p->first].cid) {
+		char *m = sb_detach(out);
+
+		keep_target_id(p, (long)p->first, &m);
+		sb_adds(out, m);
+		free(m);
+	}
 	return rc;
 }
 
@@ -626,6 +667,7 @@ void squash_into_set_message(struct repo *r, struct squash_plan *p,
 
 	free(p->msg);
 	p->msg = msg ? xstrdup(msg) : NULL;
+	keep_target_id(p, (long)p->first, &p->msg);
 	sb_reset(&p->todo);
 	/* the target, the commits squashed in their order, then the rest */
 	for (i = p->first; i < p->n; i++) {

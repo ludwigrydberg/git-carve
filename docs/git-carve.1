@@ -676,7 +676,13 @@ list that starts on the commit right below them. The commits between are
 replayed in order. The commit squashed into keeps its author and date.
 A question chooses the message: keep the one of the commit squashed
 into, or edit all the messages together in the editor. Esc at the
-question squashes nothing. The series ends
+question squashes nothing. With a Gerrit
+.B Change-Id:
+on the commit squashed into, here and in
+.BR S ,
+the result keeps that id only: the ids of the messages joined to it go,
+and an amend! keeps it too, so Gerrit still knows the change. The
+series ends
 with the same content as before, and your staged and unstaged changes
 stay as they are. A conflict stops as fixup-to's does, and
 .B u

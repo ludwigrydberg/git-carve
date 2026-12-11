@@ -10,6 +10,7 @@ struct squash_commit {
 	char *id;
 	char *subject;
 	char *body; /* amend!: the new message */
+	char *cid;  /* its Change-Id, NULL for none */
 	int nparents;
 	char kind;   /* 'f' fixup!, 'a' amend!, 's' squash!, 0 */
 	long target; /* the index of its commit, or -1 for none */
