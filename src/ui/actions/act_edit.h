@@ -21,7 +21,14 @@ const char *base_name(const char *path);
  * The work tree changes, as with E, and u undoes it.
  */
 void act_substitute(const char *expr);
+/*
+ * The new-side line of dp's cursor, the next one for a removed line, or 0
+ * without a diff.
+ */
+int dp_cursor_line(const struct dpane *dp);
 void act_open_file(void);
+/* O: our side of a conflict. */
+void act_take_ours(void);
 void act_discard(void);
 void act_resolve(bool theirs);
 void act_remove(void);

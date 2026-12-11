@@ -128,6 +128,7 @@ file under **Staged** to check the result, then press `c` to commit.
 | `v` | select a range |
 | `gm` | mark both sides of a replacement |
 | `e` | open the file in your editor at the line |
+| `E` | open the whole work-tree file, a commit's line followed to the work tree; in Series one of the commit's files |
 | `c` | commit (with the message pane's message, if you wrote one) |
 | `gc` | show or hide the message pane |
 | `J` `K` | browse the commits of your branch |

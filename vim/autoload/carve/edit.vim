@@ -77,6 +77,40 @@ export def Pick(title: string, items: list<string>, cur: number,
   win_execute(id, 'call cursor(' .. max([cur, 1]) .. ', 1)')
 enddef
 
+# Pick with / to type a filter (smart case, as the Files filter): the
+# menu then shows only the items matching it. Done gets the index into
+# items, from 1.
+export def PickFiltered(title: string, items: list<string>, Done: func)
+  var shown = range(len(items))
+  popup_menu(items, {
+    title: ' ' .. title .. ' ',
+    callback: (_, n) => n > 0 ? Done(shown[n - 1] + 1) : 0,
+    filter: (w, key) => {
+      if key != '/'
+        return popup_filter_menu(w, key)
+      endif
+      var f = input('filter: ')
+      var keep = filter(range(len(items)), (_, i) => SmartMatch(items[i], f))
+      if !empty(keep)
+        shown = keep
+        popup_settext(w, mapnew(copy(keep), (_, i) => items[i]))
+        popup_setoptions(w, {title: ' ' .. title .. (f == '' ? '' : ' (filter: ' .. f .. ')') .. ' '})
+        win_execute(w, 'call cursor(1, 1)')
+      endif
+      return true
+    },
+    maxheight: 20, minwidth: 40, padding: [0, 1, 0, 1],
+  })
+enddef
+
+# Whether s has pat, ignoring case when pat is all lower case.
+def SmartMatch(s: string, pat: string): bool
+  if pat =~# '\u'
+    return stridx(s, pat) >= 0
+  endif
+  return stridx(tolower(s), pat) >= 0
+enddef
+
 # Whether the answer to question is yes.
 export def Ask(question: string): bool
   return confirm(question, "&Yes\n&No", 2) == 1

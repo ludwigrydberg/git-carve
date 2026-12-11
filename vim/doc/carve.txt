@@ -175,6 +175,9 @@ next-file prev-file	} {	next and previous file, after the last
 edit			e	the file at the line, in a tab; on a commit's
 				lines those lines as the commit has them, in a
 				buffer that :w applies; in Series the message
+open-file		E	the whole work-tree file in a tab, a commit's
+				line followed to the work tree; in Series one
+				of the commit's files from a list, / filters
 discard			d	throw the unstaged lines (Files: the file's
 				changes) away, a commit's lines out of it and
 				the work tree; after asking, u undoes it

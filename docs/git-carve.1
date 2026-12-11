@@ -419,6 +419,18 @@ commit has them. In the Series pane it is the commit's message, as
 gives, and on the work tree row the message of the next commit, as in
 the Message pane.
 .TP
+.B E
+Open the whole work-tree file in the editor. From a diff it opens at
+the cursor's line. A commit's line is followed to the work tree: a line
+changed since opens at the nearest one and the status line says so, a
+renamed file opens under its new name, and a file deleted since is
+refused. In the Series pane
+.B E
+lists the commit's files (on the work tree row the changed files), with
+.B /
+to filter them, and opens the chosen one at the first line the commit
+changed. A commit of one file opens it at once.
+.TP
 .BR O ", " T
 Take our / their side of a conflict. The Unstaged pane of a conflicted
 file lists its conflict regions with the side labels git wrote. During

@@ -32,6 +32,15 @@ const struct help_action help_actions[] = {
 	  "edit the file at the line, a commit's lines as the commit has "
 	  "them (:w applies), in Series its message",
 	  HELP_ANY },
+	{ SEC_STAGING, "open-file", "open the whole work-tree file",
+	  "open the whole work-tree file at the line, a commit's line "
+	  "followed to the work tree (the nearest when it changed since); "
+	  "in the Series pane one of the commit's files, chosen from a "
+	  "list where / filters, at the first line the commit changed",
+	  "the whole work-tree file at the line in a tab, a commit's line "
+	  "followed to the work tree; in Series one of the commit's files "
+	  "from a list where / filters",
+	  HELP_ANY },
 	{ SEC_STAGING, "discard", "throw the unstaged lines away",
 	  "throw the selected unstaged lines (Files pane: the file's "
 	  "unstaged changes) away, or drop a commit's lines from it and "

@@ -599,6 +599,76 @@ export def Edit(visual: bool)
   execute 'tabedit +' .. lnum .. ' ' .. fnameescape(st.top .. '/' .. p)
 enddef
 
+# E: the whole work-tree file, a commit's line followed to the work tree
+# by the server, from Series one of the commit's files from a list.
+export def OpenWhole()
+  var st = state.S()
+  var pn = Pane()
+  if pn == 'series'
+    OpenFromSeries()
+    return
+  endif
+  var p = CursorPath()
+  if p == ''
+    Err('no file here')
+    return
+  endif
+  if pn == 'diff' && st.dkind == 'commit'
+    var r = st.diff.rows[line('.') - 1]
+    OpenPlace({op: 'place', commit: st.commit, path: p, line: empty(r) || r.new < 1 ? 0 : r.new})
+  elseif pn == 'files' && st.cur.kind == 'commit'
+    OpenPlace({op: 'place', commit: st.commit, path: p})
+  else
+    Edit(false)
+  endif
+enddef
+
+# The file and line the server answers q with, in a new tab.
+def OpenPlace(q: dict<any>)
+  var a = state.Ask(q)
+  if !a.ok
+    return
+  endif
+  execute 'tabedit +' .. a.line .. ' ' .. fnameescape(state.S().top .. '/' .. a.path)
+  if get(a, 'moved', false)
+    echo 'carve: ' .. a.msg
+  endif
+enddef
+
+# E in the Series pane: the commit's files (the changed files on the work
+# tree row), one opened at the first line it changes.
+def OpenFromSeries()
+  var st = state.S()
+  var c = SeriesCommit()
+  var files: list<dict<any>> = []
+  if c == ''
+    files = mapnew(copy(st.files), (_, f) => ({path: f.path, status: f.x .. f.y}))
+  elseif c == st.commit
+    files = st.cfiles
+  else
+    var a = state.Quiet({op: 'commit-files', commit: c})
+    files = a.ok ? a.files : []
+  endif
+  if empty(files)
+    Err('no files')
+    return
+  endif
+  var Open = (n: number) => {
+    var f = files[n - 1]
+    if c != '' && f.status == 'D'
+      Err('the commit deletes ' .. f.path)
+    else
+      OpenPlace({op: 'place', commit: c, path: f.path})
+    endif
+  }
+  if len(files) == 1
+    Open(1)
+    return
+  endif
+  edit.PickFiltered('Open a file of the ' .. (c == '' ? 'work tree' : 'commit') .. ' whole',
+    mapnew(copy(files), (_, f) => f.status .. ' ' .. f.path), Open)
+enddef
+
 def EditCommitLines(visual: bool)
   var st = state.S()
   var rows = DiffRows(visual)

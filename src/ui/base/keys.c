@@ -63,6 +63,7 @@ const struct action_info actions[NACTIONS] = {
 	[ACT_SELECT_HUNK] = { "select-hunk", "a" },
 	[ACT_CLEAR] = { "clear", "Esc" },
 	[ACT_EDIT] = { "edit", "e" },
+	[ACT_OPEN_WHOLE] = { "open-file", "E" },
 	[ACT_DISCARD] = { "discard", "d" },
 	[ACT_OURS] = { "take-ours", "O" },
 	[ACT_THEIRS] = { "take-theirs", "T" },

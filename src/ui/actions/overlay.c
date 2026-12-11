@@ -100,6 +100,9 @@ enum action overlay_action(int c)
  * cursor and returns the new one, or -1 when it stays, with a line for the
  * footer in note.
  */
+/* A hook's answer that closes the list, for it to be built again. */
+#define OV_AGAIN (-2)
+
 struct ov_hook {
 	int key;
 	const char *foot; /* what the footer says it does */
@@ -115,6 +118,54 @@ long pick_list(const char *title, char *const *lines, size_t n, size_t cur,
 	       line_paint_fn paint)
 {
 	return list_overlay(title, lines, n, cur, OV_PICK, NULL, paint, NULL);
+}
+
+/* / in pick_filtered: the filter typed, the list built again. */
+static long filter_typed(void *ctx, size_t cur, char *note, size_t sz)
+{
+	(void)cur;
+	(void)note;
+	(void)sz;
+	prompt_live("filter: ", ctx, 256, NULL);
+	return OV_AGAIN;
+}
+
+long pick_filtered(const char *title, char *const *lines, size_t n)
+{
+	struct ov_hook hook = { '/', "/: filter", filter_typed, NULL };
+	char **shown = xcalloc(n + 1, sizeof(*shown));
+	size_t *at = xcalloc(n + 1, sizeof(*at));
+	char filter[256] = "", was[256] = "";
+	struct strbuf t = STRBUF_INIT;
+	size_t m = 0, i;
+	long k;
+
+	hook.ctx = filter;
+	do {
+		for (m = i = 0; i < n; i++)
+			if (smart_match(lines[i], strlen(lines[i]), filter)) {
+				at[m] = i;
+				shown[m++] = lines[i];
+			}
+		/* nothing matches: the filter before */
+		if (!m && strcmp(filter, was)) {
+			memcpy(filter, was, sizeof(filter));
+			k = OV_AGAIN;
+			continue;
+		}
+		memcpy(was, filter, sizeof(was));
+		sb_reset(&t);
+		sb_adds(&t, title);
+		if (*filter)
+			sb_addf(&t, " (filter: %s)", filter);
+		k = list_overlay(t.buf, shown, m, 0, OV_PICK, NULL, NULL,
+				 &hook);
+	} while (k == OV_AGAIN);
+	k = k >= 0 && (size_t)k < m ? (long)at[k] : -1;
+	free(shown);
+	free(at);
+	sb_release(&t);
+	return k;
 }
 
 /*
@@ -143,6 +194,17 @@ bool confirm_list(const char *title, char *const *lines, size_t n,
  * chooses. Returns the chosen index, or -1 when cancelled (Esc, quit) or
  * the screen is too small.
  */
+/* hook's key: the cursor moved where it says, true to build the list again. */
+static bool run_hook(const struct ov_hook *hook, size_t *cur, size_t n,
+		     char *note, size_t sz)
+{
+	long k = hook->fn(hook->ctx, *cur, note, sz);
+
+	if (k >= 0 && (size_t)k < n)
+		*cur = (size_t)k;
+	return k == OV_AGAIN;
+}
+
 static long list_overlay(const char *title, char *const *lines, size_t n,
 			 size_t cur, enum ov_mode mode, const char *verb,
 			 line_paint_fn paint, const struct ov_hook *hook)
@@ -271,10 +333,8 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 			/* a text closes on any other key, a list on Esc */
 			return -1;
 		} else if (hook && c == hook->key) {
-			long k = hook->fn(hook->ctx, cur, note, sizeof(note));
-
-			if (k >= 0 && (size_t)k < n)
-				cur = (size_t)k;
+			if (run_hook(hook, &cur, n, note, sizeof(note)))
+				return OV_AGAIN;
 		} else if (c == '\n' || c == '\r' || c == KEY_ENTER) {
 			return mode == OV_CONFIRM ? 0 : (long)cur;
 		}

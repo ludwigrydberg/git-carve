@@ -70,7 +70,7 @@ const char *base_name(const char *path)
 	return b ? b + 1 : path;
 }
 
-static int cursor_line(const struct dpane *dp)
+int dp_cursor_line(const struct dpane *dp)
 {
 	size_t i;
 
@@ -91,7 +91,7 @@ static int cursor_line(const struct dpane *dp)
 void act_open_file(void)
 {
 	const struct dpane *dp = active_dp();
-	int line = cursor_line(dp);
+	int line = dp_cursor_line(dp);
 
 	if (!ui.path) {
 		set_msg(true, "no file selected");
@@ -400,6 +400,11 @@ void act_resolve(bool theirs)
 }
 
 /* R runs git rm on the selected file, after asking. */
+void act_take_ours(void)
+{
+	act_resolve(false);
+}
+
 void act_remove(void)
 {
 	struct strbuf ask = STRBUF_INIT;

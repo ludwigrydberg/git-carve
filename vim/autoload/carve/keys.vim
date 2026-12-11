@@ -26,6 +26,7 @@ const TABLE = [
   ['next-file', '}', 'd', A .. 'Next("file", 1)', A .. 'Next("file", 1)'],
   ['prev-file', '{', 'd', A .. 'Next("file", -1)', A .. 'Next("file", -1)'],
   ['edit', 'e', 'fds', A .. 'Edit(0)', A .. 'Edit(1)'],
+  ['open-file', 'E', 'fds', A .. 'OpenWhole()', ''],
   ['discard', 'd', 'fd', A .. 'Discard(0)', A .. 'Discard(1)'],
   ['take-ours', 'O', 'fd', A .. 'TakeSide(0)', ''],
   ['take-theirs', 'T', 'fds', A .. 'TakeSide(1)', ''],

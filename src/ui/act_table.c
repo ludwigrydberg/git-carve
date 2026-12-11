@@ -14,6 +14,7 @@
 #include "ops/undo.h"
 #include "ui/actions/act_stage.h"
 #include "ui/actions/act_edit.h"
+#include "ui/actions/act_open.h"
 #include "ui/actions/act_squash.h"
 #include "ui/actions/act_trailer.h"
 #include "ui/view/sview.h"
@@ -502,11 +503,6 @@ static void do_edit(void)
 		act_open_file();
 }
 
-static void do_ours(void)
-{
-	act_resolve(false);
-}
-
 static void do_discard(void)
 {
 	if (browse_commit())
@@ -629,7 +625,8 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_SEARCH_LIST] = act_search_list,
 	[ACT_SEARCH_PREV] = do_search_prev,
 	[ACT_EDIT] = do_edit,
-	[ACT_OURS] = do_ours,
+	[ACT_OPEN_WHOLE] = act_open_whole,
+	[ACT_OURS] = act_take_ours,
 	[ACT_THEIRS] = act_theirs_or_trailers,
 	[ACT_DISCARD] = do_discard,
 	[ACT_COMMIT] = do_commit,
