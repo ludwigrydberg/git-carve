@@ -28,12 +28,29 @@
 #define PREFIX_YEARS 2
 #define PREFIX_MAX 500
 
+#define CHANGE_ID "Change-Id:"
+
+/* Whether line starts with a Change-Id trailer, in any case as git reads it. */
+static bool is_change_id(const char *line)
+{
+	return !strncasecmp(line, CHANGE_ID, strlen(CHANGE_ID));
+}
+
+bool has_change_id(const char *msg)
+{
+	char *id = change_id_of(msg);
+	bool yes = id;
+
+	free(id);
+	return yes;
+}
+
 char *change_id_of(const char *msg)
 {
 	const char *p = msg, *found = NULL;
 
 	while (p && *p) {
-		if (starts_with(p, "Change-Id:"))
+		if (is_change_id(p))
 			found = p;
 		p = strchr(p, '\n');
 		if (p)
@@ -41,7 +58,7 @@ char *change_id_of(const char *msg)
 	}
 	if (!found)
 		return NULL;
-	found += strlen("Change-Id:");
+	found += strlen(CHANGE_ID);
 	while (*found == ' ' || *found == '\t')
 		found++;
 	return xstrndup(found, strcspn(found, "\r\n"));
@@ -57,7 +74,7 @@ void strip_change_id(const char *msg, struct strbuf *out)
 
 		len = nl ? (size_t)(nl - p) + 1 : strlen(p);
 
-		if (!starts_with(p, "Change-Id:"))
+		if (!is_change_id(p))
 			sb_add(out, p, len);
 		p += len;
 	}

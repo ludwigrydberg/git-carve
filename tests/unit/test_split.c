@@ -20,6 +20,10 @@ static void test_change_id(void)
 	CHECK_STR(id, "Iabc");
 	free(id);
 	CHECK(change_id_of("subject\n\nno trailer\n") == NULL);
+	/* git reads trailer keys in any case */
+	id = change_id_of("s\n\nchange-id: Ilow\n");
+	CHECK_STR(id, "Ilow");
+	free(id);
 }
 
 static void test_strip(void)
@@ -31,6 +35,9 @@ static void test_strip(void)
 		  "drv: do things\n\nBody.\n\nSigned-off-by: T <t@t>\n");
 	sb_reset(&sb);
 	strip_change_id("s\n\nChange-Id: I1\n", &sb);
+	CHECK_STR(sb.buf, "s\n");
+	sb_reset(&sb);
+	strip_change_id("s\n\nCHANGE-ID: I1\n", &sb);
 	CHECK_STR(sb.buf, "s\n");
 	sb_release(&sb);
 }

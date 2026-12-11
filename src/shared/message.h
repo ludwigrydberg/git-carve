@@ -15,6 +15,7 @@ void commit_note_patch(struct strbuf *note, const char *patch);
 
 /* Message helpers (exposed for unit tests). */
 char *change_id_of(const char *msg);
+bool has_change_id(const char *msg);
 
 void strip_change_id(const char *msg, struct strbuf *out);
 

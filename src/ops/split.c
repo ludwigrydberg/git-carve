@@ -129,7 +129,7 @@ static int add_change_id(struct repo *r, const char *msg, const char *id,
 	struct strbuf t = STRBUF_INIT, in = STRBUF_INIT;
 	int rc;
 
-	if (strstr(msg, "\nChange-Id:") || starts_with(msg, "Change-Id:")) {
+	if (has_change_id(msg)) {
 		sb_adds(out, msg);
 		return 0;
 	}
