@@ -80,7 +80,10 @@ file) is saved whole and marked again when the files are put back.
 split. After a split, defer or move of an older commit every later
 commit must keep its tree, or get exactly the expected one. A drop
 must leave something of its commit. The checks run after the rewrite.
-A failed check rolls the whole operation back.
+A failed check rolls the whole operation back. After a split or defer
+of an older commit, whose replay runs last, the operation stays in
+progress until its check passes: abort goes back to the series before
+it, and finish again keeps the result.
 
 **Moves without the work tree.** With git 2.44 or newer a drop, a move
 out of a commit, a move into another commit and an edit of a commit's
@@ -204,10 +207,11 @@ and abort must still bring everything back.
 
 ### Crashes
 
-`tests/scenario/crash.sh` kills git-carve in the middle of fifteen
+`tests/scenario/crash.sh` kills git-carve in the middle of seventeen
 operations (split, split of an older commit, fixup-to, defer, move into
 another commit, move out of one, drop, absorb, the abort and finish of a
-split, stage, commit, undo, squash, squash into):
+split, the finish of an older commit's split, stage, commit, undo,
+squash, squash into, fixup-to with intent-to-add):
 
 - just before each git it starts;
 - while each git runs on by itself, with git-carve already gone;

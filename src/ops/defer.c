@@ -212,13 +212,13 @@ int defer_run(struct repo *r)
 				} else {
 					sb_addf(&range, "%s..HEAD", newc);
 				}
-				rc = check_replayed(
-					r, failed ? NULL : sb_str(&old),
-					range.buf);
+				rc = replay_ok(r, failed ? NULL : sb_str(&old),
+					       range.buf);
 			} else if (tip) {
 				rc = same_content(r, tip);
-			} /* which stops until you choose */
-			if (!conflicted || !rc)
+			}
+			/* a difference stops until you choose */
+			if (!rc)
 				state_remove(r);
 			free(tip);
 			free(conflicted);

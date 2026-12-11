@@ -4,7 +4,7 @@ src/base/spawn.c:exchange 104
 src/base/spawn.c:spawn_wait 101
 src/ops/absorb.c:blame_change 103
 src/ops/defer.c:defer_lines 118
-src/ops/defer.c:defer_run 141
+src/ops/defer.c:defer_run 140
 src/ops/fixup.c:fixup_to 125
 src/ops/move.c:move_by_rebase 117
 src/ops/split.c:carve_commit 103

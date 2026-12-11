@@ -68,7 +68,92 @@ grep -q 'could not list it to check its trees' "$tmp/must_fail.out" ||
 [ -e "$tmp/failed" ] || fail "the tree check ran no git log"
 rm -f "$tmp/bin/git"
 [ "$(tree_of HEAD)" = "$(tree_of "$new_tip")" ] || fail "unchecked tip tree"
+# the split stays until you choose, and finish again keeps the result
+carve split --status | grep -q 'not replayed yet' ||
+	fail "unchecked: split gone"
+carve split --finish >"$tmp/out" 2>&1 || fail "keep: $(cat "$tmp/out")"
+grep -q 'kept as you chose' "$tmp/out" || fail "keep: $(cat "$tmp/out")"
+carve status | grep -q 'nothing in progress' || fail "keep: state left"
 git reset -q --hard "$new_tip"
+
+# split_c3: split C3 of the tip in two
+split_c3() {
+	carve split HEAD~2 >/dev/null || fail "split $1"
+	carve stage-file c3.c
+	carve commit -m C3a >/dev/null || fail "commit $1"
+	carve stage-file a.c
+	carve commit -m C3b >/dev/null || fail "commit $1"
+}
+# replayed: the series after a finished split of C3
+replayed() {
+	[ "$(tree_of HEAD)" = "$(tree_of "$new_tip")" ] || fail "$1: tip tree"
+	[ "$(git log -1 --format=%s HEAD~3)" = C3a ] || fail "$1: C3a"
+	carve status | grep -q 'nothing in progress' || fail "$1: state left"
+	git rev-parse -q --verify refs/worktree/carve/orig >/dev/null &&
+		fail "$1: orig ref left"
+	[ -z "$(short_status)" ] || fail "$1: status"
+}
+
+# a replay that stops keeps the split: finish goes on, abort goes back
+real=$(command -v git)
+stop_once="case \"\$*\" in *'rebase --continue'*)
+	[ -e '$tmp/stopped' ] || { : >'$tmp/stopped'; echo 'error: injected' >&2; exit 1; } ;;
+esac"
+git_shim "$stop_once"
+split_c3 "stopped"
+must_fail carve split --finish
+grep -q 'replaying the commits above it stopped' "$tmp/must_fail.out" ||
+	fail "stopped: $(cat "$tmp/must_fail.out")"
+carve split --status | grep -q 'not replayed yet' || fail "stopped: status"
+carve split --finish >"$tmp/out" 2>&1 || fail "stopped: $(cat "$tmp/out")"
+grep -q 'split finished: 2 commits' "$tmp/out" || fail "stopped: output"
+replayed stopped
+git reset -q --hard "$new_tip"
+rm -f "$tmp/stopped"
+split_c3 "stopped abort"
+must_fail carve split --finish
+carve split --abort >"$tmp/out" 2>&1 || fail "stopped abort: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "stopped abort: HEAD"
+[ "$(git symbolic-ref HEAD)" = refs/heads/main ] || fail "stopped abort: branch"
+carve status | grep -q 'nothing in progress' || fail "stopped abort: state left"
+rm -f "$tmp/bin/git"
+
+# a replay that changes a tree stops, and abort goes back to the tip
+git_shim "case \"\$*\" in *'rebase --continue'*)
+	[ -e '$tmp/changed' ] || { : >'$tmp/changed'; '$real' \"\$@\" || exit
+	echo z >z.c && '$real' add z.c && '$real' commit -q --amend --no-edit
+	exit; } ;;
+esac"
+split_c3 "changed"
+must_fail carve split --finish
+grep -q 'replayed series differs' "$tmp/must_fail.out" ||
+	fail "changed: $(cat "$tmp/must_fail.out")"
+grep -q 'abort. goes back' "$tmp/must_fail.out" ||
+	fail "changed: $(cat "$tmp/must_fail.out")"
+carve split --abort >"$tmp/out" 2>&1 || fail "changed abort: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "changed abort: HEAD"
+[ -z "$(short_status)" ] || fail "changed abort: status"
+carve status | grep -q 'nothing in progress' || fail "changed abort: state left"
+rm -f "$tmp/bin/git"
+
+# killed before the replay or after it, before its check: finish goes on
+for point in split:replay split:replayed; do
+	split_c3 "$point"
+	(env GIT_CARVE_KILL_AT="$point:$tmp/kill" "$CARVE_CLI" \
+		split --finish) >/dev/null 2>&1 && fail "$point: not killed"
+	carve split --status | grep -q 'not replayed yet' ||
+		fail "$point: split gone"
+	carve split --finish >"$tmp/out" 2>&1 || fail "$point: $(cat "$tmp/out")"
+	replayed "$point"
+	git reset -q --hard "$new_tip"
+done
+# and abort goes back to the tip
+split_c3 "killed abort"
+(env GIT_CARVE_KILL_AT="split:replayed:$tmp/kill" "$CARVE_CLI" \
+	split --finish) >/dev/null 2>&1 && fail "replayed: not killed"
+carve split --abort >"$tmp/out" 2>&1 || fail "killed abort: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "killed abort: HEAD"
+carve status | grep -q 'nothing in progress' || fail "killed abort: state left"
 
 # an abort killed once the branch is back, before it forgets the split:
 # the next abort only forgets it

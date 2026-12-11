@@ -145,7 +145,9 @@ during the split: those are taken out of the commit on purpose. A file
 edited during the split cannot give lines away that way (commit or
 restore the edits first), and splitting an older commit does not allow
 it. For an older commit, the commits above it are replayed and must keep
-their trees.
+their trees. A replay that stops or changes a tree leaves the split in
+progress: finish again goes on, or keeps the result once it is checked,
+and abort goes back to the series before the split.
 .TP
 .BR "split \-\-abort" " [" \-\-force ]
 Restore the original commit, index and work tree exactly. Refused if
@@ -325,10 +327,13 @@ it only prints the plan. Nothing may be staged. If a move stops on a
 conflict, resolve it and continue, then absorb again for the rest.
 .TP
 .BR continue ", " abort " [" \-\-force "], " status
-Continue, abort or show the operation in progress. After a conflict
+Continue, abort or show the operation in progress, a split too
+.RB ( "split \-\-finish" ", " "split \-\-abort" ).
+After a conflict
 resolved to another tree than fixup-to, move, drop or defer makes,
 continue stops with the files that differ. abort goes back to the series
-as it was, and continue again keeps the result.
+as it was, and continue again keeps the result. The same holds when the
+commits a defer replays come out with other trees.
 .TP
 .BR resolve " " \-\-ours " | " \-\-theirs " \fIpath\fR [\fIn\fR]"
 Take one side of conflict

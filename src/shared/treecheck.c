@@ -7,6 +7,7 @@
 #include "shared/treecheck.h"
 #include "base/catfile.h"
 #include "shared/opstate.h"
+#include "shared/rebase.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -33,11 +34,20 @@ static void name_paths(const char *list, struct strbuf *out)
 		sb_adds(out, "the modes of files");
 }
 
+/* Whether the user chose to keep head as it is, with {finish} once more. */
+static bool keeps_head(struct repo *r, const char *head)
+{
+	char *k = state_str(r, "keep-head");
+	bool yes = k && head && !strcmp(k, head);
+
+	free(k);
+	return yes;
+}
+
 int conflict_tree_ok(struct repo *r, const char *want, const char *what)
 {
 	char *head = repo_rev(r, "HEAD"), *now = repo_rev(r, "HEAD^{tree}");
 	struct strbuf files = STRBUF_INIT, names = STRBUF_INIT;
-	char *kept = state_str(r, "keep-head");
 	int rc = 0;
 
 	if (!want || !*want)
@@ -48,7 +58,7 @@ int conflict_tree_ok(struct repo *r, const char *want, const char *what)
 	}
 	if (!strcmp(want, now))
 		goto out;
-	if (kept && !strcmp(kept, head)) {
+	if (keeps_head(r, head)) {
 		repo_warn(r,
 			  "warning: kept as you chose: the series ends in "
 			  "another tree than %s makes",
@@ -75,6 +85,27 @@ out:
 	sb_release(&names);
 	free(head);
 	free(now);
-	free(kept);
+	return rc;
+}
+
+int replay_ok(struct repo *r, const char *old_ids, const char *range)
+{
+	char *head = repo_rev(r, "HEAD");
+	int rc = 0;
+
+	if (head && keeps_head(r, head)) {
+		repo_warn(r, "warning: kept as you chose: the replayed "
+			     "commits differ from the ones before");
+		goto out;
+	}
+	if (!check_replayed(r, old_ids, range))
+		goto out;
+	rc = -1;
+	if (!head || state_str_set(r, "keep-head", head))
+		goto out;
+	sb_adds(&r->err, ". {abort} goes back to the series before it, "
+			 "{finish} again keeps it");
+out:
+	free(head);
 	return rc;
 }

@@ -120,3 +120,36 @@ wait_screen "kept as you chose"
 wait_gone "FIXUP-TO"
 git show HEAD:f.c | grep -q '^L3 other$' || fail "not kept: $(git show HEAD:f.c)"
 tui_quit
+
+# a split of an older commit whose replay stops stays: ZZ again goes on
+new_repo replay
+printf 'a\n' >a.c
+commit_all C1
+printf 'b\n' >b.c
+printf 'c\n' >c.c
+commit_all C2
+printf 'd\n' >d.c
+commit_all C3
+tip=$(git rev-parse HEAD)
+carve split HEAD~1 >/dev/null || fail "split"
+carve stage-file b.c
+carve commit -m C2b >/dev/null || fail "commit b"
+carve stage-file c.c
+carve commit -m C2c >/dev/null || fail "commit c"
+git_shim "case \"\$*\" in *'rebase --continue'*)
+	[ -e '$tmp/stopped' ] || { : >'$tmp/stopped'; echo 'error: injected' >&2; exit 1; } ;;
+esac"
+tui_start
+wait_screen "SPLIT"
+keys Z Z
+wait_screen "replaying the commits above it stopped"
+keys Escape
+wait_screen "the commits above wait to be replayed"
+keys Z Z
+wait_screen "split finished: 2 commits"
+wait_gone "SPLIT"
+[ "$(git log --format=%s | tr '\n' '|')" = "C3|C2c|C2b|C1|" ] ||
+	fail "series: $(git log --format=%s)"
+[ "$(tree_of HEAD)" = "$(tree_of "$tip")" ] || fail "tip tree"
+rm -f "$tmp/bin/git"
+tui_quit

@@ -73,6 +73,8 @@ int rebase_continue(struct repo *r);
 int rebase_abort(struct repo *r);
 
 int count_conflicts(struct repo *r);
+/* What a step that conflicts left behind waits for. */
+#define RESOLVE_FIRST_MSG "resolve the conflicts and stage the result first"
 
 /*
  * After a replay the commits of range, oldest first, must have the trees

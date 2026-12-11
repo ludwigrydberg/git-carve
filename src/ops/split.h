@@ -41,6 +41,7 @@ struct split_state {
 	int added, removed; /* orig vs. HEAD */
 	bool done;	    /* tree matches and nothing is left */
 	bool in_rebase;	    /* HEAD where a rebase of yours stopped */
+	bool replaying;	    /* done, the commits above not yet replayed */
 };
 
 int split_state_load(struct repo *r, struct split_state *st);

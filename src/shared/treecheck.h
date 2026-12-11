@@ -14,4 +14,12 @@
  */
 int conflict_tree_ok(struct repo *r, const char *want, const char *what);
 
+/*
+ * The commits of range, replayed, against old_ids, the ones they were
+ * made from (check_replayed). When they differ the operation stops with
+ * its state kept, {abort} goes back and {finish} again keeps this HEAD.
+ * Returns 0 to go on, else -1 with the error in r->err.
+ */
+int replay_ok(struct repo *r, const char *old_ids, const char *range);
+
 #endif

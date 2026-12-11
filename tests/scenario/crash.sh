@@ -129,6 +129,8 @@ recover() {
 		fail "$1: gc after the crash failed: $(cat "$_w/gc")"
 	_now=$(state)
 	[ "$_now" = "$_before" ] || [ "$_now" = "$_done" ] && return 0
+	# an operation whose abort goes back before its preparation
+	[ -n "$_back" ] && [ "$_now" = "$_orig" ] && return 0
 	[ "$(head_tree "$_now")" = "$(head_tree "$_before")" ] &&
 		[ "$(index_of "$_now")" = "$(index_of "$_done")" ] &&
 		[ -z "$(state_files)" ] && return 0
@@ -149,6 +151,8 @@ crash_check() {
 	_name=$1 _prep=$2
 	shift 2
 	_w=$(mktemp -d "$tmp/check.XXXXXX") || fail "mktemp"
+	fresh :
+	_orig=$(state)
 	fresh "$_prep"
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a crash"
 	_done=$(state)
@@ -175,6 +179,7 @@ STAGED='echo staged >>s.c && git add s.c'
 
 # the operations, as names, preparations and commands
 op() {
+	_back=
 	case $1 in
 	0) _o="split HEAD" _p=":" _c="carve split" ;;
 	1) _o="split an older commit" _p=":" _c="carve split HEAD~1" ;;
@@ -204,9 +209,14 @@ op() {
 	15) _o="fixup-to with intent-to-add" _p='edit "l 5" "l 5 fix";
 		echo new >new.c && git add -N new.c'
 	    _c="carve fixup-to HEAD~2 a.c n5" ;;
+	# killed in the replay, abort goes back to the series before the split
+	16) _o="split finish of an older commit" _back=1
+	    _p='carve split HEAD~1 >/dev/null && carve stage a.c n20 &&
+		carve commit -m part >/dev/null && carve stage-file a.c &&
+		carve commit -m rest >/dev/null' _c="carve split --finish" ;;
 	esac
 }
-OPS=16
+OPS=17
 
 # the checks run side by side, each its output in $tmp/out.<n>
 _k=0
@@ -247,6 +257,8 @@ random_runs() {
 	# _kill_abort: the git of the abort that is killed too, 0 none
 	while read -r _op _at _mode _sig _kill_abort; do
 		op "$_op"
+		fresh :
+		_orig=$(state)
 		fresh "$_p"
 		# shellcheck disable=SC2086
 		$_c >/dev/null 2>&1 || fail "$_o: fails without a crash"

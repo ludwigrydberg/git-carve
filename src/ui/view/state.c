@@ -120,6 +120,42 @@ static void load_commit_view(void)
 	ui.cpos = pos;
 }
 
+/* What a split in progress has made and has left, for the status line. */
+static void split_info(char *buf, size_t n)
+{
+	if (ui.split.replaying)
+		snprintf(buf, n,
+			 "done, the commits above wait to be "
+			 "replayed");
+	else if (ui.split.done)
+		snprintf(buf, n,
+			 "%d commit%s made, "
+			 "nothing left",
+			 ui.split.commits_made,
+			 ui.split.commits_made == 1 ? "" : "s");
+	else if (ui.split.removed < 0)
+		/* a huge commit counts files, not lines (split_big) */
+		snprintf(buf, n,
+			 "%d commit%s made, "
+			 "%d file%s left%s",
+			 ui.split.commits_made,
+			 ui.split.commits_made == 1 ? "" : "s", ui.split.added,
+			 ui.split.added == 1 ? "" : "s",
+			 ui.split.older	    ? " (older commit)" :
+			 ui.split.in_rebase ? " (in your rebase)" :
+					      "");
+	else
+		snprintf(buf, n,
+			 "%d commit%s made, "
+			 "remaining diff +%d/-%d%s",
+			 ui.split.commits_made,
+			 ui.split.commits_made == 1 ? "" : "s", ui.split.added,
+			 ui.split.removed,
+			 ui.split.older	    ? " (older commit)" :
+			 ui.split.in_rebase ? " (in your rebase)" :
+					      "");
+}
+
 /*
  * The status line of what is in progress (a split, your rebase, a move,
  * the commit shown), from the states load_split() loaded.
@@ -130,33 +166,7 @@ static void build_status(struct status_line *s)
 	if (ui.split.active) {
 		snprintf(s->head, sizeof(s->head), "SPLIT");
 		snprintf(s->keys, sizeof(s->keys), "%s", SPLIT_KEYS);
-		if (ui.split.done)
-			snprintf(s->info, sizeof(s->info),
-				 "%d commit%s made, "
-				 "nothing left",
-				 ui.split.commits_made,
-				 ui.split.commits_made == 1 ? "" : "s");
-		else if (ui.split.removed < 0)
-			/* a huge commit counts files, not lines (split_big) */
-			snprintf(s->info, sizeof(s->info),
-				 "%d commit%s made, "
-				 "%d file%s left%s",
-				 ui.split.commits_made,
-				 ui.split.commits_made == 1 ? "" : "s",
-				 ui.split.added, ui.split.added == 1 ? "" : "s",
-				 ui.split.older	    ? " (older commit)" :
-				 ui.split.in_rebase ? " (in your rebase)" :
-						      "");
-		else
-			snprintf(s->info, sizeof(s->info),
-				 "%d commit%s made, "
-				 "remaining diff +%d/-%d%s",
-				 ui.split.commits_made,
-				 ui.split.commits_made == 1 ? "" : "s",
-				 ui.split.added, ui.split.removed,
-				 ui.split.older	    ? " (older commit)" :
-				 ui.split.in_rebase ? " (in your rebase)" :
-						      "");
+		split_info(s->info, sizeof(s->info));
 		snprintf(s->id, sizeof(s->id), "%.7s", ui.split.orig);
 		snprintf(s->subject, sizeof(s->subject), "%s",
 			 ui.split.subject ? ui.split.subject : "");

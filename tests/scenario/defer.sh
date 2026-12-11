@@ -143,4 +143,38 @@ grep -q "changes nothing" "$tmp/must_fail.out" || fail "refused for another reas
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "HEAD moved"
 carve status | grep -q '^DEFER' && fail "the defer is still in progress"
 [ -z "$(short_status)" ] || fail "left: $(short_status)"
+
+# a replay that changes a tree stops with the defer kept: abort goes back,
+# and continue again keeps the result
+GIT_CARVE_TEST_FLAGS=no-fast-move
+export GIT_CARVE_TEST_FLAGS
+printf 'int r;\nint r2;\n' >r.c
+commit_all "R1: r and r2"
+printf 'q\n' >q.c
+commit_all R2
+tip=$(git rev-parse HEAD)
+real=$(command -v git)
+git_shim "case \"\$*\" in *'rebase --continue'*)
+	[ -e '$tmp/changed' ] || { : >'$tmp/changed'; '$real' \"\$@\" || exit
+	echo w >w.c && '$real' add w.c && '$real' commit -q --amend --no-edit
+	exit; } ;;
+esac"
+for how in abort keep; do
+	rm -f "$tmp/changed"
+	must_fail carve defer HEAD~1 r.c n2 -m "r: add r2"
+	grep -q 'replayed series differs' "$tmp/must_fail.out" ||
+		fail "$how: $(cat "$tmp/must_fail.out")"
+	carve status | grep -q '^DEFER' || fail "$how: defer gone"
+	if [ $how = abort ]; then
+		carve abort >/dev/null || fail "changed abort"
+		[ "$(git rev-parse HEAD)" = "$tip" ] || fail "changed abort: HEAD"
+		[ -z "$(short_status)" ] || fail "changed abort: status"
+	else
+		carve continue >"$tmp/out" 2>&1 || fail "keep: $(cat "$tmp/out")"
+		grep -q 'kept as you chose' "$tmp/out" || fail "keep: $(cat "$tmp/out")"
+		git show HEAD:w.c >/dev/null 2>&1 || fail "keep: not kept"
+	fi
+	carve status | grep -q 'nothing in progress' || fail "$how: state left"
+done
+rm -f "$tmp/bin/git"
 exit 0

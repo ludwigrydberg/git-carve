@@ -422,6 +422,7 @@ void state_remove(struct repo *r)
 		"rebase",
 		"rollback",
 		"keep-head",
+		"split-head",
 		"snapshot",
 		/* a move's */
 		"how",

@@ -2,8 +2,8 @@
 /*
  * Continue and abort, as the operation in progress does them. The
  * operations that a rebase drives are in one table, found by the "op"
- * state they write. A split is not in it, since it is finished and
- * given up with keys of its own.
+ * state they write. A split is not in it: continue and abort finish
+ * and give it up when no other operation is in progress.
  */
 #include "ops/ops.h"
 #include "ops/move.h"
@@ -13,6 +13,7 @@
 #include "ops/split.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
+#include "base/catfile.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -31,8 +32,7 @@ struct op_kind {
 static int conflicts_left(struct repo *r)
 {
 	if (rebase_in_progress(r) && count_conflicts(r) > 0)
-		return repo_err(r, "resolve the conflicts and stage the "
-				   "result first");
+		return repo_err(r, RESOLVE_FIRST_MSG);
 	return 0;
 }
 
@@ -79,6 +79,16 @@ static const struct op_kind op_kinds[] = {
 	{ "defer", defer_continue, series_abort },
 	{ "move", move_continue, move_abort },
 };
+
+/* Whether a split is in progress. */
+static bool split_active(struct repo *r)
+{
+	char *orig = repo_rev(r, SPLIT_REF "^{commit}");
+	bool yes = orig;
+
+	free(orig);
+	return yes;
+}
 
 /* The operation in progress by its "op" state, or NULL for none. */
 static const struct op_kind *op_current(struct repo *r)
@@ -135,6 +145,8 @@ int op_continue(struct repo *r)
 {
 	const struct op_kind *k = op_current(r);
 
+	if (!k && split_active(r))
+		return split_finish(r, NULL);
 	if (!k)
 		return repo_err(r, "nothing in progress to continue");
 	return k->cont(r);
@@ -144,6 +156,8 @@ int op_abort(struct repo *r)
 {
 	const struct op_kind *k = op_current(r);
 
+	if (!k && split_active(r))
+		return split_abort(r, false);
 	if (!k)
 		return repo_err(r, NOTHING_TO_ABORT_MSG);
 	return k->abort(r);

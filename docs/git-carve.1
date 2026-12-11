@@ -541,7 +541,12 @@ stage and the new commits add up to the original commit exactly, less
 the lines discarded with
 .B d
 during the split. The commits above it are then replayed and must keep
-their contents.
+their contents. If the replay stops or a commit comes out with other
+contents, the split stays in progress:
+.B ZZ
+goes on, or keeps that result once it is checked, and
+.B X
+goes back to the series before the split.
 .TP
 .B ga
 Absorb. Show where each unstaged change block would go, the commit of

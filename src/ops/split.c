@@ -51,6 +51,7 @@ static struct split_counts *counts(struct repo *r)
 #include "change/patch.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
+#include "ops/splitreplay.h"
 #include "shared/cdiff.h"
 #include "base/spawn.h"
 #include "base/config.h"
@@ -408,6 +409,13 @@ int split_state_load_clean(struct repo *r, struct split_state *st, int clean)
 	st->in_rebase = !state_read(r, "rebase", &mode);
 	state_read(r, "msg", &msg);
 	st->subject = xstrndup(sb_str(&msg), strcspn(sb_str(&msg), "\n"));
+	if (split_replaying(r)) {
+		/* HEAD may be anywhere in the replay, there is no diff */
+		st->replaying = st->done = true;
+		sb_release(&msg);
+		sb_release(&mode);
+		return 0;
+	}
 	ttree = target_tree(r, st->orig);
 	head = repo_rev(r, "HEAD");
 	counts_key(r, head, st->orig, ttree, &key);
@@ -454,7 +462,10 @@ void split_status_line(const struct split_state *st, struct strbuf *out)
 	sb_addf(out, "SPLIT %.7s \"%s\" \xe2\x80\x94 %d commit%s made, ",
 		st->orig, st->subject, st->commits_made,
 		st->commits_made == 1 ? "" : "s");
-	if (st->done)
+	if (st->replaying)
+		sb_adds(out, "done, the commits above are not replayed yet "
+			     "(finish replays and checks them)");
+	else if (st->done)
 		sb_adds(out, "nothing left");
 	else
 		sb_addf(out, "remaining diff +%d/-%d", st->added, st->removed);
@@ -807,13 +818,16 @@ int split_finish(struct repo *r, struct strbuf *out)
 	char *orig = orig_commit(r), *htree = NULL, *otree = NULL,
 	     *ttree = NULL;
 	struct strbuf what = STRBUF_INIT, base = STRBUF_INIT,
-		      range = STRBUF_INIT, mode = STRBUF_INIT,
-		      old = STRBUF_INIT;
+		      mode = STRBUF_INIT;
 	char *split_head = NULL;
 	int rc = -1, add, del;
 
 	if (!orig)
 		return repo_err(r, "no split in progress");
+	if (split_replaying(r)) {
+		rc = split_replay(r, out);
+		goto out;
+	}
 	htree = have_head(r) ? repo_tree(r, "HEAD") : NULL;
 	otree = repo_tree(r, orig);
 	ttree = target_tree(r, orig);
@@ -834,44 +848,21 @@ int split_finish(struct repo *r, struct strbuf *out)
 	}
 	/* with nothing staged the index is HEAD's tree */
 	repo_index_is(r, "HEAD");
-	if (out) {
-		state_read(r, "base", &base);
-		sb_rtrim(&base);
-		if (base.len)
-			sb_addf(&range, "%s..HEAD", base.buf);
-		else
-			sb_adds(&range, "HEAD");
-		git_out(r, out, "rev-list", "--reverse", range.buf, NULL);
-	}
+	if (out)
+		split_made(r, "HEAD", out);
 	state_read(r, "mode", &mode);
 	if (starts_with(sb_str(&mode), "older")) {
-		state_read(r, "descendants", &old);
 		split_head = repo_rev(r, "HEAD");
+		if (!split_head || state_str_set(r, "split-head", split_head) ||
+		    state_str_set(r, "phase", "replay"))
+			goto out;
+		rc = split_replay(r, NULL);
+		goto out;
 	}
 	if (git_quiet(r, "update-ref", "-d", SPLIT_REF, NULL))
 		goto out;
 	state_remove(r);
 	rc = 0;
-	if (!split_head)
-		goto out;
-
-	/*
-	 * Replay the commits above. The split's tree equals the original
-	 * one, and they must apply cleanly and keep their trees (I7).
-	 */
-	if (rebase_continue(r)) {
-		repo_err(r,
-			 "the split is done, but replaying the commits "
-			 "above it stopped, which should not happen: %s; "
-			 "finish with git rebase --continue or --abort",
-			 r->err.len ? r->err.buf : "conflict");
-		rc = -1;
-		goto out;
-	}
-	sb_reset(&range);
-	sb_addf(&range, "%s..HEAD", split_head);
-	if (check_replayed(r, sb_str(&old), range.buf))
-		rc = -1;
 out:
 	free(orig);
 	free(htree);
@@ -880,9 +871,7 @@ out:
 	free(split_head);
 	sb_release(&what);
 	sb_release(&base);
-	sb_release(&range);
 	sb_release(&mode);
-	sb_release(&old);
 	return rc;
 }
 
@@ -1148,6 +1137,10 @@ int split_abort(struct repo *r, bool force)
 		goto done;
 	}
 	sb_reset(&mode);
+	if (split_replaying(r)) {
+		rc = split_replay_abort(r, force);
+		goto out;
+	}
 	if (!state_read(r, "rebase", &step)) {
 		/*
 		 * Your rebase moved on (continued or aborted): resetting to
