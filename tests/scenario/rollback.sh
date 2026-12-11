@@ -33,18 +33,12 @@ if [ -n "${FAIL_AT:-}" ]; then
 	fi
 fi'
 
-# the state without the index, which a failing unstage leaves as it was
-not_index() {
-	sed '1s/ [^ ]* / /'
-}
-
 # check <name> <prepare> <command...>: every git of the command failing
 # in turn leaves the repository as it was, or abort brings it back (or,
 # when the command is an abort, finishes it), or the operation is done
 # (perhaps after the recovery its error names), or it did nothing and
 # said what failed (absorb leaves a hunk it cannot blame where it is).
-# When the failing git is the unstaging of what the command staged, the
-# index may stay staged. Each check works in its own directory $_w.
+# Each check works in its own directory $_w.
 check() {
 	_name=$1 _prep=$2
 	shift 2
@@ -85,10 +79,6 @@ $(cat "$_w/err")"
 			[ "$(state)" = "$_done" ] ||
 				fail "$_name, git $_n failing: not done after the recovery
 $(cat "$_w/err")"
-		elif [ "$(cat "$_w/count.git")" = "reset -q" ] &&
-			[ "$(echo "$_now" | not_index)" = \
-			  "$(echo "$_before" | not_index)" ]; then
-			:
 		elif [ "$_now" != "$_before" ]; then
 			carve abort >/dev/null 2>&1 ||
 				carve split --abort >/dev/null 2>&1
