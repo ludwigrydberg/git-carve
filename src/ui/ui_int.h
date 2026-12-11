@@ -197,6 +197,8 @@ struct sview {
 	 */
 	char **refs;
 	bool *merge;
+	unsigned *trailers; /* what is wrong with its trailers, TR_* */
+	bool signs;	    /* a commit of the range has your Signed-off-by */
 	size_t n, alloc;
 	size_t inrange; /* ids[0 .. inrange) are the range itself */
 	bool end;	/* no older commits to load */

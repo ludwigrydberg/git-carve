@@ -138,6 +138,7 @@ static void draw_browse_series(int y0, int h, int w)
 			snprintf(buf, sizeof(buf), "%c%c%-5s ", mark,
 				 smark_has(s->ids[k - off]) ? '+' :
 				 s->merge[k - off]	    ? 'M' :
+				 sv_trailers(k - off)	    ? '!' :
 							      ' ',
 				 l);
 			puts_at(y0 + i, x0, w, buf);

@@ -4,6 +4,7 @@
  * cursor, squashed into an older commit picked from a list (gs).
  */
 #include "ui/actions/act_squash.h"
+#include "ops/signoff.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
@@ -203,4 +204,20 @@ out:
 	free(ids);
 	sb_release(&msg);
 	sb_release(&done);
+}
+
+void act_signoff_series(void)
+{
+	struct strbuf done = STRBUF_INIT;
+
+	if (ui.split.active || ui.series.op != OP_NONE) {
+		set_msg(true, OP_BUSY_MSG);
+		return;
+	}
+	if (series_signoff(ui.r, ui.sv.own ? ui.sv.base : NULL, &done))
+		msg_repo_err();
+	else
+		set_msg(false, "%s", done.buf);
+	sb_release(&done);
+	reload();
 }

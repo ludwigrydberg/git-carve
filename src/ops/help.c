@@ -108,6 +108,12 @@ const struct help_action help_actions[] = {
 	  "first; keep its message or edit all of them (the commits above "
 	  "are replayed; {undo} undoes it)",
 	  NULL, HELP_SERIES },
+	{ SEC_COMMITTING, "signoff-series",
+	  "your Signed-off-by on the commits without it",
+	  "add your Signed-off-by to every commit of the series that has "
+	  "none (marked ! in the Series pane), as git commit -s adds it; "
+	  "only the messages change ({undo} undoes it)",
+	  NULL, HELP_FILES | HELP_SERIES },
 	{ SEC_COMMITTING, "reword", "a new message for the commit shown",
 	  "a new message for the commit shown (none shown: HEAD's), in "
 	  "the editor; the commits above it are replayed",

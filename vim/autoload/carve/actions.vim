@@ -884,6 +884,11 @@ export def Squash()
   Run([{op: 'squash'}])
 enddef
 
+# gt: your Signed-off-by on every commit of the series without it.
+export def SignoffSeries()
+  Run([{op: 'signoff'}])
+enddef
+
 # The commit on the Series cursor row, '' on another row.
 def SeriesCommit(): string
   var st = state.S()

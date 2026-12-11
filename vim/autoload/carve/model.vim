@@ -433,7 +433,8 @@ export def SeriesIds(s: dict<any>): list<string>
 enddef
 
 # The rows of the Series pane: the work tree first, * on the one shown,
-# + on the commits marked (marked, by id).
+# + on the commits marked (marked, by id), ! on a commit of the series
+# with something wrong in its trailers.
 export def SeriesRows(s: dict<any>, shown: string,
     marked: dict<any> = {}): list<string>
   var by: dict<dict<any>> = {}
@@ -450,7 +451,8 @@ export def SeriesRows(s: dict<any>, shown: string,
       add(rows, ' ...')
     else
       var c = by[id]
-      add(rows, (c.id == shown ? '*' : ' ') .. (has_key(marked, c.id) ? '+' : ' ')
+      add(rows, (c.id == shown ? '*' : ' ')
+        .. (has_key(marked, c.id) ? '+' : has_key(c, 'trailers') ? '!' : ' ')
         .. printf('%-5s %s %s', c.label, c.short, c.subject))
     endif
   endfor

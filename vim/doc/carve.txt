@@ -203,6 +203,9 @@ fixup			f	a fixup! commit of what is staged (or of the
 amend-fixup		F	an amend! commit: a new message for a commit,
 				written in the Message pane
 squash			S	squash the fixup!, amend! and squash! commits
+signoff-series		gt	your Signed-off-by on every commit of the
+				series without it, marked ! in the Series
+				pane, whose title says what is wrong
 squash-into		gs	Series: the marked commits (or the one under
 				the cursor) into an older commit chosen in a
 				menu, its message kept or all of them edited

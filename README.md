@@ -145,7 +145,10 @@ The **Series** pane shows your commits since the upstream branch. With
 no upstream set, it shows the commits since the remote's default
 branch (`origin/HEAD`), down to another remote branch with someone
 else's commits. A branch you pushed yourself, say for CI, does not end
-it. Without a default branch it shows the commits no remote branch has. To choose a base for a session, run `git carve origin/main..`
+it. Without a default branch it shows the commits no remote branch has.
+A `!` marks a commit without your Signed-off-by (when the others have
+it) or with a broken trailer block, and the status line says what is
+wrong. To choose a base for a session, run `git carve origin/main..`
 with the appropriate ref.
 
 ## More keys
@@ -173,6 +176,7 @@ keys beyond the quick start:
 | `F` | make an amend! commit with a new message |
 | `S` | squash the fixup! and amend! commits |
 | `m` `gs` | in the Series pane, mark commits and squash them into an older one |
+| `gt` | add your Signed-off-by to every commit of the series without it (marked `!`) |
 | `Ctrl-S` | sign-off on or off |
 | `ga` | absorb fixes into their commits |
 | `ZZ` | finish what is in progress |

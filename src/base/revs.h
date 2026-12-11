@@ -34,8 +34,8 @@ int repo_recent_commits(struct repo *r, const char *rev, int n,
 
 /*
  * count first-parent commits from rev on, one line each with the id, the
- * parents, the branches (%D, full names) and "<short> <subject>",
- * separated by \x1f. The branch except, if not NULL, is left out.
+ * parents, the branches (%D, full names), the trailer block (its lines
+ * separated by \x1e) and "<short> <subject>", separated by \x1f. The branch except, if not NULL, is left out.
  */
 int repo_first_parents(struct repo *r, const char *rev, size_t count,
 		       const char *except, struct strbuf *out);

@@ -173,9 +173,16 @@ starts with the work tree, then
 .BR ~1 ,
 .B ~2
 and further. A divider marks where the series ends, with the name of the branch it
-ends at or "pushed", and
+ends at or "pushed",
 .B M
-marks a merge. Each commit names the branches at it after its id, as
+marks a merge, and
+.B !
+marks a commit of the series without your Signed-off-by (where another
+commit has yours, or carve.signoff is set), or with a Co-developed-by
+not followed by its Signed-off-by, a trailer twice or text in the
+trailer block. The status line says which, and
+.B gt
+adds the missing Signed-off-by lines. Each commit names the branches at it after its id, as
 .B "git log"
 does, with local branches green and remote-tracking ones red. The
 branch HEAD is on is in the top line. The pane's title says what the
@@ -658,6 +665,16 @@ with the same content as before, and your staged and unstaged changes
 stay as they are. A conflict stops as fixup-to's does, and
 .B u
 undoes a finished squash.
+.TP
+.B gt
+Add your Signed-off-by to every commit of the series that has none, at
+the end of its trailer block as
+.B "git commit \-s"
+adds it. The other lines of the messages, the trees, authors and dates
+stay as they are, and no rebase runs. It needs a branch, and refuses a
+merge in the series and commit.gpgsign.
+.B u
+undoes it.
 .TP
 .BR q ", " ?
 Quit, and help. The help lists the keys of the active pane in effect,

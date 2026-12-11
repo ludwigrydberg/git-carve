@@ -11,5 +11,7 @@ void act_series_mark(void);
  * from a list, with its message or all of them edited together.
  */
 void act_squash_into(void);
+/* gt: your Signed-off-by on every commit of the series without it. */
+void act_signoff_series(void);
 
 #endif

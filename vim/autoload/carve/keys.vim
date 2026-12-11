@@ -39,6 +39,7 @@ const TABLE = [
   ['fixup', 'f', 'fd', A .. 'Fixup(0)', A .. 'Fixup(1)'],
   ['amend-fixup', 'F', 'fds', A .. 'AmendFixup()', ''],
   ['squash', 'S', 'fds', A .. 'Squash()', ''],
+  ['signoff-series', 'gt', 'fs', A .. 'SignoffSeries()', ''],
   ['squash-into', 'gs', 's', A .. 'SquashInto()', ''],
   ['absorb', 'ga', 'fds', A .. 'Absorb()', ''],
   ['reword', 'r', 'fds', A .. 'Reword()', ''],

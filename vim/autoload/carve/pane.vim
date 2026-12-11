@@ -638,6 +638,9 @@ export def StatusLines()
   var flags = (st.signoff ? '  [sign-off]' : '') .. (st.ignore_ws ? '  [-w: view only]' : '')
     .. (st.fctx ? '  [-W]' : '') .. (st.ctx != 3 ? '  [-U' .. st.ctx .. ']' : '')
   var where = st.commit == '' ? 'work tree' : st.label
+  # what is wrong with the trailers of the commit shown, as the TUI says
+  var bad = st.commit == '' ? []
+    : st.series.commits->copy()->filter((_, c) => c.id == st.commit && has_key(c, 'trailers'))
   var dname = st.dkind == 'commit' ? 'Commit ' .. st.label
     : st.dkind == 'staged' ? 'Diff (staged)' : 'Diff (unstaged)'
   var dall = st.all && st.dkind != 'untracked' && st.dkind != 'conflict' ? '  [all files]' : ''
@@ -648,7 +651,7 @@ export def StatusLines()
   var titles = {
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
     diff: ' ' .. dname .. ': ' .. st.cur.path .. place .. dall .. flags,
-    series: ' Series: ' .. where,
+    series: ' Series: ' .. where .. (empty(bad) ? '' : '  ! ' .. bad[0].trailers),
     message: !empty(PendingOf()) ? ' ' .. PendingOf().title
       : getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
       ? ' Message of ' .. getbufvar(Buf('message'), 'carve_shown', '')[: 6] .. ', not saved  (:w tries again)'

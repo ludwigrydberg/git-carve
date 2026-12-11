@@ -9,6 +9,7 @@
 #include "base/carvelock.h"
 #include "ui/ui_int.h"
 #include "shared/message.h"
+#include "shared/trailers.h"
 #include "ui/view/dcache.h"
 #include "ui/view/sview.h"
 #include "shared/rebase.h"
@@ -239,6 +240,8 @@ static void build_status(struct status_line *s)
 			 sp ? (int)(sp - line) : 7, line);
 		snprintf(s->subject, sizeof(s->subject), "%s",
 			 sp ? sp + 1 : "");
+		snprintf(s->info, sizeof(s->info), "%s",
+			 trailers_what(sv_trailers(k)));
 	}
 }
 

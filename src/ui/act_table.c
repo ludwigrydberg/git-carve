@@ -138,6 +138,8 @@ static enum op_id undo_op(enum action act)
 		return OPER_FIXUP;
 	case ACT_SQUASH:
 		return OPER_SQUASH;
+	case ACT_SIGNOFF_SERIES:
+		return OPER_SIGNOFF;
 	case ACT_SQUASH_INTO:
 		return OPER_SQUASH_INTO;
 	case ACT_REWORD:
@@ -575,6 +577,7 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_FIXUP_COMMIT] = do_fixup_commit,
 	[ACT_AMEND_COMMIT] = do_amend_commit,
 	[ACT_SQUASH] = act_squash,
+	[ACT_SIGNOFF_SERIES] = act_signoff_series,
 	[ACT_SQUASH_INTO] = act_squash_into,
 	[ACT_NEXT_PANE] = do_pane,
 	[ACT_PANE_SERIES] = act_focus_key,

@@ -22,6 +22,11 @@ size_t sv_row_of(const char *id);
 void sv_grow(size_t row);
 void sv_load_range(void);
 void sv_label(size_t k, char *buf, size_t len);
+/*
+ * What ! marks on row k of the commits, as TR_*: for a commit of the range
+ * that is no merge, a missing Signed-off-by where the series signs off.
+ */
+unsigned sv_trailers(size_t k);
 /* The commits marked (m) for squash-into, by id, so a reload keeps them. */
 bool smark_has(const char *id);
 void smark_toggle(const char *id);

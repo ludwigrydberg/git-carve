@@ -319,7 +319,9 @@ int repo_first_parents(struct repo *r, const char *rev, size_t count,
 	rc = git_out(r, out, "log", "--first-parent", "--no-color",
 		     "--decorate=full", "--decorate-refs=refs/heads/",
 		     "--decorate-refs=refs/remotes/", excl.buf,
-		     "--format=%H%x1f%P%x1f%D%x1f%h %s", num, rev, "--", NULL);
+		     "--format=%H%x1f%P%x1f%D%x1f"
+		     "%(trailers:unfold,separator=%x1e)%x1f%h %s",
+		     num, rev, "--", NULL);
 	sb_release(&excl);
 	return rc;
 }

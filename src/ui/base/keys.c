@@ -98,6 +98,7 @@ const struct action_info actions[NACTIONS] = {
 	[ACT_FIXUP_COMMIT] = { "fixup", "f" },
 	[ACT_AMEND_COMMIT] = { "amend-fixup", "F" },
 	[ACT_SQUASH] = { "squash", "S" },
+	[ACT_SIGNOFF_SERIES] = { "signoff-series", "gt" },
 	[ACT_SQUASH_INTO] = { "squash-into", "gs" },
 	[ACT_PREFIX] = { "", "" },
 };

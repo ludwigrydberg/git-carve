@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* The Series pane (struct sview). */
 #include "ui/view/sview.h"
+#include "shared/trailers.h"
+#include "shared/message.h"
 #include "ui/ui_int.h"
 #include "shared/rebase.h"
 #include "base/config.h"
@@ -53,6 +55,7 @@ static void sv_reserve(struct sview *s)
 	s->lines = xrealloc(s->lines, s->alloc * sizeof(*s->lines));
 	s->refs = xrealloc(s->refs, s->alloc * sizeof(*s->refs));
 	s->merge = xrealloc(s->merge, s->alloc * sizeof(*s->merge));
+	s->trailers = xrealloc(s->trailers, s->alloc * sizeof(*s->trailers));
 }
 
 /*
@@ -96,12 +99,22 @@ static char *branches_of(const char *d, size_t len)
  * first parent of the oldest one on. --skip would walk all the loaded ones
  * again each time.
  */
+unsigned sv_trailers(size_t k)
+{
+	const struct sview *s = &ui.sv;
+
+	if (k >= s->inrange || k >= s->n || s->merge[k])
+		return 0;
+	return trailers_shown(s->trailers[k], s->signs || config_signoff(ui.r));
+}
+
 static void sv_load(size_t count)
 {
 	const char *pos, *end, *l, *from;
 	struct strbuf out = STRBUF_INIT;
 	struct sview *s = &ui.sv;
 	size_t len, got = 0;
+	char *me, *block;
 
 	if (s->end || !s->tip || !count)
 		return;
@@ -118,8 +131,10 @@ static void sv_load(size_t count)
 	}
 	pos = sb_str(&out);
 	end = pos + out.len;
+	me = signoff_line(ui.r);
+	sb_reset(&ui.r->err); /* no identity: nothing marked */
 	while ((l = next_line(&pos, end, &len))) {
-		const char *a = memchr(l, 0x1f, len), *b, *d;
+		const char *a = memchr(l, 0x1f, len), *b, *d, *tr;
 
 		if (!a)
 			continue;
@@ -128,6 +143,9 @@ static void sv_load(size_t count)
 			continue;
 		d = memchr(b + 1, 0x1f, len - (size_t)(b + 1 - l));
 		if (!d)
+			continue;
+		tr = memchr(d + 1, 0x1f, len - (size_t)(d + 1 - l));
+		if (!tr)
 			continue;
 		sv_reserve(s);
 		s->ids[s->n] = xstrndup(l, (size_t)(a - l));
@@ -139,10 +157,17 @@ static void sv_load(size_t count)
 		s->next = b > a + 1 ? xstrndup(a + 1, strcspn(a + 1, " \x1f")) :
 				      NULL;
 		s->refs[s->n] = branches_of(b + 1, (size_t)(d - b - 1));
-		s->lines[s->n] = xstrndup(d + 1, len - (size_t)(d + 1 - l));
+		block = xstrndup(d + 1, (size_t)(tr - d - 1));
+		s->trailers[s->n] = trailers_problems(block, me);
+		if (me && s->n < s->inrange && !s->merge[s->n] &&
+		    !(s->trailers[s->n] & TR_NO_SIGNOFF))
+			s->signs = true;
+		free(block);
+		s->lines[s->n] = xstrndup(tr + 1, len - (size_t)(tr + 1 - l));
 		s->n++;
 		got++;
 	}
+	free(me);
 	if (got < count)
 		s->end = true;
 out:
@@ -300,6 +325,7 @@ void sv_release(void)
 	free(s->lines);
 	free(s->refs);
 	free(s->merge);
+	free(s->trailers);
 	free(s->range);
 	free(s->tip);
 	free(s->right);
