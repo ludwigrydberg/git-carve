@@ -18,6 +18,7 @@ struct trailer {
 	char *token; /* as written, without the separator and spaces */
 	char *value; /* continuation lines joined by one space, trimmed */
 	size_t at;   /* where its first line starts in the message */
+	size_t len;  /* its lines there, continuations and newline included */
 };
 
 struct trailers {
@@ -51,6 +52,26 @@ bool trailers_add(const char *msg, size_t len, const char *line,
  */
 bool trailers_add_pair(const char *msg, size_t len, const char *first,
 		       const char *second, struct strbuf *out);
+
+/*
+ * The order trailers_tidy puts trailers in, as the kernel's tip tree
+ * documents it (maintainer-tip.rst), * for those not named.
+ */
+#define TRAILER_ORDER                                            \
+	"Fixes,Reported-by,Closes,Suggested-by,Co-developed-by," \
+	"Signed-off-by,Tested-by,Reviewed-by,Acked-by,Cc,Link,*"
+
+/*
+ * msg with its trailer block tidied into out: in order (a comma separated
+ * list of tokens, any case, * for the others, NULL for TRAILER_ORDER),
+ * the same trailer once, each Co-developed-by followed by the
+ * Signed-off-by of the same person (added if missing), the Signed-off-by
+ * me last and Change-Id after it. Trailers of the same rank keep their
+ * order, so a chain of Signed-off-by stays as it was, and text in the
+ * block goes first. Returns whether anything changed.
+ */
+bool trailers_tidy(const char *msg, size_t len, const char *me,
+		   const char *order, struct strbuf *out);
 
 /* What may be wrong with a commit's trailers, for the Series pane. */
 enum {

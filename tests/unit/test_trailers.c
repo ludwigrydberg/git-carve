@@ -221,10 +221,58 @@ static void test_problems(void)
 	CHECK_INT(trailers_problems("some text\x1e" ME, ME), TR_TEXT);
 }
 
+/* msg tidied with order (NULL: the default), and whether it changed. */
+static void check_tidy(const char *msg, const char *order, const char *want)
+{
+	struct strbuf out = STRBUF_INIT;
+	bool changed = trailers_tidy(msg, strlen(msg), ME, order, &out);
+
+	CHECK_STR(sb_str(&out), want);
+	CHECK_INT(changed, strcmp(msg, want) != 0);
+	sb_release(&out);
+}
+
+static void test_tidy(void)
+{
+	/* the kernel's order, you last, Change-Id after you */
+	check_tidy("t\n\nChange-Id: I1\n" ME "\nAcked-by: A <a@a>\n"
+		   "Fixes: 0123456789ab (\"x\")\n",
+		   NULL,
+		   "t\n\nFixes: 0123456789ab (\"x\")\nAcked-by: A <a@a>\n" ME
+		   "\nChange-Id: I1\n");
+	/* the same trailer once, a chain of Signed-off-by kept in order */
+	check_tidy("t\n\nSigned-off-by: B <b@b>\nReviewed-by: R <r@r>\n"
+		   "Signed-off-by: A <a@a>\nReviewed-by: R <r@r>\n",
+		   NULL,
+		   "t\n\nSigned-off-by: B <b@b>\nSigned-off-by: A <a@a>\n"
+		   "Reviewed-by: R <r@r>\n");
+	/* Co-developed-by with its Signed-off-by, found or added */
+	check_tidy("t\n\nCo-developed-by: C <c@c>\nTested-by: X <x@x>\n"
+		   "Signed-off-by: C <c@c>\nCo-developed-by: D <d@d>\n" ME "\n",
+		   NULL,
+		   "t\n\nCo-developed-by: C <c@c>\nSigned-off-by: C <c@c>\n"
+		   "Co-developed-by: D <d@d>\nSigned-off-by: D <d@d>\n"
+		   "Tested-by: X <x@x>\n" ME "\n");
+	/* a continuation stays with its trailer, text goes first */
+	check_tidy("t\n\nSigned-off-by: T <t@t>\nLink: https://x\n"
+		   "  /more\nAcked-by: A <a@a>\n",
+		   NULL,
+		   "t\n\nAcked-by: A <a@a>\nLink: https://x\n  /more\n" ME
+		   "\n");
+	/* an order of one's own, the rest where * is */
+	check_tidy("t\n\nAcked-by: A <a@a>\nX-Foo: 1\nLink: l\n",
+		   "Link, *, Acked-by",
+		   "t\n\nLink: l\nX-Foo: 1\nAcked-by: A <a@a>\n");
+	/* tidy already, and no block */
+	check_tidy("t\n\nFixes: 1\n" ME "\n", NULL, "t\n\nFixes: 1\n" ME "\n");
+	check_tidy("t\n\nbody\n", NULL, "t\n\nbody\n");
+}
+
 int main(void)
 {
 	RUN(test_cases);
 	RUN(test_random);
 	RUN(test_problems);
+	RUN(test_tidy);
 	return unit_done("test_trailers");
 }

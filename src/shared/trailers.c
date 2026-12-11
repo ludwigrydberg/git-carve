@@ -214,9 +214,13 @@ void trailers_parse(const char *msg, size_t len, struct trailers *out)
 	out->start = block_start(msg, out->end);
 	end = msg + out->end;
 	for (p = msg + out->start; p < end; p = line_end(p, end)) {
-		if (*p != COMMENT)
+		if (*p != COMMENT) {
 			push_line(out, p, line_end(p, end), cont,
 				  (size_t)(p - msg));
+			out->t[out->n - 1].len =
+				(size_t)(line_end(p, end) - msg) -
+				out->t[out->n - 1].at;
+		}
 		cont = *p != COMMENT;
 	}
 	if (!out->n)
@@ -321,6 +325,170 @@ bool trailers_add_pair(const char *msg, size_t len, const char *first,
 	trailers_add(msg, len, first, &tmp);
 	trailers_add(tmp.buf, tmp.len, second, out);
 	sb_release(&tmp);
+	return true;
+}
+
+/* Whether trailer x has token tok (any case). */
+static bool is_token(const struct trailer *x, const char *tok)
+{
+	return x->token && !strcasecmp(x->token, tok);
+}
+
+/* The rank of trailer x in order, that of * for a token not named. */
+static long rank_of(const struct trailer *x, const char *order)
+{
+	long k = 0, star = -1;
+	const char *p = order;
+
+	if (!x->token)
+		return -1; /* text first */
+	while (*p) {
+		size_t n = strcspn(p, ",");
+
+		while (n && p[n - 1] == ' ')
+			n--;
+		if (n == 1 && *p == '*')
+			star = k;
+		else if (strlen(x->token) == n && !strncasecmp(x->token, p, n))
+			return k;
+		p += strcspn(p, ",");
+		p += *p == ',';
+		while (*p == ' ')
+			p++;
+		k++;
+	}
+	return star >= 0 ? star : k;
+}
+
+/* One trailer of the tidied block: its raw text, or a line made up. */
+struct tidy_item {
+	const struct trailer *t;
+	char *made; /* a Signed-off-by added after its Co-developed-by */
+	long rank;
+	size_t seq;
+};
+
+static int by_rank(const void *a, const void *b)
+{
+	const struct tidy_item *x = a, *y = b;
+
+	if (x->rank != y->rank)
+		return x->rank < y->rank ? -1 : 1;
+	return x->seq < y->seq ? -1 : x->seq > y->seq;
+}
+
+/* Whether trailer i repeats one before it. */
+static bool repeats(const struct trailers *t, size_t i)
+{
+	size_t j;
+
+	for (j = 0; j < i; j++)
+		if (t->t[j].token && t->t[i].token &&
+		    !strcasecmp(t->t[j].token, t->t[i].token) &&
+		    !strcmp(t->t[j].value, t->t[i].value))
+			return true;
+	return false;
+}
+
+/* Whether trailer i goes elsewhere: a repeat, me, or a Change-Id. */
+static bool set_aside(const struct trailers *t, size_t i, const char *me)
+{
+	return is_token(&t->t[i], "Change-Id") ||
+	       (me && same_trailer(&t->t[i], me)) || repeats(t, i);
+}
+
+/*
+ * The index of the first Signed-off-by of the person of Co-developed-by
+ * c, not yet used, or t->n.
+ */
+static size_t sob_of(const struct trailers *t, const struct trailer *c,
+		     const bool *used)
+{
+	size_t j;
+
+	for (j = 0; j < t->n; j++)
+		if (!used[j] && is_token(&t->t[j], "Signed-off-by") &&
+		    !strcmp(t->t[j].value, c->value))
+			return j;
+	return t->n;
+}
+
+static void add_item(struct strbuf *out, const char *msg,
+		     const struct tidy_item *it)
+{
+	if (it->made) {
+		sb_addf(out, "%s\n", it->made);
+		return;
+	}
+	sb_add(out, msg + it->t->at, it->t->len);
+	if (!it->t->len || msg[it->t->at + it->t->len - 1] != '\n')
+		sb_addch(out, '\n');
+}
+
+bool trailers_tidy(const char *msg, size_t len, const char *me,
+		   const char *order, struct strbuf *out)
+{
+	struct tidy_item *it;
+	size_t i, j, n = 0;
+	struct trailers t;
+	bool *used, any;
+
+	trailers_parse(msg, len, &t);
+	any = t.n > 0;
+	sb_reset(out);
+	it = xcalloc(2 * t.n + 1, sizeof(*it));
+	used = xcalloc(t.n + 1, sizeof(*used));
+	for (i = 0; i < t.n; i++)
+		used[i] = set_aside(&t, i, me);
+	for (i = 0; i < t.n; i++) {
+		if (used[i])
+			continue;
+		used[i] = true;
+		it[n].t = &t.t[i];
+		it[n].rank = rank_of(&t.t[i], order ? order : TRAILER_ORDER);
+		it[n].seq = n;
+		n++;
+		if (!is_token(&t.t[i], "Co-developed-by"))
+			continue;
+		/* its Signed-off-by right after it, in its rank */
+		j = sob_of(&t, &t.t[i], used);
+		if (j < t.n) {
+			used[j] = true;
+		} else {
+			struct strbuf m = STRBUF_INIT;
+
+			sb_addf(&m, "Signed-off-by: %s", t.t[i].value);
+			it[n].made = sb_detach(&m);
+		}
+		it[n].t = j < t.n ? &t.t[j] : NULL;
+		it[n].rank = it[n - 1].rank;
+		it[n].seq = n;
+		n++;
+	}
+	qsort(it, n, sizeof(*it), by_rank);
+	sb_add(out, msg, t.start);
+	for (i = 0; i < n; i++)
+		add_item(out, msg, &it[i]);
+	for (i = 0; me && i < t.n; i++)
+		if (same_trailer(&t.t[i], me)) {
+			sb_addf(out, "%s\n", me);
+			break;
+		}
+	for (i = 0; i < t.n; i++)
+		if (is_token(&t.t[i], "Change-Id") && !repeats(&t, i))
+			add_item(out, msg,
+				 &(struct tidy_item){ &t.t[i], NULL, 0, 0 });
+	sb_add(out, msg + t.end, len - t.end);
+	for (i = 0; i < n; i++)
+		free(it[i].made);
+	free(it);
+	free(used);
+	trailers_release(&t);
+	if (!any || (out->len == len && !memcmp(out->buf, msg, len))) {
+		sb_reset(out);
+		sb_add(out, msg, len);
+		return false;
+	}
 	return true;
 }
 
