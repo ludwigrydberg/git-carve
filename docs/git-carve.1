@@ -193,9 +193,10 @@ marks the row shown. A commit's files come into the Files pane as a
 section above your own changes, and its diff into the upper pane. Moving
 past the last commit loads
 .B carve.seriesStep
-older ones. With the cursor in it the pane widens to show whole
-subjects. The status line always has the whole subject of the commit
-shown. A clean work tree shows HEAD and changes in it show the work
+older ones. The Series and Files column is as wide as the subjects
+need, at most two fifths of the window and so that the diff keeps 90
+columns, and the same in every pane. Longer subjects are cut there, and
+the status line always has the whole subject of the commit shown. A clean work tree shows HEAD and changes in it show the work
 tree, until a row is chosen. Opening it is one
 .B git log
 whatever its size. Two columns in front of each diff row show the cursor

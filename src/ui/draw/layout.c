@@ -134,6 +134,30 @@ static void diff_area(void)
 	ui.dp[!k].h = 0;
 }
 
+/*
+ * The width of the Series and Files column, by the window and what it
+ * shows and never by the pane with the cursor, so that it does not jump
+ * as the cursor goes from pane to pane. A quarter of the window (20 to 40
+ * columns), wider for the widest subject seen, as far as two fifths of
+ * the window and so that the diff keeps 90 columns. A series loaded again
+ * only widens it. The Message pane and the status line have the whole
+ * subject.
+ */
+static int lists_width(void)
+{
+	int w = clamp(COLS / 4, 20, 40), most = COLS * 2 / 5, subj;
+
+	if (series_mode() && !ui.series_hidden &&
+	    series_width() + 1 > ui.lay.subj_w)
+		ui.lay.subj_w = series_width() + 1;
+	if (most > COLS - 90)
+		most = COLS - 90;
+	subj = ui.lay.subj_w < most ? ui.lay.subj_w : most;
+	if (subj > w)
+		w = subj;
+	return w > COLS - 20 ? COLS / 2 : w;
+}
+
 static void layout_panes(void)
 {
 	int body = LINES - 4; /* title row, pane titles, status, msg */
@@ -144,27 +168,9 @@ static void layout_panes(void)
 		layout_stacked(body);
 		goto zoom;
 	}
-	ui.lay.files_w = COLS / 4;
-	if (ui.lay.files_w < 20)
-		ui.lay.files_w = 20;
-	if (ui.lay.files_w > 40)
-		ui.lay.files_w = 40;
-	if (ui.lay.files_w > COLS - 20)
-		ui.lay.files_w = COLS / 2;
-	if (ui.lay.want_left_w) {
-		ui.lay.files_w = clamp(ui.lay.want_left_w, 12, COLS - 20);
-	} else if (ui.active == P_SERIES && series_mode()) {
-		/*
-		 * the Series pane with the cursor is wide enough for the
-		 * subjects
-		 */
-		int wide = series_width() + 1, max = COLS - 24;
-
-		if (wide > max)
-			wide = max;
-		if (wide > ui.lay.files_w)
-			ui.lay.files_w = wide;
-	}
+	ui.lay.files_w = ui.lay.want_left_w ?
+				 clamp(ui.lay.want_left_w, 12, COLS - 20) :
+				 lists_width();
 	/* the title and rows of the Series pane above the Files pane */
 	want = series_want();
 	ui.lay.series_h = want < body / 3 ? want : body / 3;

@@ -259,6 +259,7 @@ struct ui_layout {
 	bool msg_on;	   /* the message pane shown (gc, carve.messagePane) */
 	int msg_y, msg_h;  /* its first row and rows (title not counted) */
 	int want_left_w;   /* columns of Series and Files (side by side) */
+	int subj_w;	   /* the widest Series row seen, it never narrows */
 	int want_series_h; /* rows of the Series pane */
 	int want_list_h;   /* rows of Series and Files together, when stacked */
 	int want_top_h;	   /* rows of the Unstaged diff */
