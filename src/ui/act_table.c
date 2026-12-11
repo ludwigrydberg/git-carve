@@ -15,6 +15,7 @@
 #include "ui/actions/act_stage.h"
 #include "ui/actions/act_edit.h"
 #include "ui/actions/act_squash.h"
+#include "ui/actions/act_trailer.h"
 #include "ui/view/sview.h"
 #include "ui/actions/act_commit.h"
 #include "ui/actions/act_search.h"
@@ -95,6 +96,8 @@ static bool commit_lines(void)
  */
 static enum op_id undo_op(enum action act)
 {
+	if (act == ACT_TRAILERS || (act == ACT_THEIRS && !t_takes_side()))
+		return OPER_TRAILER;
 	/*
 	 * the Series pane has no lines or files, but its commit keys (S, r,
 	 * c, s) are operations like anywhere else
@@ -504,11 +507,6 @@ static void do_ours(void)
 	act_resolve(false);
 }
 
-static void do_theirs(void)
-{
-	act_resolve(true);
-}
-
 static void do_discard(void)
 {
 	if (browse_commit())
@@ -578,6 +576,7 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_AMEND_COMMIT] = do_amend_commit,
 	[ACT_SQUASH] = act_squash,
 	[ACT_SIGNOFF_SERIES] = act_signoff_series,
+	[ACT_TRAILERS] = act_trailers,
 	[ACT_SQUASH_INTO] = act_squash_into,
 	[ACT_NEXT_PANE] = do_pane,
 	[ACT_PANE_SERIES] = act_focus_key,
@@ -631,7 +630,7 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_SEARCH_PREV] = do_search_prev,
 	[ACT_EDIT] = do_edit,
 	[ACT_OURS] = do_ours,
-	[ACT_THEIRS] = do_theirs,
+	[ACT_THEIRS] = act_theirs_or_trailers,
 	[ACT_DISCARD] = do_discard,
 	[ACT_COMMIT] = do_commit,
 	[ACT_AMEND] = do_amend,
@@ -670,7 +669,7 @@ static bool action_intercepted(enum action act, const struct dpane *dp)
 	 * the rest has nothing to do there.
 	 */
 	if (ui.path_commit && ui.active != P_STAGED && ui.active != P_SERIES &&
-	    (act == ACT_OURS || act == ACT_THEIRS)) {
+	    act == ACT_OURS) {
 		set_msg(true,
 			"on a commit's lines: {stage} takes them out to the "
 			"work tree, {discard} drops them, {fixup-to} moves "

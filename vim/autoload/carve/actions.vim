@@ -339,6 +339,11 @@ enddef
 # O and T: our or their side of a conflicted file.
 export def TakeSide(theirs: bool)
   var p = CursorPath()
+  # T elsewhere opens the trailer menu, as in the TUI
+  if theirs && (Pane() == 'series' || p == '' || state.S().cur.kind != 'conflict')
+    Trailers()
+    return
+  endif
   if p == '' || state.S().cur.kind != 'conflict'
     Err('O and T take a side of a conflicted file')
     return
@@ -887,6 +892,103 @@ enddef
 # gt: your Signed-off-by on every commit of the series without it.
 export def SignoffSeries()
   Run([{op: 'signoff'}])
+enddef
+
+# --- trailers ------------------------------------------------------------
+
+# T (gT anywhere): the trailer menu for what the Message pane shows, the
+# message being written or a commit, or in the Series pane the marked
+# commits. The kinds and the people of the history come from the server.
+export def Trailers()
+  var st = state.S()
+  if state.InProgress()
+    Err('finish or abort what is in progress first')
+    return
+  endif
+  var ids: list<string> = []
+  var what = 'the message being written'
+  if Pane() == 'series' && !empty(st.smarks)
+    ids = keys(st.smarks)
+    what = 'the ' .. len(ids) .. ' marked commit' .. (len(ids) == 1 ? '' : 's')
+  else
+    var c = Pane() == 'series' ? SeriesCommit() : st.commit
+    if c != ''
+      ids = [c]
+      what = c[: 6]
+    endif
+  endif
+  if empty(ids) && !MessageFree()
+    return
+  endif
+  var menu = state.Ask({op: 'trailer-menu'})
+  if !menu.ok
+    return
+  endif
+  edit.Pick('Add a trailer to ' .. what, mapnew(copy(menu.kinds), (_, k) => k.token), 1,
+    (n) => TrailerValue(menu.kinds[n - 1], menu.people, ids))
+enddef
+
+# The value of trailer kind k: a person (typed, or chosen among people
+# matching what was typed), a commit (typed, or chosen from the Series
+# pane), or text.
+def TrailerValue(k: dict<any>, people: list<string>, ids: list<string>)
+  if k.value == 'self'
+    AddTrailer(k.token, '', ids)
+  elseif k.value == 'person'
+    var t = input(k.token .. ': Name <email>, or part of a name (Enter: everyone): ')
+    if t =~ '<.*@.*>$'
+      AddTrailer(k.token, t, ids)
+      return
+    endif
+    var shown = filter(copy(people), (_, p) => stridx(tolower(p), tolower(t)) >= 0)
+    if empty(shown)
+      Err("no one in the history's trailers matches '" .. t .. "': type Name <email>")
+      return
+    endif
+    edit.Pick(k.token .. ': who?', shown, 1, (n) => AddTrailer(k.token, shown[n - 1], ids))
+  elseif k.value == 'commit'
+    var t = input(k.token .. ': a commit (Enter: choose from a list): ')
+    if t != ''
+      AddTrailer(k.token, t, ids)
+      return
+    endif
+    var all = model.SeriesAll(state.S().series)
+    edit.Pick(k.token .. ': which commit?',
+      mapnew(copy(all), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject)), 1,
+      (n) => AddTrailer(k.token, all[n - 1].id, ids))
+  else
+    var t = input(k.token .. ': ')
+    if t != ''
+      AddTrailer(k.token, t, ids)
+    endif
+  endif
+enddef
+
+# The trailer on the commits ids, or with none on the message being
+# written in the Message pane, kept as its draft.
+def AddTrailer(kind: string, value: string, ids: list<string>)
+  var st = state.S()
+  if !empty(ids)
+    if Run([{op: 'trailer', kind: kind, value: value, commits: ids}])
+      st.smarks = {}
+    endif
+    return
+  endif
+  var text = pane.MessageText()
+  var a = state.Ask({op: 'trailer', kind: kind, value: value,
+    text: empty(text) ? '' : join(text, "\n") .. "\n"})
+  if !a.ok
+    return
+  endif
+  var b = st.bufs.message
+  var lines = split(a.text, "\n", 1)
+  if !empty(lines) && lines[-1] == ''
+    remove(lines, -1)
+  endif
+  deletebufline(b, 1, '$')
+  setbufline(b, 1, lines)
+  pane.SaveDraft()
+  echo 'carve: added ' .. kind
 enddef
 
 # The commit on the Series cursor row, '' on another row.

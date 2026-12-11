@@ -426,7 +426,11 @@ a rebase "ours" is the rewritten history and "theirs" the commit being
 replayed. The keys resolve the region under the cursor, or in the Files
 pane the whole file after asking. The conflicts keep
 the numbers they were first shown with ("conflict 2 of 2" once the
-first is resolved). A file without conflicts left is staged.
+first is resolved). A file without conflicts left is staged. Away from
+a conflict
+.B T
+opens the trailer menu
+.RB ( gT ).
 .TP
 .B d
 Discard the selected unstaged lines from the work tree after asking. In
@@ -675,6 +679,24 @@ stay as they are, and no rebase runs. It needs a branch, and refuses a
 merge in the series and commit.gpgsign.
 .B u
 undoes it.
+.TP
+.BR gT ", " T
+A trailer for what the Message pane shows: the message being written,
+or the commit shown. In the Series pane it goes on the marked commits,
+else on the commit under the cursor. A menu offers your Signed-off-by,
+Reviewed-by, Tested-by, Acked-by, Reported-by, Suggested-by,
+Co-developed-by, Fixes, Link and Closes. A person is typed as
+"Name <email>", or part of a name chooses among the people in the
+trailers of the last 2000 commits, the most frequent first. Fixes takes
+a commit, typed or chosen from a list, and writes it as
+.BR "Fixes: <12 hex> (\(dqsubject\(dq)" .
+Co-developed-by goes right before that person's Signed-off-by, or adds
+both. A trailer already there is not added again. On commits only the
+messages change, without a rebase, and
+.B u
+undoes it.
+.B T
+takes their side on a conflicted file instead.
 .TP
 .BR q ", " ?
 Quit, and help. The help lists the keys of the active pane in effect,

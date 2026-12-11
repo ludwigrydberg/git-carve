@@ -1,0 +1,74 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# T opens the trailer menu for what the Message pane shows. On a commit of
+# the Series pane a person is chosen among those of the history's
+# trailers, on the marked commits a person typed as Name <email> goes on
+# each, and on the work tree row the trailer goes into the message being
+# written, Fixes with a commit chosen from a list. u undoes it on commits.
+. "$(dirname "$0")/../lib-tmux.sh"
+CARVE_TEST_LAYOUT=default
+new_repo
+
+echo a >a.c
+commit_all base
+git branch -q up
+git branch -q --set-upstream-to=up
+echo b >>a.c
+git commit -q -a -m "drv: b
+
+Reviewed-by: Ann <ann@x>"
+echo c >>a.c
+git commit -q -a -s -m "drv: c"
+echo d >>a.c
+git commit -q -a -s -m "drv: d"
+tip=$(git rev-parse HEAD)
+trees=$(git log --format=%T up..HEAD)
+
+tui_start
+wait_screen "work tree"
+# HEAD: Tested-by, Ann from the history
+keys 1 g g j T
+wait_screen "Add a trailer to $(git rev-parse --short=7 HEAD)"
+keys j j Enter
+wait_screen "Tested-by: Name <email>, or part of a name"
+keys a n Enter
+wait_screen "Tested-by: who?"
+keys Enter
+wait_screen "added to 1 commit: Tested-by: Ann <ann@x>"
+[ "$(git log -1 --format=%B)" = "drv: d
+
+Signed-off-by: T <t@t>
+Tested-by: Ann <ann@x>" ] || fail "HEAD: $(git log -1 --format=%B)"
+[ "$(git log --format=%T up..HEAD)" = "$trees" ] || fail "the trees changed"
+keys u
+wait_screen "undid trailer"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"
+
+# the two newest marked, Acked-by typed
+keys g g j m m
+wait_screen "2 commits marked"
+keys T
+wait_screen "Add a trailer to the 2 marked commits"
+keys j j j Enter
+wait_screen "Acked-by: Name <email>"
+keys "Bo <bo@x>" Enter
+wait_screen "added to 2 commits: Acked-by: Bo <bo@x>"
+[ "$(git log --format=%B -2 | grep -c '^Acked-by: Bo <bo@x>$')" = 2 ] ||
+	fail "marked: $(git log --format=%B -3)"
+git log -1 --format=%B HEAD~2 | grep -q Acked-by && fail "~2 got it"
+
+# the message being written, Fixes from the list
+keys g g T
+wait_screen "Add a trailer to the message being written"
+keys G k k Enter
+wait_screen "Fixes: a commit (Enter: choose from a list)"
+keys Enter
+wait_screen "Fixes: which commit?"
+keys j Enter
+wait_screen "added Fixes: "
+id=$(git rev-parse HEAD~1 | cut -c1-12)
+[ "$(cat "$(git rev-parse --git-path CARVE_MESSAGE)")" = "
+Fixes: $id (\"drv: c\")" ] ||
+	fail "draft: $(cat "$(git rev-parse --git-path CARVE_MESSAGE)")"
+wait_screen "Fixes: $id"
+tui_quit

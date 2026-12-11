@@ -170,13 +170,14 @@ keys beyond the quick start:
 | `Enter` | stage or unstage the whole file, or all files of a section row |
 | `d` | discard lines from the work tree |
 | `:s/a/b/` | replace in the selected lines, as in vim |
-| `O` `T` | in a conflict, take ours or theirs |
+| `O` `T` | in a conflict, take ours or theirs (`T` elsewhere: trailers) |
 | `A` | amend |
 | `r` | reword a commit |
 | `F` | make an amend! commit with a new message |
 | `S` | squash the fixup! and amend! commits |
 | `m` `gs` | in the Series pane, mark commits and squash them into an older one |
 | `gt` | add your Signed-off-by to every commit of the series without it (marked `!`) |
+| `T` `gT` | add a trailer (Reviewed-by, Tested-by, Co-developed-by, Fixes, Link...) to the message or to commits |
 | `Ctrl-S` | sign-off on or off |
 | `ga` | absorb fixes into their commits |
 | `ZZ` | finish what is in progress |

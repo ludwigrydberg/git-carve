@@ -180,7 +180,8 @@ discard			d	throw the unstaged lines (Files: the file's
 				the work tree; after asking, u undoes it
 take-ours take-theirs	O T	conflicts: on a conflict's rows in the diff
 				our or their side of that one, else of the
-				whole file after asking
+				whole file after asking; T elsewhere is
+				trailers
 remove			R	delete the file and stage its deletion
 ignore			gi	never list the untracked file again
 commit			c	commit what is staged with the message of the
@@ -206,6 +207,10 @@ squash			S	squash the fixup!, amend! and squash! commits
 signoff-series		gt	your Signed-off-by on every commit of the
 				series without it, marked ! in the Series
 				pane, whose title says what is wrong
+trailers		gT	a trailer from a menu for the commit shown,
+				the marked commits or the message being
+				written: a person typed or chosen among the
+				history's, a commit for Fixes, text
 squash-into		gs	Series: the marked commits (or the one under
 				the cursor) into an older commit chosen in a
 				menu, its message kept or all of them edited

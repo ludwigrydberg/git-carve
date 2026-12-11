@@ -50,8 +50,9 @@ const struct help_action help_actions[] = {
 	  "pane: of the whole file)",
 	  NULL, HELP_FILES | HELP_DIFF | HELP_CONFLICT },
 	{ SEC_STAGING, "take-theirs", "take their side of the conflict",
-	  "conflicts: take their side, likewise", NULL,
-	  HELP_FILES | HELP_DIFF | HELP_CONFLICT },
+	  "conflicts: take their side, likewise (elsewhere the trailer "
+	  "menu, {trailers})",
+	  NULL, HELP_FILES | HELP_DIFF | HELP_CONFLICT },
 	{ SEC_STAGING, "undo", "undo the last change to the index or HEAD",
 	  "undo the last change to the index or HEAD (the work tree is "
 	  "not touched)",
@@ -114,6 +115,15 @@ const struct help_action help_actions[] = {
 	  "none (marked ! in the Series pane), as git commit -s adds it; "
 	  "only the messages change ({undo} undoes it)",
 	  NULL, HELP_FILES | HELP_SERIES },
+	{ SEC_COMMITTING, "trailers", "add a trailer (also T)",
+	  "add a trailer to what the Message pane shows, the message being "
+	  "written or a commit, or in the Series pane to the marked "
+	  "commits: your Signed-off-by, Reviewed-by, Tested-by, Acked-by, "
+	  "Reported-by, Suggested-by, Co-developed-by (with that person's "
+	  "Signed-off-by after it), Fixes (a commit), Link or Closes; "
+	  "people come from the trailers of the history ({undo} undoes it "
+	  "on commits)",
+	  NULL, HELP_ANY },
 	{ SEC_COMMITTING, "reword", "a new message for the commit shown",
 	  "a new message for the commit shown (none shown: HEAD's), in "
 	  "the editor; the commits above it are replayed",
