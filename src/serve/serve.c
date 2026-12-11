@@ -13,6 +13,7 @@
 #include "base/carvelock.h"
 #include "base/config.h"
 #include "shared/message.h"
+#include "ops/gc.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -83,6 +84,7 @@ static const struct op ops[] = {
 	{ "drop", req_drop, OPER_DROP, "paths", ask_drop_req, "not dropped" },
 	{ "edit", req_edit, OPER_EDIT, NULL, NULL, NULL },
 	{ "reword", req_reword, OPER_REWORD, NULL, NULL, NULL },
+	{ "gc", req_gc, OPER_NONE, NULL, ask_gc_req, "not cleaned up" },
 };
 
 /* --- running a request -------------------------------------------------- */
@@ -119,6 +121,12 @@ static int hello(struct repo *r, const struct json_obj *q, bool *asks,
 		repo_config_bool(r, "carve.messagePane", true) ? "true" :
 								 "false");
 	json_add_field(out, "startPane", start, strlen(start));
+	/* what the TUI offers and says at startup */
+	if (gc_leftovers(r))
+		sb_adds(out, ",\"cleanup\":true");
+	if (gc_snapshot_kept(r))
+		json_add_field(out, "warn", SNAPSHOT_KEPT_MSG,
+			       strlen(SNAPSHOT_KEPT_MSG));
 	sb_addf(out, ",\"seriesStep\":%ld",
 		repo_config_int(r, "carve.seriesStep", 0) > 0 ?
 			repo_config_int(r, "carve.seriesStep", 0) :

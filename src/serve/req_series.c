@@ -15,6 +15,7 @@
 #include "ops/ask.h"
 #include "ops/absorb.h"
 #include "ops/move.h"
+#include "ops/gc.h"
 #include "base/revs.h"
 #include "base/catfile.h"
 
@@ -113,6 +114,18 @@ int req_continue(struct repo *r, const struct json_obj *q, struct strbuf *out)
 int req_abort(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
 	return op_abort(r);
+}
+
+/* gc: what an interrupted operation left behind removed, as at startup. */
+int req_gc(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	struct strbuf done = STRBUF_INIT;
+	int rc = carve_gc(r, true, &done);
+
+	if (!rc)
+		add_msg(out, "cleaned up");
+	sb_release(&done);
+	return rc;
 }
 
 /* ,"msg":"undid <what it was>" */

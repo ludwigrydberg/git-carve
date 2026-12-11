@@ -110,6 +110,12 @@ static int cmd_status(struct repo *r, int argc, char **argv)
 		return -1;
 	op_status_line(r, &sb);
 	printf("%s\n", sb.len ? sb.buf : "nothing in progress");
+	/* what the TUI offers to clean up and names at startup */
+	if (gc_leftovers(r))
+		printf("an interrupted operation left files behind: "
+		       "git-carve-cli gc --force cleans them up\n");
+	if (gc_snapshot_kept(r))
+		printf("%s\n", SNAPSHOT_KEPT_MSG);
 	sb_release(&sb);
 	return 0;
 }

@@ -74,6 +74,10 @@ export def Open(dir: string)
   endif
   StartView()
   StartPane(get(hello, 'startPane', 'series'))
+  # what an interrupted operation left, offered and named once the view
+  # is up (actions.Leftovers)
+  t:carve.cleanup = get(hello, 'cleanup', false)
+  t:carve.kept = get(hello, 'warn', '')
 enddef
 
 # A diff from the start: the unstaged changes (conflicts first), else the

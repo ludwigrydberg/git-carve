@@ -169,6 +169,12 @@ bool ask_drop_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 	return true;
 }
 
+bool ask_gc_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	sb_adds(a, ASK_CLEAN_LEFTOVERS);
+	return true;
+}
+
 bool ask_squash_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
 	struct squash_plan p;

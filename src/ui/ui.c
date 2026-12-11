@@ -386,9 +386,7 @@ static void offer_cleanup(void)
 		}
 	}
 	if (gc_snapshot_kept(ui.r))
-		set_warn("an interrupted move kept a snapshot of your work "
-			 "tree: git stash apply " WT_REF " brings it back, "
-			 "git update-ref -d " WT_REF " drops it");
+		set_warn(SNAPSHOT_KEPT_MSG);
 	sb_release(&out);
 }
 

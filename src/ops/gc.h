@@ -14,6 +14,7 @@
 #include <stdbool.h>
 
 #include "base/git.h"
+#include "shared/opstate.h"
 
 int carve_gc(struct repo *r, bool act, struct strbuf *out);
 /*
@@ -27,5 +28,9 @@ bool gc_leftovers(struct repo *r);
  * removed, since it may be the only copy of someone's work.
  */
 bool gc_snapshot_kept(struct repo *r);
+#define SNAPSHOT_KEPT_MSG                                                   \
+	"an interrupted move kept a snapshot of your work tree: git stash " \
+	"apply " WT_REF " brings it back, git update-ref -d " WT_REF        \
+	" drops it"
 
 #endif

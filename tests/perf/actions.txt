@@ -1,7 +1,7 @@
-hello gits 1 reads 0 scans 0
+hello gits 2 reads 0 scans 0
 files gits 2 reads 2 scans 1
 untracked gits 0 reads 0 scans 0
-status gits 1 reads 0 scans 0
+status gits 0 reads 0 scans 0
 series gits 2 reads 0 scans 0
 commit-files gits 1 reads 1 scans 0
 commit-message gits 1 reads 0 scans 0
@@ -37,6 +37,7 @@ edit gits 18 reads 2 scans 0 # the lines of the commit (diff, cat-file, rev-list
 reword gits 7 reads 0 scans 0 # without a rebase (ops/movefast.c): rev-list (the commit in the series), commit-tree, replay, update-ref; undo (for-each-ref, commit-tree, update-ref). The index and the work tree are not touched
 fixup-to gits 16 reads 5 scans 0 # without a rebase (ops/movefast.c): rev-list, the diffs, the commit with the change in a temporary index (read-tree, apply, write-tree), commit-tree, replay, update-ref. The index and the work tree are not touched; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 undo gits 2 reads 0 scans 0
+gc gits 4 reads 0 scans 0
 split gits 11 reads 4 scans 2 # status, update-ref of the original, rev-parse, merge-base, reset, restore, rev-list, diff-tree; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 split-abort gits 7 reads 4 scans 1 # diff and two diff-index (nothing of yours lost), reset, update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 split-again gits 9 reads 3 scans 2 # as split, the undo entry already begun

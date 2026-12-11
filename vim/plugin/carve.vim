@@ -9,10 +9,16 @@ endif
 g:loaded_carve = 1
 
 import autoload 'carve/view.vim'
+import autoload 'carve/actions.vim'
 
 def Dir(): string
   var f = expand('%:p')
   return f != '' && f !~ '^carve://' ? fnamemodify(f, ':h') : getcwd()
 enddef
 
-command! -nargs=0 Carve view.Open(Dir())
+def Open()
+  view.Open(Dir())
+  actions.Leftovers()
+enddef
+
+command! -nargs=0 Carve Open()

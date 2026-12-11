@@ -333,7 +333,10 @@ After a conflict
 resolved to another tree than fixup-to, move, drop or defer makes,
 continue stops with the files that differ. abort goes back to the series
 as it was, and continue again keeps the result. The same holds when the
-commits a defer replays come out with other trees.
+commits a defer replays come out with other trees. status also names
+what an interrupted operation left behind for
+.BR gc ,
+and a kept snapshot of the work tree.
 .TP
 .BR resolve " " \-\-ours " | " \-\-theirs " \fIpath\fR [\fIn\fR]"
 Take one side of conflict

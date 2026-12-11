@@ -221,6 +221,7 @@ run() {
 	git add a.c
 	act_req fixup-to "{\"op\":\"fixup-to\",\"commit\":\"$(c 2)\",\"cached\":true}"
 	act_req undo '{"op":"undo"}'
+	act_req gc '{"op":"gc","yes":true}'
 	git stash -q
 	act_req split '{"op":"split","commit":"HEAD"}'
 	act_req split-abort '{"op":"split-abort"}'

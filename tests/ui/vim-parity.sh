@@ -194,4 +194,21 @@ wait_screen "split finished"
 	fail "series: $(git log --format=%s)"
 [ "$(tree_of HEAD)" = "$(tree_of "$tip")" ] || fail "tip tree"
 rm -f "$tmp/bin/git"
+
+# what an interrupted operation left behind is offered for cleanup, and a
+# kept snapshot of the work tree is named, as the TUI does at startup
+tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+new_repo leftovers
+printf 'a\n' >a.c
+commit_all base
+mkdir -p .git/carve
+printf 'x\n' >.git/carve/target
+git update-ref refs/worktree/carve/worktree HEAD
+vim_start
+wait_screen "Clean them up?" 150
+keys y
+wait_screen "kept a snapshot of your work tree"
+[ -e .git/carve/target ] && fail "y kept the state"
+git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null ||
+	fail "snapshot removed"
 exit 0

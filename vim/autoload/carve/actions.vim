@@ -20,6 +20,23 @@ const STALE = 'the diff changed since it was shown'
 # (also after a failure, which may have changed something, or a server
 # that gave no answer). Only requests that change no commit go together.
 # Returns whether all went through.
+# What an interrupted operation left behind, cleaned up after the server's
+# question, as the TUI offers it at startup.
+export def Leftovers()
+  if !exists('t:carve')
+    return
+  endif
+  if get(t:carve, 'cleanup', false)
+    t:carve.cleanup = false
+    redraw
+    Run([{op: 'gc'}])
+  endif
+  if get(t:carve, 'kept', '') != ''
+    state.Warn(t:carve.kept)
+    t:carve.kept = ''
+  endif
+enddef
+
 def Run(reqs: list<dict<any>>, msg: string = ''): bool
   var ok = true
   var said = ''

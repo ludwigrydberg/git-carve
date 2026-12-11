@@ -70,6 +70,9 @@ It starts in Series with a diff shown: the unstaged changes of the work
 tree, else its staged ones, and when the work tree and the index have no
 changes HEAD with its diff and its message. <Tab> goes Series, Message,
 Diff, Files and <S-Tab> back. A refresh keeps the pane and the row.
+Files an interrupted operation left behind are offered for cleanup at
+the start, and a snapshot of the work tree it kept is named, as in the
+TUI.
 
 Series lists the commits of your branch, the work tree first. The cursor
 in it picks what the other panes show: the work tree, or a commit.

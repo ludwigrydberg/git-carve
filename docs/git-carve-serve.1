@@ -127,7 +127,13 @@ the version of the protocol,
 and
 .B seriesStep
 (carve.seriesPane, carve.messagePane, carve.startPane, carve.seriesStep:
-5 unless set), and
+5 unless set),
+.B cleanup
+(true when an interrupted operation left files behind, which
+.B gc
+cleans up),
+.B warn
+(a snapshot of the work tree that an interrupted operation kept) and
 .BR ops ,
 the operations.
 .TP
@@ -419,6 +425,10 @@ also when the work tree changed).
 .TP
 .BR continue ", " abort
 Go on with the operation that stopped on a conflict, or give it up.
+.TP
+.B gc
+Clean up what an interrupted operation left behind, after the question
+the TUI asks at startup. Snapshots of the work tree stay.
 .TP
 .B undo
 Undo the newest entry

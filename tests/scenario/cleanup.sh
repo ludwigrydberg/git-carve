@@ -29,6 +29,11 @@ grep -q '^kept refs/worktree/carve/worktree: a work-tree snapshot' "$tmp/out" ||
 	fail "snapshot not kept"
 grep -q '^(a dry run: --force does it)$' "$tmp/out" || fail "dry"
 [ -e .git/carve/leftover ] || fail "the dry run removed something"
+carve status >"$tmp/out"
+grep -q 'left files behind: git-carve-cli gc --force' "$tmp/out" ||
+	fail "status: $(cat "$tmp/out")"
+grep -q 'kept a snapshot of your work tree' "$tmp/out" ||
+	fail "status snapshot: $(cat "$tmp/out")"
 carve gc --force >/dev/null
 [ -e .git/carve/leftover ] && fail "state not removed"
 [ -e .git/index.carve-999999999-abcdef ] && fail "index not removed"
