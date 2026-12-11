@@ -354,6 +354,15 @@ int cmd_fixup(struct repo *r, int argc, char **argv)
 				       "made a fixup! commit");
 }
 
+/* What a command did, from msg, and its exit status from rc. */
+static int said(int rc, const char *pre, struct strbuf *msg)
+{
+	if (!rc)
+		printf("%s%s\n", pre, sb_str(msg));
+	sb_release(msg);
+	return rc ? -1 : 0;
+}
+
 /* signoff: your Signed-off-by on the commits of the series without it. */
 int cmd_signoff(struct repo *r, int argc, char **argv)
 {
@@ -367,10 +376,7 @@ int cmd_signoff(struct repo *r, int argc, char **argv)
 	if (np < 0)
 		return -1;
 	rc = series_signoff(r, np ? pos[0] : NULL, &msg);
-	if (!rc)
-		printf("%s\n", sb_str(&msg));
-	sb_release(&msg);
-	return rc ? -1 : 0;
+	return said(rc, "", &msg);
 }
 
 /*
@@ -403,11 +409,38 @@ int cmd_trailer(struct repo *r, int argc, char **argv)
 		rc = draft ? draft_add_lines(r, &lines, &msg) :
 			     commits_add_lines(r, pos + 1, (size_t)np - 1,
 					       &lines, &msg);
-	if (!rc)
-		printf("%s\n", sb_str(&msg));
 	argv_clear(&lines);
-	sb_release(&msg);
-	return rc ? -1 : 0;
+	return said(rc, "", &msg);
+}
+
+/*
+ * trailer-tidy: the trailer blocks of the message being written or of
+ * commits in order, --dry-run shows the new blocks only.
+ */
+int cmd_trailer_tidy(struct repo *r, int argc, char **argv)
+{
+	static const char u[] = "trailer-tidy [--dry-run] (--draft | "
+				"<commit>...)";
+	struct strbuf msg = STRBUF_INIT, pv = STRBUF_INIT;
+	bool draft = false, dry = false;
+	const char *pos[64] = { NULL };
+	const struct opt opts[] = {
+		{ "--draft", NULL, NULL, &draft },
+		{ "--dry-run", "-n", NULL, &dry },
+		{ NULL, NULL, NULL, NULL },
+	};
+	int np, rc;
+
+	np = parse_args(r, argc, argv, opts, pos, 64, u);
+	if (np >= 0 && (draft == (np > 0) || (draft && dry)))
+		np = repo_err(r, "usage: git-carve-cli %s", u);
+	if (np < 0)
+		return -1;
+	rc = draft ? draft_tidy(r, &msg) :
+		     commits_tidy(r, pos, (size_t)np, dry ? &pv : NULL, &msg);
+	rc = said(rc, sb_str(&pv), &msg);
+	sb_release(&pv);
+	return rc;
 }
 
 /* trailer-people: the people of the trailers in the history. */

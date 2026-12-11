@@ -273,6 +273,7 @@ Set these with `git config [--global] carve.<name> <value>`.
 | Setting | Default | What it does |
 |---|---|---|
 | `carve.signoff` | `false` | sign off every commit |
+| `carve.trailerOrder` | the kernel tip tree's | the order the trailer menu's tidy puts trailers in, `*` for the others |
 | `carve.keepChangeId` | `first` | which piece of a split keeps the Gerrit `Change-Id` (`first`, `last` or `none`) |
 | `carve.suggestPrefix` | `true` | start commit messages with the usual subsystem prefix of the files |
 | `carve.untrackedFiles` | `async` | look for untracked files in the background, or `no` |

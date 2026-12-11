@@ -535,6 +535,21 @@ set, or to
 a message being edited, answered as
 .BR text .
 .TP
+.B trailer-tidy
+The trailer blocks of
+.BR commits ,
+the message being written
+.RB ( draft )
+or
+.B text
+tidied as git-carve-cli trailer-tidy does, answered as
+.B text
+for text. On commits it asks first with their new blocks, and with
+.B preview
+it answers them as
+.B plan
+and changes nothing.
+.TP
 .BR absorb-plan ", " absorb
 .B plan
 and

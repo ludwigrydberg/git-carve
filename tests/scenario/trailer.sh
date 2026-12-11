@@ -5,6 +5,7 @@
 # messages and that undo takes back. A Co-developed-by goes right before
 # the person's Signed-off-by, or with it at the end. Fixes cites a commit
 # as the kernel does. A trailer already there is not added again.
+# trailer-tidy puts the block in order, --dry-run shows it first.
 # trailer-people lists the people of the history's trailers, the most
 # frequent first.
 . "$(dirname "$0")/../lib.sh"
@@ -37,7 +38,7 @@ trees=$(git log --format=%T up..HEAD)
 # two commits at once, the one between keeps its id
 out=$(carve trailer -v "Cy <cy@x>" Tested-by HEAD HEAD~2) ||
 	fail "trailer: $out"
-assert_eq "$out" "added to 2 commits: Tested-by: Cy <cy@x>"
+assert_eq "$out" "added to 2 commits: Tested-by: Cy <cy@x> (out of order now: tidy the trailers from the trailer menu)"
 assert_eq "$(git log --format=%T up..HEAD)" "$trees"
 assert_eq "$(git log -1 --format=%B HEAD~2)" "drv: add a
 
@@ -87,8 +88,56 @@ carve trailer -v "Cy <cy@x>" Acked-by side 2>"$tmp/err" &&
 grep -q "not a commit of HEAD's first parents\|not on one line" "$tmp/err" ||
 	fail "other branch: $(cat "$tmp/err")"
 
-# the people, Ann twice, then the others by name
+# tidy: shown first with --dry-run, then the kernel's order, your
+# Signed-off-by last and Change-Id after it, in one rewrite undo takes back
+git commit -q --allow-empty -F - <<'MSG'
+drv: untidy
+
+Change-Id: I0123
+Signed-off-by: T <t@t>
+Acked-by: Ann <ann@x>
+Acked-by: Ann <ann@x>
+Fixes: 0123456789ab ("old")
+MSG
+untidy=$(git rev-parse HEAD)
+out=$(carve trailer-tidy --dry-run HEAD HEAD~1) || fail "dry run: $out"
+assert_eq "$out" "$(git rev-parse --short=7 HEAD) drv: untidy
+    Fixes: 0123456789ab (\"old\")
+    Acked-by: Ann <ann@x>
+    Signed-off-by: T <t@t>
+    Change-Id: I0123
+tidies the trailers of 1 commit"
+assert_eq "$(git rev-parse HEAD)" "$untidy"
+out=$(carve trailer-tidy HEAD) || fail "tidy: $out"
+assert_eq "$out" "tidied the trailers of 1 commit"
+assert_eq "$(git log -1 --format=%B)" "drv: untidy
+
+Fixes: 0123456789ab (\"old\")
+Acked-by: Ann <ann@x>
+Signed-off-by: T <t@t>
+Change-Id: I0123"
+out=$(carve trailer-tidy HEAD) || fail "tidy again: $out"
+assert_eq "$out" "the trailers of the commit are tidy"
+carve undo >/dev/null || fail "undo tidy"
+assert_eq "$(git rev-parse HEAD)" "$untidy"
+# an order of one's own
+git config carve.trailerOrder "Acked-by,*"
+carve trailer-tidy HEAD >/dev/null || fail "tidy with an order"
+assert_eq "$(git log -1 --format=%B | sed -n 3,4p)" "Acked-by: Ann <ann@x>
+Fixes: 0123456789ab (\"old\")"
+git config --unset carve.trailerOrder
+# the message being written
+printf 'msg\n\nSigned-off-by: T <t@t>\nReviewed-by: R <r@r>\n' \
+	>"$(git rev-parse --git-path CARVE_MESSAGE)"
+out=$(carve trailer-tidy --draft) || fail "tidy draft: $out"
+assert_eq "$out" "tidied the trailers"
+assert_eq "$(cat "$(git rev-parse --git-path CARVE_MESSAGE)")" "msg
+
+Reviewed-by: R <r@r>
+Signed-off-by: T <t@t>"
+
+# the people, Ann most often, then the others by count and name
 assert_eq "$(carve trailer-people)" "Ann <ann@x>
-Bo <bo@x>
-T <t@t>"
+T <t@t>
+Bo <bo@x>"
 exit 0

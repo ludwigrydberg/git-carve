@@ -65,4 +65,18 @@ int commits_add_lines(struct repo *r, const char *const *ids, size_t n,
  */
 int series_signoff(struct repo *r, const char *base, struct strbuf *msg);
 
+/*
+ * The trailer blocks tidied (trailers_tidy, in the order of
+ * carve.trailerOrder, your Signed-off-by last): of msg into out
+ * (message_tidy, returns whether it changed), of the message being
+ * written (draft_tidy), of the commits ids as commits_add_lines changes
+ * them (commits_tidy). With preview the new blocks of the commits that
+ * would change go there and nothing changes.
+ */
+bool message_tidy(struct repo *r, const char *msg, size_t len,
+		  struct strbuf *out);
+int draft_tidy(struct repo *r, struct strbuf *msg);
+int commits_tidy(struct repo *r, const char *const *ids, size_t n,
+		 struct strbuf *preview, struct strbuf *msg);
+
 #endif

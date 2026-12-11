@@ -212,6 +212,7 @@ run() {
 	act_req signoff '{"op":"signoff"}'
 	act_req trailer-menu '{"op":"trailer-menu"}'
 	act_req trailer "{\"op\":\"trailer\",\"kind\":\"Reviewed-by\",\"value\":\"R <r@r>\",\"commits\":[\"$(c 1)\",\"$(c 2)\"]}"
+	act_req trailer-tidy "{\"op\":\"trailer-tidy\",\"yes\":true,\"commits\":[\"$(c 1)\",\"$(c 2)\"]}"
 	printf 'c2 absorbed\nd2\nx2\ne2\n' >s2.c
 	act_req absorb-plan '{"op":"absorb-plan"}'
 	act_req absorb '{"op":"absorb"}'

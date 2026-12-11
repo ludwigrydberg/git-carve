@@ -321,6 +321,40 @@ out:
 }
 
 /*
+ * trailer-tidy: the trailer blocks in order on the commits (a list), the
+ * message being written (draft) or text, answered as text. With preview
+ * the commits' new blocks come as plan and nothing changes.
+ */
+int req_trailer_tidy(struct repo *r, const struct json_obj *q,
+		     struct strbuf *out)
+{
+	const struct argv *ids = json_get_list(q, "commits");
+	struct strbuf done = STRBUF_INIT, pv = STRBUF_INIT;
+	bool preview = json_get_bool(q, "preview");
+	const char *text = json_get(q, "text");
+	int rc = 0;
+
+	if (text) {
+		message_tidy(r, text, strlen(text), &done);
+		json_add_field(out, "text", sb_str(&done), done.len);
+	} else if (json_get_bool(q, "draft")) {
+		rc = draft_tidy(r, &done);
+	} else if (ids && ids->n) {
+		rc = commits_tidy(r, (const char *const *)ids->v, ids->n,
+				  preview ? &pv : NULL, &done);
+		if (!rc && preview)
+			json_add_field(out, "plan", sb_str(&pv), pv.len);
+	} else {
+		rc = repo_err(r, "a tidy goes on commits, the draft or a text");
+	}
+	if (!rc && !text)
+		add_msg(out, done.buf);
+	sb_release(&done);
+	sb_release(&pv);
+	return rc;
+}
+
+/*
  * squash-into: the commits (a list) into target, with message, else all
  * the messages (how squash) or target's. squash-into-plan only answers
  * message, all the messages joined, for an editor to start from, and

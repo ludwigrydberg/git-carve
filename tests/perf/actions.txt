@@ -32,6 +32,7 @@ squash-into gits 11 reads 0 scans 0 # as squash, with the target resolved
 signoff gits 9 reads 0 scans 0 # without a rebase on every git (shared/treeseq.c, no merge): rev-parse of the upstream, rev-list of the series, cat-file for the messages and trees, var for the committer and date, one fast-import for every commit, update-ref of the branch; undo (for-each-ref, commit-tree, update-ref)
 trailer-menu gits 1 reads 0 scans 0
 trailer gits 9 reads 0 scans 0 # as signoff, for the commits chosen: merge-base for the oldest of several (none for one), rev-list from it to HEAD, var, fast-import, update-ref; undo (for-each-ref, commit-tree, update-ref)
+trailer-tidy gits 9 reads 0 scans 0 # as trailer, the blocks tidied instead of a line added
 absorb-plan gits 6 reads 2 scans 1 # diff-index, rev-parse, rev-list, diff, blame per file, log of the targets
 absorb gits 27 reads 11 scans 2 # the plan (blame, log, @{upstream} and the staged check twice each), the tree of each target with its change in a temporary index (read-tree, apply, write-tree), then without a rebase (shared/treeseq.c) one merge-tree, var, one fast-import and update-ref. The index and the work tree are not touched; undo (for-each-ref, commit-tree, update-ref)
 move gits 14 reads 2 scans 0 # without a rebase (ops/movefast.c): rev-list, diff, the tree of the commit (apply in a folder, hash-object, mktree), commit-tree, replay, status of the files, restore of them, update-ref; undo (for-each-ref, the index tree from the entries the restore changed, commit-tree, update-ref)

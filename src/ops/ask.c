@@ -158,6 +158,18 @@ void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q)
 	free(subj);
 }
 
+void ask_tidy(const struct strbuf *preview, struct strbuf *q)
+{
+	const char *p = sb_str(preview);
+	int n = 0;
+
+	for (; *p; p += strcspn(p, "\n") + (p[strcspn(p, "\n")] != 0))
+		n += *p != ' ';
+	sb_addf(q, "Tidy the trailers of %d commit%s as below?\n%s", n,
+		n == 1 ? "" : "s", sb_str(preview));
+	sb_rtrim(q);
+}
+
 size_t sel_lines(const char *spec)
 {
 	const char *p = spec;

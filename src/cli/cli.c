@@ -68,6 +68,8 @@ static const char usage_text[] =
 	"   trailer [-v <value>] (--draft <kind> | <kind> <commit>...)\n"
 	"                                    a trailer on the message or commits\n"
 	"   trailer-people [-n <count>]      the people in the history's trailers\n"
+	"   trailer-tidy [--dry-run] (--draft | <commit>...)\n"
+	"                                    the trailers in order, once each\n"
 	"   fixup-to <commit> <path> <sel>   move unstaged lines into an older commit\n"
 	"   defer <commit> <path> <sel>      move lines of a commit into a new one\n"
 	"   move <commit> <path> [<sel>] --out|--into <c>|--new-after <c>|--new-before <c>\n"
@@ -217,6 +219,7 @@ static const struct cmd cmds[] = {
 	{ "squash-into", cmd_squash_into, 0, OPER_SQUASH_INTO },
 	{ "trailer", cmd_trailer, 0, OPER_TRAILER },
 	{ "trailer-people", cmd_trailer_people, 0, OPER_NONE },
+	{ "trailer-tidy", cmd_trailer_tidy, 0, OPER_TRAILER_TIDY },
 	{ "stage", cmd_stage, 0, OPER_STAGE },
 	{ "stage-file", cmd_stage_file, 0, OPER_STAGE_FILE },
 	{ "stage-move", cmd_stage_move, 0, OPER_STAGE_MOVE },

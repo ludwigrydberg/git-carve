@@ -47,6 +47,11 @@ void ask_drop(bool one, struct strbuf *q);
 void ask_undo_force(const char *why, struct strbuf *q);
 /* Squash the fixups of the plan. */
 void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q);
+/*
+ * Whether to tidy the trailers of the commits of preview (commits_tidy's,
+ * a "<id> <subject>" line for each and its new block indented), with it.
+ */
+void ask_tidy(const struct strbuf *preview, struct strbuf *q);
 /* Squash into: all the messages in the editor, or the target's kept. */
 #define ASK_SQUASH_MESSAGE                                          \
 	"Edit all the messages together? (no: keep the message of " \

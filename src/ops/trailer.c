@@ -134,18 +134,59 @@ bool message_add_lines(const char *msg, size_t len, const struct argv *lines,
 	return changed;
 }
 
+/* What happens to each message: lines added, or with none a tidy. */
+struct msg_edit {
+	const struct argv *lines;
+	char *me;		/* your Signed-off-by, NULL when unknown */
+	const char *order;	/* carve.trailerOrder, or NULL */
+	struct strbuf *preview; /* the new blocks, instead of a rewrite */
+	long untidy;		/* messages lines left out of order */
+};
+
+static void edit_init(struct repo *r, struct msg_edit *e,
+		      const struct argv *lines, struct strbuf *preview)
+{
+	e->lines = lines;
+	e->me = signoff_line(r);
+	sb_reset(&r->err); /* without one, yours is not put last */
+	e->order = repo_config(r, "carve.trailerOrder");
+	e->preview = preview;
+	e->untidy = 0;
+}
+
+static bool apply_edit(struct msg_edit *e, const char *msg, size_t len,
+		       struct strbuf *out)
+{
+	struct strbuf t = STRBUF_INIT;
+	bool changed;
+
+	if (!e->lines)
+		return trailers_tidy(msg, len, e->me, e->order, out);
+	changed = message_add_lines(msg, len, e->lines, out);
+	if (changed && trailers_tidy(out->buf, out->len, e->me, e->order, &t))
+		e->untidy++;
+	sb_release(&t);
+	return changed;
+}
+
 int draft_add_lines(struct repo *r, const struct argv *lines,
 		    struct strbuf *msg)
 {
 	struct strbuf d = STRBUF_INIT, out = STRBUF_INIT;
 	int rc = draft_read(r, &d);
+	struct msg_edit e;
 
-	if (!rc && message_add_lines(d.buf, d.len, lines, &out))
+	edit_init(r, &e, lines, NULL);
+	if (!rc && apply_edit(&e, d.buf, d.len, &out))
 		rc = draft_write(r, out.buf, out.len);
 	else if (!rc)
 		sb_adds(msg, "the message has it already");
 	if (!rc && !msg->len)
-		sb_addf(msg, "added %s", lines->v[0]);
+		sb_addf(msg, "added %s%s", lines->n ? lines->v[0] : "",
+			e.untidy ? " (out of order now: tidy the trailers "
+				   "from the trailer menu)" :
+				   "");
+	free(e.me);
 	sb_release(&d);
 	sb_release(&out);
 	return rc;
@@ -274,13 +315,30 @@ struct rw_plan {
 	long first; /* the first commit of ids that changes, or -1 */
 };
 
+/* The new trailer block of commit id, its message now m, for the preview. */
+static void tidy_preview(struct strbuf *pv, const char *id, const char *m)
+{
+	size_t n = strcspn(m, "\n"), len = strlen(m);
+	struct trailers t;
+	const char *p, *e;
+
+	trailers_parse(m, len, &t);
+	sb_addf(pv, "%.7s %.*s\n", id, (int)n, m);
+	for (p = m + t.start; p < m + t.end; p = e + 1) {
+		e = strchr(p, '\n');
+		if (!e)
+			e = m + t.end;
+		sb_addf(pv, "    %.*s\n", (int)(e - p), p);
+	}
+	trailers_release(&t);
+}
+
 /*
  * The rewrite of the commits of ids that want takes (all for a NULL want)
  * into p. Returns how many change, -1 on errors.
  */
 static long plan(struct repo *r, const struct argv *ids,
-		 const struct argv *want, const struct argv *lines,
-		 struct rw_plan *p)
+		 const struct argv *want, struct msg_edit *e, struct rw_plan *p)
 {
 	struct strbuf m = STRBUF_INIT;
 	long got = 0;
@@ -299,10 +357,12 @@ static long plan(struct repo *r, const struct argv *ids,
 			sb_release(&m);
 			return -1;
 		}
-		if (message_add_lines(c.msg, strlen(c.msg), lines, &m)) {
+		if (apply_edit(e, c.msg, strlen(c.msg), &m)) {
 			if (p->first < 0)
 				p->first = (long)i;
 			argv_push(&p->msgs, sb_str(&m));
+			if (e->preview)
+				tidy_preview(e->preview, ids->v[i], sb_str(&m));
 			got++;
 		} else {
 			argv_push(&p->msgs, "");
@@ -379,10 +439,32 @@ out:
 	return rc;
 }
 
-/* lines added to the commits of ids that want takes (NULL: all). */
-static int add_to(struct repo *r, const struct argv *ids,
-		  const struct argv *want, const struct argv *lines,
-		  struct strbuf *msg)
+/* What edit_to did, into msg. */
+static void tell_done(const struct msg_edit *e, long got, bool one,
+		      struct strbuf *msg)
+{
+	if (!e->lines && got)
+		sb_addf(msg, "%s the trailers of %ld commit%s",
+			e->preview ? "tidies" : "tidied", got,
+			got == 1 ? "" : "s");
+	else if (!e->lines)
+		sb_addf(msg, "the trailers of %s are tidy",
+			one ? "the commit" : "every commit");
+	else if (got)
+		sb_addf(msg, "added to %ld commit%s: %s", got,
+			got == 1 ? "" : "s", e->lines->n ? e->lines->v[0] : "");
+	else
+		sb_addf(msg, "%s has it already",
+			one ? "the commit" : "every commit");
+	if (e->untidy)
+		sb_adds(msg, " (out of order now: tidy the trailers from the "
+			     "trailer menu)");
+}
+
+/* e on the commits of ids that want takes (NULL: all). */
+static int edit_to(struct repo *r, const struct argv *ids,
+		   const struct argv *want, struct msg_edit *e,
+		   struct strbuf *msg)
 {
 	struct rw_plan p = { NULL, 0, ARGV_INIT, -1 };
 	long got;
@@ -395,23 +477,20 @@ static int add_to(struct repo *r, const struct argv *ids,
 					"%.7s is not a commit of HEAD's "
 					"first parents",
 					want->v[i]);
-	got = plan(r, ids, want, lines, &p);
+	got = plan(r, ids, want, e, &p);
 	rc = got < 0 ? -1 : 0;
-	if (got > 0 && p.first >= 0)
+	if (got > 0 && p.first >= 0 && !e->preview)
 		rc = rewrite(r, ids, p.first, p.s, p.ns);
-	if (!rc && got)
-		sb_addf(msg, "added to %ld commit%s: %s", got,
-			got == 1 ? "" : "s", lines->n ? lines->v[0] : "");
-	else if (!rc)
-		sb_addf(msg, "%s has it already",
-			want && want->n == 1 ? "the commit" : "every commit");
+	if (!rc)
+		tell_done(e, got, want && want->n == 1, msg);
 	free(p.s);
 	argv_clear(&p.msgs);
 	return rc;
 }
 
-int commits_add_lines(struct repo *r, const char *const *ids, size_t n,
-		      const struct argv *lines, struct strbuf *msg)
+/* e on the commits ids, first-parent commits of HEAD on a branch. */
+static int commits_edit(struct repo *r, const char *const *ids, size_t n,
+			struct msg_edit *e, struct strbuf *msg)
 {
 	struct argv chain_ids = ARGV_INIT, want = ARGV_INIT;
 	int rc = 0;
@@ -432,9 +511,61 @@ int commits_add_lines(struct repo *r, const char *const *ids, size_t n,
 	if (!rc)
 		rc = refuse(r) || want_ids(r, &want, &chain_ids) ?
 			     -1 :
-			     add_to(r, &chain_ids, &want, lines, msg);
+			     edit_to(r, &chain_ids, &want, e, msg);
 	argv_clear(&chain_ids);
 	argv_clear(&want);
+	return rc;
+}
+
+int commits_add_lines(struct repo *r, const char *const *ids, size_t n,
+		      const struct argv *lines, struct strbuf *msg)
+{
+	struct msg_edit e;
+	int rc;
+
+	edit_init(r, &e, lines, NULL);
+	rc = commits_edit(r, ids, n, &e, msg);
+	free(e.me);
+	return rc;
+}
+
+int commits_tidy(struct repo *r, const char *const *ids, size_t n,
+		 struct strbuf *preview, struct strbuf *msg)
+{
+	struct msg_edit e;
+	int rc;
+
+	edit_init(r, &e, NULL, preview);
+	rc = commits_edit(r, ids, n, &e, msg);
+	free(e.me);
+	return rc;
+}
+
+bool message_tidy(struct repo *r, const char *msg, size_t len,
+		  struct strbuf *out)
+{
+	struct msg_edit e;
+	bool changed;
+
+	edit_init(r, &e, NULL, NULL);
+	changed = apply_edit(&e, msg, len, out);
+	free(e.me);
+	return changed;
+}
+
+int draft_tidy(struct repo *r, struct strbuf *msg)
+{
+	struct strbuf d = STRBUF_INIT, out = STRBUF_INIT;
+	int rc = draft_read(r, &d);
+
+	if (!rc && message_tidy(r, d.buf, d.len, &out)) {
+		rc = draft_write(r, out.buf, out.len);
+		sb_adds(msg, "tidied the trailers");
+	} else if (!rc) {
+		sb_adds(msg, "the trailers are tidy");
+	}
+	sb_release(&d);
+	sb_release(&out);
 	return rc;
 }
 
@@ -442,12 +573,15 @@ int series_signoff(struct repo *r, const char *base, struct strbuf *msg)
 {
 	struct argv ids = ARGV_INIT, lines = ARGV_INIT;
 	struct strbuf m = STRBUF_INIT;
+	struct msg_edit e;
 	int rc = -1;
 
 	if (refuse(r) || trailer_lines(r, SOB, NULL, &lines) ||
 	    series_ids(r, base, &ids))
 		goto out;
-	rc = add_to(r, &ids, NULL, &lines, &m);
+	edit_init(r, &e, &lines, NULL);
+	rc = edit_to(r, &ids, NULL, &e, &m);
+	free(e.me);
 	if (!rc && !strncmp(sb_str(&m), "added to ", 9))
 		sb_addf(msg, "signed off %.*s", (int)strcspn(m.buf + 9, ":"),
 			m.buf + 9);

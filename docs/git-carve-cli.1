@@ -271,6 +271,18 @@ again with the same trees, without a rebase, in one rewrite and one
 undo entry. Merges in the way, commit.gpgsign and an operation in
 progress are refused.
 .TP
+.BI "trailer-tidy " "\fR[\fB\-\-dry\-run\fR] (\fB\-\-draft\fR | \fIcommit\fR...)"
+Tidy the trailer blocks of the message being written or of the commits:
+in the order of carve.trailerOrder, the same trailer once, each
+Co-developed-by followed by the person's Signed-off-by (added when
+missing), your Signed-off-by last and Change-Id after it. Trailers of
+the same rank keep their order, so a chain of Signed-off-by stays as it
+was.
+.B \-\-dry\-run
+prints the new blocks of the commits that would change and changes
+nothing. The commits change as with
+.BR trailer .
+.TP
 .BI "trailer-people " "\fR[\fB\-n \fIcount\fR]"
 The people in the trailers of HEAD's last
 .I count

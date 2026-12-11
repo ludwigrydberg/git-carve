@@ -1028,6 +1028,15 @@ Start with sign-off on, as
 .B Ctrl-S
 turns it on. The default is false.
 .TP
+.B carve.trailerOrder
+The order the trailer menu's tidy puts trailers in, a comma separated
+list of tokens in any case, with
+.B *
+for the others. The default is the kernel tip tree's:
+Fixes, Reported-by, Closes, Suggested-by, Co-developed-by,
+Signed-off-by, Tested-by, Reviewed-by, Acked-by, Cc, Link, *. Your
+Signed-off-by goes last whatever it says, and Change-Id after it.
+.TP
 .B carve.suggestPrefix
 Start commit messages with the subsystem prefix the history of the
 staged files uses most (default true).

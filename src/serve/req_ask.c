@@ -8,6 +8,7 @@
 #include "ops/ask.h"
 #include "ops/split.h"
 #include "ops/squash.h"
+#include "ops/trailer.h"
 
 #include "base/catfile.h"
 
@@ -187,6 +188,32 @@ bool ask_squash_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 	ask_squash(r, &p, a);
 	squash_plan_release(&p);
 	return true;
+}
+
+/*
+ * Before a tidy of commits: the new blocks, as the TUI shows them. None
+ * for the message being written or text, or with nothing to tidy.
+ */
+bool ask_tidy_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	const struct argv *ids = json_get_list(q, "commits");
+	struct strbuf pv = STRBUF_INIT, msg = STRBUF_INIT;
+	bool ask;
+
+	if (!ids || !ids->n || json_get_bool(q, "preview"))
+		return false;
+	/* no preview: the tidy itself says why */
+	if (commits_tidy(r, (const char *const *)ids->v, ids->n, &pv, &msg)) {
+		sb_reset(&r->err);
+		ask = false;
+	} else {
+		ask = pv.len > 0;
+	}
+	if (ask)
+		ask_tidy(&pv, a);
+	sb_release(&pv);
+	sb_release(&msg);
+	return ask;
 }
 
 /*

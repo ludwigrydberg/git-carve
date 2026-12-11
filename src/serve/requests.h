@@ -19,7 +19,7 @@ typedef bool ask_fn(struct repo *r, const struct json_obj *q, struct strbuf *a);
 ask_fn ask_split_req, ask_split_abort_req, ask_abort_req, ask_fixup_to_req,
 	ask_stage_file_req, ask_unstage_file_req, ask_discard_req,
 	ask_discard_file_req, ask_remove_req, ask_ignore_req, ask_resolve_req,
-	ask_drop_req, ask_squash_req, ask_gc_req;
+	ask_drop_req, ask_squash_req, ask_gc_req, ask_tidy_req;
 /*
  * A question in an answer: with again the fields to send the request
  * again with on yes, with no the request to send on no (and kept what to
@@ -41,6 +41,6 @@ serve_fn req_stage, req_unstage, req_stage_file, req_unstage_file, req_discard,
 serve_fn req_commit, req_split, req_split_finish, req_split_abort, req_continue,
 	req_abort, req_undo, req_fixup_to, req_fixup, req_squash, req_absorb,
 	req_move, req_drop, req_edit, req_reword, req_squash_into, req_gc,
-	req_signoff, req_trailer, req_trailer_menu;
+	req_signoff, req_trailer, req_trailer_menu, req_trailer_tidy;
 
 #endif

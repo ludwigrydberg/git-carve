@@ -21,6 +21,7 @@ int cmd_squash(struct repo *r, int argc, char **argv);
 int cmd_signoff(struct repo *r, int argc, char **argv);
 int cmd_trailer(struct repo *r, int argc, char **argv);
 int cmd_trailer_people(struct repo *r, int argc, char **argv);
+int cmd_trailer_tidy(struct repo *r, int argc, char **argv);
 int cmd_squash_into(struct repo *r, int argc, char **argv);
 int cmd_fixup_to(struct repo *r, int argc, char **argv);
 int cmd_defer(struct repo *r, int argc, char **argv);
