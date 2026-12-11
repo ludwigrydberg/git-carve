@@ -74,6 +74,13 @@ static int merge_trees(struct repo *r, struct merger *m, const char *base,
 	int rc = -1;
 	size_t off;
 
+	/*
+	 * else git merge-tree --stdin would wait for us for good. Only
+	 * the rebase does it then. A series that needs no merge (only new
+	 * messages) goes on any git.
+	 */
+	if (!git_can(r, GIT_MERGE_TREE_STREAM))
+		return 1;
 	if (m->pid <= 0 && spawn_pipes(argv, &m->pid, &m->in, &m->out))
 		return repo_err(r, "cannot start git merge-tree");
 	sb_addf(&q, "%s -- %s %s\n", base, ours, theirs);
@@ -298,9 +305,6 @@ int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
 	size_t i;
 	int rc;
 
-	/* else git merge-tree --stdin would wait for us for good */
-	if (!git_can(r, GIT_MERGE_TREE_STREAM))
-		return 1;
 	sb_adds(&q.cur, onto);
 	rc = seq_tree_of(r, onto, &q.tree);
 	for (i = 0; !rc && i < n; i++)
