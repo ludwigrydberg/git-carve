@@ -17,6 +17,7 @@
 #include "ops/defer.h"
 #include "ops/squash.h"
 #include "ops/trailer.h"
+#include "ops/people.h"
 #include "read/diffload.h"
 #include "read/selection.h"
 #include "cli/args.h"

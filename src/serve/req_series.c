@@ -13,6 +13,7 @@
 #include "ops/fixup.h"
 #include "ops/squash.h"
 #include "ops/trailer.h"
+#include "ops/people.h"
 #include "ops/ask.h"
 #include "ops/absorb.h"
 #include "ops/move.h"

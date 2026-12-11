@@ -12,6 +12,7 @@
 #include "ui/actions/overlay.h"
 #include "ui/actions/act_edit.h"
 #include "ops/trailer.h"
+#include "ops/people.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
 

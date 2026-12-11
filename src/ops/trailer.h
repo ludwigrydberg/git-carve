@@ -65,11 +65,4 @@ int commits_add_lines(struct repo *r, const char *const *ids, size_t n,
  */
 int series_signoff(struct repo *r, const char *base, struct strbuf *msg);
 
-/*
- * The people in the trailers of HEAD's last count commits, "Name
- * <email>", the most frequent first, from one git log.
- */
-#define TRAILER_PEOPLE_COMMITS 2000
-int trailer_people(struct repo *r, size_t count, struct argv *out);
-
 #endif
