@@ -26,6 +26,36 @@ int fdiff_follow_line(const struct fdiff *m, int x);
  */
 int worktree_line(struct repo *r, const char *rev, const char *path, int x);
 
+/* The first line fd adds, or where its first hunk removes, from 1. */
+int fdiff_first_line(const struct fdiff *fd);
+
+/*
+ * The first line the work tree changes in path (from its unstaged diff,
+ * else the staged one), 1 without changes. -1 with a message in r->err
+ * when the work tree has no such file.
+ */
+int worktree_first_line(struct repo *r, const char *path, int *line);
+
+/* Where a line of a commit is in the work tree. */
+struct wt_place {
+	char *path; /* the work-tree name, renames followed */
+	int line;   /* through fdiff_follow_line */
+	bool moved; /* the line changed since, line is the nearest one */
+};
+
+/* What the status line says when wt_place's moved is set. */
+#define PLACE_MOVED_MSG \
+	"the line changed since the commit: opened at the nearest"
+
+/*
+ * Where line x of path in rev is in the work tree, with one git diff:
+ * of path when the work tree has it, else of the renames since rev.
+ * Returns 0 with out set (out->path to free), else -1 with a message in
+ * r->err, also when the file is gone from the work tree.
+ */
+int worktree_place(struct repo *r, const char *rev, const char *path, int x,
+		   struct wt_place *out);
+
 /*
  * The order in which partial operations walk a hunk's lines, as h->nlines
  * indices into h->lines. Git prints a change block as all its removals

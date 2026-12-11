@@ -5,6 +5,7 @@
  */
 #include "read/linemap.h"
 #include "base/spawn.h"
+#include "read/diffload.h"
 
 #include <ctype.h>
 #include <stdio.h>
@@ -96,6 +97,100 @@ int worktree_line(struct repo *r, const char *rev, const char *path, int x)
 	sb_release(&e);
 	sb_release(&perr);
 	return res;
+}
+
+int fdiff_first_line(const struct fdiff *fd)
+{
+	const struct hunk *h;
+	size_t i;
+
+	if (!fd || !fd->nhunks)
+		return 1;
+	h = &fd->hunks[0];
+	for (i = 0; i < h->nlines; i++)
+		if (h->lines[i].op == '+')
+			return h->lines[i].new_no;
+	return h->new_start > 0 ? h->new_start : 1;
+}
+
+int worktree_first_line(struct repo *r, const char *path, int *line)
+{
+	struct fdiff *fd = NULL;
+	int rc;
+
+	*line = 1;
+	if (!path_in_worktree(path))
+		return repo_err(r, "%s is not in the work tree (deleted)",
+				path);
+	rc = load_diff(r, path, false, &fd);
+	if (!rc && !fd)
+		rc = load_diff(r, path, true, &fd);
+	if (!rc && fd)
+		*line = fdiff_first_line(fd);
+	if (fd)
+		fdiff_free(fd);
+	free(fd);
+	return rc;
+}
+
+/* Whether old-side line x of m is one a hunk changes. */
+static bool line_changed(const struct fdiff *m, int x)
+{
+	size_t i;
+
+	for (i = 0; i < m->nhunks; i++)
+		if (m->hunks[i].old_count && x >= m->hunks[i].old_start &&
+		    x < m->hunks[i].old_start + m->hunks[i].old_count)
+			return true;
+	return false;
+}
+
+int worktree_place(struct repo *r, const char *rev, const char *path, int x,
+		   struct wt_place *out)
+{
+	struct strbuf o = STRBUF_INIT, e = STRBUF_INIT, perr = STRBUF_INIT;
+	struct fdiff *files = NULL, *m = NULL;
+	bool here = path_in_worktree(path);
+	struct argv a = ARGV_INIT;
+	size_t n = 0, i;
+	int rc = -1;
+
+	memset(out, 0, sizeof(*out));
+	argv_push(&a, "--literal-pathspecs");
+	push_diff_args(&a);
+	/* -U0 after the -U3 of push_diff_args, where the last one wins */
+	argv_pushl(&a, "-U0", rev, NULL);
+	/* a file gone from the work tree may be renamed, else it is deleted */
+	if (here)
+		argv_pushl(&a, "--", path, NULL);
+	else
+		argv_pushl(&a, "-M", "--diff-filter=R", NULL);
+	if (run_git(&a, NULL, &o, &e) ||
+	    diff_parse(o.buf, o.len, &files, &n, &perr)) {
+		repo_err(r, "cannot follow %s from %.7s: %s", path, rev,
+			 e.len ? sb_str(&e) : sb_str(&perr));
+		goto out;
+	}
+	for (i = 0; i < n && !m; i++)
+		if (here ||
+		    (files[i].old_path && !strcmp(files[i].old_path, path)))
+			m = &files[i];
+	if (!here && !m) {
+		repo_err(r, "%s is not in the work tree (deleted since %.7s)",
+			 path, rev);
+		goto out;
+	}
+	rc = 0;
+	out->path = xstrdup(m && !here ? m->new_path : path);
+	out->line = m ? fdiff_follow_line(m, x) : x;
+	out->moved = m && line_changed(m, x);
+out:
+	fdiff_free_array(files, n);
+	argv_clear(&a);
+	sb_release(&o);
+	sb_release(&e);
+	sb_release(&perr);
+	return rc;
 }
 
 long dline_partner(const struct hunk *h, size_t x)
