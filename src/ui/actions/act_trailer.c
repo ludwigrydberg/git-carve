@@ -12,6 +12,7 @@
 #include "ui/actions/overlay.h"
 #include "ui/actions/act_edit.h"
 #include "ops/trailer.h"
+#include "ops/ask.h"
 #include "ops/people.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
@@ -98,7 +99,7 @@ static char *ask_person(const char *kind)
 }
 
 /* A commit for Fixes: typed, else chosen from HEAD's history. */
-static char *ask_commit(const char *kind)
+static char *ask_fixes(const char *kind)
 {
 	char q[160], buf[256] = "";
 
@@ -120,10 +121,15 @@ static char *ask_text(const char *kind)
 	return prompt(q, buf, sizeof(buf)) && *buf ? xstrdup(buf) : NULL;
 }
 
-/* The menu's lines: each kind, your Signed-off-by with your name. */
+#define TIDY_ENTRY "Tidy the trailers: in order, once each"
+
+/*
+ * The menu's lines: each kind, your Signed-off-by with your name, and the
+ * tidy last.
+ */
 static char **menu_lines(void)
 {
-	char **lines = xcalloc(ntrailer_kinds, sizeof(*lines));
+	char **lines = xcalloc(ntrailer_kinds + 1, sizeof(*lines));
 	char *me = signoff_line(ui.r);
 	size_t i;
 
@@ -132,8 +138,64 @@ static char **menu_lines(void)
 		lines[i] = xstrdup(trailer_kinds[i].value == TV_SELF && me ?
 					   me :
 					   trailer_kinds[i].token);
+	lines[ntrailer_kinds] = xstrdup(TIDY_ENTRY);
 	free(me);
 	return lines;
+}
+
+static void lines_push(struct argv *a, const char *p, size_t n)
+{
+	char *l = xstrndup(p, n);
+
+	argv_push(a, l);
+	free(l);
+}
+
+/* The trailers of ids tidied after showing their new blocks, else the draft's. */
+static void tidy(const struct argv *ids)
+{
+	struct strbuf pv = STRBUF_INIT, done = STRBUF_INIT, q = STRBUF_INIT;
+	const char *const *v = (const char *const *)ids->v;
+	struct argv lines = ARGV_INIT;
+	const char *p;
+	size_t n;
+	int rc;
+
+	if (!ids->n) {
+		rc = draft_tidy(ui.r, &done);
+		goto out;
+	}
+	rc = commits_tidy(ui.r, v, ids->n, &pv, &done);
+	if (rc || !pv.len)
+		goto out;
+	ask_tidy(&pv, &q);
+	for (p = sb_str(&q); *p; p += n + (p[n] != 0)) {
+		n = strcspn(p, "\n");
+		lines_push(&lines, p, n);
+	}
+	sb_reset(&done);
+	/* the question is the title, the blocks the lines */
+	if (!lines.n || !lines.v ||
+	    !confirm_list(lines.v[0], lines.v + 1, lines.n - 1, "tidy", NULL)) {
+		sb_adds(&done, "not tidied");
+		goto out;
+	}
+	rc = commits_tidy(ui.r, v, ids->n, NULL, &done);
+out:
+	if (rc)
+		msg_repo_err();
+	else
+		set_msg(false, "%s", done.buf);
+	if (!rc && ids->n && ui.nsmarks)
+		smarks_clear();
+	if (ids->n)
+		reload();
+	else
+		load_draft();
+	argv_clear(&lines);
+	sb_release(&pv);
+	sb_release(&done);
+	sb_release(&q);
 }
 
 static void add(const struct argv *ids, const struct argv *lines)
@@ -173,15 +235,17 @@ void act_trailers(void)
 	targets(&ids, what, sizeof(what));
 	snprintf(title, sizeof(title), "Add a trailer to %s", what);
 	menu = menu_lines();
-	pick = pick_list(title, menu, ntrailer_kinds, 0, NULL);
-	for (i = 0; i < ntrailer_kinds; i++)
+	pick = pick_list(title, menu, ntrailer_kinds + 1, 0, NULL);
+	for (i = 0; i <= ntrailer_kinds; i++)
 		free(menu[i]);
 	free(menu);
-	if (pick < 0)
+	if (pick == (long)ntrailer_kinds)
+		tidy(&ids);
+	if (pick < 0 || pick == (long)ntrailer_kinds)
 		goto out;
 	k = &trailer_kinds[pick];
 	value = k->value == TV_PERSON ? ask_person(k->token) :
-		k->value == TV_COMMIT ? ask_commit(k->token) :
+		k->value == TV_COMMIT ? ask_fixes(k->token) :
 		k->value == TV_TEXT   ? ask_text(k->token) :
 					NULL;
 	if (k->value != TV_SELF && !value)

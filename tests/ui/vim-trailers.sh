@@ -4,6 +4,7 @@
 # of the Series pane a person is chosen among those of the history's
 # trailers, and on the work tree a Link goes into the message being
 # written in the Message pane, kept as its draft. u undoes it on commits.
+# The last entry tidies the block, on commits after the server's question.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -48,14 +49,27 @@ wait_screen "added to 1 commit: Tested-by: Ann <ann@x>"
 
 Signed-off-by: T <t@t>
 Tested-by: Ann <ann@x>" ] || fail "HEAD: $(git log -1 --format=%B)"
+# tidy it from the last entry, after the server's question
+keys 2G T
+wait_screen "Tidy the trailers: in order"
+keys k Enter
+wait_screen "Tidy the trailers of 1 commit as below?"
+keys y
+wait_screen "tidied the trailers of 1 commit"
+[ "$(git log -1 --format=%B)" = "drv: c
+
+Tested-by: Ann <ann@x>
+Signed-off-by: T <t@t>" ] || fail "tidy: $(git log -1 --format=%B)"
 keys u
-wait_screen "undid trailer"
+wait_screen "undid trailer-tidy"
+keys u
+wait_match "undid trailer$" || fail "no second undo: $(screen)"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"
 
 # the work tree row: into the message being written
 keys 1G T
 wait_screen "Add a trailer to the message being written"
-keys k k Enter
+keys k k k Enter
 wait_screen "Link:"
 keys "https://lore/x" Enter
 wait_screen "added Link"

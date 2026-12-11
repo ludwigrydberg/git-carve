@@ -5,6 +5,7 @@
 # trailers, on the marked commits a person typed as Name <email> goes on
 # each, and on the work tree row the trailer goes into the message being
 # written, Fixes with a commit chosen from a list. u undoes it on commits.
+# The last entry tidies the block, on commits after showing it.
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
@@ -56,11 +57,24 @@ wait_screen "added to 2 commits: Acked-by: Bo <bo@x>"
 [ "$(git log --format=%B -2 | grep -c '^Acked-by: Bo <bo@x>$')" = 2 ] ||
 	fail "marked: $(git log --format=%B -3)"
 git log -1 --format=%B HEAD~2 | grep -q Acked-by && fail "~2 got it"
+wait_screen "out of order now"
+
+# tidy HEAD from the menu's last entry: its new block first, Enter tidies
+keys g g j T
+wait_screen "Tidy the trailers: in order"
+keys G Enter
+wait_screen "Tidy the trailers of 1 commit as below?"
+keys Enter
+wait_screen "tidied the trailers of 1 commit"
+[ "$(git log -1 --format=%B)" = "drv: d
+
+Acked-by: Bo <bo@x>
+Signed-off-by: T <t@t>" ] || fail "tidy: $(git log -1 --format=%B)"
 
 # the message being written, Fixes from the list
 keys g g T
 wait_screen "Add a trailer to the message being written"
-keys G k k Enter
+keys G k k k Enter
 wait_screen "Fixes: a commit (Enter: choose from a list)"
 keys Enter
 wait_screen "Fixes: which commit?"

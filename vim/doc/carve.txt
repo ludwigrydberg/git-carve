@@ -210,7 +210,9 @@ signoff-series		gt	your Signed-off-by on every commit of the
 trailers		gT	a trailer from a menu for the commit shown,
 				the marked commits or the message being
 				written: a person typed or chosen among the
-				history's, a commit for Fixes, text
+				history's, a commit for Fixes, text; the
+				last entry tidies the block in the order
+				of carve.trailerOrder
 squash-into		gs	Series: the marked commits (or the one under
 				the cursor) into an older commit chosen in a
 				menu, its message kept or all of them edited

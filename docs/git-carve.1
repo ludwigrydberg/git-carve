@@ -691,8 +691,14 @@ trailers of the last 2000 commits, the most frequent first. Fixes takes
 a commit, typed or chosen from a list, and writes it as
 .BR "Fixes: <12 hex> (\(dqsubject\(dq)" .
 Co-developed-by goes right before that person's Signed-off-by, or adds
-both. A trailer already there is not added again. On commits only the
-messages change, without a rebase, and
+both. A trailer already there is not added again. New trailers go at
+the end of the block, and the status line says when that leaves it out
+of order. The menu's last entry tidies the block: in the order of
+carve.trailerOrder, the same trailer once, each Co-developed-by followed
+by that person's Signed-off-by, your Signed-off-by last and Change-Id
+after it. A chain of Signed-off-by keeps its order. On commits it shows
+the new blocks and asks first. On commits only the messages change,
+without a rebase, and
 .B u
 undoes it.
 .B T

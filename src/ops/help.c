@@ -121,8 +121,9 @@ const struct help_action help_actions[] = {
 	  "commits: your Signed-off-by, Reviewed-by, Tested-by, Acked-by, "
 	  "Reported-by, Suggested-by, Co-developed-by (with that person's "
 	  "Signed-off-by after it), Fixes (a commit), Link or Closes; "
-	  "people come from the trailers of the history ({undo} undoes it "
-	  "on commits)",
+	  "people come from the trailers of the history; the last entry "
+	  "tidies the block (order, duplicates, your Signed-off-by last), "
+	  "on commits after showing it ({undo} undoes it on commits)",
 	  NULL, HELP_ANY },
 	{ SEC_COMMITTING, "reword", "a new message for the commit shown",
 	  "a new message for the commit shown (none shown: HEAD's), in "

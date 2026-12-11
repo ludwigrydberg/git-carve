@@ -924,8 +924,39 @@ export def Trailers()
   if !menu.ok
     return
   endif
-  edit.Pick('Add a trailer to ' .. what, mapnew(copy(menu.kinds), (_, k) => k.token), 1,
-    (n) => TrailerValue(menu.kinds[n - 1], menu.people, ids))
+  var rows = mapnew(copy(menu.kinds), (_, k) => k.token) + ['Tidy the trailers: in order, once each']
+  edit.Pick('Add a trailer to ' .. what, rows, 1,
+    (n) => n > len(menu.kinds) ? TidyTrailers(ids) : TrailerValue(menu.kinds[n - 1], menu.people, ids))
+enddef
+
+# The trailers of the commits ids in order, after the server's question
+# with their new blocks, or with none those of the message being written.
+def TidyTrailers(ids: list<string>)
+  var st = state.S()
+  if !empty(ids)
+    if Run([{op: 'trailer-tidy', commits: ids}])
+      st.smarks = {}
+    endif
+    return
+  endif
+  var text = pane.MessageText()
+  var a = state.Ask({op: 'trailer-tidy', text: empty(text) ? '' : join(text, "\n") .. "\n"})
+  if a.ok
+    SetMessage(a.text)
+    echo 'carve: tidied the trailers'
+  endif
+enddef
+
+# The Message pane's text, kept as the draft.
+def SetMessage(text: string)
+  var b = state.S().bufs.message
+  var lines = split(text, "\n", 1)
+  if !empty(lines) && lines[-1] == ''
+    remove(lines, -1)
+  endif
+  deletebufline(b, 1, '$')
+  setbufline(b, 1, lines)
+  pane.SaveDraft()
 enddef
 
 # The value of trailer kind k: a person (typed, or chosen among people
@@ -980,14 +1011,7 @@ def AddTrailer(kind: string, value: string, ids: list<string>)
   if !a.ok
     return
   endif
-  var b = st.bufs.message
-  var lines = split(a.text, "\n", 1)
-  if !empty(lines) && lines[-1] == ''
-    remove(lines, -1)
-  endif
-  deletebufline(b, 1, '$')
-  setbufline(b, 1, lines)
-  pane.SaveDraft()
+  SetMessage(a.text)
   echo 'carve: added ' .. kind
 enddef
 
