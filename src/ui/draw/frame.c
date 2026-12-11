@@ -128,6 +128,19 @@ static const char *pane_name(int pane)
 	}
 }
 
+/* The key that goes to pane (1 to 4), "" when it has none or a long one. */
+static const char *pane_key(int pane)
+{
+	enum action act = pane == P_SERIES  ? ACT_PANE_SERIES :
+			  pane == P_MESSAGE ? ACT_PANE_MESSAGE :
+			  pane == P_FILES   ? ACT_PANE_FILES :
+					      ACT_PANE_DIFF;
+	int k = keymap_first(&ui.keys, act);
+	const char *l = k >= 0 ? key_label(k) : "";
+
+	return strlen(l) <= 3 ? l : "";
+}
+
 void draw_pane_frame(int pane, const char *label, const char *path)
 {
 	const struct box *b = &ui.lay.box[pane];
@@ -135,10 +148,12 @@ void draw_pane_frame(int pane, const char *label, const char *path)
 	attr_t line = role_attr(active ? C_FRAME_ACT : C_FRAME) |
 		      (active ? A_BOLD : 0);
 	char title[1024], next[64] = "";
-	int i, room, tw, nw = 0, k;
+	int i, room, tw, nw = 0, k, kw;
+	const char *key;
 
 	if (b->h < 2 || b->w < 4)
 		return;
+	key = pane_key(pane);
 	attron(line);
 	frame_ch(b->y, b->x, F_UL, active);
 	frame_ch(b->y, b->x + b->w - 1, F_UR, active);
@@ -159,7 +174,20 @@ void draw_pane_frame(int pane, const char *label, const char *path)
 			 pane_name(pane_after(pane, 1)));
 	snprintf(title, sizeof(title), " %s%s%s ", label, path ? ": " : "",
 		 path ? path : "");
-	room = b->w - 4;
+	/* the key of the pane, dim before its title */
+	kw = *key ? (int)strlen(key) + 1 : 0;
+	room = b->w - 4 - kw;
+	if (kw && room > 8) {
+		attroff(line);
+		attron(A_DIM);
+		puts_at(b->y, b->x + 2, kw, " ");
+		puts_at(b->y, b->x + 3, kw - 1, key);
+		attroff(A_DIM);
+		attron(line);
+	} else {
+		room += kw;
+		kw = 0;
+	}
 	tw = (int)text_cols(title);
 	if (*next)
 		nw = (int)text_cols(next);
@@ -170,7 +198,7 @@ void draw_pane_frame(int pane, const char *label, const char *path)
 		puts_at(b->y, b->x + b->w - 2 - nw, nw, next);
 	attroff(line);
 	attron(active ? role_attr(C_TITLE_ACT) | A_BOLD : role_attr(C_TITLE));
-	puts_at(b->y, b->x + 2, room - (nw ? nw + 1 : 0), title);
+	puts_at(b->y, b->x + 2 + kw, room - (nw ? nw + 1 : 0), title);
 	attroff(role_attr(C_TITLE_ACT) | role_attr(C_TITLE) | A_BOLD);
 }
 

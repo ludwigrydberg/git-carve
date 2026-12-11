@@ -55,9 +55,9 @@ TUI_TERM='' TUI_ENV=''
 git config carve.asciiLines true
 tui_start
 wait_screen "M f.c"
-screen | grep -q '^+- Series: work tree --*+' ||
+screen | grep -q '^+- 1 Series: work tree --*+' ||
 	fail "frame: $(screen | sed -n '2,3p')"
-screen | grep -q '^#= Files' || fail "active frame: $(screen | grep Files)"
+screen | grep -q '^#= 4 Files' || fail "active frame: $(screen | grep Files)"
 screen | grep -q '^#>M f.c *#|' || fail "sides: $(screen | grep f.c)"
 tui_quit
 

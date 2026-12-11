@@ -307,6 +307,8 @@ struct ui {
 	int rstep, rtotal;  /* step of total, 0 when unknown */
 	struct dpane dp[2]; /* indexed by P_UNSTAGED and P_STAGED minus 1 */
 	int active;
+	int last_pane; /* active before the pane changed, -1 for none */
+	int last_diff; /* the diff pane last active, P_UNSTAGED or P_STAGED */
 	struct ui_msg msg;
 	enum action cur_act; /* the action being run, the box's title */
 	char *search;

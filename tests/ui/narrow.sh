@@ -66,7 +66,7 @@ files=$(screen_row 'Files')
 diff=$(screen_row 'Unstaged: Makefile')
 [ -n "$diff" ] && [ "$diff" -gt "$files" ] ||
 	fail "not stacked: $(screen)"
-screen | sed -n "${diff}p" | grep -q '^.. Unstaged' ||
+screen | sed -n "${diff}p" | grep -q '^.. 3 Unstaged' ||
 	fail "the diff pane not at the left edge: $(screen | sed -n "${diff}p")"
 # changed in another shell, side by side again after F5
 git config carve.narrowWidth 60

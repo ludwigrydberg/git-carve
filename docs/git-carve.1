@@ -491,9 +491,23 @@ goes to the commit that last touched the lines (see
 Zoom the active pane (Files, Series or a diff) to the whole screen,
 and back.
 .B Tab
-goes to the next pane, still zoomed. The zoom stays on from commit to
-commit
+goes to the next pane, still zoomed, as do the keys of the panes. The
+zoom stays on from commit to commit
 .RB ( J " / " K ).
+.TP
+.BR 1 " " 2 " " 3 " " 4
+Go to the Series, Message, diff or Files pane, numbered as tmux numbers
+its panes. Each frame shows its number dim before its title. A pane
+hidden with
+.BR gS " or " gc
+shows again. From one diff pane
+.B 3
+goes to the other, Unstaged or Staged. Where text is typed (the
+.B :
+prompt, a search, the Files filter) a digit is text.
+.TP
+.B `
+Back to the pane that was active before.
 .TP
 .B Ctrl-W
 Resize the panes.
@@ -504,7 +518,7 @@ move the divider of the active pane down or up. That is the one between
 Series and Files, or between the two diffs, and on a narrow terminal
 also the one between the lists and the diffs.
 .B Tab
-picks another pane.
+or the key of a pane picks another pane.
 .B =
 puts the default layout back, and Enter or Esc ends resizing. The sizes
 last until git carve quits and stay within the screen when it is

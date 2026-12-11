@@ -21,6 +21,7 @@
 #include "ui/actions/act_series.h"
 #include "ui/base/msg.h"
 #include "ui/actions/nav.h"
+#include "ui/actions/act_pane.h"
 #include "ui/view/dpload.h"
 #include "ui/view/dview.h"
 #include "ui/view/items.h"
@@ -164,69 +165,6 @@ static bool pure_line_op(const struct dpane *dp)
 	if (dp == &ui.dp[0])
 		return !ui.path_untracked && f->y != '?' && !f->from_y;
 	return f->x != 'A' && !f->from_x;
-}
-
-/*
- * A key in the message pane. The movement keys scroll it and e writes the
- * message. True when it was one of those, or one that does nothing here,
- * which is then said. The keys that work anywhere go on.
- */
-static bool message_key(enum action act)
-{
-	const struct strbuf *m = pane_message();
-	size_t n = count_lines(sb_str(m), m->len);
-	size_t last = n > (size_t)ui.lay.msg_h ? n - (size_t)ui.lay.msg_h : 0;
-
-	switch (act) {
-	case ACT_DOWN:
-	case ACT_PAGE_DOWN:
-	case ACT_HALF_DOWN:
-	case ACT_BOTTOM:
-		ui.draft_top = act == ACT_DOWN && ui.draft_top < last ?
-				       ui.draft_top + 1 :
-				       last;
-		return true;
-	case ACT_UP:
-	case ACT_PAGE_UP:
-	case ACT_HALF_UP:
-	case ACT_TOP:
-		ui.draft_top =
-			act == ACT_UP && ui.draft_top ? ui.draft_top - 1 : 0;
-		return true;
-	case ACT_EDIT:
-		/* for a commit shown, a new message for it, as r gives */
-		if (ui.ccommit)
-			act_reword();
-		else
-			act_message_edit();
-		return true;
-	case ACT_NEXT_PANE:
-	case ACT_PREV_PANE:
-	case ACT_COMMIT:
-	case ACT_AMEND:
-	case ACT_QUIT:
-	case ACT_HELP:
-	case ACT_REFRESH:
-	case ACT_REPAINT:
-	case ACT_SIGNOFF:
-	case ACT_UNDO:
-	case ACT_SPLIT:
-	case ACT_FINISH:
-	case ACT_ABORT:
-	case ACT_MESSAGE_PANE:
-	case ACT_SERIES_PANE:
-	case ACT_NEXT_COMMIT:
-	case ACT_PREV_COMMIT:
-	case ACT_SHOW_COMMIT:
-	case ACT_RESIZE:
-	case ACT_CLEAR:
-	case ACT_NONE:
-		return false;
-	default:
-		set_msg(false, "not in the message pane: there {edit} edits "
-			       "the message and the movement keys scroll it");
-		return true;
-	}
 }
 
 static void do_split(void)
@@ -639,6 +577,11 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_SQUASH] = act_squash,
 	[ACT_SQUASH_INTO] = act_squash_into,
 	[ACT_NEXT_PANE] = do_pane,
+	[ACT_PANE_SERIES] = act_focus_key,
+	[ACT_PANE_MESSAGE] = act_focus_key,
+	[ACT_PANE_DIFF] = act_focus_key,
+	[ACT_PANE_FILES] = act_focus_key,
+	[ACT_LAST_PANE] = act_focus_key,
 	[ACT_PREV_PANE] = do_pane,
 	[ACT_DOWN] = do_down,
 	[ACT_UP] = do_up,
@@ -705,7 +648,7 @@ static void (*const action_fn[NACTIONS])(void) = {
  */
 static bool action_intercepted(enum action act, const struct dpane *dp)
 {
-	if (ui.active == P_MESSAGE && message_key(act))
+	if (ui.active == P_MESSAGE && message_pane_key(act))
 		return true;
 	/*
 	 * a view that ignores whitespace cannot be applied, no line

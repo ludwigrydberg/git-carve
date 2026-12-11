@@ -49,6 +49,16 @@ static int pane_order(int order[NPANES])
 	return n;
 }
 
+bool pane_shown(int pane)
+{
+	int order[NPANES], n = pane_order(order), i;
+
+	for (i = 0; i < n; i++)
+		if (order[i] == pane)
+			return true;
+	return false;
+}
+
 int pane_after(int pane, int dir)
 {
 	int order[NPANES], n = pane_order(order), i;

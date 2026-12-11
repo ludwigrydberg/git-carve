@@ -122,6 +122,7 @@ file under **Staged** to check the result, then press `c` to commit.
 | Key | Action |
 |---|---|
 | `Tab` | next pane |
+| `1` `2` `3` `4` | the Series, Message, diff or Files pane (the number shows in each frame), `` ` `` the pane before |
 | `j` `k` | move |
 | `Space` | stage the line, or unstage it on a staged file |
 | `v` | select a range |

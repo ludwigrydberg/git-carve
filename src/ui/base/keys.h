@@ -91,6 +91,11 @@ enum action {
 	ACT_SQUASH_INTO,
 	ACT_RESIZE,
 	ACT_ALL_FILES,
+	ACT_PANE_SERIES,
+	ACT_PANE_MESSAGE,
+	ACT_PANE_DIFF,
+	ACT_PANE_FILES,
+	ACT_LAST_PANE,
 	/* internal, the first key of a sequence such as gg, not an action */
 	ACT_PREFIX,
 	NACTIONS

@@ -213,6 +213,18 @@ const struct help_action help_actions[] = {
 	  "next pane: Series, Message, diff, Files", HELP_ANY },
 	{ SEC_VIEW, "prev-pane", "previous pane", "previous pane", NULL,
 	  HELP_ANY },
+	{ SEC_VIEW, "focus-series", "the Series pane",
+	  "the Series pane, shown again when it was hidden", NULL, 0 },
+	{ SEC_VIEW, "focus-message", "the Message pane",
+	  "the Message pane, shown again when it was hidden", NULL, 0 },
+	{ SEC_VIEW, "focus-diff", "the diff pane, again the other one",
+	  "the diff pane, and from one diff pane the other (Unstaged or "
+	  "Staged)",
+	  NULL, 0 },
+	{ SEC_VIEW, "focus-files", "the Files pane", "the Files pane", NULL,
+	  0 },
+	{ SEC_VIEW, "last-pane", "the pane before",
+	  "back to the pane that was active before", NULL, 0 },
 	{ SEC_VIEW, "zoom", "this pane on the whole screen, or back",
 	  "the active pane on the whole screen (Files, Series or a "
 	  "diff), or back; {next-pane} goes on zoomed",

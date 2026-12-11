@@ -4,6 +4,7 @@
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
 #include "ui/view/ccache.h"
+#include "ui/actions/act_pane.h"
 #include "ui/draw/draw.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
@@ -198,6 +199,8 @@ static void cleanup(void)
 static bool handle_key(int c)
 {
 	enum action act;
+	bool go_on;
+	int before;
 
 	if (c == KEY_RESIZE)
 		return true;
@@ -249,7 +252,10 @@ static bool handle_key(int c)
 			return true;
 		}
 	}
-	return handle_action(act, c) && !ui.help_quit;
+	before = ui.active;
+	go_on = handle_action(act, c) && !ui.help_quit;
+	focus_moved(before);
+	return go_on;
 }
 
 /*
@@ -314,7 +320,9 @@ static bool resize_key(int c)
 	enum action act = key_action(&ui.keys, c);
 	int d = 0;
 
-	if (act == ACT_NEXT_PANE || act == ACT_PREV_PANE)
+	/* another pane to resize, as Tab goes to it */
+	if (act == ACT_NEXT_PANE || act == ACT_PREV_PANE ||
+	    (act >= ACT_PANE_SERIES && act <= ACT_LAST_PANE))
 		return false;
 	if (c == '\n' || c == '\r' || c == KEY_ENTER || c == 27 ||
 	    act == ACT_RESIZE || act == ACT_QUIT) {
@@ -536,6 +544,8 @@ int ui_main(struct repo *r, const char *range)
 	reload();
 	repo_prefetch_drop(r);
 	ui.active = start_pane();
+	ui.last_pane = -1;
+	ui.last_diff = P_UNSTAGED;
 	offer_cleanup();
 	for (;;) {
 		draw();
