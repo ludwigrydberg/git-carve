@@ -750,7 +750,14 @@ change up. After resolving,
 .B ZZ
 goes on and
 .B X
-gives up.
+gives up. When fixup-to, a move, a drop or defer knows the tree the
+series must end in and your resolution ends somewhere else,
+.B ZZ
+stops and names the files that differ.
+.B X
+then goes back to the series as it was, and
+.B ZZ
+again keeps what you resolved.
 .SS In a rebase of yours
 Where a rebase you started stops cleanly
 .RB ( edit ,

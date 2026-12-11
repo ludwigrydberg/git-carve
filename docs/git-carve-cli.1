@@ -325,7 +325,10 @@ it only prints the plan. Nothing may be staged. If a move stops on a
 conflict, resolve it and continue, then absorb again for the rest.
 .TP
 .BR continue ", " abort " [" \-\-force "], " status
-Continue, abort or show the operation in progress.
+Continue, abort or show the operation in progress. After a conflict
+resolved to another tree than fixup-to, move, drop or defer makes,
+continue stops with the files that differ. abort goes back to the series
+as it was, and continue again keeps the result.
 .TP
 .BR resolve " " \-\-ours " | " \-\-theirs " \fIpath\fR [\fIn\fR]"
 Take one side of conflict

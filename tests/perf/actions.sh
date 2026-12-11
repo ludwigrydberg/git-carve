@@ -130,8 +130,8 @@ insn_run() {
 	return $_rc
 }
 
-# act_req <name> <request> [stopped]: one request, which must succeed, or
-# with stopped stop at a conflict. With ACTIONS_INSN each request has a
+# act_req <name> <request> [stopped|refused]: one request, which must
+# succeed, or with stopped stop at a conflict, or with refused fail. With ACTIONS_INSN each request has a
 # server of its own, so that its instructions are counted apart.
 act_req() {
 	if [ -n "$ACTIONS_INSN" ]; then
@@ -147,6 +147,7 @@ act_req() {
 	case $3:$_a in
 	:'{"ok":true'*) ;;
 	stopped:'{"ok":false,"stopped":true'*) ;;
+	refused:'{"ok":false,"err"'*) ;;
 	*) fail "$1: $2 failed: $_a" ;;
 	esac
 	echo "$1" >>"$tmp/steps"
@@ -237,7 +238,10 @@ run() {
 	# the change conflicts with commit 1 and again with the last commit
 	act_req continue '{"op":"continue"}' stopped
 	act_req resolve-2 '{"op":"resolve","path":"s1.c","side":"theirs"}'
-	act_req continue-2 '{"op":"continue"}'
+	# theirs drops the change, so the series ends in another tree than
+	# it should: continue stops, and continue again keeps it
+	act_req continue-2 '{"op":"continue"}' refused
+	act_req continue-keep '{"op":"continue"}'
 	printf 'c1 fixed again\nd1\n' >s1.c
 	git add s1.c
 	act_req fixup-to-conflict2 "{\"op\":\"fixup-to\",\"commit\":\"$(c 1)\",\"cached\":true}" stopped

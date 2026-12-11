@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # S splits an older commit chosen from a list, and f moves the selected
 # lines into an older commit. A conflict stops with a status line, and s
-# and X continue or abort.
+# and X continue or abort. A conflict resolved to another tree than the
+# move makes stops at ZZ, and ZZ again keeps it.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -97,4 +98,25 @@ wait_gone "FIXUP-TO"
 git show HEAD~1:f.c | grep -q 'L2 fixed' || fail "fix not in C2"
 [ "$(git show HEAD:f.c)" = "$(printf 'l1\nL2 fixed\nL3 changed')" ] ||
 	fail "C3 content"
+tui_quit
+
+# resolved to another tree: ZZ stops and names X, and ZZ again keeps it
+git reset -q --hard HEAD
+printf 'l1\nL2 again\nL3 changed\n' >f.c
+must_fail carve fixup-to HEAD~1 f.c o2,n2
+printf 'l1\nL2 again\nL3 other\n' >f.c
+git add f.c
+tui_start
+wait_screen "FIXUP-TO "
+keys Z Z
+wait_screen "Can't finish"
+wait_screen "the series differs from what it should make in"
+wait_screen "X goes back to the series before it, ZZ again keeps it"
+keys Escape
+wait_gone "Can't finish"
+wait_screen "FIXUP-TO "
+keys Z Z
+wait_screen "kept as you chose"
+wait_gone "FIXUP-TO"
+git show HEAD:f.c | grep -q '^L3 other$' || fail "not kept: $(git show HEAD:f.c)"
 tui_quit

@@ -18,7 +18,9 @@ or the rest of your system do while git-carve runs?
    commit moves lines between commits without changing what the series
    adds up to, unless you asked for that (a drop, an edit). git-carve
    checks the trees after a rewrite. When a check fails it puts
-   everything back and says so.
+   everything back and says so. After a conflict you resolved by hand
+   it stops instead, names the files that differ, and keeps the result
+   only when you continue again.
 3. **An operation finishes, is taken back, or stays in progress where
    you can see it.** There is no fourth state. An interrupted operation
    (a crash, a kill, a closed terminal) is found the next

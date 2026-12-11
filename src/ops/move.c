@@ -21,6 +21,7 @@
 #include "ops/series.h"
 #include "ops/split.h"
 #include "ops/movefast.h"
+#include "shared/treecheck.h"
 #include "shared/commit.h"
 #include "shared/message.h"
 #include "read/status.h"
@@ -432,6 +433,8 @@ static int finish(struct repo *r)
 				    "back");
 		goto out;
 	}
+	if (conflicted && conflict_tree_ok(r, expect, "the series"))
+		goto out;
 	/*
 	 * After a conflict a commit skipped or a reset of another program
 	 * meanwhile can leave a commit out, and the tree is no proof then.

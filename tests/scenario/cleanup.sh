@@ -74,6 +74,8 @@ hostile
 carve status | grep -q '^FIXUP-TO' || fail "fixup state lost"
 awk '/^<<<<<<< /{skip=1; next} /^=======$/{skip=0; next} /^>>>>>>> /{next}
      !skip' a.c >a.tmp && mv a.tmp a.c
+# C2's side with the fix on top, the tree fixup-to makes
+edit "l 10 C1" "l 10 C1 fixed"
 carve stage-file a.c && carve continue >/dev/null || fail "continue after gc"
 git show HEAD~1 | grep -q '^+l 10 C1 fixed$' || fail "fix lost"
 

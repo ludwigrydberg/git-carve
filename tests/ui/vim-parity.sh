@@ -6,8 +6,9 @@
 # the list and Esc clears it, O on a conflict's rows takes that conflict,
 # J past the series loads older commits under -- up --, a split has the
 # TUI's message and its keys in the tab line, a move that conflicts with
-# a later commit asks and n gives it up, and carve.seriesPane and
-# carve.startPane set the view as the TUI starts it.
+# a later commit asks and n gives it up, carve.seriesPane and
+# carve.startPane set the view as the TUI starts it, and a conflict
+# resolved to another tree stops at ZZ and keeps it at ZZ again.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -137,4 +138,29 @@ keys ':call writefile([bufname("%")], "'"$tmp/buf"'")' Enter
 n=$WAIT_TRIES
 while [ ! -s "$tmp/buf" ] && [ "$n" -gt 0 ]; do sleep 0.1; n=$((n - 1)); done
 grep -q '/diff$' "$tmp/buf" || fail "the cursor not in the diff: $(cat "$tmp/buf")"
+keys ':qa!' Enter
+tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+
+# a conflict resolved to another tree than fixup-to makes: ZZ stops and
+# names X, and ZZ again keeps it
+new_repo wrong
+printf 'l1\nl2\nl3\n' >f.c
+commit_all C1
+printf 'l1\nL2 typo\nl3\n' >f.c
+commit_all C2
+printf 'l1\nL2 typo\nL3 changed\n' >f.c
+commit_all C3
+printf 'l1\nL2 fixed\nL3 changed\n' >f.c
+must_fail carve fixup-to HEAD~1 f.c o2,n2
+printf 'l1\nL2 fixed\nL3 other\n' >f.c
+git add f.c
+vim_start
+wait_screen "ZZ: continue  X: abort" 150
+keys ZZ
+wait_screen "X goes back to the series before it, ZZ again keeps it"
+keys ZZ
+wait_screen "kept as you chose"
+carve status | grep -q 'nothing in progress' ||
+	fail "left in progress: $(carve status)"
+git show HEAD:f.c | grep -q '^L3 other$' || fail "not kept: $(git show HEAD:f.c)"
 exit 0

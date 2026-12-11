@@ -21,6 +21,7 @@
 #include "ops/split.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
+#include "shared/treecheck.h"
 #include "shared/rebase.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
@@ -265,11 +266,11 @@ int fixup_finish(struct repo *r)
 				      target);
 			goto out;
 		}
-		repo_warn(r,
-			  "warning: after your conflict resolution the "
-			  "series ends in a different tree than the old "
-			  "tip plus the change (old tip: %.7s)",
-			  tip);
+		/* the old tip plus the change, or a stop until you choose */
+		if (conflict_tree_ok(r, expect, "the series")) {
+			rc = -1;
+			goto out;
+		}
 	}
 	/*
 	 * After fixup-to the staged change is in the commit and the index

@@ -421,6 +421,7 @@ void state_remove(struct repo *r)
 		"expect-tree",
 		"rebase",
 		"rollback",
+		"keep-head",
 		"snapshot",
 		/* a move's */
 		"how",

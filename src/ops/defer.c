@@ -13,6 +13,7 @@
 #include "change/patch.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
+#include "shared/treecheck.h"
 #include "shared/cdiff.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
@@ -66,6 +67,24 @@ static int commit_new(struct repo *r, const char *target)
 	free(path);
 	sb_release(&tmpl);
 	return rc ? -1 : 0;
+}
+
+/*
+ * After a conflict resolved by hand the series must still end in the tree
+ * of tip, as a defer moves lines without changing what they add up to.
+ */
+static int same_content(struct repo *r, const char *tip)
+{
+	struct strbuf spec = STRBUF_INIT;
+	char *want;
+	int rc;
+
+	sb_addf(&spec, "%s^{tree}", tip);
+	want = repo_rev(r, spec.buf);
+	rc = conflict_tree_ok(r, want, "the series");
+	free(want);
+	sb_release(&spec);
+	return rc;
 }
 
 /* Continue the defer state machine until done or stopped. */
@@ -196,11 +215,14 @@ int defer_run(struct repo *r)
 				rc = check_replayed(
 					r, failed ? NULL : sb_str(&old),
 					range.buf);
-			}
+			} else if (tip) {
+				rc = same_content(r, tip);
+			} /* which stops until you choose */
+			if (!conflicted || !rc)
+				state_remove(r);
 			free(tip);
 			free(conflicted);
 			free(newc);
-			state_remove(r);
 			goto out;
 		} else {
 			rc = repo_err(r, "unknown defer phase '%s'", phase);
