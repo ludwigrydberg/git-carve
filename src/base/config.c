@@ -41,7 +41,7 @@ static char *git_editor(struct repo *r)
 	return xstrdup(c->editor);
 }
 
-char *repo_committer(struct repo *r)
+static char *repo_committer(struct repo *r)
 {
 	struct config_cache *c = cache(r);
 
@@ -58,6 +58,57 @@ char *repo_committer(struct repo *r)
 		c->committer = id;
 	}
 	return xstrdup(c->committer);
+}
+
+/* What git strips from both ends of a name or an email (ident.c). */
+static bool crud(unsigned char c)
+{
+	return c <= 32 || strchr(",:;<>\"\\'", c);
+}
+
+static void add_without_crud(struct strbuf *sb, const char *s)
+{
+	size_t n = strlen(s);
+
+	while (n && crud((unsigned char)*s)) {
+		s++;
+		n--;
+	}
+	while (n && crud((unsigned char)s[n - 1]))
+		n--;
+	sb_add(sb, s, n);
+}
+
+/* The first of an environment variable and configuration keys set. */
+static const char *first_set(struct repo *r, const char *env, const char *key1,
+			     const char *key2)
+{
+	const char *v = env ? getenv(env) : NULL;
+
+	if (!v || !*v)
+		v = repo_config(r, key1);
+	if ((!v || !*v) && key2)
+		v = repo_config(r, key2);
+	return v && *v ? v : NULL;
+}
+
+char *repo_committer_cfg(struct repo *r)
+{
+	const char *name = first_set(r, "GIT_COMMITTER_NAME", "committer.name",
+				     "user.name");
+	const char *mail = first_set(r, "GIT_COMMITTER_EMAIL",
+				     "committer.email", "user.email");
+	struct strbuf sb = STRBUF_INIT;
+
+	if (!mail)
+		mail = getenv("EMAIL");
+	if (!name || !mail || !*mail)
+		return repo_committer(r);
+	add_without_crud(&sb, name);
+	sb_adds(&sb, " <");
+	add_without_crud(&sb, mail);
+	sb_addch(&sb, '>');
+	return sb_detach(&sb);
 }
 
 int run_editor(struct repo *r, const char *file, int line)

@@ -84,7 +84,10 @@ void message_cut(const char *msg, char cc, struct strbuf *out);
 
 /* The scissors line and what it means, as comment lines c. */
 void add_scissors(struct strbuf *out, char c);
-/* The committer's "Signed-off-by: Name <email>" line, or NULL. */
+/*
+ * The committer's "Signed-off-by: Name <email>" line (repo_committer_cfg,
+ * without a git when the configuration has it), or NULL.
+ */
 char *signoff_line(struct repo *r);
 /*
  * msg with the committer's Signed-off-by added, unless that exact trailer

@@ -232,7 +232,7 @@ void add_scissors(struct strbuf *out, char c)
 
 char *signoff_line(struct repo *r)
 {
-	char *ident = repo_committer(r);
+	char *ident = repo_committer_cfg(r);
 	struct strbuf sb = STRBUF_INIT;
 
 	if (!ident) {

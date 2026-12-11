@@ -25,8 +25,14 @@ int run_editor(struct repo *r, const char *file, int line);
  */
 const char *repo_config(struct repo *r, const char *key);
 
-/* "Name <email>" of the committer (git var, asked once), or NULL. */
-char *repo_committer(struct repo *r);
+/*
+ * "Name <email>" of the committer, or NULL: from the environment and the
+ * configuration as git reads them, without a git (GIT_COMMITTER_NAME,
+ * committer.name or user.name, and GIT_COMMITTER_EMAIL, committer.email,
+ * user.email or EMAIL). Without a name or an email git var says it, asked
+ * once.
+ */
+char *repo_committer_cfg(struct repo *r);
 
 /* repo_config as a copy. */
 char *repo_config_dup(struct repo *r, const char *key);
