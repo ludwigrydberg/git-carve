@@ -147,9 +147,8 @@ static int draw_rows(struct dpane *dp, int y0, int rows, bool active)
 			if (w > 12)
 				puts_at(yy, x + 12, 1, buf);
 			if (w > 13) {
-				int used = put_text_from(yy, x + 13, w - 13,
-							 d->text, d->len,
-							 dp->hscroll);
+				int used = put_dline(yy, x + 13, w - 13, d,
+						     dp->hscroll);
 
 				if (d->no_eol && used + 3 < w - 13)
 					puts_at(yy, x + 13 + used + 1,

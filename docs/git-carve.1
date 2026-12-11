@@ -257,6 +257,16 @@ Whole functions around the changes
 .RB ( "git diff \-W" )
 on / off.
 .TP
+.B gl
+Show whitespace in the diffs and in
+.B D
+on / off, as Vim's list option: a tab as an arrow followed by its
+padding and a trailing space as a dot, or
+.B >
+and
+.B .
+in a terminal without UTF-8.
+.TP
 .B w
 Ignore whitespace changes on / off. This is a view only. While it is on,
 line operations (stage, discard, fixup-to, and edit on a commit's
@@ -582,7 +592,10 @@ go to the top and the bottom of the file.
 Show the commit shown in the Commit section, else HEAD, with the id,
 the subject, trailers, the stat and the diff coloured as
 .B git show
-colours them. Text windows like this one scroll with the movement keys
+colours them. Its diff lines are drawn as the diff panes draw them:
+tab stops count after the + or \- column, so lines indented with a tab
+and with spaces line up as in the file, and whitespace errors on added
+lines are marked. Text windows like this one scroll with the movement keys
 and say which lines they show. The list of search hits and absorb's
 plan are coloured too.
 .B o

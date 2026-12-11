@@ -210,21 +210,6 @@ static void do_message_pane(void)
 				       "shows it");
 }
 
-static void do_resize(void)
-{
-	ui.lay.resizing = true;
-	ui.lay.zoom = false;
-}
-
-static void do_zoom(void)
-{
-	/* the active pane alone on the screen, or back */
-	ui.lay.zoom = !ui.lay.zoom;
-	if (ui.lay.zoom)
-		set_msg(false, "zoomed in: {zoom} zooms out, "
-			       "{next-pane} goes to the next pane");
-}
-
 static void do_all_files(void)
 {
 	ui.all_files = !ui.all_files;
@@ -557,9 +542,9 @@ static void act_help(void)
 static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_SPLIT] = do_split,
 	[ACT_SERIES_PANE] = do_series_pane,
-	[ACT_RESIZE] = do_resize,
+	[ACT_RESIZE] = act_resize,
 	[ACT_MESSAGE_PANE] = do_message_pane,
-	[ACT_ZOOM] = do_zoom,
+	[ACT_ZOOM] = act_zoom,
 	[ACT_ALL_FILES] = do_all_files,
 	[ACT_NEXT_COMMIT] = act_next_commit,
 	[ACT_PREV_COMMIT] = act_prev_commit,
@@ -590,6 +575,7 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_MORE_CONTEXT] = do_view_option,
 	[ACT_LESS_CONTEXT] = do_view_option,
 	[ACT_FUNC_CONTEXT] = do_view_option,
+	[ACT_SHOW_WS] = act_show_ws,
 	[ACT_IGNORE_WS] = do_view_option,
 	[ACT_SCROLL_LEFT] = do_scroll_left,
 	[ACT_SCROLL_RIGHT] = do_scroll_right,

@@ -252,6 +252,7 @@ struct ui_layout {
 	 */
 	bool resizing;
 	bool ov_zoom; /* overlays on the whole screen (o in one) */
+	bool show_ws; /* gl: tabs and trailing spaces shown in diff text */
 	/*
 	 * carve.layout = one, the default, shows one diff pane, the one of
 	 * the cursor's section. two shows the Unstaged and the Staged

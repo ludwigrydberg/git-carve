@@ -186,6 +186,7 @@ keys beyond the quick start:
 | `D` | show the whole commit |
 | `+` `-` | more or fewer context lines |
 | `W` | show whole functions |
+| `gl` | show tabs and trailing spaces |
 | `w` | ignore whitespace |
 | `o` | zoom the pane |
 | `Ctrl-W` | resize the panes with `h` `j` `k` `l` |

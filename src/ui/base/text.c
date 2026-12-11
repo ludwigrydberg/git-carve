@@ -37,12 +37,29 @@ chtype line_ch(chtype acs, char ascii)
 	return ui.cfg.ascii_lines ? (chtype)ascii : acs;
 }
 
-int put_text_from(int y, int x, int maxw, const char *s, size_t len, int skip)
+/* How text is drawn: where tab stops are, and what gl shows. */
+struct text_how {
+	int skip;     /* display columns left out, for scrolling */
+	int col;      /* the tab grid's column where the text starts */
+	size_t trail; /* trailing spaces from this byte on, shown with gl */
+	bool ws;      /* gl: a tab and the trailing spaces shown */
+};
+
+/* One column with glyph g, or c in a terminal without UTF-8. */
+static void put_glyph(int y, int x, const char *g, char c)
 {
+	if (ui.cfg.utf8)
+		mvaddstr(y, x, g);
+	else
+		mvaddch(y, x, (chtype)c);
+}
+
+static int put_text_how(int y, int x, int maxw, const char *s, size_t len,
+			const struct text_how *how)
+{
+	int skip = how->skip, vcol = 0; /* column in the whole line */
 	mbstate_t st;
 	size_t i = 0;
-	int vcol;
-	vcol = 0; /* column in the whole line */
 
 #define COL (vcol - skip)
 #define PUT(ch)                                    \
@@ -61,10 +78,22 @@ int put_text_from(int y, int x, int maxw, const char *s, size_t len, int skip)
 		int w;
 
 		if (c == '\t') {
-			int n = ui.cfg.tabw - vcol % ui.cfg.tabw;
+			int tw = ui.cfg.tabw, at = (vcol + how->col) % tw;
+			int n = tw - (at < 0 ? at + tw : at);
 
+			if (how->ws && vcol >= skip && n--) {
+				put_glyph(y, x + COL, "\xe2\x86\x92", '>');
+				vcol++;
+			}
 			while (n-- && COL < maxw)
 				PUT(' ');
+			i++;
+			continue;
+		}
+		if (c == ' ' && how->ws && i >= how->trail) {
+			if (vcol >= skip)
+				put_glyph(y, x + COL, "\xc2\xb7", '.');
+			vcol++;
 			i++;
 			continue;
 		}
@@ -113,6 +142,36 @@ int put_text_from(int y, int x, int maxw, const char *s, size_t len, int skip)
 #undef PUT
 #undef COL
 	return vcol > skip ? vcol - skip : 0;
+}
+
+int put_text_from(int y, int x, int maxw, const char *s, size_t len, int skip)
+{
+	const struct text_how how = { skip, 0, len, false };
+
+	return put_text_how(y, x, maxw, s, len, &how);
+}
+
+int put_diff_text(int y, int x, int maxw, const char *s, size_t len,
+		  const struct diff_text *dt)
+{
+	const struct text_how how = { dt->skip, dt->col, dt->trail,
+				      ui.lay.show_ws };
+
+	return put_text_how(y, x, maxw, s, len, &how);
+}
+
+int put_dline(int y, int x, int maxw, const struct dline *d, int skip)
+{
+	const struct diff_text dt = { skip, 0, text_trailing(d->text, d->len) };
+
+	return put_diff_text(y, x, maxw, d->text, d->len, &dt);
+}
+
+size_t text_trailing(const char *s, size_t len)
+{
+	while (len && (s[len - 1] == ' ' || s[len - 1] == '\t'))
+		len--;
+	return len;
 }
 
 int put_text(int y, int x, int maxw, const char *s, size_t len)
@@ -183,9 +242,9 @@ static void ws_mark(int y, int x, int maxw, const struct dline *d, size_t a,
 		c1 = maxw;
 	if (c0 >= c1)
 		return;
-	attron(role_attr(C_WS));
-	fill_line(y, x + c0, c1 - c0);
-	attroff(role_attr(C_WS));
+	/* the characters stay, gl's marks among them */
+	mvchgat(y, x + c0, c1 - c0, role_attr(C_WS) & ~A_COLOR,
+		(short)PAIR_NUMBER(role_attr(C_WS)), NULL);
 }
 
 void draw_ws_errors(int y, int x, int maxw, const struct dline *d, int skip)

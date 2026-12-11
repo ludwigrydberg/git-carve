@@ -1333,11 +1333,13 @@ export def ShowCommit()
   endif
   var d = model.DiffRows(a.files, {})
   var lines = ['commit ' .. id, ''] + mapnew(state.CommitMessage(id), (_, l) => '    ' .. l) + ['']
+  var ws = get(st, 'show_ws', false)
   tabnew
   setline(1, lines + d.lines)
   setlocal buftype=nofile bufhidden=wipe noswapfile nomodifiable nowrap
   pane.Colors('carvediff')
   pane.RowSyntaxHere(d.width)
+  ListHere(ws)
   nnoremap <buffer> <silent> q <Cmd>tabclose<CR>
 enddef
 
@@ -1369,6 +1371,26 @@ export def FuncContext()
   st.fctx = !st.fctx
   Reload()
   pane.ShowHunk()
+enddef
+
+# gl: tabs and trailing spaces shown in the diff, as Vim's list does.
+export def ShowWs()
+  var st = state.S()
+  st.show_ws = !get(st, 'show_ws', false)
+  if has_key(st.wins, 'diff')
+    win_execute(st.wins.diff, 'call carve#actions#ListHere(' .. (st.show_ws ? 1 : 0) .. ')')
+  endif
+  state.Say(st.show_ws ? 'whitespace shown: a tab as ' .. (&encoding == 'utf-8' ? "\u2192" : '>') .. ', a trailing space as ' .. (&encoding == 'utf-8' ? "\u00b7" : '.') : 'whitespace not shown')
+enddef
+
+# The current window's list as gl has it (on).
+export def ListHere(on: bool)
+  if on
+    &l:listchars = &encoding == 'utf-8' ? "tab:\u2192 ,trail:\u00b7" : 'tab:> ,trail:.'
+    setlocal list
+  else
+    setlocal nolist
+  endif
 enddef
 
 export def IgnoreWs()

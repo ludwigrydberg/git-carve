@@ -146,3 +146,29 @@ bool message_pane_key(enum action act)
 		return true;
 	}
 }
+
+void act_resize(void)
+{
+	ui.lay.resizing = true;
+	ui.lay.zoom = false;
+}
+
+void act_zoom(void)
+{
+	/* the active pane alone on the screen, or back */
+	ui.lay.zoom = !ui.lay.zoom;
+	if (ui.lay.zoom)
+		set_msg(false, "zoomed in: {zoom} zooms out, "
+			       "{next-pane} goes to the next pane");
+}
+
+void act_show_ws(void)
+{
+	ui.lay.show_ws = !ui.lay.show_ws;
+	set_msg(false,
+		ui.lay.show_ws ? "whitespace shown: a tab as %s, a "
+				 "trailing space as %s" :
+				 "whitespace not shown",
+		ui.cfg.utf8 ? "\xe2\x86\x92" : ">",
+		ui.cfg.utf8 ? "\xc2\xb7" : ".");
+}

@@ -18,5 +18,11 @@ void act_focus_key(void);
 bool message_pane_key(enum action act);
 /* After an action, the pane that was active before it, for ` to go back. */
 void focus_moved(int before);
+/* Ctrl-W: resize the panes. */
+void act_resize(void);
+/* o: the active pane alone on the screen, or back. */
+void act_zoom(void);
+/* gl: tabs and trailing spaces shown in the diffs and in D, or not. */
+void act_show_ws(void);
 
 #endif

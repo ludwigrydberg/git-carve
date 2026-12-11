@@ -40,8 +40,11 @@ static void show_text(const char *title, const char *text, line_paint_fn paint)
 		ALLOC_GROW(lines, n + 1, alloc);
 		lines[n++] = xstrndup(l, len);
 	}
+	if (n && paint == paint_show)
+		paint_show_scan(lines, n);
 	if (n)
 		view_lines_paint(title, lines, n, paint);
+	paint_show_done();
 	for (i = 0; i < n; i++)
 		free(lines[i]);
 	free(lines);

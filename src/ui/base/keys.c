@@ -50,6 +50,7 @@ const struct action_info actions[NACTIONS] = {
 	[ACT_MORE_CONTEXT] = { "more-context", "+ =" },
 	[ACT_LESS_CONTEXT] = { "less-context", "-" },
 	[ACT_FUNC_CONTEXT] = { "function-context", "W" },
+	[ACT_SHOW_WS] = { "show-whitespace", "gl" },
 	[ACT_IGNORE_WS] = { "ignore-whitespace", "w" },
 	[ACT_GOTO] = { "goto-line", ":" },
 	[ACT_SEARCH] = { "search", "/" },

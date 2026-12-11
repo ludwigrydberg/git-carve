@@ -239,6 +239,8 @@ show-commit		D	the commit shown (or HEAD) with message, stat
 more-context less-context  + -	context lines
 function-context	W	whole functions around the changes on/off
 ignore-whitespace	w	ignore whitespace on/off, a view only
+show-whitespace		gl	tabs and trailing spaces shown on/off, as
+				'list' with tab:→ and trail:·
 search			g/	Files: only the files whose path matches (smart
 				case), as the TUI's / there; <Esc> clears it
 search-list		g/	every line of the diff matching a pattern, in

@@ -272,6 +272,13 @@ const struct help_action help_actions[] = {
 	  "ignore whitespace changes on/off; a view only: line "
 	  "operations are off meanwhile",
 	  NULL, HELP_DIFF },
+	{ SEC_VIEW, "show-whitespace", "show tabs and trailing spaces",
+	  "show whitespace in the diffs and in D on/off: a tab as an arrow "
+	  "and its padding, a trailing space as a dot (> and . without "
+	  "UTF-8)",
+	  "show whitespace in the diffs on/off, as Vim's list: a tab as an "
+	  "arrow, a trailing space as a dot",
+	  HELP_DIFF },
 	{ SEC_VIEW, "load-diff", "load a diff that is big or skipped",
 	  "load the diff of the file although it is big or "
 	  "carve.skipDiff names it",

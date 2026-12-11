@@ -12,14 +12,77 @@
  * Line k of lines at (y, x) in at most maxw columns, the parts paint
  * returns in their attributes and the rest plain.
  */
+/* Which lines of the text D shows are lines of a diff (after a @@). */
+static bool *show_body;
+static size_t show_n;
+
+void paint_show_scan(char *const *lines, size_t n)
+{
+	bool in = false;
+	size_t i;
+
+	free(show_body);
+	show_body = xcalloc(n + 1, sizeof(*show_body));
+	show_n = n;
+	for (i = 0; i < n; i++) {
+		const char *l = lines[i];
+
+		if (!strncmp(l, "diff --git ", 11))
+			in = false;
+		else if (!strncmp(l, "@@", 2))
+			in = true;
+		else
+			show_body[i] = in &&
+				       (*l == '+' || *l == '-' || *l == ' ');
+	}
+}
+
+void paint_show_done(void)
+{
+	free(show_body);
+	show_body = NULL;
+	show_n = 0;
+}
+
+static bool body_line(line_paint_fn paint, size_t k)
+{
+	return paint == paint_show && k < show_n && show_body[k];
+}
+
+/* A line drawn in parts, and how far it got. */
+struct line_at {
+	const char *l;
+	size_t trail; /* text_trailing of l */
+	bool body;    /* a line of a diff */
+	int done;     /* the columns drawn so far */
+};
+
+/*
+ * Part [pos, pos + len) of the line, drawn as a diff's text when it is a
+ * diff's: the tab stops after the + or - column, and gl's marks.
+ */
+static int put_part(int y, int x, int maxw, struct line_at *at, size_t pos,
+		    size_t len)
+{
+	struct diff_text dt = { 0, at->done - 1,
+				at->trail > pos ? at->trail - pos : 0 };
+	int used = at->body ? put_diff_text(y, x, maxw, at->l + pos, len, &dt) :
+			      put_text_from(y, x, maxw, at->l + pos, len, 0);
+
+	at->done += used;
+	return used;
+}
+
 void draw_painted(int y, int x, int maxw, char *const *lines, size_t n,
 		  size_t k, line_paint_fn paint)
 {
 	const char *l = lines[k];
+	size_t len = strlen(l), pos = 0, ns, j;
+	struct line_at at = { l, text_trailing(l, len), body_line(paint, k),
+			      0 };
 	struct span sp[16];
-	size_t ns = paint ? paint(lines, n, k, sp, ARRAY_SIZE(sp)) : 0;
-	size_t len = strlen(l), pos = 0, j;
 
+	ns = paint ? paint(lines, n, k, sp, ARRAY_SIZE(sp)) : 0;
 	for (j = 0; j <= ns && maxw > 0; j++) {
 		size_t from = j < ns ? sp[j].from : len;
 		int used;
@@ -27,8 +90,7 @@ void draw_painted(int y, int x, int maxw, char *const *lines, size_t n,
 		if (from > len)
 			from = len;
 		if (from > pos) {
-			used = put_text_from(y, x, maxw, l + pos, from - pos,
-					     0);
+			used = put_part(y, x, maxw, &at, pos, from - pos);
 			x += used;
 			maxw -= used;
 			pos = from;
@@ -40,7 +102,7 @@ void draw_painted(int y, int x, int maxw, char *const *lines, size_t n,
 		if (sp[j].to <= pos)
 			continue;
 		attron(sp[j].a);
-		used = put_text_from(y, x, maxw, l + pos, sp[j].to - pos, 0);
+		used = put_part(y, x, maxw, &at, pos, sp[j].to - pos);
 		attroff(sp[j].a);
 		x += used;
 		maxw -= used;
@@ -79,9 +141,41 @@ static attr_t diff_attr(const char *l)
 	return 0;
 }
 
+/*
+ * An added line of D: green, with the whitespace errors the diff panes
+ * mark (draw_ws_errors) in their colour.
+ */
+static size_t paint_added(const char *l, struct span *sp, size_t max)
+{
+	size_t len = strlen(l), end = len, ns = 0, at = 0, i, j;
+	attr_t add = role_attr(C_ADD), ws = role_attr(C_WS);
+
+	if (ui.cfg.ws_trailing)
+		end = text_trailing(l, len);
+	for (i = 1;
+	     ui.cfg.ws_space_tab && i < end && (l[i] == ' ' || l[i] == '\t');
+	     i = j) {
+		for (j = i; j < end && l[j] == ' '; j++)
+			;
+		if (j == i) {
+			j++;
+			continue;
+		}
+		if (j < end && l[j] == '\t') {
+			ns = span_add(sp, ns, max, at, i, add);
+			ns = span_add(sp, ns, max, i, j, ws);
+			at = j;
+		}
+	}
+	ns = span_add(sp, ns, max, at, end, add);
+	return span_add(sp, ns, max, end, len, ws);
+}
+
 static size_t paint_diff(char *const *lines, size_t n, size_t i,
 			 struct span *sp, size_t max)
 {
+	if (body_line(paint_show, i) && *lines[i] == '+')
+		return paint_added(lines[i], sp, max);
 	return span_add(sp, 0, max, 0, strlen(lines[i]), diff_attr(lines[i]));
 }
 

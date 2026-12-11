@@ -18,6 +18,23 @@ attr_t role_attr(int role);
  */
 int put_text_from(int y, int x, int maxw, const char *s, size_t len, int skip);
 int put_text(int y, int x, int maxw, const char *s, size_t len);
+/*
+ * A diff line's text as put_text_from draws it, its tab stops counted
+ * from dt->col (the + or - of a line in git show's text makes it -1),
+ * and with gl a tab as an arrow and the spaces from dt->trail on
+ * (text_trailing of the whole line, minus where s starts) as dots.
+ */
+struct diff_text {
+	int skip;     /* display columns left out, for scrolling */
+	int col;      /* the tab grid's column where s starts */
+	size_t trail; /* the trailing spaces, from this byte of s on */
+};
+int put_diff_text(int y, int x, int maxw, const char *s, size_t len,
+		  const struct diff_text *dt);
+/* The text of a diff pane's line d, as put_diff_text draws it. */
+int put_dline(int y, int x, int maxw, const struct dline *d, int skip);
+/* Where the trailing spaces and tabs of s (len bytes) start. */
+size_t text_trailing(const char *s, size_t len);
 int puts_at(int y, int x, int maxw, const char *s);
 /* Display column where byte n of s starts, measured as put_text_from does. */
 int text_col(const char *s, size_t len, size_t n);

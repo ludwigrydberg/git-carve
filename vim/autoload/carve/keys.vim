@@ -56,6 +56,7 @@ const TABLE = [
   ['less-context', '-', 'fds', A .. 'Context(-1)', ''],
   ['function-context', 'W', 'fds', A .. 'FuncContext()', ''],
   ['ignore-whitespace', 'w', 'fds', A .. 'IgnoreWs()', ''],
+  ['show-whitespace', 'gl', 'fds', A .. 'ShowWs()', ''],
   ['search', 'g/', 'f', A .. 'Filter()', ''],
   ['search-list', 'g/', 'ds', A .. 'SearchList()', ''],
   ['all-files', 'gD', 'fds', A .. 'AllFiles()', ''],
