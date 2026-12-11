@@ -16,6 +16,7 @@
 #include "ops/fixup.h"
 #include "ops/defer.h"
 #include "ops/squash.h"
+#include "ops/signoff.h"
 #include "read/diffload.h"
 #include "read/selection.h"
 #include "cli/args.h"
@@ -350,6 +351,25 @@ int cmd_fixup(struct repo *r, int argc, char **argv)
 	return series_result(r, fixup_commit(r, pos[0], &o),
 			     o.amend ? "made an amend! commit" :
 				       "made a fixup! commit");
+}
+
+/* signoff: your Signed-off-by on the commits of the series without it. */
+int cmd_signoff(struct repo *r, int argc, char **argv)
+{
+	const struct opt opts[] = { { NULL, NULL, NULL, NULL } };
+	static const char u[] = "signoff [<base>]";
+	struct strbuf msg = STRBUF_INIT;
+	const char *pos[1] = { NULL };
+	int np, rc;
+
+	np = parse_args(r, argc, argv, opts, pos, 1, u);
+	if (np < 0)
+		return -1;
+	rc = series_signoff(r, np ? pos[0] : NULL, &msg);
+	if (!rc)
+		printf("%s\n", sb_str(&msg));
+	sb_release(&msg);
+	return rc ? -1 : 0;
 }
 
 int cmd_squash(struct repo *r, int argc, char **argv)

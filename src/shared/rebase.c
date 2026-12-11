@@ -585,7 +585,10 @@ int series_list(struct repo *r, struct strbuf *out, char **base)
 	struct argv a = ARGV_INIT;
 	int rc;
 
-	argv_pushl(&a, "log", "--first-parent", "--format=%H %h %s", NULL);
+	argv_pushl(&a, "log", "--first-parent",
+		   "--format=%H %h %s%x1f%P%x1f"
+		   "%(trailers:unfold,separator=%x1e)",
+		   NULL);
 	series_revs(r, &a, base);
 	argv_push(&a, "--");
 	rc = git_argv(r, &a, out, NULL);

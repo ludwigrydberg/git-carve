@@ -25,6 +25,7 @@ const struct op_info op_table[NOPERS] = {
 	[OPER_REMOVE] = { "remove", UNDO_WORKTREE, false },
 	[OPER_REWORD] = { "reword", UNDO_INDEX, false },
 	[OPER_SET_STAGED] = { "set-staged", UNDO_INDEX, true },
+	[OPER_SIGNOFF] = { "signoff", UNDO_INDEX, false },
 	[OPER_SPLIT] = { "split", UNDO_INDEX, false },
 	[OPER_SQUASH] = { "squash", UNDO_INDEX, false },
 	[OPER_SQUASH_INTO] = { "squash-into", UNDO_INDEX, false },

@@ -61,6 +61,7 @@ static const char usage_text[] =
 	"   split --finish|--abort|--status  the split in progress\n"
 	"   fixup [--amend [-m <msg>]] <commit> a fixup! (amend!) commit of the staged\n"
 	"                                    changes, for squash\n"
+	"   signoff [<base>]                 your Signed-off-by on the commits without it\n"
 	"   squash [--dry-run] [<base>]      squash the fixup!/amend! commits into theirs\n"
 	"   squash-into [--squash | -m <msg>] <target> <commit>...\n"
 	"                                    squash commits into an older one\n"
@@ -208,6 +209,7 @@ static const struct cmd cmds[] = {
 	{ "set-staged", cmd_set_staged, 0, OPER_SET_STAGED },
 	{ "show", cmd_show, 0, OPER_NONE },
 	{ "split", cmd_split, 0, OPER_SPLIT },
+	{ "signoff", cmd_signoff, 0, OPER_SIGNOFF },
 	{ "squash", cmd_squash, 0, OPER_SQUASH },
 	{ "squash-into", cmd_squash_into, 0, OPER_SQUASH_INTO },
 	{ "stage", cmd_stage, 0, OPER_STAGE },

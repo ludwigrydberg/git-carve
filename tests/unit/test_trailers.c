@@ -1,0 +1,230 @@
+// SPDX-License-Identifier: MIT
+/*
+ * The trailer block of a message (shared/trailers.c): cases of its own, and
+ * random messages read and signed off as git interpret-trailers does.
+ */
+#include "base/spawn.h"
+#include "shared/trailers.h"
+#include "unit.h"
+
+#include <stdlib.h>
+
+#define ME "Signed-off-by: T <t@t>"
+
+/* The trailers of msg as "token: value" lines, as --parse prints them. */
+static char *parsed(const char *msg)
+{
+	struct strbuf sb = STRBUF_INIT;
+	struct trailers t;
+	size_t i;
+
+	trailers_parse(msg, strlen(msg), &t);
+	for (i = 0; i < t.n; i++)
+		if (t.t[i].token)
+			sb_addf(&sb, "%s: %s\n", t.t[i].token, t.t[i].value);
+	trailers_release(&t);
+	sb_adds(&sb, "");
+	return sb_detach(&sb);
+}
+
+static const char *no_config[] = { "GIT_CONFIG_NOSYSTEM=1",
+				   "GIT_CONFIG_GLOBAL=/dev/null", NULL };
+
+/* git interpret-trailers with args on msg, without any configuration. */
+static char *git_trailers(const char *msg, const char *const *args)
+{
+	struct strbuf out = STRBUF_INIT, line = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
+	struct run_opts o = { 0 };
+	size_t i;
+
+	o.in = msg;
+	o.inlen = strlen(msg);
+	o.env = no_config;
+	argv_push(&a, "interpret-trailers");
+	for (i = 0; args[i]; i++)
+		argv_push(&a, args[i]);
+	if (run_git(&a, &o, &out, NULL))
+		fprintf(stderr, "git interpret-trailers failed\n");
+	argv_clear(&a);
+	sb_release(&line);
+	sb_adds(&out, "");
+	return sb_detach(&out);
+}
+
+/* --parse prints "Token: " for an empty value, we "Token:" then too */
+static void rtrim_lines(char *s)
+{
+	char *r = s, *w = s;
+
+	for (; *r; r++) {
+		if (*r == '\n')
+			while (w > s && w[-1] == ' ')
+				w--;
+		*w++ = *r;
+	}
+	*w = '\0';
+}
+
+static void check_parse(const char *msg)
+{
+	static const char *const args[] = { "--parse", NULL };
+	char *got = parsed(msg), *want = git_trailers(msg, args);
+
+	rtrim_lines(got);
+	rtrim_lines(want);
+	unit_checks++;
+	if (strcmp(got, want)) {
+		unit_failures++;
+		fprintf(stderr, "--- message:\n%s--- got:\n%s--- git:\n%s---\n",
+			msg, got, want);
+	}
+	free(got);
+	free(want);
+}
+
+static void check_add(const char *msg)
+{
+	static const char *const args[] = { "--if-exists", "addIfDifferent",
+					    "--trailer", ME, NULL };
+	struct strbuf got = STRBUF_INIT;
+	char *want = git_trailers(msg, args);
+
+	trailers_add(msg, strlen(msg), ME, &got);
+	unit_checks++;
+	if (strcmp(sb_str(&got), want)) {
+		unit_failures++;
+		fprintf(stderr, "--- message:\n%s--- got:\n%s--- git:\n%s---\n",
+			msg, sb_str(&got), want);
+	}
+	sb_release(&got);
+	free(want);
+}
+
+static void test_cases(void)
+{
+	static const char *const msgs[] = {
+		"",
+		"title\n",
+		"title\n\nSigned-off-by: A <a@a>\n",
+		("drv: fix the probe\n\nbody text\n\nAcked-by: B <b@b>\n"
+		 "Signed-off-by: A <a@a>\n"),
+		/* text before a Signed-off-by, no blank line */
+		"title\n\nbody text\nSigned-off-by: A <a@a>\n",
+		/* three text lines and one trailer: not a block */
+		"title\n\na\nb\nc\nd\nSigned-off-by: A <a@a>\n",
+		/* no known trailer, some text: not a block */
+		"title\n\ntext\nAcked-by: B\n",
+		"title\n\nAcked-by : B\nToken:value\n",
+		"title\n\nLink: https://x/y\n  continued\n\tand more\n",
+		"title\n\nnot a token: x\n",
+		"title\n\n:x\nSigned-off-by: A\n",
+		"title\n\n(cherry picked from commit 1234)\nAcked-by: B\n",
+		"title\n\nSigned-off-by: A\n# a comment\n\n\n",
+		"title\n\nSigned-off-by: A\n---\nfoo: bar\n",
+		"title only no newline",
+		"title\nsecond title line\n\nSigned-off-by: A\n",
+		"title\n\nSigned-off-by: A\n\n",
+		"title\n\nFixes: 123456789abc (\"drv: x\")\nCc: x@y\n",
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(msgs) / sizeof(*msgs); i++) {
+		check_parse(msgs[i]);
+		/* git interpret-trailers writes "Acked-by : B" anew */
+		if (!strstr(msgs[i], "Acked-by : B"))
+			check_add(msgs[i]);
+	}
+}
+
+static unsigned long long seed = 42;
+
+static unsigned rnd(unsigned n)
+{
+	seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+	return (unsigned)(seed >> 33) % n;
+}
+
+/* A random message: a title, maybe a body, a last paragraph of lines. */
+static void random_message(struct strbuf *sb, bool plain)
+{
+	static const char *const lines[] = {
+		"Signed-off-by: A <a@a>",
+		ME,
+		"Acked-by: B <b@b>",
+		"Co-developed-by: C <c@c>",
+		"Reviewed-by: D",
+		"Fixes: 123456789abc (\"drv: x\")",
+		"Link: https://lore/x",
+		"some text",
+		"text: with a colon later",
+		"Token : spaced",
+		"token:tight",
+		"not a token: x",
+		"(cherry picked from commit 0123)",
+		" a continuation",
+		"\ttab continuation",
+		"# a comment",
+		"---",
+		"",
+		"x",
+	};
+	unsigned n = plain ? 13 : sizeof(lines) / sizeof(*lines), k, i;
+
+	sb_reset(sb);
+	sb_adds(sb, rnd(4) ? "drv: a title\n" : "title: colon\n");
+	if (rnd(3))
+		sb_adds(sb, "\nbody line\n");
+	if (rnd(4))
+		sb_addch(sb, '\n');
+	k = rnd(7);
+	for (i = 0; i < k; i++) {
+		unsigned j = rnd(n);
+
+		/* the plain lines for adding: no text with a colon */
+		if (plain && (j == 8 || j == 9 || j == 10 || j == 11))
+			j = 7;
+		sb_addf(sb, "%s\n", lines[j]);
+	}
+	if (!plain && rnd(5) == 0)
+		sb_adds(sb, "\n");
+}
+
+static void test_random(void)
+{
+	const char *iters = getenv("FUZZ_ITERS");
+	int n = iters ? atoi(iters) : 200, i;
+	struct strbuf sb = STRBUF_INIT;
+
+	for (i = 0; i < n; i++) {
+		random_message(&sb, false);
+		check_parse(sb_str(&sb));
+		random_message(&sb, true);
+		check_add(sb_str(&sb));
+	}
+	sb_release(&sb);
+}
+
+static void test_problems(void)
+{
+	CHECK_INT(trailers_problems("", ME), TR_NO_SIGNOFF);
+	CHECK_INT(trailers_problems(ME, ME), 0);
+	CHECK_INT(trailers_problems("signed-off-by: T <t@t>", ME), 0);
+	CHECK_INT(trailers_problems("Acked-by: B\x1e" ME, ME), 0);
+	CHECK_INT(trailers_problems("Co-developed-by: C <c@c>\x1e"
+				    "Signed-off-by: C <c@c>\x1e" ME,
+				    ME),
+		  0);
+	CHECK_INT(trailers_problems("Co-developed-by: C <c@c>\x1e" ME, ME),
+		  TR_CODEV);
+	CHECK_INT(trailers_problems(ME "\x1e" ME, ME), TR_DUPLICATE);
+	CHECK_INT(trailers_problems("some text\x1e" ME, ME), TR_TEXT);
+}
+
+int main(void)
+{
+	RUN(test_cases);
+	RUN(test_random);
+	RUN(test_problems);
+	return unit_done("test_trailers");
+}

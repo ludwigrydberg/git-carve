@@ -209,6 +209,7 @@ run() {
 	act_req squash '{"op":"squash"}'
 	act_req squash-into-plan "{\"op\":\"squash-into-plan\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
 	act_req squash-into "{\"op\":\"squash-into\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
+	act_req signoff '{"op":"signoff"}'
 	printf 'c2 absorbed\nd2\nx2\ne2\n' >s2.c
 	act_req absorb-plan '{"op":"absorb-plan"}'
 	act_req absorb '{"op":"absorb"}'

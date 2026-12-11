@@ -142,7 +142,7 @@ static int list_series(struct repo *r, const char *base, struct squash_plan *p)
 	}
 	argv_push(&a, "--");
 	if (run_git(&a, NULL, &out, NULL)) {
-		repo_err(r, "cannot list the commits of the series");
+		repo_err(r, SERIES_LIST_ERR);
 		goto out;
 	}
 	/* the records come newest first and are stored oldest first */

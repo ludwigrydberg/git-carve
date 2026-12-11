@@ -4,6 +4,8 @@
  * files, the series, a commit, the diffs and the message being written.
  */
 #include "serve/requests.h"
+#include "shared/trailers.h"
+#include "shared/message.h"
 #include "read/status.h"
 #include "read/untracked.h"
 #include "read/difflimits.h"
@@ -15,7 +17,6 @@
 #include "shared/cdiff.h"
 #include "ops/help.h"
 #include "shared/rebase.h"
-#include "shared/message.h"
 #include "ops/ops.h"
 #include "ops/split.h"
 #include "base/revs.h"
@@ -90,9 +91,70 @@ int req_status(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	return 0;
 }
 
-/* The commits of a git log --format="%H %h %s" as the JSON list key. */
+/*
+ * What is wrong with the trailers of a line of series_list's, as TR_*: 0
+ * for a merge and for a line of another log.
+ */
+static unsigned line_trailers(const char *l, size_t len, const char *me)
+{
+	const char *end = l + len, *e = memchr(l, 0x1f, len), *t;
+	unsigned bad;
+	char *block;
+
+	t = e ? memchr(e + 1, 0x1f, (size_t)(end - e - 1)) : NULL;
+	if (!t || memchr(e + 1, ' ', (size_t)(t - e - 1)))
+		return 0;
+	block = xstrndup(t + 1, (size_t)(end - t - 1));
+	bad = trailers_problems(block, me);
+	free(block);
+	return bad;
+}
+
+/*
+ * Whether a commit of series_list's log has me's Signed-off-by, or the
+ * configuration asks for it, so a missing one counts (trailers_shown).
+ */
+static bool series_signs(struct repo *r, const struct strbuf *log,
+			 const char *me)
+{
+	const char *p = sb_str(log), *end = p + log->len, *l;
+	size_t len;
+
+	if (!me)
+		return false;
+	if (config_signoff(r))
+		return true;
+	while ((l = next_line(&p, end, &len))) {
+		const char *e = memchr(l, 0x1f, len);
+		const char *t =
+			e ? memchr(e + 1, 0x1f, (size_t)(l + len - e - 1)) :
+			    NULL;
+
+		if (t && !memchr(e + 1, ' ', (size_t)(t - e - 1)) &&
+		    !(line_trailers(l, len, me) & TR_NO_SIGNOFF))
+			return true;
+	}
+	return false;
+}
+
+/* The trailers field of a line of series_list's: what is wrong. */
+static void add_trailers(const char *l, size_t len, const char *me, bool signs,
+			 struct strbuf *out)
+{
+	unsigned bad = trailers_shown(line_trailers(l, len, me), signs);
+
+	if (bad)
+		json_add_field(out, "trailers", trailers_what(bad),
+			       strlen(trailers_what(bad)));
+}
+
+/*
+ * The commits of a git log --format="%H %h %s" as the JSON list key, or
+ * of series_list's with the trailers field as me signs off (signs as
+ * trailers_shown has it).
+ */
 static void add_commits(const char *key, const struct strbuf *log,
-			struct strbuf *out)
+			const char *me, bool signs, struct strbuf *out)
 {
 	const char *p = sb_str(log), *end = p + log->len, *l;
 	bool first = true;
@@ -108,9 +170,14 @@ static void add_commits(const char *key, const struct strbuf *log,
 		sb_adds(out, first ? "{\"id\":" : ",{\"id\":");
 		first = false;
 		json_add_str(out, l, (size_t)(s1 - l));
+		const char *e =
+			memchr(s2 + 1, 0x1f, (size_t)(l + len - s2 - 1));
+
 		json_add_field(out, "short", s1 + 1, (size_t)(s2 - s1 - 1));
 		json_add_field(out, "subject", s2 + 1,
-			       (size_t)(l + len - s2 - 1));
+			       (size_t)((e ? e : l + len) - s2 - 1));
+		if (e)
+			add_trailers(l, len, me, signs, out);
 		sb_addch(out, '}');
 	}
 	sb_addch(out, ']');
@@ -125,7 +192,7 @@ int req_series(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
 	struct strbuf log = STRBUF_INIT, older = STRBUF_INIT;
 	const char *below = json_get(q, "below");
-	char *base = NULL;
+	char *base = NULL, *me;
 	int n = 0;
 
 	if (below && (parse_int(below, NULL, &n) || n < 0))
@@ -138,9 +205,12 @@ int req_series(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	if (n > 0 && have_head(r))
 		series_older(r, &log, n, &older);
 	json_add_field(out, "base", base ? base : "", base ? strlen(base) : 0);
-	add_commits("commits", &log, out);
+	me = signoff_line(r);
+	sb_reset(&r->err); /* no identity: nothing marked */
+	add_commits("commits", &log, me, series_signs(r, &log, me), out);
 	if (n > 0)
-		add_commits("older", &older, out);
+		add_commits("older", &older, NULL, false, out);
+	free(me);
 	free(base);
 	sb_release(&log);
 	sb_release(&older);

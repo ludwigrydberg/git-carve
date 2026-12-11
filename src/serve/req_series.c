@@ -12,6 +12,7 @@
 #include "ops/undo.h"
 #include "ops/fixup.h"
 #include "ops/squash.h"
+#include "ops/signoff.h"
 #include "ops/ask.h"
 #include "ops/absorb.h"
 #include "ops/move.h"
@@ -231,6 +232,18 @@ int req_squash(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	}
 	squash_plan_release(&p);
 	sb_release(&plan);
+	return rc;
+}
+
+/* signoff: your Signed-off-by on the commits of the series without it. */
+int req_signoff(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	struct strbuf done = STRBUF_INIT;
+	int rc = series_signoff(r, json_get(q, "base"), &done);
+
+	if (!rc)
+		add_msg(out, done.buf);
+	sb_release(&done);
 	return rc;
 }
 

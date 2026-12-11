@@ -200,6 +200,19 @@ as git 2.32's
 .B \-\-fixup=amend:
 makes it. Nothing is rewritten.
 .TP
+.BI "signoff " "\fR[\fIbase\fR]"
+Add your Signed-off-by to every commit of the series
+.RI ( base ..HEAD,
+by default @{upstream}..HEAD, without an upstream the series of the
+Series pane in git-carve(1)) that has none, at the end of its trailer
+block as
+.B git commit \-s
+puts it. The other lines of the messages stay as they are. The commits
+are made again with the same trees, without a rebase, in one rewrite and
+one undo entry. Without an upstream and a remote-tracking branch it
+needs the base. Merges, commit.gpgsign and an operation in progress are
+refused.
+.TP
 .BI "squash " "\fR[\fB\-\-dry\-run\fR] [\fIbase\fR]"
 Squash the
 .BR fixup! ,
