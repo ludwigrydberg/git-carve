@@ -34,10 +34,11 @@ or the rest of your system do while git-carve runs?
    another program wrote to the index or a file while it was working. It
    refuses instead.
 6. **Your git config cannot change the result.** A diff prefix, a
-   colour setting, `apply.whitespace=fix` or `core.autocrlf` in your
-   config never changes what gets staged or committed. Your hooks,
-   signing and fsmonitor are still used, because git-carve runs the real
-   git binary.
+   colour setting, an external diff or `apply.whitespace=fix` in your
+   config never changes what gets staged or committed. Line-end
+   conversion (`core.autocrlf`) applies as it does for `git add`:
+   staging every line gives the blob `git add` gives. Your hooks, signing and fsmonitor are still used, because
+   git-carve runs the real git binary.
 
 ## How git-carve keeps them
 

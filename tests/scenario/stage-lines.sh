@@ -76,3 +76,16 @@ carve stage pair.c o3,n3 || fail "stage second pair"
 assert_index pair.c pair.c
 carve unstage pair.c o2,n2 || fail "unstage pair"
 assert_index_text pair.c 'x\ntimeout = 100;\nprobed device\ny\n'
+
+# line-end conversion applies as for git add: CRLF lines staged with
+# core.autocrlf=input give the blob git add gives (I2)
+git config core.autocrlf input
+printf 'a\nb\nc\n' >crlf.txt
+commit_all "crlf base"
+printf 'a\r\nB\r\nc\r\nd\r\n' >crlf.txt
+carve stage crlf.txt o2,n2,n4 2>/dev/null || fail "stage crlf"
+staged=$(git rev-parse :crlf.txt)
+git reset -q
+git add crlf.txt 2>/dev/null
+[ "$staged" = "$(git rev-parse :crlf.txt)" ] || fail "crlf: not as git add"
+git config --unset core.autocrlf
