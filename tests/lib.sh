@@ -339,6 +339,29 @@ need_git_replay() {
 	have_git_replay || skip "git replay needs git 2.44"
 }
 
+# The index setups the readers of the index file are checked with: the
+# versions, a split index, one without its checksum and a sparse index.
+INDEX_SETUPS="v2 v3 v4 split skiphash sparse"
+
+# index_setup <setup> <folder...>: the index of the repository here in that
+# setup, a sparse one with the folders given in its cone (outside/ in the
+# commit stays out). Fails when this git has no such setup.
+index_setup() {
+	case $1 in
+	v[234]) git update-index --index-version "${1#v}" ;;
+	split) git config core.splitIndex true &&
+		git update-index --split-index ;;
+	skiphash) git config index.skipHash true &&
+		git read-tree HEAD ;;
+	sparse) shift
+		git config advice.sparseIndexExpanded false
+		git sparse-checkout set --cone --sparse-index "$@" \
+			>/dev/null 2>&1 &&
+		git ls-files --sparse | grep -q '^outside/$' ;;
+	*) fail "index_setup $1" ;;
+	esac
+}
+
 # have_merge_tree_stream: whether git is 2.49 or newer, where git
 # merge-tree --stdin answers each merge at once and squash, absorb and
 # fixup-to into several commits go without a rebase
