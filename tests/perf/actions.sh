@@ -183,6 +183,8 @@ run() {
 	act_req diff '{"op":"diff","path":"a.c"}'
 	act_req diff-all '{"op":"diff","all":true}'
 	act_req show '{"op":"show","commit":"HEAD","all":true}'
+	act_req place '{"op":"place","commit":"HEAD","path":"a.c","line":1}'
+	act_req place-first '{"op":"place","commit":"HEAD","path":"a.c"}'
 	act_req message '{"op":"message"}'
 	act_req template '{"op":"template"}'
 	act_req help '{"op":"help"}'

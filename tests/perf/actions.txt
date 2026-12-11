@@ -8,6 +8,8 @@ commit-message gits 1 reads 0 scans 0
 diff gits 1 reads 1 scans 0
 diff-all gits 1 reads 1 scans 1
 show gits 1 reads 0 scans 0
+place gits 1 reads 1 scans 0 # one git diff -U0 of the file since the commit
+place-first gits 3 reads 2 scans 0 # the commit's diff of the file as show loads it, then place
 message gits 0 reads 0 scans 0
 template gits 1 reads 1 scans 0
 help gits 0 reads 0 scans 0

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The commands that make commits, split one and show one. */
 #include "cli/cmds/commits.h"
+#include "read/linemap.h"
 #include "read/diff.h"
 #include "base/git.h"
 #include "ops/split.h"
@@ -194,6 +195,62 @@ int cmd_split(struct repo *r, int argc, char **argv)
 		printf("(In your rebase: continue it after the finish.)\n");
 	split_state_release(&st);
 	return 0;
+}
+
+/*
+ * place: where line (the first the commit changes without one) of path in
+ * commit is in the work tree, as E opens it. -w: the first line the work
+ * tree changes in path.
+ */
+int cmd_place(struct repo *r, int argc, char **argv)
+{
+	static const char u[] = "place (-w <path> | <commit> <path> [<line>])";
+	struct strbuf note = STRBUF_INIT;
+	const char *pos[3], *wt = NULL;
+	struct fdiff *fd = NULL;
+	const struct opt opts[] = {
+		{ "--worktree", "-w", &wt, NULL },
+		{ NULL, NULL, NULL, NULL },
+	};
+	int np, line = 0, rc;
+	struct wt_place p;
+	char *path;
+
+	np = parse_args(r, argc, argv, opts, pos, 3, u);
+	if (np < 0)
+		return -1;
+	if (wt && np)
+		return usage_err(r, u);
+	if (wt) {
+		path = path_arg(r, wt);
+		rc = path ? worktree_first_line(r, path, &line) : -1;
+		if (!rc)
+			printf("%s:%d\n", path, line);
+		free(path);
+		return rc ? -1 : 0;
+	}
+	if (np < 2 || (np == 3 && (parse_int(pos[2], NULL, &line) || line < 1)))
+		return usage_err(r, u);
+	path = path_arg(r, pos[1]);
+	if (!path)
+		return -1;
+	rc = line ? 0 :
+		    load_commit_path_diff(r, pos[0], path, NULL, &fd, &note);
+	if (!rc && !line)
+		line = fdiff_first_line(fd);
+	if (!rc)
+		rc = worktree_place(r, pos[0], path, line, &p);
+	if (!rc) {
+		printf("%s:%d\n", p.path, p.line);
+		if (p.moved)
+			printf("%s\n", PLACE_MOVED_MSG);
+		free(p.path);
+	}
+	fdiff_free(fd);
+	free(fd);
+	free(path);
+	sb_release(&note);
+	return rc ? -1 : 0;
 }
 
 int cmd_show(struct repo *r, int argc, char **argv)

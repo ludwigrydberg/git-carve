@@ -14,6 +14,7 @@ int cmd_prefix(struct repo *r, int argc, char **argv);
 int cmd_message(struct repo *r, int argc, char **argv);
 int cmd_commit(struct repo *r, int argc, char **argv);
 int cmd_split(struct repo *r, int argc, char **argv);
+int cmd_place(struct repo *r, int argc, char **argv);
 int cmd_show(struct repo *r, int argc, char **argv);
 
 #endif

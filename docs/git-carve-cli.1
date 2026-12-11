@@ -71,6 +71,22 @@ Stage or unstage the selected lines. Unstage uses the numbers of
 .BI "stage-file " path... ", unstage-file " path...
 Whole files.
 .TP
+.BI "place " "commit path " "\fR[\fIline\fR]" ", place \-w " path
+Print where line of
+.I path
+in
+.I commit
+is in the work tree as
+.IR path : line ,
+as
+.B E
+opens it. Without a line it is the first line the commit changes. A
+line changed since is the nearest one, said on a second line. A
+renamed file is followed and a file deleted since is refused.
+.B \-w
+prints the first line the work tree changes in
+.IR path .
+.TP
 .B renames
 List staged renames and renames in the work tree, with their
 similarity.

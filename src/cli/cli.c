@@ -29,6 +29,10 @@ static const char usage_text[] =
 	"Looking at changes\n"
 	"   diff [--cached] <path>           annotated diff with old/new line numbers\n"
 	"   show <commit> [<path>]           the same for a commit (no path: its files)\n"
+	"   place (-w <path> | <commit> <path> [<line>])\n"
+	"                                    where a line of a commit is in the\n"
+	"                                    work tree (no line: the first changed,\n"
+	"                                    -w: the work tree's first change)\n"
 	"   renames                          staged and work-tree renames\n"
 	"\n"
 	"Staging\n"
@@ -208,6 +212,7 @@ static const struct cmd cmds[] = {
 	{ "drop", cmd_drop, 's', OPER_DROP },
 	{ "reword", cmd_reword, 0, OPER_REWORD },
 	{ "edit", cmd_edit, 0, OPER_EDIT },
+	{ "place", cmd_place, 0, OPER_NONE },
 	{ "prefix", cmd_prefix, 0, OPER_NONE },
 	{ "renames", cmd_renames, 0, OPER_NONE },
 	{ "resolve", cmd_resolve, 0, OPER_NONE },

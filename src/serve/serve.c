@@ -40,6 +40,7 @@ static const struct op ops[] = {
 	{ "commit-message", req_commit_message, OPER_NONE, NULL, NULL, NULL },
 	{ "diff", req_diff, OPER_NONE, NULL, NULL, NULL },
 	{ "show", req_show, OPER_NONE, NULL, NULL, NULL },
+	{ "place", req_place, OPER_NONE, NULL, NULL, NULL },
 	{ "message", req_message, OPER_NONE, NULL, NULL, NULL },
 	{ "template", req_template, OPER_NONE, NULL, NULL, NULL },
 	{ "help", req_help, OPER_NONE, NULL, NULL, NULL },

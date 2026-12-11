@@ -278,6 +278,22 @@ instead of its hunks, and more than ten times the limit in all is
 .B force
 loads the diff anyway.
 .TP
+.B place
+Where
+.B line
+of
+.B path
+in
+.B commit
+is in the work tree, as git-carve-cli place has it, answered as
+.BR path ,
+.B line
+and
+.B moved
+(the line changed since, with a message). Without a line it is the
+first line the commit changes, without a commit the first line the
+work tree changes.
+.TP
 .B show
 .BR files :
 the diff of
