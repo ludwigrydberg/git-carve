@@ -476,7 +476,26 @@ export def Next(what: string, dir: number)
     from = get(d.starts, d.paths[from - 1], from)
   endif
   var n = model.NextRow(d, from, dir, Want)
-  if n > 0 && what == 'file' && mode() !~ "^[vV\<C-v>]"
+  var visual = mode() =~ "^[vV\<C-v>]"
+  if what == 'file' && !visual && len(d.starts) < 2
+    # the view of one file: the next file of its section, as the TUI
+    pane.StepFile(dir)
+    return
+  endif
+  if n == 0 && what == 'file' && !visual
+    # past the last file from the first, as the TUI, never into another
+    # section or commit
+    n = model.NextRow(d, dir > 0 ? 0 : len(d.lines) + 1, dir, Want)
+    var here = line('.') <= len(d.paths) ? d.paths[line('.') - 1] : ''
+    if n > 0 && d.paths[n - 1] != here
+      pane.ToFile(d.paths[n - 1])
+      state.Say(dir > 0 ? 'from the first file' : 'from the last file')
+    else
+      state.Say(printf('no %s file', dir > 0 ? 'next' : 'previous'))
+    endif
+    return
+  endif
+  if n > 0 && what == 'file' && !visual
     # where it was left, the first time at its first change, as the TUI
     pane.ToFile(d.paths[n - 1])
   elseif n > 0

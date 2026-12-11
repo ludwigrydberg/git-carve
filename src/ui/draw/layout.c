@@ -258,7 +258,7 @@ static void frame_panes(void)
 		dp->x++;
 		dp->w -= 2;
 		/* the bar of the file shown, in the view of all files */
-		if (ui.all_files && !ui.path_commit && dp->h > 1) {
+		if (ui.all_files && dp->h > 1) {
 			dp->y++;
 			dp->h--;
 		}

@@ -169,9 +169,12 @@ const struct help_action help_actions[] = {
 	{ SEC_GOING, "prev-change", "previous change",
 	  "previous block of changed lines", NULL, HELP_DIFF },
 	{ SEC_GOING, "next-file", "next file",
-	  "next file with changes in this pane", NULL, HELP_DIFF },
+	  "next file with changes in this pane, after the last the first", NULL,
+	  HELP_DIFF },
 	{ SEC_GOING, "prev-file", "previous file",
-	  "previous file with changes in this pane", NULL, HELP_DIFF },
+	  "previous file with changes in this pane, before the first the "
+	  "last",
+	  NULL, HELP_DIFF },
 	{ SEC_GOING, "search", "search the diffs, in Files filter the list",
 	  "search the diffs of all files (smart case); in the Files "
 	  "pane: filter the list by path as you type",
@@ -196,7 +199,8 @@ const struct help_action help_actions[] = {
 	  HELP_ANY },
 	{ SEC_VIEW, "all-files",
 	  "one file at a time, or the diffs of all files",
-	  "the diff pane shows the diffs of all files of its section one "
+	  "the diff pane shows the diffs of all files of its section or "
+	  "commit one "
 	  "after another. Moving past the end of a file goes on into the "
 	  "next, and the Files cursor follows, and {next-file} and "
 	  "{prev-file} jump to the next and previous file. {all-files} "

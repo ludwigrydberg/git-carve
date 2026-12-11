@@ -73,7 +73,7 @@ git show --name-only --format= HEAD | grep -qx n.c || fail "n.c not in the commi
 keys J
 wait_screen "Series: HEAD"
 wait_screen "Commit HEAD (2)"
-wait_screen "Commit HEAD: f.c  [all files]"
+wait_screen "Commit HEAD: f.c  file 1/2  [all files]"
 vim_focus diff
 keys gg '/+B$' Enter Space
 wait_screen "taken out of the commit:"

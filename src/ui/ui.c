@@ -3,6 +3,7 @@
 #include "ui/ui.h"
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
+#include "ui/view/ccache.h"
 #include "ui/draw/draw.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
@@ -155,6 +156,7 @@ static void cleanup(void)
 			sb_str(&ui.r->err));
 	untracked_scan_stop(&ui.uscan);
 	dcache_drop();
+	ccache_drop();
 	free(ui.status_stamp);
 	free_status(ui.fs, ui.nfs);
 	free_status(ui.tracked, ui.ntracked);

@@ -33,7 +33,10 @@ int load_commit_path_diff(struct repo *r, const char *commit, const char *path,
 			  const struct diff_opts *opts, struct fdiff **out,
 			  struct strbuf *note);
 
-/* The same for every file the commit changes, from one git diff. */
+/*
+ * The same for every file the commit changes, from one git diff, a rename
+ * as one file.
+ */
 int load_commit_diff_all(struct repo *r, const char *commit,
 			 const struct diff_opts *opts, struct fdiff **out,
 			 size_t *n);

@@ -10,6 +10,7 @@
 #include "ui/draw/filespane.h"
 #include "ui/draw/diffpane.h"
 #include "ui/draw/msgpane.h"
+#include "ui/view/items.h"
 #include "ui/draw/seriespane.h"
 #include "ui/view/filestat.h"
 
@@ -20,6 +21,56 @@ static bool draw_held;
  * Narrow (COLS below carve.narrowWidth): the lists across the whole
  * width on top, the two diffs below them, each as wide as the screen.
  */
+
+/* The room for a diff pane's title. */
+#define TITLE_LEN 1024
+
+/*
+ * The titles of the two diff panes after their names: the path ("old ->
+ * new" for a rename), the view options when not the defaults, the marks,
+ * and where the file is among those of its section.
+ */
+static void diff_titles(char pth[2][TITLE_LEN])
+{
+	const struct file_status *f = cur_fs();
+	char opt[64] = "";
+	int k, n = 0;
+
+	if (ui.dopts.context != 3)
+		n = snprintf(opt, sizeof(opt), " -U%d", ui.dopts.context);
+	snprintf(opt + n, sizeof(opt) - (size_t)n, "%s%s",
+		 ui.dopts.function_context ? " -W" : "",
+		 ui.dopts.ignore_ws ? " -w (view only)" : "");
+	for (k = 0; k < 2; k++) {
+		const char *from = !f ? NULL : k ? f->from_x : f->from_y;
+
+		snprintf(pth[k], TITLE_LEN, "%s%s%s%s%s%s", from ? from : "",
+			 from ? " -> " : "", ui.path ? ui.path : "",
+			 *opt ? "  [" : "", *opt ? opt + 1 : "",
+			 *opt ? "]" : "");
+		/* how many lines are marked, whatever is on screen */
+		if (ui.dp[k].nmarked) {
+			size_t l = strlen(pth[k]);
+
+			snprintf(pth[k] + l, TITLE_LEN - l, "  [%zu marked]",
+				 ui.dp[k].nmarked);
+		}
+	}
+	for (k = 0; k < 2; k++) {
+		size_t l = strlen(pth[k]), at, of;
+		enum sec sec = k	       ? SEC_STAGED :
+			       ui.dp[0].commit ? SEC_COMMIT :
+						 SEC_UNSTAGED;
+
+		/* where the file is among those of its section */
+		if (file_place(sec, &at, &of) && of > 1)
+			l += (size_t)snprintf(pth[k] + l, TITLE_LEN - l,
+					      "  file %zu/%zu", at, of);
+		snprintf(pth[k] + l, TITLE_LEN - l, "%s%s",
+			 ui.all_files ? "  [all files]" : "",
+			 ui.lay.zoom ? "  [zoom]" : "");
+	}
+}
 
 void draw(void)
 {
@@ -64,46 +115,9 @@ void draw(void)
 		draw_files();
 	draw_series();
 	{
-		/*
-		 * The path ("old -> new" for a rename), and the view options
-		 * when not the defaults.
-		 */
-		const struct file_status *f = cur_fs();
-		char pth[2][1024], opt[64] = "";
-		int k, n = 0;
+		char pth[2][TITLE_LEN];
 
-		if (ui.dopts.context != 3)
-			n = snprintf(opt, sizeof(opt), " -U%d",
-				     ui.dopts.context);
-		snprintf(opt + n, sizeof(opt) - (size_t)n, "%s%s",
-			 ui.dopts.function_context ? " -W" : "",
-			 ui.dopts.ignore_ws ? " -w (view only)" : "");
-		for (k = 0; k < 2; k++) {
-			const char *from = !f ? NULL :
-					   k  ? f->from_x :
-						f->from_y;
-
-			snprintf(pth[k], sizeof(pth[k]), "%s%s%s%s%s%s",
-				 from ? from : "", from ? " -> " : "",
-				 ui.path ? ui.path : "", *opt ? "  [" : "",
-				 *opt ? opt + 1 : "", *opt ? "]" : "");
-			/* how many lines are marked, whatever is on screen */
-			if (ui.dp[k].nmarked) {
-				size_t l = strlen(pth[k]);
-
-				snprintf(pth[k] + l, sizeof(pth[k]) - l,
-					 "  [%zu marked]", ui.dp[k].nmarked);
-			}
-		}
-		for (k = 0; k < 2; k++) {
-			size_t l = strlen(pth[k]);
-
-			snprintf(pth[k] + l, sizeof(pth[k]) - l, "%s%s",
-				 ui.all_files && !ui.path_commit ?
-					 "  [all files]" :
-					 "",
-				 ui.lay.zoom ? "  [zoom]" : "");
-		}
+		diff_titles(pth);
 		if (ui.lay.msg_h)
 			draw_message();
 		/* zoomed, only the active pane has any rows */

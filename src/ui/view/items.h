@@ -35,6 +35,11 @@ void fcur_on_file(void);
 const char *sec_name(enum sec s);
 /* The path of item k of the Files list, a file of the commit shown too. */
 const char *item_path(size_t k);
+/*
+ * The place of the selected file among the files of section sec, from 1,
+ * and how many there are. False when it is not in that section.
+ */
+bool file_place(enum sec sec, size_t *at, size_t *of);
 bool item_is_dir(size_t k);
 bool item_is_fold(size_t k);
 bool item_stop(size_t k);

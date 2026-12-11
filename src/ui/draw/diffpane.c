@@ -196,11 +196,19 @@ static void draw_file_bar(int y, const struct dpane *dp, size_t k,
 			  const struct fdiff *fd)
 {
 	const struct fitem *it = &ui.items[k];
-	const struct file_status *f = &ui.fs[it->fi];
-	char letter = f->unmerged ? 'U' : it->sec == SEC_STAGED ? f->x : f->y;
-	char buf[1100], counts[48];
+	char buf[1100], counts[48], letter;
 	int add = 0, del = 0, cw;
 	size_t h, j;
+
+	if (it->sec == SEC_COMMIT) {
+		letter = ui.cfiles[it->fi].status;
+	} else {
+		const struct file_status *f = &ui.fs[it->fi];
+
+		letter = f->unmerged	       ? 'U' :
+			 it->sec == SEC_STAGED ? f->x :
+						 f->y;
+	}
 
 	attron(role_attr(C_STATUS) | A_BOLD);
 	fill_line(y, dp->x, dp->w);
@@ -344,20 +352,53 @@ static void draw_all_files(struct dpane *dp, long k, bool active)
 	draw_following(dp, k, dp->lead + used);
 }
 
+/*
+ * In the view of one file, a dim row that names the file before or after
+ * it in its section, which k or j at the edge of the diff opens.
+ */
+static void draw_neighbour(int y, const struct dpane *dp, long k, int dir)
+{
+	char buf[1100];
+	size_t at, of;
+	int i;
+
+	file_place(ui.items[k].sec, &at, &of);
+	snprintf(buf, sizeof(buf), " %s: %s (%zu/%zu) ",
+		 dir > 0 ? "next" : "previous", item_path((size_t)k),
+		 at + (dir > 0 ? 1 : 0) - (dir < 0 ? 1 : 0), of);
+	attron(A_DIM);
+	for (i = 0; i < dp->w; i++)
+		mvaddch(y, dp->x + i, line_ch(ACS_HLINE, '-'));
+	puts_at(y, dp->x + 2, dp->w - 4, buf);
+	attroff(A_DIM);
+}
+
 void draw_diff(struct dpane *dp, bool active)
 {
-	enum sec sec = dp == &ui.dp[1] ? SEC_STAGED : SEC_UNSTAGED;
-	long k = ui.all_files && !ui.path_commit ? section_entry(sec) : -1;
+	enum sec sec = dp == &ui.dp[1] ? SEC_STAGED :
+		       dp->commit      ? SEC_COMMIT :
+					 SEC_UNSTAGED;
+	long k = section_entry(sec), prev, next;
+	int y = dp->y, h = dp->h, used;
 
 	if (dp->h <= 0)
 		return;
-	if (k >= 0) {
+	if (k >= 0 && ui.all_files) {
 		draw_all_files(dp, k, active);
 		return;
 	}
 	dp->lead = 0;
-	follow_cursor(dp, dp->h, false);
-	draw_rows(dp, dp->y, dp->h, active);
+	prev = k >= 0 ? next_entry(k, -1) : -1;
+	next = k >= 0 ? next_entry(k, 1) : -1;
+	/* the row of the file before while the view is at the top */
+	if (prev >= 0 && h > 2 && dp->top == 0 && dp->cur + 2 < (size_t)h) {
+		draw_neighbour(y++, dp, prev, -1);
+		h--;
+	}
+	follow_cursor(dp, h, next >= 0);
+	used = draw_rows(dp, y, h, active);
+	if (next >= 0 && used < h)
+		draw_neighbour(y + used, dp, next, 1);
 }
 
 bool cursor_has_pair(void)

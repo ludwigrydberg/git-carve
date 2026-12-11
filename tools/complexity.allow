@@ -8,6 +8,5 @@ src/ops/fixup.c:staged_change_onto 42
 src/ops/move.c:move_by_rebase 51
 src/read/diff.c:diff_parse 65
 src/ui/actions/overlay.c:list_overlay 60
-src/ui/draw/draw.c:draw 49
 src/ui/view/dpload.c:load_rows 61
 src/ui/view/state.c:reload_from 47

@@ -250,7 +250,26 @@ void move_to(int dir, bool (*want)(const struct dpane *, size_t),
 	set_msg(false, "no %s %s", dir > 0 ? "next" : "previous", what);
 }
 
-void move_file(int dir)
+/*
+ * The entry after from in direction dir in section sec, other than the
+ * file shown, or -1.
+ */
+static long next_in(enum sec sec, long from, int dir)
+{
+	long i;
+
+	for (i = from + dir; i >= 0 && i < (long)ui.nitems; i += dir)
+		if (!ui.items[i].header && ui.items[i].sec == sec &&
+		    !(ui.path && !strcmp(item_path((size_t)i), ui.path)))
+			return i;
+	return -1;
+}
+
+/*
+ * The next file of the section shown in direction dir, and with wrap
+ * past its end the first (and before its start the last).
+ */
+static void step_file(int dir, bool wrap)
 {
 	enum sec sec = ui.active == P_STAGED ? SEC_STAGED :
 		       ui.path_commit	     ? SEC_COMMIT :
@@ -281,11 +300,14 @@ void move_file(int dir)
 		if (from == -2)
 			from = first < 0 ? -1 : dir > 0 ? first - 1 : last + 1;
 	}
-	for (i = from + dir; i >= 0 && i < (long)ui.nitems; i += dir)
-		if (!ui.items[i].header && ui.items[i].sec == sec &&
-		    !(ui.path && !strcmp(item_path((size_t)i), ui.path)))
-			break;
-	if (i < 0 || i >= (long)ui.nitems) {
+	i = next_in(sec, from, dir);
+	if (i < 0 && wrap) {
+		i = next_in(sec, dir > 0 ? -1 : (long)ui.nitems, dir);
+		if (i >= 0)
+			set_msg(false, "from the %s file",
+				dir > 0 ? "first" : "last");
+	}
+	if (i < 0) {
 		set_msg(false, "no %s file with %s changes",
 			dir > 0 ? "next" : "previous", sec_name(sec));
 		return;
@@ -296,6 +318,11 @@ void move_file(int dir)
 	/* where it was left, the first time at its first change (dview.c) */
 	diffs_stale();
 	diffs_load();
+}
+
+void move_file(int dir)
+{
+	step_file(dir, true);
 }
 
 /*
@@ -333,8 +360,7 @@ static bool cross_file(int dir)
 	char *was;
 	int row;
 
-	if (!ui.all_files || ui.path_commit || !dp ||
-	    dp->cur != (dir > 0 ? dp->nrows - 1 : 0))
+	if (!dp || dp->cur != (dir > 0 ? dp->nrows - 1 : 0))
 		return false;
 	if (dp->ranging) {
 		set_msg(false, "a range stays within one file");
@@ -343,10 +369,12 @@ static bool cross_file(int dir)
 	/* the screen row of the cursor, which the view keeps */
 	row = (int)(dp->cur - dp->top) + dp->lead;
 	was = xstrdup(ui.path ? ui.path : "");
-	move_file(dir);
+	step_file(dir, false);
 	dp = active_dp();
-	if (dp && ui.path && strcmp(was, ui.path))
+	if (dp && ui.path && strcmp(was, ui.path) && ui.all_files)
 		place_crossed(dp, dir, row);
+	else if (dp && ui.path && strcmp(was, ui.path) && dp->nrows)
+		dp->cur = dir > 0 ? 0 : dp->nrows - 1;
 	free(was);
 	return true;
 }

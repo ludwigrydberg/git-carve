@@ -4,6 +4,7 @@
 #include "ui/view/dview.h"
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
+#include "ui/view/ccache.h"
 #include "change/rename.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
@@ -202,7 +203,8 @@ bool dp_preview(struct dpane *dp, const char *path, bool cached)
 	const char *why;
 	size_t h, j;
 
-	if (!dcache_get(path, cached, &dp->fd))
+	if (ui.path_commit && !cached ? !ccache_get(path, NULL, &dp->fd) :
+					!dcache_get(path, cached, &dp->fd))
 		return false;
 	if (dp->fd->combined) {
 		dp_push(dp, R_NOTE, 0, 0, "(conflicts)");
@@ -215,6 +217,57 @@ bool dp_preview(struct dpane *dp, const char *path, bool cached)
 		for (j = 0; j < dp->fd->hunks[h].nlines; j++)
 			dp_push(dp, R_LINE, h, j, NULL);
 	}
+	return true;
+}
+
+/*
+ * The diff of path in the commit shown, from the commit's diff loaded once
+ * or else by itself. Nonzero with a note in its place.
+ */
+static int load_commit_rows(struct dpane *dp, const char *path,
+			    const struct diff_opts *lo)
+{
+	enum run_stop *stop = lo->lim.stopped;
+
+	if (ccache_get(path, lo, &dp->fd))
+		return 0;
+	if (*stop == RUN_DONE &&
+	    load_commit_diff_from(ui.r, ui.ccommit ? ui.ccommit : "HEAD", path,
+				  commit_from(path), lo, &dp->fd)) {
+		msg_repo_err();
+		dp_push(dp, R_NOTE, 0, 0, "(cannot load diff)");
+		return -1;
+	}
+	if (*stop != RUN_DONE) {
+		stopped_note(dp, *stop);
+		return -1;
+	}
+	if (!dp->fd) {
+		dp_push(dp, R_NOTE, 0, 0,
+			"(the commit does not change this file)");
+		return -1;
+	}
+	return 0;
+}
+
+/*
+ * Beside a commit's diff the Staged pane shows the file in the work tree,
+ * and a file the status does not list has nothing staged. Then the pane
+ * says so without git.
+ */
+static bool nothing_staged(struct dpane *dp, const char *path)
+{
+	size_t i;
+
+	if (ui.status_stale)
+		return false;
+	for (i = 0; i < ui.nfs; i++)
+		if (!strcmp(ui.fs[i].path, path))
+			return false;
+	if (!status_still())
+		return false;
+	dp->letter = ' ';
+	dp_push(dp, R_NOTE, 0, 0, "(no staged changes)");
 	return true;
 }
 
@@ -259,22 +312,8 @@ static void load_rows(struct dpane *dp, const char *path, bool cached)
 		goto clamp;
 	}
 	if (ui.path_commit && !cached) {
-		if (load_commit_diff_from(
-			    ui.r, ui.ccommit ? ui.ccommit : "HEAD", path,
-			    commit_from(path), &lo, &dp->fd)) {
-			msg_repo_err();
-			dp_push(dp, R_NOTE, 0, 0, "(cannot load diff)");
+		if (load_commit_rows(dp, path, &lo))
 			goto clamp;
-		}
-		if (stop != RUN_DONE) {
-			stopped_note(dp, stop);
-			goto clamp;
-		}
-		if (!dp->fd) {
-			dp_push(dp, R_NOTE, 0, 0,
-				"(the commit does not change this file)");
-			goto clamp;
-		}
 		goto rows;
 	}
 	/*
@@ -286,6 +325,8 @@ static void load_rows(struct dpane *dp, const char *path, bool cached)
 			cached ? "(no staged changes)" : "(deleted)");
 		goto clamp;
 	}
+	if (ui.path_commit && cached && nothing_staged(dp, path))
+		goto clamp;
 	f = cur_fs();
 	from = !f ? NULL : cached ? f->from_x : f->from_y;
 	/*

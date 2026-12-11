@@ -93,6 +93,8 @@ int load_commit_diff_all(struct repo *r, const char *commit,
 	parent = parent_of(r, id);
 	push_diff_args(&a);
 	push_diff_opts(&a, opts);
+	/* a rename as one file, as commit_files lists it */
+	argv_push(&a, "-M");
 	argv_pushl(&a, parent ? parent : repo_empty_tree(r), id, NULL);
 	push_diff_excludes(&a, opts);
 	diff_run_opts(opts, &ro);

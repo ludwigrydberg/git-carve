@@ -356,6 +356,29 @@ def RowPatterns(w: number): list<string>
 enddef
 
 # The diff cursor moved: through all files the Files cursor follows.
+# } and { in the view of one file: the next file of the section shown, and
+# past its end the first, as the TUI.
+export def StepFile(dir: number)
+  var st = state.S()
+  var rows = range(len(st.rows))->filter((_, i) => get(st.rows[i], 'path', '') != '' && st.rows[i].kind == st.dkind)
+  var at = index(rows->copy()->map((_, i) => st.rows[i].path), st.cur.path)
+  var n = at + dir
+  var msg = ''
+  if len(rows) < 2 || at < 0
+    state.Say(printf('no %s file', dir > 0 ? 'next' : 'previous'))
+    return
+  endif
+  if n < 0 || n >= len(rows)
+    n = dir > 0 ? 0 : len(rows) - 1
+    msg = dir > 0 ? 'from the first file' : 'from the last file'
+  endif
+  InWin('files', 'call cursor(' .. (rows[n] + 1) .. ', 1)')
+  FilesMoved()
+  if msg != ''
+    state.Say(msg)
+  endif
+enddef
+
 export def DiffMoved()
   if following
     return
@@ -618,9 +641,13 @@ export def StatusLines()
   var dname = st.dkind == 'commit' ? 'Commit ' .. st.label
     : st.dkind == 'staged' ? 'Diff (staged)' : 'Diff (unstaged)'
   var dall = st.all && st.dkind != 'untracked' && st.dkind != 'conflict' ? '  [all files]' : ''
+  # where the file is among those of its section, as the TUI
+  var ofkind = st.rows->copy()->filter((_, r) => get(r, 'path', '') != '' && r.kind == st.dkind)->map((_, r) => r.path)
+  var at = index(ofkind, st.cur.path)
+  var place = at >= 0 && len(ofkind) > 1 ? printf('  file %d/%d', at + 1, len(ofkind)) : ''
   var titles = {
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
-    diff: ' ' .. dname .. ': ' .. st.cur.path .. dall .. flags,
+    diff: ' ' .. dname .. ': ' .. st.cur.path .. place .. dall .. flags,
     series: ' Series: ' .. where,
     message: !empty(PendingOf()) ? ' ' .. PendingOf().title
       : getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit

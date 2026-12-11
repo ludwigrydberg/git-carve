@@ -157,8 +157,8 @@ keys beyond the quick start:
 | Key | Action |
 |---|---|
 | `]` `[` | next or previous hunk |
-| `}` `{` | next or previous file |
-| `gD` | the diffs of all files in one view, scrolling from file to file (`}` and `{` jump between them) |
+| `}` `{` | next or previous file, round from the last to the first |
+| `gD` | the diffs of all files (of a section or the commit shown) in one view, scrolling from file to file (`}` and `{` jump between them) |
 | `/` `n` `N` | search all diffs (in the Files pane `/` filters the list) |
 | `:N` | go to line N |
 | `a` | select the hunk |

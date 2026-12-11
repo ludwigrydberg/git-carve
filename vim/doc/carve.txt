@@ -170,7 +170,8 @@ clear			<Esc>	clear the marks (also of commits in Series),
 				in Files the filter
 next-hunk prev-hunk	] [	next and previous hunk
 next-change prev-change	) (	next and previous block of changed lines
-next-file prev-file	} {	next and previous file
+next-file prev-file	} {	next and previous file, after the last
+				the first, within the section or commit
 edit			e	the file at the line, in a tab; on a commit's
 				lines those lines as the commit has them, in a
 				buffer that :w applies; in Series the message
@@ -229,7 +230,8 @@ search			g/	Files: only the files whose path matches (smart
 				case), as the TUI's / there; <Esc> clears it
 search-list		g/	every line of the diff matching a pattern, in
 				the location list
-all-files		gD	all files of the section in the diff, or one
+all-files		gD	all files of the section or commit in the
+				diff, or one
 load-diff		gd	load a diff that is not loaded: over
 				carve.diffLimit lines, a whole file over
 				carve.maxFileSize, or one carve.skipDiff names

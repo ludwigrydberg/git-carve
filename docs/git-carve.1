@@ -286,7 +286,13 @@ Next / previous block of changed lines.
 .TP
 .BR } " / " {
 From a diff pane, the next / previous file with changes in that pane,
-where you left it, the first time at its first change. All motions
+or of the commit shown,
+where you left it, the first time at its first change. After the last
+file it goes on from the first, and before the first from the last, and
+the status line says so. It never leaves the section or the commit. The
+pane's title says where the file is among them, as in
+.IR "file 3/7" .
+All motions
 extend a
 .B v
 range.
@@ -511,8 +517,14 @@ still move through the commits).
 .TP
 .B gD
 Show one file at a time in the diff pane, or the diffs of all files of
-a section one after another again, as at the start
+a section or of the commit shown one after another again, as at the
+start
 .RB ( carve.allFiles ).
+A commit's diffs come from one git for the whole commit.
+With one file shown, a dim row above and below the diff names the file
+before and after it, and
+.BR j " and " k
+past the edge of the diff open it.
 Each file starts with a bar with its status,
 path and how many lines it adds and removes. Moving past the end of a
 file goes on into the next one and the Files cursor follows, and the

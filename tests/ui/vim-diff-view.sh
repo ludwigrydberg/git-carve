@@ -35,7 +35,7 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	-c 'runtime plugin/carve.vim' -c Carve" ||
 	fail "tmux new-session"
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
-wait_screen "Diff (unstaged): a.c  [all files]" 150
+wait_screen "Diff (unstaged): a.c  file 1/2  [all files]" 150
 
 # cur: the diff cursor as "<window row> <window height> <text>"
 cur() {
@@ -119,3 +119,20 @@ vim_on_cursor " -line 30$"
 keys '{'
 wait_screen "Diff (unstaged): a.c"
 vim_on_cursor "+a.c changed 240"
+
+# past the first file { goes on from the last, and } the other way, as the
+# TUI, also in the view of one file
+keys '{'
+wait_screen "from the last file"
+wait_screen "Diff (unstaged): b.c  file 2/2  [all files]"
+keys '}'
+wait_screen "from the first file"
+wait_screen "Diff (unstaged): a.c  file 1/2  [all files]"
+keys g D
+wait_screen "one file"
+wait_gone "[all files]"
+keys '}'
+wait_screen "Diff (unstaged): b.c  file 2/2"
+keys '}'
+wait_screen "from the first file"
+wait_screen "Diff (unstaged): a.c  file 1/2"

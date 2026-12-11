@@ -70,8 +70,9 @@ wait_screen '+l 20 P2'
 screen | grep -q -F ' b.c' && fail "b.c is not in P2: $(screen)"
 tui_quit
 
-# J stops the slow load of a.c in HEAD, and a.c of the next commit loads
-git_shim "case \"\$*\" in *\" $(git rev-parse HEAD~1) $(git rev-parse HEAD) -- a.c\"*) sleep 30 ;; esac"
+# J stops the slow load of a.c in HEAD (of the whole commit, which holds a.c
+# for the view of all files), and a.c of the next commit loads
+git_shim "case \"\$*\" in *\" $(git rev-parse HEAD~1) $(git rev-parse HEAD)\"*) sleep 30 ;; esac"
 tui_start
 wait_screen 'loading the diff of a.c'
 keys J

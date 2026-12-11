@@ -261,6 +261,21 @@ const char *item_path(size_t k)
 	return ui.fs[ui.items[k].fi].path;
 }
 
+bool file_place(enum sec sec, size_t *at, size_t *of)
+{
+	size_t k;
+
+	*at = *of = 0;
+	for (k = 0; k < ui.nitems; k++) {
+		if (ui.items[k].header || ui.items[k].sec != sec)
+			continue;
+		(*of)++;
+		if (!*at && ui.path && !strcmp(item_path(k), ui.path))
+			*at = *of;
+	}
+	return *at > 0;
+}
+
 void select_item(void)
 {
 	char *old = ui.path;
