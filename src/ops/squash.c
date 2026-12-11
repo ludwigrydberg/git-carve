@@ -359,6 +359,21 @@ out:
 	return rc;
 }
 
+/*
+ * A squash that failed after it saved the work tree: abort puts the files
+ * back, with git's reason kept as the error.
+ */
+static void give_up(struct repo *r)
+{
+	struct strbuf why = STRBUF_INIT;
+
+	sb_adds(&why, sb_str(&r->err));
+	series_abort(r);
+	sb_reset(&r->err);
+	sb_adds(&r->err, sb_str(&why));
+	sb_release(&why);
+}
+
 int squash_run(struct repo *r, struct squash_plan *p)
 {
 	struct strbuf seq = STRBUF_INIT;
@@ -415,9 +430,13 @@ int squash_run(struct repo *r, struct squash_plan *p)
 	 * stays as it is)
 	 */
 	rc = save_worktree(r);
-	if (rc < 0 || (!rc && git_quiet(r, "reset", "-q", "--hard", NULL))) {
-		rc = -1;
+	if (rc < 0)
 		goto fail;
+	if (!rc && git_quiet(r, "reset", "-q", "--hard", NULL)) {
+		/* the saved files go back, and the snapshot with them */
+		give_up(r);
+		rc = -1;
+		goto out;
 	}
 	rc = rebase_from(r, p->c[p->first].id, seq.buf, false);
 	if (rc == 1) {

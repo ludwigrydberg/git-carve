@@ -157,4 +157,28 @@ drv: one reworded"
 		"drv: two reworded drv: one reworded " ] ||
 		fail "amend! ($flags): $(git log --format=%s up..HEAD)"
 done
+
+# a squash whose clean of the work tree fails gives up: your files are
+# back and no snapshot of them is left
+echo 2b >>two.c
+git commit -q -am "fixup! drv: two"
+echo mine >>one.c
+real=$(command -v git)
+git_shim "case \"\$*\" in *'reset -q --hard'*)
+	[ -e '$tmp/reset' ] || { : >'$tmp/reset'; echo 'fatal: injected' >&2; exit 1; } ;;
+esac"
+before=$(worktree_state)
+tip=$(git rev-parse HEAD)
+(GIT_CARVE_TEST_FLAGS=no-fast-move && export GIT_CARVE_TEST_FLAGS &&
+	must_fail carve squash)
+[ -e "$tmp/reset" ] || fail "reset failed: no reset ran"
+grep -q injected "$tmp/must_fail.out" ||
+	fail "reset failed: $(cat "$tmp/must_fail.out")"
+rm -f "$tmp/bin/git"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "reset failed: HEAD"
+[ "$(worktree_state)" = "$before" ] || fail "reset failed: files"
+grep -q mine one.c || fail "reset failed: your change"
+git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null &&
+	fail "reset failed: snapshot left"
+carve status | grep -q 'nothing in progress' || fail "reset failed: state"
 exit 0
