@@ -53,6 +53,17 @@ bool trailers_add(const char *msg, size_t len, const char *line,
 bool trailers_add_pair(const char *msg, size_t len, const char *first,
 		       const char *second, struct strbuf *out);
 
+/* The value of the first Change-Id of msg's block into id, if any. */
+bool trailers_change_id(const char *msg, size_t len, struct strbuf *id);
+
+/*
+ * msg with id as its only Change-Id, at the end of its trailer block:
+ * every Gerrit Change-Id line goes from every paragraph, as messages
+ * joined by a squash bring theirs along. msg itself for an empty id.
+ */
+void message_keep_change_id(const char *msg, const char *id,
+			    struct strbuf *out);
+
 /*
  * The order trailers_tidy puts trailers in, as the kernel's tip tree
  * documents it (maintainer-tip.rst), * for those not named.
@@ -79,6 +90,7 @@ enum {
 	TR_CODEV = 1 << 1, /* Co-developed-by without its Signed-off-by next */
 	TR_DUPLICATE = 1 << 2, /* the same trailer twice */
 	TR_TEXT = 1 << 3,      /* text in the block (no blank line before it) */
+	TR_CHANGE_IDS = 1 << 4, /* two different Change-Ids */
 };
 
 /*

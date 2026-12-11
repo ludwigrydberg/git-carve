@@ -266,6 +266,45 @@ static void test_tidy(void)
 	/* tidy already, and no block */
 	check_tidy("t\n\nFixes: 1\n" ME "\n", NULL, "t\n\nFixes: 1\n" ME "\n");
 	check_tidy("t\n\nbody\n", NULL, "t\n\nbody\n");
+	/* a hook's second Change-Id goes, the first stays */
+	check_tidy("t\n\nChange-Id: I1\n" ME "\nChange-Id: I2\n", NULL,
+		   "t\n\n" ME "\nChange-Id: I1\n");
+}
+
+#define CID_A "I0123456789abcdef0123456789abcdef01234567"
+#define CID_B "Ifedcba9876543210fedcba9876543210fedcba98"
+
+static void test_change_id(void)
+{
+	struct strbuf out = STRBUF_INIT;
+
+	CHECK_INT(trailers_change_id("t\n\nAcked-by: A <a@a>\nChange-Id: " CID_A
+				     "\n",
+				     74, &out),
+		  true);
+	CHECK_STR(sb_str(&out), CID_A);
+	CHECK_INT(trailers_change_id("t\n\nbody\n", 8, &out), false);
+	/* a squash joined two messages: the target's id only, at the end */
+	message_keep_change_id("b\n\nChange-Id: " CID_A "\n\nd\n\n"
+			       "Change-Id: " CID_B "\n",
+			       CID_A, &out);
+	CHECK_STR(sb_str(&out), "b\n\nd\n\nChange-Id: " CID_A "\n");
+	/* an amend! message without one gets the target's */
+	message_keep_change_id("new\n\n" ME "\n", CID_A, &out);
+	CHECK_STR(sb_str(&out), "new\n\n" ME "\nChange-Id: " CID_A "\n");
+	/* no id to keep: as it was */
+	message_keep_change_id("m\n\nChange-Id: " CID_B "\n", "", &out);
+	CHECK_STR(sb_str(&out), "m\n\nChange-Id: " CID_B "\n");
+	/* two in a block are a problem, the same one twice a duplicate */
+	CHECK_INT(trailers_problems("Change-Id: I1\x1e"
+				    "Change-Id: I2\x1e",
+				    NULL),
+		  TR_CHANGE_IDS);
+	CHECK_INT(trailers_problems("Change-Id: I1\x1e"
+				    "Change-Id: I1\x1e",
+				    NULL),
+		  TR_DUPLICATE);
+	sb_release(&out);
 }
 
 int main(void)
@@ -274,5 +313,6 @@ int main(void)
 	RUN(test_random);
 	RUN(test_problems);
 	RUN(test_tidy);
+	RUN(test_change_id);
 	return unit_done("test_trailers");
 }

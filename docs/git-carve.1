@@ -179,8 +179,8 @@ marks a merge, and
 .B !
 marks a commit of the series without your Signed-off-by (where another
 commit has yours, or carve.signoff is set), or with a Co-developed-by
-not followed by its Signed-off-by, a trailer twice or text in the
-trailer block. The status line says which, and
+not followed by its Signed-off-by, a trailer twice, two Change-Ids or
+text in the trailer block. The status line says which, and
 .B gt
 adds the missing Signed-off-by lines. Each commit names the branches at it after its id, as
 .B "git log"
@@ -707,8 +707,9 @@ both. A trailer already there is not added again. New trailers go at
 the end of the block, and the status line says when that leaves it out
 of order. The menu's last entry tidies the block: in the order of
 carve.trailerOrder, the same trailer once, each Co-developed-by followed
-by that person's Signed-off-by, your Signed-off-by last and Change-Id
-after it. A chain of Signed-off-by keeps its order. On commits it shows
+by that person's Signed-off-by, your Signed-off-by last and the first
+Change-Id after it (a second one, as a commit-msg hook adds when it
+missed the first, goes). A chain of Signed-off-by keeps its order. On commits it shows
 the new blocks and asks first. On commits only the messages change,
 without a rebase, and
 .B u

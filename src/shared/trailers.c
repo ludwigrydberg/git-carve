@@ -10,6 +10,7 @@
  * blank lines at its end do not count.
  */
 #include "shared/trailers.h"
+#include "shared/message.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -474,10 +475,13 @@ bool trailers_tidy(const char *msg, size_t len, const char *me,
 			sb_addf(out, "%s\n", me);
 			break;
 		}
+	/* the first Change-Id, a hook's new one after it goes */
 	for (i = 0; i < t.n; i++)
-		if (is_token(&t.t[i], "Change-Id") && !repeats(&t, i))
+		if (is_token(&t.t[i], "Change-Id")) {
 			add_item(out, msg,
 				 &(struct tidy_item){ &t.t[i], NULL, 0, 0 });
+			break;
+		}
 	sb_add(out, msg + t.end, len - t.end);
 	for (i = 0; i < n; i++)
 		free(it[i].made);
@@ -490,6 +494,57 @@ bool trailers_tidy(const char *msg, size_t len, const char *me,
 		return false;
 	}
 	return true;
+}
+
+/* Whether the line p (len bytes, no newline) is a Gerrit Change-Id. */
+static bool change_id_line(const char *p, size_t len)
+{
+	size_t i, k = sizeof("Change-Id: I") - 1;
+
+	if (len != k + 40 || strncasecmp(p, "Change-Id: I", k))
+		return false;
+	for (i = k; i < len; i++)
+		if (!isxdigit((unsigned char)p[i]))
+			return false;
+	return true;
+}
+
+bool trailers_change_id(const char *msg, size_t len, struct strbuf *id)
+{
+	struct trailers t;
+	size_t i;
+
+	sb_reset(id);
+	trailers_parse(msg, len, &t);
+	for (i = 0; i < t.n && !id->len; i++)
+		if (is_token(&t.t[i], "Change-Id"))
+			sb_adds(id, t.t[i].value);
+	trailers_release(&t);
+	return id->len > 0;
+}
+
+void message_keep_change_id(const char *msg, const char *id, struct strbuf *out)
+{
+	struct strbuf kept = STRBUF_INIT, line = STRBUF_INIT;
+	const char *p, *e;
+
+	sb_reset(out);
+	if (!id || !*id) {
+		sb_adds(out, msg);
+		return;
+	}
+	/* every Change-Id line goes, a paragraph left empty with it */
+	for (p = msg; *p; p = *e ? e + 1 : e) {
+		e = p + strcspn(p, "\n");
+		if (!change_id_line(p, (size_t)(e - p)))
+			sb_add(&kept, p, (size_t)(e - p) + (*e ? 1 : 0));
+	}
+	message_cleanup(sb_str(&kept), 0, &line);
+	sb_reset(&kept);
+	sb_addf(&kept, "Change-Id: %s", id);
+	trailers_add(line.buf, line.len, kept.buf, out);
+	sb_release(&kept);
+	sb_release(&line);
 }
 
 /* The items of a %(trailers:unfold,separator=%x1e) block as trailers. */
@@ -515,7 +570,9 @@ unsigned trailers_shown(unsigned bad, bool signs)
 
 const char *trailers_what(unsigned bad)
 {
-	return bad & TR_NO_SIGNOFF ? "no Signed-off-by of yours" :
+	return bad & TR_CHANGE_IDS ? "two Change-Ids (tidying keeps the "
+				     "first)" :
+	       bad & TR_NO_SIGNOFF ? "no Signed-off-by of yours" :
 	       bad & TR_CODEV	   ? "Co-developed-by without its "
 				     "Signed-off-by after it" :
 	       bad & TR_DUPLICATE  ? "a trailer twice" :
@@ -526,8 +583,8 @@ const char *trailers_what(unsigned bad)
 unsigned trailers_problems(const char *block, const char *me)
 {
 	unsigned bad = me ? TR_NO_SIGNOFF : 0;
+	size_t i, j, ids = 0;
 	struct trailers t;
-	size_t i, j;
 
 	block_items(block, &t);
 	for (i = 0; i < t.n; i++) {
@@ -539,6 +596,8 @@ unsigned trailers_problems(const char *block, const char *me)
 		}
 		if (me && same_trailer(x, me))
 			bad &= ~(unsigned)TR_NO_SIGNOFF;
+		if (is_token(x, "Change-Id") && !repeats(&t, i) && ++ids > 1)
+			bad |= TR_CHANGE_IDS;
 		for (j = 0; j < i; j++)
 			if (t.t[j].token &&
 			    !strcasecmp(t.t[j].token, x->token) &&

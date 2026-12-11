@@ -5,7 +5,8 @@
 # trailers, on the marked commits a person typed as Name <email> goes on
 # each, and on the work tree row the trailer goes into the message being
 # written, Fixes with a commit chosen from a list. u undoes it on commits.
-# The last entry tidies the block, on commits after showing it.
+# The last entry tidies the block, on commits after showing it. Two
+# Change-Ids in a block are a problem the Series pane shows.
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
@@ -85,4 +86,14 @@ id=$(git rev-parse HEAD~1 | cut -c1-12)
 Fixes: $id (\"drv: c\")" ] ||
 	fail "draft: $(cat "$(git rev-parse --git-path CARVE_MESSAGE)")"
 wait_screen "Fixes: $id"
+tui_quit
+
+# a hook's second Change-Id: the Series pane says so on the commit
+git commit -q --amend -m "drv: d
+
+Change-Id: I0123456789abcdef0123456789abcdef01234567
+Change-Id: Ifedcba9876543210fedcba9876543210fedcba98"
+tui_start
+tui_focus Series
+wait_screen "two Change-Ids (tidying keeps the first)"
 tui_quit
