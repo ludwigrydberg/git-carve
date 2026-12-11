@@ -3,6 +3,8 @@
 # git older than 2.26 is refused with a clear message. A git binary that
 # passed is remembered in ~/.cache/git-carve/git-version by path, mtime and
 # size, and the next run spares git version. Another binary is checked.
+# git carve --version names the git and the features of a newer git it
+# uses with it, and the no-cap flags switch them off.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 echo a >f.c
@@ -12,6 +14,17 @@ git_shim 'case "$1" in version) echo "git version 2.20.1"; exit 0 ;; esac'
 must_fail carve status
 carve status 2>&1 | grep -q 'git 2.26 or newer is required (found 2.20.1)' ||
 	fail "message: $(carve status 2>&1)"
+
+# the features of the table by version
+git_shim 'case "$1" in version) echo "git version 2.47.3"; exit 0 ;; esac'
+"$CARVE" --version >"$tmp/out" || fail "--version"
+grep -q '^git 2.47$' "$tmp/out" || fail "--version git: $(cat "$tmp/out")"
+grep -q '^  replay  *from 2.44  yes$' "$tmp/out" ||
+	fail "--version replay: $(cat "$tmp/out")"
+grep -q '^  merge-tree-stream  *from 2.49  no$' "$tmp/out" ||
+	fail "--version merge-tree: $(cat "$tmp/out")"
+GIT_CARVE_TEST_FLAGS=no-cap-replay "$CARVE" --version |
+	grep -q '^  replay .* no$' || fail "no-cap-replay"
 
 rm "$tmp/bin/git"
 carve status >/dev/null || fail "real git refused"

@@ -328,12 +328,17 @@ state() {
 	untracked_state | git hash-object --stdin
 }
 
-# have_git_replay: whether git is 2.44 or newer, for git replay, and
-# need_git_replay skips the test without it
+# git_can <name>: whether git carve uses that feature of a newer git (the
+# table of src/base/gitver.c), as its --version says for the git in PATH
+# and the no-cap-<name> flags of GIT_CARVE_TEST_FLAGS
+git_can() {
+	"$CARVE" --version | grep -q "^  $1 .* yes\$"
+}
+
+# have_git_replay: whether git carve uses git replay, and need_git_replay
+# skips the test without it
 have_git_replay() {
-	_major=$(git version | sed 's/git version \([0-9]*\)\..*/\1/')
-	_minor=$(git version | sed 's/git version [0-9]*\.\([0-9]*\).*/\1/')
-	[ "$_major" -gt 2 ] || [ "$_minor" -ge 44 ]
+	git_can replay
 }
 need_git_replay() {
 	have_git_replay || skip "git replay needs git 2.44"
@@ -362,13 +367,11 @@ index_setup() {
 	esac
 }
 
-# have_merge_tree_stream: whether git is 2.49 or newer, where git
-# merge-tree --stdin answers each merge at once and squash, absorb and
-# fixup-to into several commits go without a rebase
+# have_merge_tree_stream: whether git merge-tree --stdin answers each merge
+# at once (git 2.49), where squash, absorb and fixup-to into several
+# commits go without a rebase
 have_merge_tree_stream() {
-	_major=$(git version | sed 's/git version \([0-9]*\)\..*/\1/')
-	_minor=$(git version | sed 's/git version [0-9]*\.\([0-9]*\).*/\1/')
-	[ "$_major" -gt 2 ] || [ "$_minor" -ge 49 ]
+	git_can merge-tree-stream
 }
 need_merge_tree_stream() {
 	have_merge_tree_stream ||

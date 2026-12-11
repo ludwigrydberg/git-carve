@@ -209,6 +209,16 @@ Removing:
 20. A comment describes the code below it. When the code moves or
     changes, the comment follows.
 
+Newer git:
+
+21. A feature of a git newer than the minimum goes through the table of
+    `src/base/gitver.c`: its row has the first version that has it as
+    git carve needs it, measured, and why, and the code asks
+    `git_can()`. No code compares the version itself (`git_at_least()`
+    is static there, *checked* by the compiler). Its fallback is tested
+    with the flag `no-cap-<name>` (make torture runs every test so), and
+    the Linux matrix has a git on each side of the boundary.
+
 ## A budget of git processes
 
 A git process costs about 14 ms to start on macOS, and one that reads

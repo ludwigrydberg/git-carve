@@ -86,11 +86,8 @@ static int replay(struct repo *r, const char *onto, const char *old,
 
 	sb_addf(&range, "%s..refs/heads/%s", old, branch);
 	argv_pushl(&a, "replay", "--onto", onto, NULL);
-	/*
-	 * From git 2.53 replay moves the branch itself unless told to print
-	 * where it goes. git carve moves it after its checks.
-	 */
-	if (git_at_least(r, 2, 53))
+	/* git carve moves the branch after its checks */
+	if (git_can(r, GIT_REPLAY_REF_ACTION))
 		argv_push(&a, "--ref-action=print");
 	argv_push(&a, range.buf);
 	rc = run_git(&a, NULL, &res, &e);

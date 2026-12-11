@@ -298,11 +298,8 @@ int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
 	size_t i;
 	int rc;
 
-	/*
-	 * git merge-tree --stdin answers a merge before the end of its input
-	 * since git 2.49, and before it would wait for us for good
-	 */
-	if (!git_at_least(r, 2, 49))
+	/* else git merge-tree --stdin would wait for us for good */
+	if (!git_can(r, GIT_MERGE_TREE_STREAM))
 		return 1;
 	sb_adds(&q.cur, onto);
 	rc = seq_tree_of(r, onto, &q.tree);

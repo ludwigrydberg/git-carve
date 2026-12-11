@@ -1,10 +1,42 @@
 // SPDX-License-Identifier: MIT
 #include "base/gitver.h"
+#include "base/testpoint.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+/*
+ * The features of a newer git, each with the first version that has it
+ * as git carve needs it, and why. off says whether a test flag may switch
+ * it off on a newer git, where the fallback must hold as well.
+ */
+static const struct git_cap_row {
+	const char *name;
+	int major, minor;
+	bool off;
+	const char *why;
+} caps[GIT_CAPS] = {
+	[GIT_REPLAY] = { "replay", 2, 44, true,
+			 "git replay makes the commits after a change to "
+			 "one without a rebase (ops/movefast.c)" },
+	[GIT_MERGE_TREE_STREAM] = { "merge-tree-stream", 2, 49, true,
+				    "git merge-tree --stdin answers each "
+				    "merge before the end of its input. "
+				    "Measured on 2.45.4, 2.47.3 and 2.48.1 "
+				    "(it waits for good) against 2.49.1 "
+				    "(shared/treeseq.c)" },
+	[GIT_REPLAY_REF_ACTION] = { "replay-ref-action", 2, 53, false,
+				    "git replay moves the branch itself from "
+				    "2.53 unless --ref-action=print, and git "
+				    "carve moves it after its checks. Not "
+				    "switched off, since without it 2.53 "
+				    "would move the branch" },
+};
+
+static bool git_at_least(const struct repo *r, int major, int minor);
 
 int parse_git_version(const char *s, int *major, int *minor)
 {
@@ -132,8 +164,34 @@ out:
 	return rc;
 }
 
-bool git_at_least(const struct repo *r, int major, int minor)
+static bool git_at_least(const struct repo *r, int major, int minor)
 {
 	return r->git_major > major ||
 	       (r->git_major == major && r->git_minor >= minor);
+}
+
+bool git_can(const struct repo *r, enum git_cap cap)
+{
+	const struct git_cap_row *c = &caps[cap];
+	char flag[64];
+
+	snprintf(flag, sizeof(flag), "no-cap-%s", c->name);
+	if (c->off && test_flag(flag))
+		return false;
+	return git_at_least(r, c->major, c->minor);
+}
+
+int git_caps_describe(struct repo *r, struct strbuf *out)
+{
+	size_t i;
+
+	/* the version is read before the minimum is checked */
+	if (check_git_version(r) && !r->git_major)
+		return -1;
+	sb_addf(out, "git %d.%d\n", r->git_major, r->git_minor);
+	for (i = 0; i < GIT_CAPS; i++)
+		sb_addf(out, "  %-18s from %d.%-3d %s\n", caps[i].name,
+			caps[i].major, caps[i].minor,
+			git_can(r, (enum git_cap)i) ? "yes" : "no");
+	return 0;
 }

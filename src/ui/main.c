@@ -32,9 +32,17 @@ static const struct option options[] = {
 	{ NULL, 0, NULL, 0 },
 };
 
+/* The version, and the git in PATH with what git carve uses of it. */
 static void version(void)
 {
+	struct strbuf out = STRBUF_INIT;
+	struct repo r = { 0 };
+
 	printf("git-carve version %s\n", CARVE_VERSION);
+	if (!git_caps_describe(&r, &out))
+		fputs(out.buf, stdout);
+	sb_release(&out);
+	repo_release(&r);
 }
 
 int main(int argc, char **argv)

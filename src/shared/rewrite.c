@@ -126,7 +126,7 @@ char *fast_branch(struct repo *r)
 {
 	bool known;
 
-	if (test_flag("no-fast-move") || !git_at_least(r, 2, 44) ||
+	if (test_flag("no-fast-move") || !git_can(r, GIT_REPLAY) ||
 	    repo_config_bool(r, "commit.gpgsign", false) ||
 	    rewrites_followed(r) || rebase_in_progress(r) || op_in_progress(r))
 		return NULL;

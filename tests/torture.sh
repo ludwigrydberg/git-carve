@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # make torture: every test of make check with 25 times the fuzzing and
-# every crash point, the TUI tests TORTURE_REPEAT times more to find the
+# every crash point, every test again without the features of a newer
+# git, the TUI tests TORTURE_REPEAT times more to find the
 # flaky ones, all of it again under AddressSanitizer and UBSan, the KPIs
 # against their baselines (make kpi, and on the Linux checkout in
 # ACTIONS_KERNEL make kpi-actions and make kpi on its v7.1 to v7.2), and
@@ -23,6 +24,13 @@ step "every test, the long fuzz and every crash"
 FUZZ_ITERS=${FUZZ_ITERS:-5000} CRASH_ITERS=${CRASH_ITERS:-200} \
 	CRASH_MODES="before after step" sh tests/run.sh torture "$@" ||
 	bad="$bad tests"
+
+step "every test without the features of a newer git"
+# the no-cap flag of every row of src/base/gitver.c (a row that may not
+# be switched off ignores it), so that the ways of an older git run too
+caps=$(./git-carve --version | awk '/^  / { print "no-cap-" $1 }' |
+	tr '\n' ',' | sed 's/,$//')
+GIT_CARVE_TEST_FLAGS=$caps sh tests/run.sh nocaps "$@" || bad="$bad nocaps"
 
 i=1
 while [ "$i" -le "${TORTURE_REPEAT:-3}" ]; do
