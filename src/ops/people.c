@@ -83,7 +83,9 @@ int trailer_people(struct repo *r, size_t count, struct argv *out)
 			count_person(&p, &n, &alloc, v, (size_t)(e - v));
 		s = e < end ? e + 1 : e;
 	}
-	qsort(p, n, sizeof(*p), by_count);
+	/* glibc wants a non-null array even for none */
+	if (n)
+		qsort(p, n, sizeof(*p), by_count);
 	for (i = 0; i < n; i++) {
 		argv_push(out, p[i].who);
 		free(p[i].who);
