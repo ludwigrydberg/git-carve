@@ -4,6 +4,7 @@
  * per-worktree refs, and the work tree saved while a rebase runs.
  */
 #include "change/txn.h"
+#include "base/gitver.h"
 #include "base/indexfile.h"
 #include "base/testpoint.h"
 #include "shared/opstate.h"
@@ -249,8 +250,11 @@ static int restore(struct repo *r, bool staged, bool check, char **first,
 				      .inlen = restage->len };
 		struct argv a = ARGV_INIT;
 
-		argv_pushl(&a, "apply", "--cached", "--3way",
-			   "--whitespace=nowarn", "-", NULL);
+		/* an older git applies it only where it fits as it is */
+		argv_pushl(&a, "apply", "--cached", NULL);
+		if (git_can(r, GIT_APPLY_CACHED_3WAY))
+			argv_push(&a, "--3way");
+		argv_pushl(&a, "--whitespace=nowarn", "-", NULL);
 		*unfit = run_git(&a, &o, NULL, NULL) != 0;
 		argv_clear(&a);
 	}

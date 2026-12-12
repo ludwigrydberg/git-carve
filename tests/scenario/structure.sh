@@ -264,8 +264,10 @@ on && !/(\x27\x27|\)\x27)\],$/ { print FNR ": " $0 }
 
 # Numbers from outside go through the strict parsers (parse_int,
 # parse_long, repo_config_range), which refuse signs, spaces and
-# overflow. These read git's output or git carve's own files.
+# overflow. These read git's output or git carve's own files
+# (indexfile.c the hex flags of ls-files --debug, for git before 2.28).
 raw_ok='src/base/util.c
+src/base/indexfile.c
 src/base/config.c
 src/base/carvelock.c
 src/base/testpoint.c

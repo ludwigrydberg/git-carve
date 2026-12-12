@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "base/config.h"
+#include "base/gitver.h"
 #include "base/spawn.h"
 
 #include <errno.h>
@@ -63,21 +64,24 @@ static char *repo_committer(struct repo *r)
 	return xstrdup(c->committer);
 }
 
-/* What git strips from both ends of a name or an email (ident.c). */
-static bool crud(unsigned char c)
+/*
+ * What git strips from both ends of a name or an email (ident.c), a "."
+ * too before git 2.42.
+ */
+static bool crud(unsigned char c, bool dot)
 {
-	return c <= 32 || strchr(",:;<>\"\\'", c);
+	return c <= 32 || strchr(",:;<>\"\\'", c) || (dot && c == '.');
 }
 
-static void add_without_crud(struct strbuf *sb, const char *s)
+static void add_without_crud(struct strbuf *sb, const char *s, bool dot)
 {
 	size_t n = strlen(s);
 
-	while (n && crud((unsigned char)*s)) {
+	while (n && crud((unsigned char)*s, dot)) {
 		s++;
 		n--;
 	}
-	while (n && crud((unsigned char)s[n - 1]))
+	while (n && crud((unsigned char)s[n - 1], dot))
 		n--;
 	sb_add(sb, s, n);
 }
@@ -102,14 +106,16 @@ char *repo_committer_cfg(struct repo *r)
 	const char *mail = first_set(r, "GIT_COMMITTER_EMAIL",
 				     "committer.email", "user.email");
 	struct strbuf sb = STRBUF_INIT;
+	bool dot;
 
 	if (!mail)
 		mail = getenv("EMAIL");
 	if (!name || !mail || !*mail)
 		return repo_committer(r);
-	add_without_crud(&sb, name);
+	dot = !git_can(r, GIT_IDENT_DOT);
+	add_without_crud(&sb, name, dot);
 	sb_adds(&sb, " <");
-	add_without_crud(&sb, mail);
+	add_without_crud(&sb, mail, dot);
 	sb_addch(&sb, '>');
 	return sb_detach(&sb);
 }

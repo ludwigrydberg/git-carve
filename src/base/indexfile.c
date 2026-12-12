@@ -6,6 +6,7 @@
 #include "base/indexfile.h"
 #include "base/catfile.h"
 #include "base/git.h"
+#include "base/gitver.h"
 #include "base/revs.h"
 #include "base/spawn.h"
 #include "base/testpoint.h"
@@ -339,15 +340,68 @@ static int index_list(const char *data, size_t len, size_t hashlen,
 	return rc;
 }
 
+/* CE_INTENT_TO_ADD of git's cache.h, as ls-files --debug shows it */
+#define CE_ITA_FLAG 0x20000000UL
+
+/*
+ * The intent-to-add paths of git ls-files --debug -z in dbg, which are
+ * there as files, into out as diff-files --name-only -z lists them. Each
+ * path ends in a NUL and its lines follow, the last "  size: N\tflags: X".
+ */
+static int ita_from_debug(const struct strbuf *dbg, struct strbuf *out)
+{
+	const char *p = sb_str(dbg), *end = p + dbg->len;
+	struct strbuf name = STRBUF_INIT;
+	struct stat st;
+
+	while (p < end) {
+		const char *nul = memchr(p, '\0', (size_t)(end - p));
+		const char *f, *eol;
+		unsigned long flags;
+		char *stop;
+
+		if (!nul)
+			break;
+		sb_reset(&name);
+		sb_add(&name, p, (size_t)(nul - p));
+		/* the lines up to the next path's NUL, or the end's */
+		f = strstr(nul + 1, "\tflags: ");
+		eol = f ? strchr(f, '\n') : NULL;
+		if (!eol) {
+			sb_release(&name);
+			return -1;
+		}
+		errno = 0;
+		flags = strtoul(f + 8, &stop, 16);
+		if (errno || stop != eol) {
+			sb_release(&name);
+			return -1;
+		}
+		/* as diff-files: a file gone or a folder now is no A */
+		if ((flags & CE_ITA_FLAG) && !lstat(name.buf, &st) &&
+		    !S_ISDIR(st.st_mode)) {
+			sb_add(out, name.buf, name.len);
+			sb_addch(out, '\0');
+		}
+		p = eol + 1;
+	}
+	sb_release(&name);
+	return 0;
+}
+
 /* What git ls-files -s or git diff-files says for q, added to out. */
 static int ask_git(struct repo *r, const struct ilist *q, struct strbuf *out)
 {
+	bool old_ita = q->ita && !git_can(r, GIT_DIFF_FILES_ITA);
+	struct strbuf dbg = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
 	size_t i;
 	int rc;
 
 	argv_pushl(&a, "--literal-pathspecs", NULL);
-	if (q->ita)
+	if (old_ita)
+		argv_pushl(&a, "ls-files", "--debug", "-z", NULL);
+	else if (q->ita)
 		argv_pushl(&a, "diff-files", "--name-only", "--diff-filter=A",
 			   "-z", NULL);
 	else
@@ -357,8 +411,11 @@ static int ask_git(struct repo *r, const struct ilist *q, struct strbuf *out)
 	argv_push(&a, "--");
 	for (i = 0; i < q->n; i++)
 		argv_push(&a, q->paths[i]);
-	rc = git_argv(r, &a, out, NULL);
+	rc = git_argv(r, &a, old_ita ? &dbg : out, NULL);
 	argv_clear(&a);
+	if (!rc && old_ita && ita_from_debug(&dbg, out))
+		rc = repo_err(r, "cannot read git ls-files --debug");
+	sb_release(&dbg);
 	return rc;
 }
 

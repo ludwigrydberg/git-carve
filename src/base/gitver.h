@@ -27,6 +27,9 @@ int parse_git_version(const char *s, int *major, int *minor);
  * (CONTRIBUTING.md). Raising the minimum removes rows.
  */
 enum git_cap {
+	GIT_DIFF_FILES_ITA,    /* diff-files says intent-to-add is new */
+	GIT_APPLY_CACHED_3WAY, /* git apply --cached --3way */
+	GIT_IDENT_DOT,	       /* a name keeps a "." at its ends */
 	GIT_REPLAY,	       /* git replay */
 	GIT_MERGE_TREE_STREAM, /* merge-tree --stdin answers at once */
 	GIT_REPLAY_REF_ACTION, /* git replay --ref-action */

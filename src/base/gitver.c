@@ -19,6 +19,21 @@ static const struct git_cap_row {
 	bool off;
 	const char *why;
 } caps[GIT_CAPS] = {
+	[GIT_DIFF_FILES_ITA] = { "diff-files-ita", 2, 28, true,
+				 "git diff-files says that an intent-to-add "
+				 "path is new (A), not modified (M). Before, "
+				 "ls-files --debug shows its flag "
+				 "(base/indexfile.c)" },
+	[GIT_APPLY_CACHED_3WAY] = { "apply-cached-3way", 2, 32, true,
+				    "git apply takes --cached with --3way, "
+				    "to stage again what was staged after an "
+				    "operation. Before, a plain apply --cached "
+				    "(shared/opstate.c)" },
+	[GIT_IDENT_DOT] = { "ident-dot", 2, 42, false,
+			    "git keeps a \".\" at the ends of a name, "
+			    "which it dropped before. Not switched off, "
+			    "since each git writes its own rule "
+			    "(base/config.c)" },
 	[GIT_REPLAY] = { "replay", 2, 44, true,
 			 "git replay makes the commits after a change to "
 			 "one without a rebase (ops/movefast.c)" },
