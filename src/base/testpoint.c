@@ -93,18 +93,28 @@ void test_point(const char *name)
 	sb_release(&path);
 }
 
-bool test_flag(const char *name)
+bool test_flag_of(const char *prefix, const char *name)
 {
 	const char *p = getenv("GIT_CARVE_TEST_FLAGS");
-	size_t len = strlen(name);
+	size_t plen, len;
 
+	if (!p)
+		return false;
+	plen = strlen(prefix);
+	len = strlen(name);
 	while (p && *p) {
 		const char *comma = strchr(p, ',');
 		size_t n = comma ? (size_t)(comma - p) : strlen(p);
 
-		if (n == len && !strncmp(p, name, len))
+		if (n == plen + len && !strncmp(p, prefix, plen) &&
+		    !strncmp(p + plen, name, len))
 			return true;
 		p = comma ? comma + 1 : NULL;
 	}
 	return false;
+}
+
+bool test_flag(const char *name)
+{
+	return test_flag_of("", name);
 }

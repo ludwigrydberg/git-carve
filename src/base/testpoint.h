@@ -33,5 +33,7 @@ void test_point(const char *name);
  * otherwise.
  */
 bool test_flag(const char *name);
+/* Whether the flag prefix followed by name is set, as test_flag. */
+bool test_flag_of(const char *prefix, const char *name);
 
 #endif

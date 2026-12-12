@@ -188,10 +188,8 @@ static bool git_at_least(const struct repo *r, int major, int minor)
 bool git_can(const struct repo *r, enum git_cap cap)
 {
 	const struct git_cap_row *c = &caps[cap];
-	char flag[64];
 
-	snprintf(flag, sizeof(flag), "no-cap-%s", c->name);
-	if (c->off && test_flag(flag))
+	if (c->off && test_flag_of("no-cap-", c->name))
 		return false;
 	return git_at_least(r, c->major, c->minor);
 }
