@@ -302,6 +302,26 @@ static int perr(struct strbuf *err, int lineno, const char *msg)
 	return -1;
 }
 
+/*
+ * Whether hunk h is not where a hunk can be: a side with lines starts at
+ * line 1 or later, and a hunk after another (after) starts past its end,
+ * where *old_no and *new_no are. Else they become h's first lines.
+ */
+static bool hunk_misplaced(const struct hunk *h, bool after, int *old_no,
+			   int *new_no)
+{
+	int first_old = h->old_count ? h->old_start : h->old_start + 1;
+	int first_new = h->new_count ? h->new_start : h->new_start + 1;
+
+	if ((h->old_count && h->old_start < 1) ||
+	    (h->new_count && h->new_start < 1) ||
+	    (after && (first_old < *old_no || first_new < *new_no)))
+		return true;
+	*old_no = first_old;
+	*new_no = first_new;
+	return false;
+}
+
 int diff_parse(const char *buf, size_t len, struct fdiff **out, size_t *nout,
 	       struct strbuf *err)
 {
@@ -417,14 +437,14 @@ int diff_parse(const char *buf, size_t len, struct fdiff **out, size_t *nout,
 			h = &fd->hunks[fd->nhunks++];
 			memset(h, 0, sizeof(*h));
 			alines = 0;
-			if (parse_hunk_header(l, ll, h)) {
+			if (parse_hunk_header(l, ll, h) ||
+			    hunk_misplaced(h, fd->nhunks > 1, &old_no,
+					   &new_no)) {
 				msg = "bad hunk header";
 				goto fail;
 			}
 			old_left = h->old_count;
 			new_left = h->new_count;
-			old_no = h->old_count ? h->old_start : h->old_start + 1;
-			new_no = h->new_count ? h->new_start : h->new_start + 1;
 			continue;
 		}
 		if (h) {
