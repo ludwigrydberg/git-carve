@@ -22,7 +22,7 @@ step() {
 
 step "every test, the long fuzz and every crash"
 FUZZ_ITERS=${FUZZ_ITERS:-5000} CRASH_ITERS=${CRASH_ITERS:-200} \
-	CRASH_MODES="before after step" sh tests/run.sh torture "$@" ||
+	CRASH_MODES="before after step gone" sh tests/run.sh torture "$@" ||
 	bad="$bad tests"
 
 step "every test without the features of a newer git"
@@ -43,7 +43,7 @@ step "every test under the sanitizers"
 # leak checks are not supported on macOS
 case $(uname) in Darwin) ASAN_OPTIONS=detect_leaks=0 && export ASAN_OPTIONS ;; esac
 make -s clean && make -s -j"$jobs" SANITIZE=1 check-build >/dev/null &&
-	FUZZ_ITERS=${SAN_FUZZ_ITERS:-1000} CRASH_MODES="before after step" \
+	FUZZ_ITERS=${SAN_FUZZ_ITERS:-1000} CRASH_MODES="before after step gone" \
 		sh tests/run.sh sanitize "$@" || bad="$bad sanitize"
 make -s clean && make -s -j"$jobs" check-build >/dev/null || bad="$bad rebuild"
 

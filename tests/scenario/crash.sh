@@ -10,9 +10,13 @@
 # The step mode kills git carve between its own steps instead, at each
 # test point (GIT_CARVE_KILL_AT), such as a state file written, half of
 # the state removed or an index put in place.
+# The gone mode takes git away from its n-th process on, as a shared
+# disk that goes, and brings it back for the fresh start. git carve must
+# say that it cannot run git and die of no signal.
 # CRASH_ITERS more runs pick an operation, a point and a signal at random
-# (CRASH_SEED), in chains side by side. CRASH_MODES="before step" leaves
-# out the kills while a git runs (make check, make torture has all three).
+# (CRASH_SEED), in chains side by side. CRASH_MODES="before step gone"
+# leaves out the kills while a git runs (make check, make torture has all
+# four).
 . "$(dirname "$0")/../lib.sh"
 new_repo tmpl
 
@@ -55,6 +59,43 @@ if [ -n "${CRASH_AT:-}" ]; then
 	fi
 fi'
 
+# For the gone mode: every command of PATH but git in $nogit, and a git
+# whose (n-1)-th process removes it when done.
+nogit=$tmp/nogit
+path_without_git "$nogit"
+cat >"$tmp/gone-git" <<SHIM
+#!/bin/sh
+n=\$((\$(cat "\$CRASH_COUNT" 2>/dev/null || echo 0) + 1))
+echo "\$n" >"\$CRASH_COUNT"
+"$(command -v git)" "\$@"
+rc=\$?
+[ "\$n" -ge \$((CRASH_AT - 1)) ] && rm -f "\$0"
+exit \$rc
+SHIM
+
+# gone_once <n> <command...>: the command with git gone from its n-th
+# process on. Sets _ran as crash_once does.
+gone_once() {
+	_at=$1
+	shift 2
+	mkdir -p "$_w/bin"
+	rm -f "$_w/bin/git"
+	[ "$_at" -gt 1 ] && cp "$tmp/gone-git" "$_w/bin/git" &&
+		chmod +x "$_w/bin/git"
+	(CRASH_AT=$_at CRASH_COUNT=$_w/count PATH=$_w/bin:$nogit \
+		"$CARVE_CLI" "$@") >"$_w/err" 2>&1
+	_rc=$?
+	_ran=$(($(cat "$_w/count" 2>/dev/null || echo 0) + 1))
+	[ $_rc -lt 128 ] || fail "git gone at $_at: died of signal $((_rc - 128))
+$(cat "$_w/err")"
+	! grep -q 'Sanitizer\|runtime error' "$_w/err" ||
+		fail "git gone at $_at: $(cat "$_w/err")"
+	[ $_rc = 0 ] || grep -q 'cannot run git' "$_w/err" ||
+		fail "git gone at $_at: the error does not say that git is gone
+$(cat "$_w/err")"
+	return 0
+}
+
 # crash_once <n> <mode> <signal> <command...>: run the command killed at
 # its n-th git, and wait for that git when it runs on. Sets _ran to the
 # number of gits it started. In the step mode it is killed at its n-th
@@ -63,6 +104,10 @@ crash_once() {
 	_at=$1 _mode=$2 _sig=$3
 	shift 3
 	rm -f "$_w/count" "$_w/count.git" "$_w/count.pid"
+	if [ "$_mode" = gone ]; then
+		gone_once "$_at" "$@"
+		return 0
+	fi
 	if [ "$_mode" = step ]; then
 		(GIT_CARVE_KILL_AT=$_at:$_w/count "$@") >"$_w/err" 2>&1
 		_ran=$( (wc -l <"$_w/count" 2>/dev/null || echo 0) | tr -d ' ')
@@ -157,7 +202,7 @@ crash_check() {
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a crash"
 	_done=$(state)
 	_points=0
-	for _mode in ${CRASH_MODES:-before after step}; do
+	for _mode in ${CRASH_MODES:-before after step gone}; do
 		_n=1
 		while :; do
 			fresh "$_prep"
@@ -171,7 +216,7 @@ crash_check() {
 			[ $_n -le 80 ] || fail "$_name: more than 80 points"
 		done
 	done
-	echo "$_name: killed at $_points points (${CRASH_MODES:-before after step})"
+	echo "$_name: killed at $_points points (${CRASH_MODES:-before after step gone})"
 }
 
 # an unrelated staged change, for the operations that take one

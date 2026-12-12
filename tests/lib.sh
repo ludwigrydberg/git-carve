@@ -304,6 +304,23 @@ SHIM
 	chmod +x "$tmp/bin/git"
 }
 
+# path_without_git <dir>: links in dir to every command of PATH but git,
+# for a PATH of dir as on a machine whose git went (a disk unmounted).
+path_without_git() {
+	mkdir -p "$1"
+	_pw_ifs=$IFS
+	IFS=:
+	for _pw_d in $PATH; do
+		[ -d "$_pw_d" ] || continue
+		for _pw_f in "$_pw_d"/*; do
+			_pw_b=${_pw_f##*/}
+			[ "$_pw_b" = git ] || [ -e "$1/$_pw_b" ] ||
+				[ ! -x "$_pw_f" ] || ln -s "$_pw_f" "$1/$_pw_b"
+		done
+	done
+	IFS=$_pw_ifs
+}
+
 # The state of a repository for the tests that interrupt operations
 # (rollback.sh, crash.sh), each check in its own directory $_w with a
 # template repository $tmpl.
