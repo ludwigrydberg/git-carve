@@ -46,6 +46,37 @@ static void say(struct strbuf *out, bool act, const char *what)
 	sb_addf(out, "%s %s\n", act ? "removed" : "would remove", what);
 }
 
+/*
+ * path, and all in it when it is a directory (the checkout of a discard
+ * that was cut off), without following links.
+ */
+static void remove_tree(const char *path)
+{
+	struct dirent *e;
+	struct stat st;
+	DIR *d;
+
+	if (lstat(path, &st))
+		return;
+	if (!S_ISDIR(st.st_mode)) {
+		unlink(path);
+		return;
+	}
+	d = opendir(path);
+	while (d && (e = readdir(d))) {
+		struct strbuf c = STRBUF_INIT;
+
+		if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
+			continue;
+		sb_addf(&c, "%s/%s", path, e->d_name);
+		remove_tree(c.buf);
+		sb_release(&c);
+	}
+	if (d)
+		closedir(d);
+	rmdir(path);
+}
+
 /* State files of git carve when no operation is in progress. */
 static void stale_state(struct repo *r, bool act, struct strbuf *out)
 {
@@ -71,7 +102,7 @@ static void stale_state(struct repo *r, bool act, struct strbuf *out)
 		say(out, act, w.buf);
 		p = carve_path(r, e->d_name);
 		if (act)
-			unlink(p);
+			remove_tree(p);
 		free(p);
 		sb_release(&w);
 	}
