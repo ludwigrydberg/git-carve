@@ -471,6 +471,14 @@ awk 'FILENAME == ARGV[1] { sub(/ # .*/, ""); want[$1] = $0; next }
 	  seen[$1] = 1 }
 	END { for (s in want) if (!(s in seen)) print "no longer measured: " s }' \
 	"$table" "$tmp/table.now" >"$tmp/changed"
+# the tables hold the counts of git 2.43 and newer, the gits of CI. An
+# older one starts a few gits more (no apply --cached --3way, say), and
+# only the checks above hold for it.
+minor=$(git version | sed -n 's/^git version 2\.\([0-9]*\).*/\1/p')
+if [ "${minor:-0}" -lt 43 ]; then
+	echo "actions: $(git version): counts not held to $table (2.43 and newer)"
+	: >"$tmp/changed"
+fi
 if [ -s "$tmp/changed" ]; then
 	echo "counts other than in $table (ACTIONS_SAVE=1 takes them, with a reason for a rise):"
 	sed 's/^/	/' "$tmp/changed"
