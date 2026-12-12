@@ -605,8 +605,11 @@ static int fixup_without_rebase(struct repo *r, const char *head,
 	rc = fixup_fast(r, head, full, tree, want, &tip);
 	if (!rc && handoff(r, seen))
 		rc = -1;
-	if (!rc && git_quiet(r, "update-ref", "-m", "carve: fixup-to", "HEAD",
-			     tip.buf, head, NULL))
+	/* a git killed after its work moved HEAD all the same */
+	if (!rc &&
+	    git_quiet(r, "update-ref", "-m", "carve: fixup-to", "HEAD", tip.buf,
+		      head, NULL) &&
+	    !ref_is(r, "HEAD", tip.buf))
 		rc = -1;
 	if (!rc) {
 		state_remove(r);

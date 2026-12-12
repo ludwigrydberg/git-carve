@@ -32,6 +32,31 @@ const char *repo_err_text(const struct repo *r)
 	return r->err.len ? r->err.buf : "failed";
 }
 
+bool ref_is(struct repo *r, const char *ref, const char *oid)
+{
+	struct strbuf out = STRBUF_INIT, e = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
+	bool is;
+	int rc;
+
+	argv_pushl(&a, "rev-parse", "-q", "--verify", ref, NULL);
+	rc = git_argv(r, &a, &out, &e);
+	sb_rtrim(&out);
+	is = oid ? !rc && !strcmp(sb_str(&out), oid) : rc == 1;
+	argv_clear(&a);
+	sb_release(&out);
+	sb_release(&e);
+	return is;
+}
+
+int git_ref_delete(struct repo *r, const char *ref, bool quiet)
+{
+	int rc = quiet ? git_status_of(r, "update-ref", "-d", ref, NULL) :
+			 git_quiet(r, "update-ref", "-d", ref, NULL);
+
+	return rc && !ref_is(r, ref, NULL) ? -1 : 0;
+}
+
 int repo_git_gone(struct repo *r, int rc)
 {
 	if (rc || git_in_path())

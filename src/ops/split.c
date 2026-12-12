@@ -549,7 +549,7 @@ static void give_up_start(struct repo *r)
 	/* split_here may have written its own mode */
 	state_write(r, "mode", START_MODE, strlen(START_MODE));
 	if ((rebase_in_progress(r) && rebase_abort(r)) ||
-	    git_status_of(r, "update-ref", "-d", SPLIT_REF, NULL))
+	    git_ref_delete(r, SPLIT_REF, true))
 		return;
 	state_remove(r);
 }
@@ -645,12 +645,18 @@ static int split_here(struct repo *r, const char *mode)
 		 * (5 s on a commit of 15,000 kernel files, 0.2 s this way):
 		 * HEAD moves, then the index takes HEAD's entries back
 		 */
-		if (git_quiet(r, "reset", "-q", "--soft", "HEAD~1", NULL))
+		/* killed after its work, git moved HEAD all the same */
+		if (git_quiet(r, "reset", "-q", "--soft", "HEAD~1", NULL) &&
+		    !ref_is(r, "HEAD", parents + strlen(head) + 1))
 			goto fail_ref;
 		if (git_quiet(r, "restore", "-q", "--staged", "--", ":/",
 			      NULL)) {
-			/* HEAD back where it was, the index never changed */
-			git_status_of(r, "reset", "-q", "--soft", head, NULL);
+			/*
+			 * HEAD and the index back where they were, as a git
+			 * killed after its work changed the index. It was
+			 * clean, the work tree is not touched.
+			 */
+			git_status_of(r, "reset", "-q", head, NULL);
 			goto fail_ref;
 		}
 		repo_index_is(r, "HEAD");
@@ -667,8 +673,7 @@ static int split_here(struct repo *r, const char *mode)
 	goto out;
 fail_ref:
 	/* an older commit's start is given up by give_up_start */
-	if (!strcmp(mode, "older") ||
-	    git_status_of(r, "update-ref", "-d", SPLIT_REF, NULL))
+	if (!strcmp(mode, "older") || git_ref_delete(r, SPLIT_REF, true))
 		goto out;
 fail:
 	if (strcmp(mode, "older"))
@@ -875,7 +880,7 @@ int split_finish(struct repo *r, struct strbuf *out)
 		rc = split_replay(r, NULL);
 		goto out;
 	}
-	if (git_quiet(r, "update-ref", "-d", SPLIT_REF, NULL))
+	if (git_ref_delete(r, SPLIT_REF, false))
 		goto out;
 	state_remove(r);
 	rc = 0;
@@ -1175,7 +1180,7 @@ int split_abort(struct repo *r, bool force)
 					    "split and changes nothing else");
 				goto out;
 			}
-			if (git_quiet(r, "update-ref", "-d", SPLIT_REF, NULL))
+			if (git_ref_delete(r, SPLIT_REF, false))
 				goto out;
 			state_remove(r);
 			rc = 1;
@@ -1235,7 +1240,7 @@ int split_abort(struct repo *r, bool force)
 		repo_index_is(r, orig);
 	}
 done:
-	if (git_quiet(r, "update-ref", "-d", SPLIT_REF, NULL))
+	if (git_ref_delete(r, SPLIT_REF, false))
 		goto out;
 	state_remove(r);
 	rc = 0;

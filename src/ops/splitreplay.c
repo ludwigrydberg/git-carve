@@ -75,7 +75,7 @@ int split_replay(struct repo *r, struct strbuf *out)
 	sb_addf(&range, "%s..HEAD", sb_str(&from));
 	if (replay_ok(r, sb_str(&old), range.buf))
 		goto out;
-	if (git_quiet(r, "update-ref", "-d", SPLIT_REF, NULL))
+	if (git_ref_delete(r, SPLIT_REF, false))
 		goto out;
 	state_remove(r);
 	rc = 0;
@@ -117,7 +117,7 @@ int split_replay_abort(struct repo *r, bool force)
 		    git_quiet(r, "reset", "-q", "--hard", tip, NULL))
 		goto out;
 	test_point("split:abort-replay");
-	if (git_quiet(r, "update-ref", "-d", SPLIT_REF, NULL))
+	if (git_ref_delete(r, SPLIT_REF, false))
 		goto out;
 	state_remove(r);
 	rc = 0;

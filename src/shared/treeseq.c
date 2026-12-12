@@ -354,6 +354,11 @@ int tseq_finish(struct repo *r, const char *old, const char *new_tip,
 	rc = git_in(r, sb_str(&in), in.len, NULL, "update-ref", "-m", why,
 		    "--stdin", NULL);
 	sb_release(&in);
+	/* a git killed after its work moved HEAD all the same */
+	if (rc && ref_is(r, "HEAD", new_tip)) {
+		tseq_drop(r);
+		rc = 0;
+	}
 	return rc ? -1 : 0;
 }
 

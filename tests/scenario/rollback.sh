@@ -1,33 +1,36 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # A git that fails in the middle of an operation. Each git process an
-# operation starts fails in turn. Afterwards the repository is as it was
-# (HEAD, index, work tree, no state left), or the operation is in progress
-# and abort brings it back exactly.
-. "$(dirname "$0")/../lib.sh"
-new_repo tmpl
+# operation starts fails in turn, in each of the ways of ROLLBACK_MODES:
+# fail (exit 1 before it runs), signal (killed before it runs, as by the
+# OOM killer) and partial (it runs and changes what it changes, but its
+# output stops after the first line and it exits 1). Afterwards the
+# repository is as it was (HEAD, index, work tree, no state left), or the
+# operation is in progress and abort brings it back exactly. make check
+# has fail, make torture all three. The operations are those of crash.sh (lib-ops.sh).
+. "$(dirname "$0")/../lib-ops.sh"
+ops_template
 
-i=1
-while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
-commit_all base
-git branch -q up
-git branch -q --set-upstream-to=up
-edit "l 10" "l 10 C1"
-commit_all C1
-edit "l 20" "l 20 C2"
-edit "l 25" "l 25 C2"
-commit_all C2
-edit "l 30" "l 30 C3"
-commit_all C3
-tmpl=$(pwd)
-
-# the n-th git of a command run with FAIL_AT=n fails
+# the n-th git of a command run with FAIL_AT=n fails as FAIL_MODE says
 git_shim '
 if [ -n "${FAIL_AT:-}" ]; then
 	n=$(($(cat "$FAIL_COUNT" 2>/dev/null || echo 0) + 1))
 	echo "$n" >"$FAIL_COUNT"
 	if [ "$n" = "$FAIL_AT" ]; then
 		echo "$*" >"$FAIL_COUNT.git"
+		case ${FAIL_MODE:-fail} in
+		signal) kill -KILL $$ ;;
+		partial)
+			# one that answers as it is asked (cat-file --batch,
+			# mktree --batch, merge-tree --stdin) dies instead
+			case " $* " in
+			*" --batch"* | *" merge-tree --stdin "*) kill -KILL $$ ;;
+			esac
+			"'"$(command -v git)"'" "$@" >"$FAIL_COUNT.out"
+			head -n 1 "$FAIL_COUNT.out"
+			echo "fatal: injected failure after the work" >&2
+			exit 1 ;;
+		esac
 		echo "fatal: injected failure" >&2
 		exit 1
 	fi
@@ -43,15 +46,27 @@ check() {
 	_name=$1 _prep=$2
 	shift 2
 	_w=$(mktemp -d "$tmp/check.XXXXXX") || fail "mktemp"
+	fresh :
+	_orig=$(state)
 	fresh "$_prep"
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a failing git"
 	_done=$(state)
+	_points=0
+	for _mode in ${ROLLBACK_MODES:-fail signal partial}; do
+		check_mode "$@"
+	done
+	echo "$_name: $_points points of failure (${ROLLBACK_MODES:-fail signal partial})"
+}
+
+# check_mode <command...>: the points of check in mode $_mode
+check_mode() {
 	_n=1
 	while :; do
 		fresh "$_prep"
 		_before=$(state)
 		rm -f "$_w/count" "$_w/count.git"
-		FAIL_AT=$_n FAIL_COUNT=$_w/count "$@" >"$_w/err" 2>&1
+		FAIL_AT=$_n FAIL_COUNT=$_w/count FAIL_MODE=$_mode "$@" \
+			>"$_w/err" 2>&1
 		_rc=$?
 		_ran=$(cat "$_w/count" 2>/dev/null || echo 0)
 		# the command ran out of git before the n-th, all points
@@ -71,28 +86,30 @@ check() {
 				  git reset -q &&
 				  git update-ref -d refs/worktree/carve/worktree &&
 				  [ "$(state)" = "$_done" ]; } ||
-				fail "$_name, git $_n failing: succeeded, but not done
+				fail "$_name, git $_n failing ($_mode): succeeded, but not done
 $(cat "$_w/err")"
 		elif grep -q 'restore it with git restore' "$_w/err"; then
 			git restore --source=refs/worktree/carve/worktree \
 				--worktree -- . || fail "$_name: recovery failed"
 			[ "$(state)" = "$_done" ] ||
-				fail "$_name, git $_n failing: not done after the recovery
+				fail "$_name, git $_n failing ($_mode): not done after the recovery
 $(cat "$_w/err")"
 		elif [ "$_now" != "$_before" ]; then
 			carve abort >/dev/null 2>&1 ||
 				carve split --abort >/dev/null 2>&1
 			_now=$(state)
 			[ "$_now" = "$_before" ] || [ "$_now" = "$_done" ] ||
-				fail "$_name, git $_n failing: not as before, not after abort either
+				{ [ -n "$_back" ] && [ "$_now" = "$_orig" ]; } ||
+				fail "$_name, git $_n failing ($_mode): not as before, not after abort either
+git:    $(cat "$_w/count.git")
 before: $_before
 after:  $(state)
 $(cat "$_w/err")"
 		fi
 		_n=$((_n + 1))
+		_points=$((_points + 1))
 		[ $_n -le 80 ] || fail "$_name: more than 80 git processes"
 	done
-	echo "$_name: $((_n - 1)) points of failure"
 }
 
 # the checks run side by side, each its output in $tmp/out.<n>
@@ -104,19 +121,25 @@ bg() {
 	_pids="$_pids $!"
 }
 
-bg "split HEAD" ":" carve split
-bg "split an older commit" ":" carve split HEAD~1
-bg "fixup-to" 'edit "l 5" "l 5 fix"' carve fixup-to HEAD~2 a.c n5
-bg "defer" ":" carve defer HEAD~1 a.c o20,n20 -m deferred
-bg "move" ":" carve move HEAD~1 a.c o25,n25 --into HEAD~2
-bg "absorb" 'edit "l 20 C2" "l 20 C2 fix"' carve absorb --apply
+# the operations of crash.sh, this part of them
+i=0
+while [ $i -lt "$OPS" ]; do
+	if op_mine $i; then
+		op $i
+		# shellcheck disable=SC2086
+		bg "$_o" "$_p" $_c
+	fi
+	i=$((i + 1))
+done
 # with an edit of your own, so the files are put back after it
-bg "squash" 'edit "l 5" "l 5 x"; carve stage-file a.c &&
-	git commit -q --fixup HEAD~2 && edit "l 38" "l 38 mine"' carve squash
-bg "squash into" 'edit "l 5" "l 5 x"; git commit -q -am extra &&
-	edit "l 38" "l 38 mine"' carve squash-into HEAD~3 HEAD
-bg "split abort" 'carve split >/dev/null && carve stage a.c n30 &&
-	carve commit -m part >/dev/null' carve split --abort
+if op_mine 0; then
+	_back=
+	bg "squash, an edit of yours" 'edit "l 5" "l 5 x"; carve stage-file a.c &&
+		git commit -q --fixup HEAD~2 && edit "l 38" "l 38 mine"' \
+		carve squash
+	bg "squash into, an edit of yours" 'edit "l 5" "l 5 x"; git commit -q -am extra &&
+		edit "l 38" "l 38 mine"' carve squash-into HEAD~3 HEAD
+fi
 
 _bad=0
 _k=0

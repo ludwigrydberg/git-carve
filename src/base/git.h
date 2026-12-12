@@ -206,6 +206,18 @@ int git_in(struct repo *r, const char *in, size_t inlen, struct strbuf *out,
 /* The first line git prints, as a new string, or NULL. */
 char *git_line(struct repo *r, ...) SENTINEL;
 
+/*
+ * Whether ref names oid now (NULL: whether it is gone), for a git that
+ * failed after its work, as when it is killed right after it wrote the
+ * ref. One git, with no error recorded.
+ */
+bool ref_is(struct repo *r, const char *ref, const char *oid);
+/*
+ * git update-ref -d ref, done when the ref is gone afterwards even if git
+ * said it failed. quiet records no error, as after another one.
+ */
+int git_ref_delete(struct repo *r, const char *ref, bool quiet);
+
 /* Set r->err from a failed command's stderr. */
 int git_fail(struct repo *r, const char *what, const struct strbuf *errb);
 

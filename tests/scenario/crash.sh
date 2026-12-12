@@ -17,33 +17,8 @@
 # (CRASH_SEED), in chains side by side. CRASH_MODES="before step gone"
 # leaves out the kills while a git runs (make check, make torture has all
 # four).
-. "$(dirname "$0")/../lib.sh"
-new_repo tmpl
-
-i=1
-while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
-echo s >s.c
-echo '*.o' >.gitignore
-ln -s s.c link.c
-commit_all base
-git branch -q up
-git branch -q --set-upstream-to=up
-edit "l 10" "l 10 C1"
-commit_all C1
-edit "l 20" "l 20 C2"
-edit "l 25" "l 25 C2"
-commit_all C2
-edit "l 30" "l 30 C3"
-commit_all C3
-# what git does not track, which no operation may touch
-echo untracked >u.txt
-echo object >build.o
-mkdir -p newdir/sub
-echo x >newdir/x.txt
-echo y >newdir/sub/y.o
-ln -s a.c ulink.c
-ln -s missing dangling
-tmpl=$(pwd)
+. "$(dirname "$0")/../lib-ops.sh"
+ops_template
 
 # At the CRASH_AT-th git, git carve gets CRASH_SIG. With CRASH_MODE=after
 # that git still runs to its end, and its pid is in $CRASH_COUNT.pid.
@@ -219,49 +194,6 @@ crash_check() {
 	echo "$_name: killed at $_points points (${CRASH_MODES:-before after step gone})"
 }
 
-# an unrelated staged change, for the operations that take one
-STAGED='echo staged >>s.c && git add s.c'
-
-# the operations, as names, preparations and commands
-op() {
-	_back=
-	case $1 in
-	0) _o="split HEAD" _p=":" _c="carve split" ;;
-	1) _o="split an older commit" _p=":" _c="carve split HEAD~1" ;;
-	2) _o="fixup-to" _p='edit "l 5" "l 5 fix"'
-	   _c="carve fixup-to HEAD~2 a.c n5" ;;
-	3) _o="defer" _p=":" _c="carve defer HEAD~1 a.c o20,n20 -m deferred" ;;
-	4) _o="move" _p="$STAGED" _c="carve move HEAD~1 a.c o25,n25 --into HEAD~2" ;;
-	5) _o="absorb" _p='edit "l 20 C2" "l 20 C2 fix"'
-	   _c="carve absorb --apply" ;;
-	6) _o="split abort" _p='carve split >/dev/null && carve stage a.c n30 &&
-		carve commit -m part >/dev/null' _c="carve split --abort" ;;
-	7) _o="split finish" _p='carve split >/dev/null && carve stage a.c n30 &&
-		carve commit -m part >/dev/null && carve stage-file a.c &&
-		carve commit -m rest >/dev/null' _c="carve split --finish" ;;
-	8) _o="stage" _p='edit "l 5" "l 5 x"; edit "l 35" "l 35 x"; '"$STAGED"
-	   _c="carve stage a.c n5" ;;
-	9) _o="commit" _p='edit "l 5" "l 5 x"; carve stage-file a.c'
-	   _c="carve commit -m new" ;;
-	10) _o="undo" _p='edit "l 5" "l 5 x"; carve stage-file a.c &&
-		carve commit -m new >/dev/null' _c="carve undo" ;;
-	11) _o="squash" _p='edit "l 5" "l 5 x"; carve stage-file a.c &&
-		git commit -q --fixup HEAD~2; '"$STAGED" _c="carve squash" ;;
-	12) _o="squash into" _p='edit "l 5" "l 5 x"; git commit -q -am extra; '"$STAGED"
-	    _c="carve squash-into HEAD~3 HEAD" ;;
-	13) _o="drop" _p="$STAGED" _c="carve drop HEAD~1 a.c o25,n25" ;;
-	14) _o="move out" _p="$STAGED" _c="carve move HEAD~1 a.c o25,n25 --out" ;;
-	15) _o="fixup-to with intent-to-add" _p='edit "l 5" "l 5 fix";
-		echo new >new.c && git add -N new.c'
-	    _c="carve fixup-to HEAD~2 a.c n5" ;;
-	# killed in the replay, abort goes back to the series before the split
-	16) _o="split finish of an older commit" _back=1
-	    _p='carve split HEAD~1 >/dev/null && carve stage a.c n20 &&
-		carve commit -m part >/dev/null && carve stage-file a.c &&
-		carve commit -m rest >/dev/null' _c="carve split --finish" ;;
-	esac
-}
-OPS=17
 
 # the checks run side by side, each its output in $tmp/out.<n>
 _k=0
@@ -273,10 +205,12 @@ crash_bg() {
 }
 
 i=0
-while [ $i -lt $OPS ]; do
-	op $i
-	# shellcheck disable=SC2086
-	crash_bg "$_o" "$_p" $_c
+while [ $i -lt "$OPS" ]; do
+	if op_mine $i; then
+		op $i
+		# shellcheck disable=SC2086
+		crash_bg "$_o" "$_p" $_c
+	fi
 	i=$((i + 1))
 done
 
@@ -286,7 +220,7 @@ CHAINS=4
 random_runs() {
 	_w=$(mktemp -d "$tmp/random.XXXXXX") || fail "mktemp"
 	awk -v seed="${CRASH_SEED:-1}" -v n="${CRASH_ITERS:-24}" \
-		-v ops=$OPS -v c="$1" -v chains=$CHAINS 'BEGIN {
+		-v ops="$OPS" -v c="$1" -v chains=$CHAINS 'BEGIN {
 		srand(seed)
 		split("KILL TERM INT HUP", sig, " ")
 		for (i = 0; i < n; i++) {
@@ -319,6 +253,8 @@ random_runs() {
 }
 # the chains side by side
 _c=0
+# the random runs in the first part
+op_mine 0 || CHAINS=0
 while [ $_c -lt $CHAINS ]; do
 	_k=$((_k + 1))
 	(random_runs $_c) >"$tmp/out.$_k" 2>&1 &

@@ -152,9 +152,11 @@ $(FUZZ_BIN): $(FUZZ_SRCS) tests/fuzz/fuzz.h $(CORE_OBJS) $(HDRS)
 # tests compare git processes here and times only in make kpi.
 # check-<stage> runs one stage of tests.
 FUZZ_PARTS := 1 2 3 4 5 6 7 8
-HOSTILE := tests/scenario/hostile-config.sh
-SCENARIO_TESTS = $(filter-out $(HOSTILE),$(wildcard tests/scenario/*.sh)) \
-	$(HOSTILE)@1/3 $(HOSTILE)@2/3 $(HOSTILE)@3/3
+# the long scenarios, each in three parts
+SHARDED := tests/scenario/hostile-config.sh tests/scenario/crash.sh \
+	tests/scenario/rollback.sh
+SCENARIO_TESTS = $(filter-out $(SHARDED),$(wildcard tests/scenario/*.sh)) \
+	$(foreach t,$(SHARDED),$(t)@1/3 $(t)@2/3 $(t)@3/3)
 CHECK_TESTS = $(addprefix unit:,$(UNIT_BINS)) \
 	$(addprefix scenario:,$(SCENARIO_TESTS)) \
 	$(foreach k,$(FUZZ_PARTS),fuzz:tests/fuzz/fuzz.sh@$(k)/8) \
