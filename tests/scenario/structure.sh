@@ -262,5 +262,27 @@ on && !/(\x27\x27|\)\x27)\],$/ { print FNR ": " $0 }
 [ -s "$tmp/vhelp" ] &&
 	problem "help text of the plugin's own in keys.vim: $(cat "$tmp/vhelp")"
 
+# Numbers from outside go through the strict parsers (parse_int,
+# parse_long, repo_config_range), which refuse signs, spaces and
+# overflow. These read git's output or git carve's own files.
+raw_ok='src/base/util.c
+src/base/config.c
+src/base/carvelock.c
+src/base/testpoint.c
+src/read/diffscan.c
+src/shared/message.c
+src/ops/gc.c
+src/ops/undo.c
+src/ops/undo_entry.c
+src/ops/move.c'
+find src -name '*.c' -exec grep -nE '\<(strto[a-z]*|ato[il]l?|sscanf)\(' {} + |
+	grep -vF "$(echo "$raw_ok" | sed 's/$/:/')" >"$tmp/raw"
+[ -s "$tmp/raw" ] &&
+	problem "a number read without parse_int, parse_long or repo_config_range: $(cat "$tmp/raw")"
+for f in $raw_ok; do
+	grep -qE '\<(strto[a-z]*|ato[il]l?|sscanf)\(' "$f" ||
+		echo "structure: $f reads no number itself now: drop it from raw_ok" >&2
+done
+
 [ "$bad" = 0 ] || fail "structure rules broken (CONTRIBUTING.md)"
 exit 0

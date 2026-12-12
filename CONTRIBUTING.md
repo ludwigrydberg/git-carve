@@ -219,6 +219,21 @@ Newer git:
     with the flag `no-cap-<name>` (make torture runs every test so), and
     the Linux matrix has a git on each side of the boundary.
 
+Input from outside:
+
+22. Settings, keys, selections, command arguments, editor requests and
+    files read back are input. Numbers go through `parse_int`,
+    `parse_long` or `repo_config_range`, which refuse signs where none
+    belong, spaces, junk after the number and overflow. A number
+    setting has a range: outside it, or no number at all, it gets one
+    warning and its default. *checked* (no `strtol`, `atoi` or `sscanf`
+    outside the files that read git's output or our own files)
+23. Every parser of input has tests of its edges: empty, zero,
+    negative, the largest value, one past it, overflow, junk after,
+    invalid UTF-8. `tests/unit/test_parsefuzz.c` feeds the diff
+    parser, the editor protocol and the config values random input; a
+    new parser joins it.
+
 ## A budget of git processes
 
 A git process costs about 14 ms to start on macOS, and one that reads
