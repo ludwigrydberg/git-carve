@@ -67,7 +67,8 @@ bool rebase_step(struct repo *r, int *step, int *total);
 
 /*
  * git rebase --continue (message editor suppressed). Returns 0 when the
- * rebase finished, 1 when it stopped again, -1 on error.
+ * rebase finished, 1 when it stopped again, -1 on error or when git did
+ * not run to its end.
  */
 int rebase_continue(struct repo *r);
 

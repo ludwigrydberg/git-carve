@@ -720,7 +720,8 @@ int rebase_continue(struct repo *r)
 	    strstr(sb_str(&out), AUTOSTASH_CONFLICT))
 		repo_warn(r, "warning: re-applying your uncommitted changes "
 			     "conflicted; they are kept in the stash list");
-	if (rebase_in_progress(r)) {
+	/* a git that did not run or was killed has done nothing */
+	if (rc >= 0 && rc < 128 && rebase_in_progress(r)) {
 		if (rc)
 			git_fail(r, "git rebase --continue", &e);
 		rc = 1;
