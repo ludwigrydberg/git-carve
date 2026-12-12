@@ -324,26 +324,11 @@ gcov_cmd() {
 	esac
 }
 
-# Line coverage of all of make check, built apart in coverage/. Under
-# COVERAGE_MIN percent, if that is set, it fails.
-coverage() {
-	gc=$(gcov_cmd)
-	[ -n "$gc" ] || {
-		missing gcov "no gcov or llvm-cov"
-		return
-	}
-	dir=$top/coverage
-	rm -rf "$dir.build" "$dir"
-	mkdir -p "$dir.build" "$dir" || exit 1
+# The lines and branches taken of each file so far, in summary.txt and
+# branches.txt of $dir, and their totals after the stage $1 in stages.txt.
+# The counts of gcov add up from stage to stage.
+coverage_count() {
 	: >"$dir/branches.txt"
-	git ls-files -z | xargs -0 tar cf - | (cd "$dir.build" && tar xf -)
-	# every stage, whatever an earlier one did
-	for stage in unit scenario fuzz ui perf; do
-		(cd "$dir.build" && make -s COVERAGE=1 CFLAGS='-O0 -g' \
-			"check-$stage") ||
-			echo "coverage: the $stage tests failed; counted anyway"
-	done
-	# lines and branches taken of each file
 	# shellcheck disable=SC2086
 	(cd "$dir.build" &&
 	 for f in $SRC_C; do
@@ -355,19 +340,55 @@ coverage() {
 				sub(/^Taken at least once:/, "")
 				print f ": " $0 >>br; b = 1 }'
 	 done) >"$dir/summary.txt"
+	{
+		coverage_total lines "$dir/summary.txt"
+		coverage_total branches "$dir/branches.txt"
+	} | tr '\n' ' ' | awk -v s="$1" '{ printf "coverage: %-10s %s %s, %s %s\n",
+		"+" s, $1, $2, $3, $4 }' >>"$dir/stages.txt"
+}
+
+# "<percent>% <what>" of a file of "<file>: <percent>% of <n>" lines
+coverage_total() {
+	awk -v w="$1" '{ p = $2; sub(/%/, "", p); n = $4
+		covered += p * n / 100; total += n }
+	END { if (total) printf "%.1f%% %s\n", 100 * covered / total, w }' "$2"
+}
+
+# Line coverage of all of make check, built apart in coverage/, with the
+# total after each stage: the unit tests, then the scenario tests that
+# run the binaries, fuzz, the TUI in tmux and perf (docs/ROBUSTNESS.md).
+# Under COVERAGE_MIN percent, if that is set, it fails.
+coverage() {
+	gc=$(gcov_cmd)
+	[ -n "$gc" ] || {
+		missing gcov "no gcov or llvm-cov"
+		return
+	}
+	dir=$top/coverage
+	rm -rf "$dir.build" "$dir"
+	mkdir -p "$dir.build" "$dir" || exit 1
+	: >"$dir/stages.txt"
+	git ls-files -z | xargs -0 tar cf - | (cd "$dir.build" && tar xf -)
+	# every stage, whatever an earlier one did
+	for stage in unit scenario fuzz ui perf; do
+		(cd "$dir.build" && make -s COVERAGE=1 CFLAGS='-O0 -g' \
+			"check-$stage") ||
+			echo "coverage: the $stage tests failed; counted anyway"
+		coverage_count "$stage"
+	done
 	mv "$dir.build"/*.gcov "$dir/" 2>/dev/null
 	rm -rf "$dir.build"
 	cat "$dir/summary.txt"
-	awk '{ p = $2; sub(/%/, "", p); n = $4; covered += p * n / 100
-		total += n }
-	END { if (total) printf "coverage: %.1f%% of %d lines\n",
-		100 * covered / total, total }' "$dir/summary.txt" |
-		tee "$dir/total.txt"
-	awk '{ p = $2; sub(/%/, "", p); n = $4; covered += p * n / 100
-		total += n }
-	END { if (total) printf "coverage: %.1f%% of %d branches taken\n",
-		100 * covered / total, total }' "$dir/branches.txt" |
-		tee -a "$dir/total.txt"
+	{
+		printf 'coverage: %s of ' "$(coverage_total lines \
+			"$dir/summary.txt" | cut -d' ' -f1)"
+		awk '{ n += $4 } END { print n " lines" }' "$dir/summary.txt"
+		printf 'coverage: %s of ' "$(coverage_total branches \
+			"$dir/branches.txt" | cut -d' ' -f1)"
+		awk '{ n += $4 } END { print n " branches taken" }' \
+			"$dir/branches.txt"
+	} | tee "$dir/total.txt"
+	cat "$dir/stages.txt"
 	awk -v min="${COVERAGE_MIN:-0}" 'NR == 1 { p = $2; sub(/%/, "", p)
 		if (p + 0 < min + 0) { print "coverage: under " min "%"; exit 1 } }' \
 		"$dir/total.txt" || return 1
@@ -383,7 +404,7 @@ coverage_ratchet() {
 	allow=tools/coverage.allow
 	awk '{ f = $1; sub(/:$/, "", f); p = $2; sub(/%/, "", p)
 		printf "%s %d\n", f, p }' "$1/summary.txt" | sort >"$1/files.txt"
-	if [ -n "$COVERAGE_SAVE" ]; then
+	if [ -n "${COVERAGE_SAVE:-}" ]; then
 		{
 			echo "# the lines of each file the tests cover, whole" \
 				"percent, on macOS (make coverage)"

@@ -32,7 +32,7 @@ torture`), as the CI jobs do that leave them to the job that runs them.
 | `make lint` | the formatting, the comments and declaration order (`tools/style.pl`), `shellcheck`, `codespell`, and limits (`lizard`, `cloc`): per function a complexity of 40, 7 parameters and 100 lines of code, per module 600 lines of code, and no block of code that is the same in two places. `tools/*.allow` hold what is above them as it is, with its number. Every number may only go down: more fails, and less fails until the file follows |
 | `make analyze` | `clang-tidy` with `.clang-tidy`, `cppcheck` and `gcc -fanalyzer` (checked false positives of gcc in `tools/analyzer.supp`) |
 | `make sizes` | the lines of code of every module, biggest first (`cloc`) |
-| `make coverage` | line coverage of all test stages with gcov or llvm-cov, a total, annotated sources in `coverage/` (`COVERAGE_MIN=<percent>` fails under it) |
+| `make coverage` | line and branch coverage of all test stages with gcov or llvm-cov, the total after each stage, annotated sources in `coverage/`, each file held to `tools/coverage.allow` (`COVERAGE_MIN=<percent>` fails under it, see [`docs/ROBUSTNESS.md`](docs/ROBUSTNESS.md)) |
 | `make kpi` | the KPI suite on a huge change set, the median of three runs, with the time and git processes of each step against `tests/perf/kpi-full.txt` (see [`docs/KPI.md`](docs/KPI.md)) |
 | `make kpi-save` | the same, saving the medians as the baseline |
 | `make kpi-actions` | every action on a kernel checkout (`ACTIONS_KERNEL`), against its target in `tests/perf/targets.txt` and its time in `tests/perf/kernel-times.txt` (`ACTIONS_SAVE=1` saves them) |

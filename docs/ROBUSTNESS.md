@@ -199,25 +199,31 @@ invariants by name.
 ### Failure of every git
 
 `tests/scenario/rollback.sh` runs each operation once for every git
-process it starts, and makes that one process fail. Afterwards the
-repository must be exactly as before (HEAD, index, work tree, no state
-left), or the operation must be done, or it must be in progress and
-abort must bring everything back. `rollback-fail.sh` then makes the
+process it starts, and makes that one process fail, in three ways: it
+fails before doing anything, it is killed by a signal, or it does its
+work and then fails with its output cut short. The last is the hard
+one, as git-carve must not trust that a git which failed changed
+nothing. Afterwards the repository must be exactly as before (HEAD,
+index, work tree, no state left), or the operation must be done, or it
+must be in progress and abort must bring everything back. `rollback-fail.sh` then makes the
 rollback itself fail: the state must stay where git-carve can find it,
 and abort must still bring everything back.
 
 ### Crashes
 
-`tests/scenario/crash.sh` kills git-carve in the middle of seventeen
-operations (split, split of an older commit, fixup-to, defer, move into
-another commit, move out of one, drop, absorb, the abort and finish of a
-split, the finish of an older commit's split, stage, commit, undo,
-squash, squash into, fixup-to with intent-to-add):
+`tests/scenario/crash.sh` kills git-carve in the middle of every
+command that changes the repository, the same operations as the
+failure test above (`tests/lib-ops.sh`): every command of the CLI is
+either one of them, or only reads, or has a written reason, and `make
+check` fails on a command that is none of these. It kills git-carve
 
 - just before each git it starts;
 - while each git runs on by itself, with git-carve already gone;
 - at each named point between its own steps, such as a state file
-  written, half of the state removed, or an index copy put in place.
+  written, half of the state removed, or an index copy put in place;
+
+and it takes git away from each git on, as a shared disk that goes
+does, where git-carve must say so instead of something misleading.
 
 Then git-carve starts again. The repository must be as it was or as
 done, after abort and the clean-up a fresh start offers. The check
@@ -254,6 +260,29 @@ fuzzer 25 times longer (5,000 iterations), 200 random crashes with all
 three kinds of kill, the TUI tests several times over to find tests
 that fail only sometimes, all of it again under the sanitizers, and a
 build of every commit since the last release.
+
+### Coverage
+
+`make coverage` builds git-carve with coverage counters and runs every
+stage of `make check` on it. The scenario, fuzz and TUI tests run the
+real programs against a real git, and every process that ends counts,
+so the error paths that the failure test above reaches count as
+covered: no git output is recorded or faked. A process killed with
+SIGKILL writes no counts, so the crashes themselves do not, though
+the recovery after them does. The totals after each stage, on macOS
+with its git:
+
+| after | lines | branches | what the stage adds |
+|---|---|---|---|
+| unit tests | 14.9% | 13.8% | the parsers, the patch builder, the key map, in-process |
+| + scenario | 64.1% | 51.6% | the CLI and serve on real repositories, every git failing and crashing |
+| + fuzz | 64.3% | 52.1% | random edits and selections (the same code, many more inputs) |
+| + ui | 91.4% | 78.3% | the TUI in tmux, every key |
+| + perf | 91.5% | 78.6% | the process budgets and the KPI suite |
+| total | 91.5% of 27,355 | 78.6% of 18,448 | |
+
+`tools/coverage.allow` holds the lines covered of each file, and no
+file may fall below its number.
 
 ## Known gaps
 
