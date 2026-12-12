@@ -7,7 +7,12 @@
 # squash and absorb still do, and ubuntu:26.04 has git 2.53, where they go
 # without it. CI runs the same.
 #
-#   tests/linux/run.sh [-i image]... [-c cc]... [make arguments]
+#   tests/linux/run.sh [-i image]... [-c cc]... [-g ref] [make arguments]
+#
+# -g builds a git of git's own repository instead of the image's: latest
+# (the newest release), master, or a tag such as v2.26.0. The image is
+# then ubuntu:24.04 unless given. Its commit is a build argument, so
+# Docker builds each commit once.
 #
 # The images are ubuntu:24.04, debian:trixie and ubuntu:26.04 unless
 # given, the compilers
@@ -19,16 +24,38 @@ dir=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$dir/../.." && pwd)
 images=
 ccs=
+ref=
 while [ $# -gt 0 ]; do
 	case $1 in
 	-i) images="$images $2"; shift 2 ;;
 	-c) ccs="$ccs $2"; shift 2 ;;
+	-g) ref=$2; shift 2 ;;
 	--) shift; break ;;
-	-*) echo "usage: $0 [-i image]... [-c cc]... [make arguments]" >&2
+	-*) echo "usage: $0 [-i image]... [-c cc]... [-g ref] [make arguments]" >&2
 	    exit 2 ;;
 	*) break ;;
 	esac
 done
+upstream=https://github.com/git/git
+commit=
+if [ -n "$ref" ]; then
+	[ -n "$images" ] || images=ubuntu:24.04
+	if [ "$ref" = latest ]; then
+		# the newest release, no -rc
+		ref=v$(git ls-remote --tags --refs "$upstream" 'v*' |
+			sed -n 's,.*refs/tags/v\([0-9.]*\)$,\1,p' |
+			sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)
+	fi
+	# a tag's commit, not the tag
+	commit=$(git ls-remote "$upstream" "refs/tags/$ref^{}" | cut -f1)
+	[ -n "$commit" ] || commit=$(git ls-remote "$upstream" \
+		"refs/tags/$ref" "refs/heads/$ref" | head -n 1 | cut -f1)
+	[ -n "$commit" ] || {
+		echo "linux: no $ref in $upstream" >&2
+		exit 2
+	}
+	echo "== git $ref ($commit)"
+fi
 [ -n "$images" ] || images="ubuntu:24.04 debian:trixie ubuntu:26.04"
 [ -n "$ccs" ] || ccs="gcc clang"
 [ $# -gt 0 ] || set -- check
@@ -50,8 +77,9 @@ pack() {
 
 failed=
 for image in $images; do
-	tag=git-carve-linux:$(echo "$image" | tr ':/' '--')
-	docker build -q -t "$tag" --build-arg BASE="$image" "$dir" >/dev/null
+	tag=git-carve-linux:$(echo "$image" | tr ':/' '--')${commit:+-git-$commit}
+	docker build -q -t "$tag" --build-arg BASE="$image" \
+		--build-arg GIT_COMMIT="$commit" "$dir" >/dev/null
 	for cc in $ccs; do
 		echo "== $image $cc: make $*"
 		# no kernel checkout there, and times unlike those of the

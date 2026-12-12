@@ -1,0 +1,41 @@
+name: git-upstream
+
+# make check with gits built from git's own repository: the newest
+# release, the oldest git carve takes (2.26.0) and git's master, every
+# week and by hand. The newest release also runs make torture, without
+# the capabilities of the git it found too. A failure on master is
+# reported but does not fail the run, as master breaks now and then by
+# itself. The distributions' gits run in ci.yml.
+on:
+  schedule:
+    - cron: '41 4 * * 2'
+  workflow_dispatch:
+
+jobs:
+  check:
+    name: check git ${{ matrix.ref }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    continue-on-error: ${{ matrix.ref == 'master' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [latest, v2.26.0, master]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: make check
+        run: sh tests/linux/run.sh -g ${{ matrix.ref }} -c gcc check
+
+  torture:
+    name: torture git latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # every commit since the last tag is built and tested
+          fetch-depth: 0
+
+      - name: make torture
+        run: sh tests/linux/run.sh -g latest -c gcc torture

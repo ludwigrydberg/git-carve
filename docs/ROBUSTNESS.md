@@ -246,6 +246,17 @@ A set of scenario tests runs again with `diff.noprefix`,
 `core.autocrlf=input`, `diff.external` and `core.quotePath=true` in the
 user's config. The results must be the same.
 
+### Every git from 2.26 on
+
+Where a newer git does something better, git carve uses it and keeps a
+way for an older one (the table of `src/base/gitver.c`, which `git carve
+--version` shows). `make check` runs in CI with the gits of Ubuntu 24.04,
+Debian 13 and Ubuntu 26.04, and before every push with the oldest git
+git carve takes, 2.26, built from source. Every week CI builds the newest
+release of git and its master too. `make torture` runs every test with
+each feature of a newer git switched off, so that the ways of an older
+one run with the newest too.
+
 ### The real terminal
 
 The TUI tests drive the real program in tmux and check the screen and

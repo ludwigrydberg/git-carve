@@ -184,8 +184,14 @@ torture: check-build
 # make check and make torture in Linux containers (Docker), with the git
 # of Ubuntu 24.04, Debian 13 and Ubuntu 26.04, gcc and clang
 # (tests/linux/run.sh).
+# the oldest git that git carve takes (src/base/gitver.h)
+GIT_MIN := $(shell sed -n 's/^\#define GIT_MIN_MAJOR //p' src/base/gitver.h).$(shell \
+	sed -n 's/^\#define GIT_MIN_MINOR //p' src/base/gitver.h).0
+
+# the gits of three distributions, and the oldest git carve takes, built
 check-linux:
-	@sh tests/linux/run.sh check
+	@rc=0; sh tests/linux/run.sh check || rc=1; \
+	sh tests/linux/run.sh -g v$(GIT_MIN) -c gcc check || rc=1; exit $$rc
 torture-linux:
 	@sh tests/linux/run.sh torture
 
