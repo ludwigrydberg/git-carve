@@ -229,14 +229,14 @@ kpi: git-carve git-carve-cli
 
 # every step of tests/perf/actions.sh on a Linux checkout, against the
 # targets of tests/perf/targets.txt: make kpi-actions ACTIONS_KERNEL=<repo>
-kpi-actions: git-carve-cli git-carve-serve
+kpi-actions: git-carve git-carve-cli git-carve-serve
 	@test -n "$(ACTIONS_KERNEL)" || { echo "give ACTIONS_KERNEL=<linux repo>"; exit 2; }
 	@ACTIONS_KERNEL="$(ACTIONS_KERNEL)" sh tests/perf/actions.sh
 
 # the instructions of git carve itself in every step of
 # tests/perf/actions.sh, under cachegrind, against
 # tests/perf/instructions.txt (the Linux job of CI)
-kpi-insn: git-carve-cli git-carve-serve
+kpi-insn: git-carve git-carve-cli git-carve-serve
 	@ACTIONS_INSN=1 sh tests/perf/actions.sh
 
 # the median of three runs, as one run can be far off, into the baseline
