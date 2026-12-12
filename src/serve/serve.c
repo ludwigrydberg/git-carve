@@ -256,9 +256,11 @@ static void answer(struct repo *r, const struct json_obj *q, int rc,
 		sb_adds(out, ",\"stopped\":true");
 	if (id)
 		json_add_field(out, "id", id, strlen(id));
-	if (rc && rc != ASKED)
-		json_add_field(out, "err", r->err.len ? r->err.buf : "failed",
-			       r->err.len ? r->err.len : 6);
+	if (rc && rc != ASKED) {
+		const char *e = repo_err_text(r);
+
+		json_add_field(out, "err", e, strlen(e));
+	}
 	if (r->err_detail.len)
 		json_add_field(out, "detail", r->err_detail.buf,
 			       r->err_detail.len);
@@ -519,6 +521,7 @@ int serve(struct repo *r, FILE *in, FILE *out)
 			sb_addf(&fields, ",\"scan\":%s",
 				started ? "true" : "false");
 		}
+		rc = repo_git_gone(r, rc);
 		answer(r, &q, rc, &fields, &reply);
 		action_end(&at, name);
 		fwrite(reply.buf, 1, reply.len, out);

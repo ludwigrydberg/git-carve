@@ -24,6 +24,21 @@ int repo_err(struct repo *r, const char *fmt, ...)
 	return -1;
 }
 
+const char *repo_err_text(const struct repo *r)
+{
+	if (!git_in_path())
+		return "cannot run git: there is no git in PATH (on a disk that "
+		       "is gone?)";
+	return r->err.len ? r->err.buf : "failed";
+}
+
+int repo_git_gone(struct repo *r, int rc)
+{
+	if (rc || git_in_path())
+		return rc;
+	return repo_err(r, "%s", repo_err_text(r));
+}
+
 void repo_status_paths(struct repo *r, const char *const *paths, size_t n)
 {
 	size_t i;

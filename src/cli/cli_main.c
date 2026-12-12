@@ -69,13 +69,12 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	rc = cli_main(&r, argc - 1, argv + 1);
+	rc = repo_git_gone(&r, cli_main(&r, argc - 1, argv + 1));
 
 	if (r.warn.len)
 		print_subst("", r.warn.buf);
 	if (rc) {
-		print_subst("git-carve-cli: ",
-			    r.err.len ? r.err.buf : "failed");
+		print_subst("git-carve-cli: ", repo_err_text(&r));
 		fputc('\n', stderr);
 	}
 	repo_release(&r);

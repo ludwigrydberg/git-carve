@@ -124,8 +124,7 @@ int main(int argc, char **argv)
 	if (r.warn.len)
 		fprintf(stderr, "%s", r.warn.buf);
 	if (rc)
-		fprintf(stderr, "git-carve: %s\n",
-			r.err.len ? r.err.buf : "failed");
+		fprintf(stderr, "git-carve: %s\n", repo_err_text(&r));
 	repo_release(&r);
 	return rc ? 1 : 0;
 }

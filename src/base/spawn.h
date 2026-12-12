@@ -52,6 +52,12 @@ struct run_opts {
 int run_cmd(const char *const *argv, const struct run_opts *o,
 	    struct strbuf *out, struct strbuf *errb);
 
+/*
+ * Whether a directory of PATH has a git to run, found without running one,
+ * to tell a git gone (its disk unmounted) from one that failed.
+ */
+bool git_in_path(void);
+
 /* Like run_cmd() but prepends "git". */
 int run_git(const struct argv *args, const struct run_opts *o,
 	    struct strbuf *out, struct strbuf *errb);

@@ -81,8 +81,7 @@ void msg_repo_err(void)
 	struct strbuf t = STRBUF_INIT;
 
 	/* {finish} and {abort} in the core's messages become the keys */
-	keys_subst(&ui.keys, ui.r->err.len ? ui.r->err.buf : "failed", &t,
-		   false);
+	keys_subst(&ui.keys, repo_err_text(ui.r), &t, false);
 	if (ui.r->err_detail.len) {
 		size_t keep = sizeof(ui.msg.text) - t.len - 16;
 		/* what git said (a hook): its end, if it does not all fit */

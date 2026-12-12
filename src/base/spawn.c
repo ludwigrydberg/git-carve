@@ -306,6 +306,35 @@ static bool tee_err(pid_t pid, int fd, struct strbuf *errb, int *status)
 	return reaped;
 }
 
+bool git_in_path(void)
+{
+	const char *p = getenv("PATH");
+	struct strbuf f = STRBUF_INIT;
+	bool found = false;
+
+	/* what execvp searches without PATH */
+	if (!p)
+		p = "/usr/bin:/bin";
+	while (!found) {
+		const char *colon = strchr(p, ':');
+		size_t n = colon ? (size_t)(colon - p) : strlen(p);
+
+		sb_reset(&f);
+		/* an empty entry is the current directory */
+		if (n)
+			sb_add(&f, p, n);
+		else
+			sb_adds(&f, ".");
+		sb_adds(&f, "/git");
+		found = !access(f.buf, X_OK);
+		if (!colon)
+			break;
+		p = colon + 1;
+	}
+	sb_release(&f);
+	return found;
+}
+
 /*
  * posix_spawnp, with SIGTSTP blocked in a child off the terminal. A Ctrl-Z
  * reaches our whole process group, and a child stopped between its vfork

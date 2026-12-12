@@ -1209,7 +1209,7 @@ void undo_conflict_end(struct repo *r, struct undo_state *before,
 	if (write_entry(r, "resolve", path, before, &after, max_seq(v, n) + 1,
 			&tx, v, n, limit))
 		repo_warn(r, "could not record 'resolve' for undo: %s",
-			  sb_str(&r->err));
+			  repo_err_text(r));
 	undo_list_free(v, n);
 	if (have_pending)
 		undo_entry_release(&pending);
@@ -1232,7 +1232,7 @@ void undo_end(struct repo *r, struct undo_state *before, const char *op,
 	/* the list undo_begin read is not good beyond this command */
 	if (!deferred && record(r, before, op, what))
 		repo_warn(r, "could not record '%s' for undo: %s", op,
-			  sb_str(&r->err));
+			  repo_err_text(r));
 	uc(r)->refs_valid = false;
 	undo_state_release(before);
 }

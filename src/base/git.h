@@ -155,6 +155,17 @@ extern const char *const git_quiet_editor[]; /* { GIT_EDITOR_QUIET } */
 
 int repo_err(struct repo *r, const char *fmt, ...) PRINTF_LIKE(2, 3);
 /*
+ * The error to show after an operation failed: that git is gone when no
+ * git is in PATH, since what failed then was only a symptom of that.
+ */
+const char *repo_err_text(const struct repo *r);
+/*
+ * rc, or after an operation that went well the error that git is gone
+ * when no git is in PATH: what it found may rest on gits that did not
+ * run (a ref that seemed missing). No process, a look at PATH.
+ */
+int repo_git_gone(struct repo *r, int rc);
+/*
  * fn frees a module's cache in r when r is released. A module registers
  * it when it fills its cache, and once is enough.
  */
