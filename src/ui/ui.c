@@ -18,6 +18,7 @@
 #include "base/spawn.h"
 #include "base/config.h"
 #include "base/revs.h"
+#include "base/testpoint.h"
 #include "read/diffload.h"
 #include "ui/base/text.h"
 #include "ui/draw/frame.h"
@@ -45,6 +46,19 @@ static bool resize_key(int c);
 #define UNDO_PAUSE_MS 1000
 
 /*
+ * That pause, or -1 where a test holds it (undo-pause-held) so that only
+ * another command, a child process or quitting writes them.
+ */
+static long long undo_pause_ms(void)
+{
+	static int held = -1;
+
+	if (held < 0)
+		held = test_flag("undo-pause-held");
+	return held ? -1 : UNDO_PAUSE_MS;
+}
+
+/*
  * Wait for a key. While background work is pending, wake up regularly
  * to collect it and redraw only when something changed.
  */
@@ -52,15 +66,15 @@ static bool resize_key(int c);
 
 static int next_key(void)
 {
+	long long pause = undo_pause_ms(), undo_wait;
 	static long long key_at;
-	long long undo_wait;
 	int c, wait;
 
 	for (;;) {
-		undo_wait = !undo_queued(ui.r) ?
+		undo_wait = !undo_queued(ui.r) || pause < 0 ?
 				    -1 :
-				    key_at + UNDO_PAUSE_MS - now_ms();
-		if (undo_queued(ui.r) && undo_wait < 1)
+				    key_at + pause - now_ms();
+		if (undo_queued(ui.r) && pause >= 0 && undo_wait < 1)
 			undo_wait = 1;
 		/*
 		 * settled when no key came for SETTLE_MS. A held key
@@ -122,7 +136,8 @@ static int next_key(void)
 			diffs_load();
 			draw();
 		}
-		if (undo_queued(ui.r) && now_ms() - key_at >= UNDO_PAUSE_MS) {
+		if (undo_queued(ui.r) && pause >= 0 &&
+		    now_ms() - key_at >= pause) {
 			/* the keys paused, write the undo entries kept back */
 			if (flush_undo()) {
 				set_msg(true, UNDO_FAILED_MSG,

@@ -27,7 +27,9 @@ void test_point(const char *name);
  * (a move through the rebase where it would go without one), or
  * check-index-tree (a transaction checks the tree it made from the
  * changed entries against write-tree and fails on a difference, a move
- * without a rebase warns). False
+ * without a rebase warns), or undo-pause-held (the TUI writes the undo
+ * entries of line keys only at another command or when it quits, never
+ * after a pause, so that a count of keys typed apart is no race). False
  * otherwise.
  */
 bool test_flag(const char *name);

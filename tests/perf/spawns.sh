@@ -167,21 +167,10 @@ measure() {
 	tui first a Space; staged 1
 	tui space a Space; staged 2
 	tui burst a Space a Space; staged 4
-	# typing: the second key once the first is done, within the pause,
-	# and still one write of the undo entries after both
-	wait_idle
-	_ic=$(idle_count)
-	: >"$tmp/gitlog"
-	keys a Space
-	staged 5
-	keys a Space
-	idle_after "$_ic"
-	count typing
-	staged 6
 	tui_focus "Staged: a.c"
 	wait_active "Staged: a.c"
-	tui space_unstage a Space; staged 5
-	tui undo u; staged 6
+	tui space_unstage a Space; staged 3
+	tui undo u; staged 4
 	tui_focus Files
 	wait_active "Files"
 	# a.c in the Unstaged section, below its Staged entry (the first)
@@ -212,6 +201,31 @@ measure() {
 	git stash -q
 	cli cli_drop_clean drop "$(s1)" s1.c n1
 	[ -z "$(git show "$(s1):s1.c")" ] || fail "drop: s1.c keeps its lines"
+
+	# typing: the second key once the first is done, and still one write
+	# of the undo entries after both. The test holds the pause, so that
+	# the keys come within it however slow the machine, and quitting
+	# writes the entries. A key before them reads the undo history (the
+	# first stage of a session).
+	awk '{ print (NR % 30 == 1 ? "LINE " NR " typed" : $0) }' a.c \
+		>a.c.new && mv a.c.new a.c || fail "typing: a.c not changed"
+	TUI_ENV=GIT_CARVE_TEST_FLAGS=undo-pause-held
+	tui_start
+	TUI_ENV=
+	wait_idle
+	wait_screen ">M a.c"
+	tui_focus "Unstaged: a.c"
+	wait_active "Unstaged: a.c"
+	keys a Space
+	staged 1
+	wait_idle
+	: >"$tmp/gitlog"
+	keys a Space
+	staged 2
+	keys a Space
+	staged 3
+	tui_quit
+	count typing
 }
 
 # s1: the commit that adds s1.c
@@ -254,7 +268,7 @@ budget startup "tui startup" 20 "see tests/perf/big-tree.sh"
 # go with for-each-ref, hash-object and update-ref.
 budget space "tui Space" 6 "3 per key + 3 per pause, see above"
 budget burst "tui Space x2" 9 "3 per key + 3 per pause"
-budget typing "tui Space, then Space again" 9 "3 per key + 3 per pause"
+budget typing "tui Space, then Space again" 9 "3 per key + 3 for the entries of both, written as the TUI quits"
 budget space_unstage "tui Space unstage" 6 "as tui Space"
 budget enter "tui Enter" 9 "git add, two diffs; its undo entry keeps the index tree: after line keys (patches) the history and write-tree, write-tree after; 3 per pause"
 budget undo "tui u" 9 "for-each-ref, diff-tree + update-index, update-ref; the file reloaded"
