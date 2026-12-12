@@ -121,11 +121,14 @@ static int capture_head(struct repo *r, struct undo_state *st, bool report,
 			return 0;
 		}
 	}
+	/* the error of the command being recorded, before any of ours */
+	sb_add(&keep, sb_str(&r->err), r->err.len);
 	st->index = index_file_tree(r, before ? before->index : NULL,
 				    before ? &uc(r)->was : NULL, &st->stamp);
-	if (st->index)
+	if (st->index) {
+		sb_release(&keep);
 		return 0;
-	sb_add(&keep, sb_str(&r->err), r->err.len);
+	}
 	/*
 	 * this fails while the index has conflicts, and then there is
 	 * nothing to record

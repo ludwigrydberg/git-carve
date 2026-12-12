@@ -437,7 +437,7 @@ char *index_tree_from(struct repo *r, const char *tree,
 		      const struct index_copy *before,
 		      const struct index_copy *after)
 {
-	size_t hashlen = strlen(repo_empty_tree(r)) / 2, nc;
+	size_t hashlen = strlen(repo_empty_tree(r)) / 2, nc, err = r->err.len;
 	struct tree_builder b = TREE_BUILDER_INIT;
 	struct strbuf out = STRBUF_INIT;
 	struct tree_change *c;
@@ -454,7 +454,8 @@ char *index_tree_from(struct repo *r, const char *tree,
 	if (!tree_builder_start(r, &b) && !tree_build(r, &b, tree, c, nc, &out))
 		res = sb_detach(&out);
 	tree_builder_end(&b);
-	sb_reset(&r->err);
+	/* the caller falls back to git without it, keep its error */
+	sb_setlen(&r->err, err);
 	changes_free(c, nc);
 	sb_release(&out);
 	return res;
