@@ -175,7 +175,9 @@ size_t sel_lines(const char *spec)
 	const char *p = spec;
 	size_t n = 0;
 
-	while (p && *p) {
+	if (!p)
+		return 0;
+	while (*p) {
 		long a, b;
 
 		p += strspn(p, " ,");
