@@ -62,12 +62,17 @@ int split_replay(struct repo *r, struct strbuf *out)
 			goto out;
 		}
 		if (rebase_continue(r)) {
+			/* repo_err empties r->err before it reads its arguments */
+			char *why =
+				xstrdup(r->err.len ? r->err.buf : "conflict");
+
 			repo_err(r,
 				 "the split is done, but replaying the "
 				 "commits above it stopped, which should not "
 				 "happen: %s. Resolve it and {finish}, or "
 				 "{abort} goes back to the series before it",
-				 r->err.len ? r->err.buf : "conflict");
+				 why);
+			free(why);
 			goto out;
 		}
 	}
