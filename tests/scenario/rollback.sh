@@ -75,17 +75,19 @@ check_mode() {
 		_now=$(state)
 		if [ $_rc = 0 ]; then
 			# done, as before with the failure said, or done with
-			# the files from before still saved to put back
+			# the files from before still saved to put back, or done
+			# with the index or the work tree left as it was and
+			# said so
 			[ "$_now" = "$_done" ] ||
 				{ [ "$_now" = "$_before" ] &&
 				  grep -q failed "$_w/err"; } ||
-				{ grep -q 'stay saved in refs/worktree/carve/worktree' \
-					"$_w/err" &&
-				  git restore --source=refs/worktree/carve/worktree \
-					--worktree -- . &&
-				  git reset -q &&
+				{ _put=$(sed -n 's/.*(run \(git restore .*\) to put them back).*/\1/p' \
+					"$_w/err") &&
+				  [ -n "$_put" ] &&
+				  eval "$_put" &&
 				  git update-ref -d refs/worktree/carve/worktree &&
 				  [ "$(state)" = "$_done" ]; } ||
+				done_but_said "$_w/err" ||
 				fail "$_name, git $_n failing ($_mode): succeeded, but not done
 $(cat "$_w/err")"
 		elif grep -q 'restore it with git restore' "$_w/err"; then

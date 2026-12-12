@@ -131,6 +131,26 @@ Acked-by: T <t@t>"' _c="carve trailer-tidy HEAD" ;;
 }
 OPS=39
 
+# without <fields> <state>: the state without its index (2) or its work
+# tree (3) or both ("2 3"), for an operation that says it left them as
+# they were
+without() {
+	echo "$2" | awk -v f="$1" 'NR == 1 { n = split(f, a, " ")
+		for (i = 1; i <= n; i++) $a[i] = "" } { print }'
+}
+
+# done_but_said <err>: $_now is $_done but for the index or the work tree
+# or both, and the operation said so in <err>
+done_but_said() {
+	_f=
+	grep -q -e 'what you had staged is unstaged now' \
+		-e 'your index still has the lines' "$1" && _f=2
+	grep -q -e 'the lines stay in your work tree' \
+		-e 'your work tree has the lines as they were' "$1" &&
+		_f="$_f 3"
+	[ -n "$_f" ] && [ "$(without "$_f" "$_now")" = "$(without "$_f" "$_done")" ]
+}
+
 # op_mine <i>: operation i is of this part, every n-th from the k-th
 op_mine() {
 	_om_k=${TEST_SHARD%/*} _om_n=${TEST_SHARD#*/}

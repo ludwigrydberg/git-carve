@@ -98,6 +98,45 @@ static bool gap_inside(const struct fdiff *m, int a, int b)
 	return false;
 }
 
+/* s in single quotes for a shell */
+static void add_quoted(struct strbuf *sb, const char *s)
+{
+	sb_addch(sb, '\'');
+	for (; *s; s++) {
+		if (*s == '\'')
+			sb_adds(sb, "'\\''");
+		else
+			sb_addch(sb, *s);
+	}
+	sb_addch(sb, '\'');
+}
+
+/*
+ * The commands that put your files back exactly as they were saved in
+ * WT_REF, and after a squash, which keeps the tip's tree, what you staged,
+ * and the files you had marked intent-to-add marked again.
+ */
+static void put_back_how(struct repo *r, bool squash, struct strbuf *how)
+{
+	struct strbuf ita = STRBUF_INIT;
+	const char *p, *end;
+
+	sb_adds(how, "git restore --source=" WT_REF " --worktree -- .");
+	if (squash)
+		sb_adds(how,
+			" && git restore --source=" WT_REF "^2 --staged -- .");
+	if (state_read(r, "ita", &ita) || !ita.len)
+		goto out;
+	sb_adds(how, " && git add -N --");
+	for (p = ita.buf, end = ita.buf + ita.len; p < end;
+	     p += strlen(p) + 1) {
+		sb_addch(how, ' ');
+		add_quoted(how, p);
+	}
+out:
+	sb_release(&ita);
+}
+
 /*
  * Apply the staged change (relative to HEAD) to commit's tree, moving
  * its hunks from HEAD's line numbers to commit's. This is exact when the
@@ -293,20 +332,30 @@ int fixup_finish(struct repo *r)
 		 */
 		test_point("fixup:restore");
 		put = restore_worktree_checked(r, squash, true, &first);
-		if (put > 0)
-			repo_warn(
-				r,
-				"warning: the change is in the series, but %s "
-				"changed while it ran, so your files from "
-				"before stay saved in " WT_REF
-				" (git stash apply " WT_REF
-				" puts them back)\n",
-				first);
-		else if (put < 0)
+		/*
+		 * exactly as they were, and after a squash, which keeps the
+		 * tip's tree, what you staged too
+		 */
+		if (put > 0) {
+			struct strbuf how = STRBUF_INIT;
+
+			put_back_how(r, squash, &how);
+			repo_warn(r,
+				  "warning: the change is in the series, but "
+				  "%s changed while it ran, so your files from "
+				  "before stay saved in " WT_REF " (run %s to "
+				  "put them back)\n",
+				  first, how.buf);
+			sb_release(&how);
+		}
+		free(first);
+		/* still in progress, so that abort puts all back */
+		if (put < 0) {
 			rc = repo_err(r, "the change is in the series, but "
 					 "your files could not be put back; "
 					 "they are saved in " WT_REF);
-		free(first);
+			goto out;
+		}
 	}
 	state_remove(r);
 out:

@@ -441,6 +441,7 @@ void state_remove(struct repo *r)
 		"add",
 		"expect",
 		"saved",
+		"staged",
 		"newnote",
 		"move-todo",
 		"move-index",

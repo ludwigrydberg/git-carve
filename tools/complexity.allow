@@ -5,7 +5,7 @@
 src/base/spawn.c:exchange 45
 src/ops/absorb.c:blame_change 48
 src/ops/fixup.c:staged_change_onto 42
-src/ops/move.c:move_by_rebase 51
+src/ops/move.c:move_by_rebase 47
 src/read/diff.c:diff_parse 64
 src/ui/actions/overlay.c:list_overlay 59
 src/ui/view/dpload.c:load_rows 61

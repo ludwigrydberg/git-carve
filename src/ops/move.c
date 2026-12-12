@@ -34,7 +34,9 @@
 #include "base/testpoint.h"
 #include "read/selection.h"
 
-#define WT_KEPT_MSG "the lines stay in your work tree (your edits touch them)"
+#define WT_KEPT_MSG                                                            \
+	"the lines stay in your work tree (git apply could not take them out " \
+	"there, your edits may touch them)"
 #define WHOLE_COMMIT_MSG \
 	"that is all the commit changes: nothing would be left of it"
 #define TAKEN_OUT_MSG "taken out of %.7s into the work tree"
@@ -58,7 +60,26 @@
  *   conflicted  set once a conflict was resolved by hand, which is then
  *             not checked
  *   saved     "1" when the work tree was saved (WT_REF)
+ *   staged    what was staged then, as a patch on tip, to stage again
  */
+
+/* What is staged, as a patch on HEAD, into the state file staged. */
+static int save_staged(struct repo *r)
+{
+	struct strbuf patch = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
+	int rc;
+
+	argv_push(&a, "--literal-pathspecs");
+	push_diff_args(&a);
+	argv_pushl(&a, "--cached", "--binary", "--full-index", NULL);
+	rc = git_argv(r, &a, &patch, NULL);
+	argv_clear(&a);
+	if (!rc)
+		rc = state_write(r, "staged", patch.buf, patch.len);
+	sb_release(&patch);
+	return rc;
+}
 
 static bool move_in_progress(struct repo *r)
 {
@@ -309,8 +330,9 @@ static void lines_in_worktree(struct repo *r, const char *how, bool again)
 	if (again && !run_git(&a, &o, NULL, NULL))
 		goto out;
 	repo_warn(r, drop ? WT_KEPT_MSG :
-			    "your work tree has the lines as they were (your "
-			    "edits touch them)");
+			    "your work tree has the lines as they were (git "
+			    "apply could not change them there, your edits "
+			    "may touch them)");
 out:
 	argv_clear(&a);
 	sb_release(&patch);
@@ -456,27 +478,27 @@ static int finish(struct repo *r)
 		 * new HEAD plus what you had staged. The old index has the
 		 * old commits' lines.
 		 */
-		struct strbuf staged = STRBUF_INIT, spec = STRBUF_INIT;
-		char *tip = state_str(r, "tip");
-		struct argv a = ARGV_INIT;
+		char *file = carve_path(r, "staged");
+		struct strbuf staged = STRBUF_INIT;
 		bool unfit;
 
-		sb_addf(&spec, "%s^2", WT_REF);
-		argv_push(&a, "--literal-pathspecs");
-		push_diff_args(&a);
-		argv_pushl(&a, "--binary", "--full-index", tip ? tip : "HEAD",
-			   spec.buf, NULL);
-		run_git(&a, NULL, &staged, NULL);
-		argv_clear(&a);
-		if (restore_worktree_restaged(r, &staged, &unfit))
-			repo_warn(r, "could not put the work tree back; it is "
-				     "saved in " WT_REF);
-		else if (unfit)
-			repo_warn(r, "what you had staged is unstaged now (it "
-				     "did not fit the new commits)");
-		free(tip);
+		if (!access(file, F_OK) && state_read(r, "staged", &staged))
+			repo_warn(r, "warning: what you had staged could not "
+				     "be read, so it is unstaged now");
+		free(file);
+		if (restore_worktree_restaged(r, &staged, &unfit)) {
+			/* still in progress, so that abort puts all back */
+			sb_release(&staged);
+			rc = repo_err(r, "the lines moved, but your files "
+					 "could not be put back; they are "
+					 "saved in " WT_REF);
+			goto out;
+		} else if (unfit) {
+			repo_warn(r, "what you had staged is unstaged now (git "
+				     "apply could not stage it on the new "
+				     "commits)");
+		}
 		sb_release(&staged);
-		sb_release(&spec);
 	} else if (how && !strcmp(how, "out")) {
 		/* the lines back in the work tree, unstaged */
 		char *tip = state_str(r, "tip");
@@ -893,8 +915,9 @@ static int move_head(struct repo *r, const struct move_req *m, const char *head,
 		   "-", NULL);
 	o.env = NULL;
 	if (run_git(&a, &o, NULL, NULL))
-		repo_warn(r, "your index still has the lines (your staged "
-			     "changes touch them)");
+		repo_warn(r, "your index still has the lines (git apply could "
+			     "not take them out there, your staged changes "
+			     "may touch them)");
 	argv_clear(&a);
 	if (m->how == MOVE_DROP) {
 		argv_pushl(&a, "apply", "--reverse", "--whitespace=nowarn", "-",
@@ -1195,6 +1218,46 @@ static size_t keep_step(const char *full, const struct strbuf *add,
 	return 1;
 }
 
+/*
+ * The steps of a move, at and what, in the order the rebase gets to them
+ * (oldest first), older when dest is older than full. Returns how many.
+ */
+static size_t plan_steps(enum move_how how, const char *full, const char *dest,
+			 bool older, const struct strbuf *add, const char **at,
+			 const char **what)
+{
+	size_t nsteps = 0;
+
+	if (how == MOVE_REWORD || how == MOVE_EDIT) {
+		at[nsteps] = full;
+		what[nsteps++] = how == MOVE_EDIT ? "amend-add" : "reword";
+	} else if (how == MOVE_OUT || how == MOVE_DROP) {
+		at[nsteps] = full;
+		what[nsteps++] = "amend-remove";
+	} else {
+		const char *dstep = how == MOVE_INTO ? "amend-add" : "new";
+
+		if (older) {
+			/*
+			 * When an older commit gets them, the commit they
+			 * come from no longer adds them once it is picked
+			 * again, and there is nothing to take out there.
+			 */
+			at[nsteps] = dest;
+			what[nsteps++] = dstep;
+			nsteps += keep_step(full, add, at + nsteps,
+					    what + nsteps);
+		} else {
+			/* out here, into the commit there (or a new one) */
+			at[nsteps] = full;
+			what[nsteps++] = "amend-remove";
+			at[nsteps] = dest;
+			what[nsteps++] = dstep;
+		}
+	}
+	return nsteps;
+}
+
 static int move_by_rebase(struct repo *r, const struct move_req *m,
 			  const char *head, struct strbuf *msg)
 {
@@ -1238,34 +1301,7 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		goto out;
 	}
 	rc = -1;
-	/* the steps, in the order the rebase gets to them (oldest first) */
-	if (how == MOVE_REWORD || how == MOVE_EDIT) {
-		at[nsteps] = full;
-		what[nsteps++] = how == MOVE_EDIT ? "amend-add" : "reword";
-	} else if (how == MOVE_OUT || how == MOVE_DROP) {
-		at[nsteps] = full;
-		what[nsteps++] = "amend-remove";
-	} else {
-		const char *dstep = how == MOVE_INTO ? "amend-add" : "new";
-
-		if (dd > dc) {
-			/*
-			 * When an older commit gets them, the commit they
-			 * come from no longer adds them once it is picked
-			 * again, and there is nothing to take out there.
-			 */
-			at[nsteps] = dest;
-			what[nsteps++] = dstep;
-			nsteps += keep_step(full, &add, at + nsteps,
-					    what + nsteps);
-		} else {
-			/* out here, into the commit there (or a new one) */
-			at[nsteps] = full;
-			what[nsteps++] = "amend-remove";
-			at[nsteps] = dest;
-			what[nsteps++] = dstep;
-		}
-	}
+	nsteps = plan_steps(how, full, dest, dd > dc, &add, at, what);
 	/* from the parent of the oldest commit touched */
 	base = parent_of(r, (how == MOVE_INTO || how == MOVE_NEW) && dd > dc ?
 				    dest :
@@ -1295,9 +1331,12 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 		      &expect);
 	/*
 	 * before the work tree is saved nothing was changed: only the state
-	 * of this request goes, never a reset that would take your edits
+	 * of this request goes, never a reset that would take your edits.
+	 * What you staged is read now, as a git that fails at the end
+	 * would leave it unstaged unseen.
 	 */
 	if (state_write(r, "expect", expect.buf, expect.len) ||
+	    (dirty && staged && save_staged(r)) ||
 	    (dirty && save_worktree(r) < 0)) {
 		state_remove(r);
 		r->untouched = true;

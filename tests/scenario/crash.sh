@@ -128,10 +128,23 @@ index_of() {
 # before with the index as done, when the operation was killed after it
 # staged its lines and before it committed them (fixup-to, absorb). The
 # index then has exactly the lines the operation would have, and any other
-# staged change.
+# staged change. An operation done that could not put your files back says
+# how to, and that must give done. One done but for the index or the work
+# tree, left as they were, says so.
 recover() {
 	_now=$(state)
 	[ "$_now" = "$_before" ] || [ "$_now" = "$_done" ] && return 0
+	# done, with the index or the work tree left as it was and said so
+	done_but_said "$_w/err" && return 0
+	# done, with the files from before saved and the way to put them back
+	_put=$(sed -n 's/.*(run \(git restore .*\) to put them back).*/\1/p' \
+		"$_w/err")
+	if [ -n "$_put" ]; then
+		eval "$_put" &&
+			git update-ref -d refs/worktree/carve/worktree &&
+			[ "$(state)" = "$_done" ] && return 0
+		fail "$1: not done after the advice was followed: $(cat "$_w/err")"
+	fi
 	carve status >"$_w/status" 2>&1 ||
 		fail "$1: status after the crash failed: $(cat "$_w/status")"
 	# the abort killed too (a random run asks for it), then again
