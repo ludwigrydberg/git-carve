@@ -335,6 +335,7 @@ coverage() {
 	dir=$top/coverage
 	rm -rf "$dir.build" "$dir"
 	mkdir -p "$dir.build" "$dir" || exit 1
+	: >"$dir/branches.txt"
 	git ls-files -z | xargs -0 tar cf - | (cd "$dir.build" && tar xf -)
 	# every stage, whatever an earlier one did
 	for stage in unit scenario fuzz ui perf; do
@@ -342,12 +343,17 @@ coverage() {
 			"check-$stage") ||
 			echo "coverage: the $stage tests failed; counted anyway"
 	done
+	# lines and branches taken of each file
 	# shellcheck disable=SC2086
 	(cd "$dir.build" &&
 	 for f in $SRC_C; do
-		$gc -o "$(dirname "$f")" "$f" 2>/dev/null |
-			awk -v f="$f" '/^Lines executed:/ {
-				sub(/^Lines executed:/, ""); print f ": " $0; exit }'
+		$gc -b -o "$(dirname "$f")" "$f" 2>/dev/null |
+			awk -v f="$f" -v br="$dir/branches.txt" '
+			/^Lines executed:/ && !l {
+				sub(/^Lines executed:/, ""); print f ": " $0; l = 1 }
+			/^Taken at least once:/ && !b {
+				sub(/^Taken at least once:/, "")
+				print f ": " $0 >>br; b = 1 }'
 	 done) >"$dir/summary.txt"
 	mv "$dir.build"/*.gcov "$dir/" 2>/dev/null
 	rm -rf "$dir.build"
@@ -357,9 +363,58 @@ coverage() {
 	END { if (total) printf "coverage: %.1f%% of %d lines\n",
 		100 * covered / total, total }' "$dir/summary.txt" |
 		tee "$dir/total.txt"
-	awk -v min="${COVERAGE_MIN:-0}" '{ p = $2; sub(/%/, "", p)
+	awk '{ p = $2; sub(/%/, "", p); n = $4; covered += p * n / 100
+		total += n }
+	END { if (total) printf "coverage: %.1f%% of %d branches taken\n",
+		100 * covered / total, total }' "$dir/branches.txt" |
+		tee -a "$dir/total.txt"
+	awk -v min="${COVERAGE_MIN:-0}" 'NR == 1 { p = $2; sub(/%/, "", p)
 		if (p + 0 < min + 0) { print "coverage: under " min "%"; exit 1 } }' \
-		"$dir/total.txt"
+		"$dir/total.txt" || return 1
+	coverage_ratchet "$dir"
+}
+
+# The lines covered of each file, whole percent, against
+# tools/coverage.allow: none may fall, and a rise is written down there.
+# The numbers are those of macOS with its git, where the code paths of
+# the newest git features run. Elsewhere they differ and are not held.
+# COVERAGE_SAVE=1 writes the file.
+coverage_ratchet() {
+	allow=tools/coverage.allow
+	awk '{ f = $1; sub(/:$/, "", f); p = $2; sub(/%/, "", p)
+		printf "%s %d\n", f, p }' "$1/summary.txt" | sort >"$1/files.txt"
+	if [ -n "$COVERAGE_SAVE" ]; then
+		{
+			echo "# the lines of each file the tests cover, whole" \
+				"percent, on macOS (make coverage)"
+			cat "$1/files.txt"
+		} >"$allow"
+		echo "coverage: wrote $allow"
+		return 0
+	fi
+	[ "$(uname)" = Darwin ] || {
+		echo "coverage: $allow holds the numbers of macOS: not checked here"
+		return 0
+	}
+	awk -v allow="$allow" '
+	NR == FNR { if ($0 !~ /^#/ && NF == 2) want[$1] = $2; next }
+	{ seen[$1] = 1
+	  if (!($1 in want)) {
+		printf "coverage: %s is not in %s: add it (COVERAGE_SAVE=1)\n",
+			$1, allow; bad = 1
+	  } else if ($2 < want[$1]) {
+		printf "coverage: %s covers %d%% of its lines, less than the" \
+			" %d%% of %s: test it, or lower that number in a" \
+			" commit that says why\n", $1, $2, want[$1], allow
+		bad = 1
+	  } else if ($2 > want[$1]) {
+		printf "coverage: %s covers %d%% now: raise it in %s\n", $1,
+			$2, allow; bad = 1
+	  } }
+	END { for (f in want) if (!(f in seen)) {
+		printf "coverage: %s has no file now: drop it from %s\n", f,
+			allow; bad = 1 }
+	      exit bad }' "$allow" "$1/files.txt"
 }
 
 fuzz_long() {
