@@ -2,6 +2,8 @@
 #include "base/config.h"
 #include "base/spawn.h"
 
+#include <errno.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -234,37 +236,37 @@ int parse_config_bool(const char *v)
 
 int parse_config_int(const char *v, long *out)
 {
+	long n, unit = 1;
 	char *e;
-	long n;
 
 	if (!v || !*v)
 		return -1;
+	errno = 0;
 	n = strtol(v, &e, 10);
-	if (e == v)
+	if (e == v || errno == ERANGE)
 		return -1;
-	/* git's unit suffixes */
+	/* git's unit suffixes, and what does not fit is no number */
 	switch (*e) {
 	case 'k':
 	case 'K':
-		n *= 1024;
-		e++;
+		unit = 1024;
 		break;
 	case 'm':
 	case 'M':
-		n *= 1024L * 1024;
-		e++;
+		unit = 1024L * 1024;
 		break;
 	case 'g':
 	case 'G':
-		n *= 1024L * 1024 * 1024;
-		e++;
+		unit = 1024L * 1024 * 1024;
 		break;
 	default:
 		break;
 	}
-	if (*e)
+	if (unit > 1)
+		e++;
+	if (*e || n > LONG_MAX / unit || n < LONG_MIN / unit)
 		return -1;
-	*out = n;
+	*out = n * unit;
 	return 0;
 }
 
