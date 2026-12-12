@@ -13,4 +13,4 @@ src/read/diff.c:diff_parse 175
 src/ui/actions/overlay.c:list_overlay 126
 src/ui/draw/diffpane.c:draw_rows 105
 src/ui/view/dpload.c:load_rows 125
-src/ui/view/state.c:reload_from 116
+src/ui/view/state.c:reload_from 118

@@ -654,12 +654,15 @@ static void reload_from(enum reload_how how)
 			msg_repo_err();
 			free(ui.status_stamp);
 			ui.status_stamp = NULL;
+			/* the files as they were, not none (git gone) */
+			ui.tracked = before;
+			ui.ntracked = nbefore;
 		} else {
 			status_restamp();
+			newly_untracked(before, nbefore);
+			free_status(before, nbefore);
 		}
 		index_tree_known();
-		newly_untracked(before, nbefore);
-		free_status(before, nbefore);
 		/*
 		 * HEAD may have moved, and the title and the Series pane
 		 * with it
