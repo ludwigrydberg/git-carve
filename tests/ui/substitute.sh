@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # :s/pattern/replacement/ in the TUI, on the line under the cursor of a
 # commit of the Series pane (its work-tree line) and on marked lines of the
-# Unstaged pane, and :%s on the whole file. u undoes it.
+# Unstaged pane, and :%s on the whole file. u undoes it. On a hunk header
+# it takes the hunk's lines, and a removed line is in no file.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -67,5 +68,27 @@ wait_screen ':s changes the work tree'
 close_box
 keys : 's/(/x/' Enter
 wait_screen 'pattern'
+close_box
+# on a hunk header, the hunk's lines in the work tree
+tui_focus 'Unstaged: a.c'
+keys g g
+keys : 's/^L 2$/K 2/' Enter
+wait_screen "replaced in 1 line of a.c"
+grep -q '^K 2$' a.c || fail "hunk: $(sed -n 2p a.c)"
+keys : 's/zzz/y/' Enter
+wait_screen "no match in the lines"
+# a removed line is in no file
+keys j
+keys : 's/l/x/' Enter
+wait_screen "no line of the work tree selected"
+close_box
+# a discard of the file you say no to changes nothing
+h=$(git hash-object a.c)
+tui_focus 'Files'
+keys d
+wait_screen 'y/N'
+keys n
+wait_screen 'not discarded'
+[ "$(git hash-object a.c)" = "$h" ] || fail "discarded"
 tui_quit
 exit 0
