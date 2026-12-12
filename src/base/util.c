@@ -63,7 +63,7 @@ char *xstrndup(const char *s, size_t n)
 	return p;
 }
 
-static void sb_grow(struct strbuf *sb, size_t extra)
+void sb_reserve(struct strbuf *sb, size_t extra)
 {
 	size_t need = sb->len + extra + 1;
 
@@ -79,7 +79,7 @@ static void sb_grow(struct strbuf *sb, size_t extra)
 
 void sb_add(struct strbuf *sb, const void *data, size_t len)
 {
-	sb_grow(sb, len);
+	sb_reserve(sb, len);
 	if (len)
 		memcpy(sb->buf + sb->len, data, len);
 	sb->len += len;
@@ -107,7 +107,7 @@ void sb_vaddf(struct strbuf *sb, const char *fmt, va_list ap)
 	va_end(cp); /* NOLINT(clang-analyzer-security.VAList) */
 	if (n < 0)
 		die("vsnprintf failed");
-	sb_grow(sb, (size_t)n);
+	sb_reserve(sb, (size_t)n);
 	vsnprintf(sb->buf + sb->len, (size_t)n + 1, fmt, ap);
 	sb->len += (size_t)n;
 }

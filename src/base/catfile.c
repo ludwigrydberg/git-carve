@@ -31,7 +31,8 @@ int read_blob(struct repo *r, const char *oid, struct strbuf *out)
 struct cat_worker {
 	pid_t pid;
 	int in, out;	   /* our ends of its stdin, stdout */
-	struct strbuf buf; /* read, not consumed yet */
+	struct strbuf buf; /* read, from pos on not consumed yet */
+	size_t pos;
 };
 
 struct cat_workers {
@@ -48,6 +49,7 @@ static int worker_start(struct cat_worker *w, const char *mode)
 	if (spawn_pipes(argv, &w->pid, &w->in, &w->out))
 		return -1;
 	sb_reset(&w->buf);
+	w->pos = 0;
 	return 0;
 }
 
@@ -61,6 +63,7 @@ static void worker_stop(struct cat_worker *w)
 		;
 	w->pid = 0;
 	sb_release(&w->buf);
+	w->pos = 0;
 }
 
 pid_t repo_cat_check_pid(struct repo *r)
@@ -87,31 +90,61 @@ static struct cat_workers *workers(struct repo *r)
 	return r->cf;
 }
 
-/* Read until buf holds n bytes. Returns -1 when the worker is gone. */
+/* What is read and not consumed yet, and how much of it. */
+static const char *worker_data(const struct cat_worker *w)
+{
+	return sb_str(&w->buf) + w->pos;
+}
+
+static size_t worker_have(const struct cat_worker *w)
+{
+	return w->buf.len - w->pos;
+}
+
+/*
+ * Read until n bytes wait unconsumed, straight into buf. The bytes
+ * consumed move out of the way only when a read needs their room, so how
+ * far git got ahead does not change what is copied. Returns -1 when the
+ * worker is gone.
+ */
 static int worker_fill(struct cat_worker *w, size_t n)
 {
-	char chunk[65536];
+	const size_t chunk = 65536;
 
-	while (w->buf.len < n) {
-		ssize_t got = read(w->out, chunk, sizeof(chunk));
+	while (worker_have(w) < n) {
+		size_t want = n - worker_have(w) > chunk ? n - worker_have(w) :
+							   chunk;
+		ssize_t got;
 
+		if (w->buf.alloc < w->buf.len + want + 1 && w->pos) {
+			memmove(w->buf.buf, w->buf.buf + w->pos,
+				worker_have(w));
+			sb_setlen(&w->buf, worker_have(w));
+			w->pos = 0;
+		}
+		sb_reserve(&w->buf, want);
+		got = read(w->out, w->buf.buf + w->buf.len,
+			   w->buf.alloc - w->buf.len - 1);
 		if (got < 0 && errno == EINTR)
 			continue;
 		if (got <= 0)
 			return -1;
-		sb_add(&w->buf, chunk, (size_t)got);
+		w->buf.len += (size_t)got;
+		w->buf.buf[w->buf.len] = '\0';
 	}
 	return 0;
 }
 
-/* Take the first n bytes of buf into out (if not NULL). */
+/* Take the next n bytes of buf into out (if not NULL). */
 static void worker_take(struct cat_worker *w, size_t n, struct strbuf *out)
 {
 	if (out)
-		sb_add(out, w->buf.buf, n);
-	memmove(w->buf.buf, w->buf.buf + n, w->buf.len - n);
-	w->buf.len -= n;
-	w->buf.buf[w->buf.len] = '\0';
+		sb_add(out, worker_data(w), n);
+	w->pos += n;
+	if (w->pos == w->buf.len) {
+		sb_setlen(&w->buf, 0);
+		w->pos = 0;
+	}
 }
 
 /* Ask for rev on a line, and put the first line of the answer into line. */
@@ -142,14 +175,14 @@ static int worker_ask(struct cat_worker *w, const char *mode, const char *rev,
 			worker_stop(w);
 			continue;
 		}
-		while (!(p = memchr(sb_str(&w->buf), '\n', w->buf.len)))
-			if (worker_fill(w, w->buf.len + 1))
+		while (!(p = memchr(worker_data(w), '\n', worker_have(w))))
+			if (worker_fill(w, worker_have(w) + 1))
 				break;
 		if (!p) {
 			worker_stop(w);
 			continue;
 		}
-		worker_take(w, (size_t)(p - sb_str(&w->buf)), line);
+		worker_take(w, (size_t)(p - worker_data(w)), line);
 		worker_take(w, 1, NULL);
 		sb_release(&q);
 		return 0;
@@ -320,19 +353,19 @@ static int cat_answer(struct cat_worker *w, const char **data, size_t *len,
 	long size;
 	size_t hl;
 
-	while (!(nl = memchr(sb_str(&w->buf), '\n', w->buf.len)))
-		if (worker_fill(w, w->buf.len + 1))
+	while (!(nl = memchr(worker_data(w), '\n', worker_have(w))))
+		if (worker_fill(w, worker_have(w) + 1))
 			return -1;
-	hl = (size_t)(nl - sb_str(&w->buf));
+	hl = (size_t)(nl - worker_data(w));
 	*data = NULL;
 	*len = 0;
 	*used = hl + 1;
 	/* "<name> missing" and the like have no content */
-	if (batch_header(sb_str(&w->buf), type, &size))
+	if (batch_header(worker_data(w), type, &size))
 		return 0;
 	if (worker_fill(w, hl + 1 + (size_t)size + 1))
 		return -1;
-	*data = sb_str(&w->buf) + hl + 1;
+	*data = worker_data(w) + hl + 1;
 	*len = (size_t)size;
 	*used += (size_t)size + 1;
 	return 0;
