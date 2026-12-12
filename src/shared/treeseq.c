@@ -129,32 +129,29 @@ struct seq {
 	struct strbuf tree; /* its tree */
 	struct open_commit c;
 	struct strbuf stream; /* for git fast-import */
-	char *committer;
+	/* where the committer goes in stream, asked once all went well */
+	size_t *who, nwho, awho;
 	int marks;
 };
 
 /* The open commit into the stream for git fast-import, as mark :N. */
-static int seq_flush(struct repo *r, struct seq *q)
+static void seq_flush(struct seq *q)
 {
 	if (!q->c.open)
-		return 0;
-	if (!q->committer) {
-		q->committer = git_line(r, "var", "GIT_COMMITTER_IDENT", NULL);
-		if (!q->committer)
-			return repo_err(r, "cannot tell who you are");
-	}
+		return;
 	q->marks++;
 	sb_addf(&q->stream,
-		"commit " TSEQ_REF "\nmark :%d\nauthor %s\ncommitter %s\n"
-		"data %zu\n",
-		q->marks, sb_str(&q->c.author), q->committer, q->c.msg.len);
+		"commit " TSEQ_REF "\nmark :%d\nauthor %s\ncommitter ",
+		q->marks, sb_str(&q->c.author));
+	ALLOC_GROW(q->who, q->nwho + 1, q->awho);
+	q->who[q->nwho++] = q->stream.len;
+	sb_addf(&q->stream, "\ndata %zu\n", q->c.msg.len);
 	sb_add(&q->stream, sb_str(&q->c.msg), q->c.msg.len);
 	sb_addf(&q->stream, "\nfrom %s\nM 040000 %s \"\"\n\n",
 		sb_str(&q->c.parent), sb_str(&q->c.tree));
 	sb_reset(&q->cur);
 	sb_addf(&q->cur, ":%d", q->marks);
 	q->c.open = false;
-	return 0;
 }
 
 /*
@@ -211,7 +208,7 @@ static int pick(struct repo *r, struct seq *q, struct merger *m, const char *id)
 		goto out;
 	}
 	if (!rc)
-		rc = seq_flush(r, q);
+		seq_flush(q);
 	if (!rc && !strcmp(sb_str(&ptree), sb_str(&q->tree)))
 		sb_adds(&tree, c.tree);
 	else if (!rc)
@@ -300,9 +297,10 @@ int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
 	     size_t n, struct strbuf *new_tip)
 {
 	struct merger m = { .pid = 0, .buf = STRBUF_INIT };
-	struct strbuf out = STRBUF_INIT;
+	struct strbuf out = STRBUF_INIT, all = STRBUF_INIT;
 	struct seq q = { 0 };
-	size_t i;
+	char *who = NULL;
+	size_t i, prev;
 	int rc;
 
 	sb_adds(&q.cur, onto);
@@ -311,19 +309,29 @@ int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
 		rc = s[i].pick ? pick(r, &q, &m, s[i].pick) :
 				 fold(r, &q, &m, &s[i]);
 	merger_stop(&m);
-	if (!rc)
-		rc = seq_flush(r, &q);
 	if (rc)
 		goto out;
+	seq_flush(&q);
 	sb_reset(new_tip);
 	if (!q.marks) {
 		sb_adds(new_tip, sb_str(&q.cur));
 		goto out;
 	}
+	/* you as committer, asked only now that no rebase takes over */
+	who = git_line(r, "var", "GIT_COMMITTER_IDENT", NULL);
+	if (!who) {
+		rc = repo_err(r, "cannot tell who you are");
+		goto out;
+	}
+	for (i = 0, prev = 0; i < q.nwho; prev = q.who[i++]) {
+		sb_add(&all, q.stream.buf + prev, q.who[i] - prev);
+		sb_adds(&all, who);
+	}
+	sb_add(&all, q.stream.buf + prev, q.stream.len - prev);
 	/* every commit in one git, which says the id of the last */
-	sb_addf(&q.stream, "get-mark :%d\n", q.marks);
-	if (git_in(r, sb_str(&q.stream), q.stream.len, &out, "fast-import",
-		   "--quiet", "--force", "--date-format=raw", NULL)) {
+	sb_addf(&all, "get-mark :%d\n", q.marks);
+	if (git_in(r, sb_str(&all), all.len, &out, "fast-import", "--quiet",
+		   "--force", "--date-format=raw", NULL)) {
 		rc = -1;
 		goto out;
 	}
@@ -340,7 +348,9 @@ out:
 	sb_release(&q.c.ptree);
 	sb_release(&q.stream);
 	sb_release(&out);
-	free(q.committer);
+	sb_release(&all);
+	free(q.who);
+	free(who);
 	return rc;
 }
 
