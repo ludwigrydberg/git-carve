@@ -563,6 +563,12 @@ static int run(struct repo *r)
  * The todo picks every commit from base on, with a break after each commit
  * a step happens at, in order.
  */
+/* Whether line l (len bytes) is id. */
+static bool is_line(const char *id, const char *l, size_t len)
+{
+	return strlen(id) == len && !strncmp(id, l, len);
+}
+
 static int build_todo(struct repo *r, const char *base, const char *const *at,
 		      const char *const *what, size_t n, struct strbuf *todo,
 		      struct strbuf *steps)
@@ -581,9 +587,22 @@ static int build_todo(struct repo *r, const char *base, const char *const *at,
 	pos = sb_str(&ids);
 	end = pos + ids.len;
 	while ((l = next_line(&pos, end, &len))) {
-		sb_addf(todo, "pick %.*s\n", (int)len, l);
+		const char *keep = NULL;
+
+		for (i = 0; i < n; i++)
+			if (is_line(at[i], l, len) && !strcmp(what[i], "keep"))
+				keep = at[i];
+		/* its tree as it was, as a pick would add its file again */
+		if (keep)
+			sb_addf(todo,
+				"exec git read-tree -u -m HEAD %s^{tree} && "
+				"git commit -q --allow-empty --no-verify -C "
+				"%s\n",
+				keep, keep);
+		else
+			sb_addf(todo, "pick %.*s\n", (int)len, l);
 		for (i = 0; i < n; i++) {
-			if (strlen(at[i]) != len || strncmp(at[i], l, len))
+			if (!is_line(at[i], l, len) || !strcmp(what[i], "keep"))
 				continue;
 			sb_adds(todo, "break\n");
 			sb_addf(steps, "%s\n", what[i]);
@@ -1160,6 +1179,22 @@ static void new_commit_note(struct repo *r, const char *full,
 	commit_note_patch(note, sb_str(add));
 }
 
+/*
+ * Into an older commit, lines that create a file there: the commit they
+ * come from keeps its tree (the step "keep") instead of a pick, which
+ * would add the file a second time. Returns the steps it added.
+ */
+static size_t keep_step(const char *full, const struct strbuf *add,
+			const char **at, const char **what)
+{
+	if (!starts_with(sb_str(add), "new file mode ") &&
+	    !strstr(sb_str(add), "\nnew file mode "))
+		return 0;
+	*at = full;
+	*what = "keep";
+	return 1;
+}
+
 static int move_by_rebase(struct repo *r, const struct move_req *m,
 			  const char *head, struct strbuf *msg)
 {
@@ -1221,6 +1256,8 @@ static int move_by_rebase(struct repo *r, const struct move_req *m,
 			 */
 			at[nsteps] = dest;
 			what[nsteps++] = dstep;
+			nsteps += keep_step(full, &add, at + nsteps,
+					    what + nsteps);
 		} else {
 			/* out here, into the commit there (or a new one) */
 			at[nsteps] = full;

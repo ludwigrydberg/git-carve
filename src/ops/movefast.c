@@ -17,6 +17,7 @@
 #include "shared/commit.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
+#include "ops/replay.h"
 #include "shared/rebase.h"
 #include "shared/rewrite.h"
 #include "shared/treeedit.h"
@@ -32,112 +33,6 @@
  *   fast       the new tip
  *   fastpaths  the files it changes, one per line
  */
-
-/* Commit c again with tree and parent, its author and message kept. */
-static int commit_again(struct repo *r, const struct cmeta *c, const char *tree,
-			const char *parent, struct strbuf *out)
-{
-	struct strbuf n = STRBUF_INIT, m = STRBUF_INIT, d = STRBUF_INIT;
-	struct strbuf e = STRBUF_INIT;
-	struct run_opts o = { 0 };
-	struct argv a = ARGV_INIT;
-	const char *env[4];
-	int rc;
-
-	sb_addf(&n, "GIT_AUTHOR_NAME=%s", c->aname);
-	sb_addf(&m, "GIT_AUTHOR_EMAIL=%s", c->amail);
-	sb_addf(&d, "GIT_AUTHOR_DATE=%s", c->adate);
-	env[0] = n.buf;
-	env[1] = m.buf;
-	env[2] = d.buf;
-	env[3] = NULL;
-	o.env = env;
-	o.in = c->msg;
-	o.inlen = strlen(c->msg);
-	argv_pushl(&a, "commit-tree", "--no-gpg-sign", tree, NULL);
-	if (parent)
-		argv_pushl(&a, "-p", parent, NULL);
-	argv_pushl(&a, "-F", "-", NULL);
-	sb_reset(out);
-	rc = run_git(&a, &o, out, &e);
-	sb_rtrim(out);
-	if (rc)
-		rc = git_fail(r, "commit-tree", &e);
-	argv_clear(&a);
-	sb_release(&n);
-	sb_release(&m);
-	sb_release(&d);
-	sb_release(&e);
-	return rc;
-}
-
-/*
- * The commits of old..refs/heads/branch replayed onto onto, the new tip
- * in out. Returns 1 on a conflict.
- */
-static int replay(struct repo *r, const char *onto, const char *old,
-		  const char *branch, struct strbuf *out)
-{
-	struct strbuf range = STRBUF_INIT, res = STRBUF_INIT, e = STRBUF_INIT,
-		      want = STRBUF_INIT;
-	struct argv a = ARGV_INIT;
-	const char *p;
-	int rc;
-
-	sb_addf(&range, "%s..refs/heads/%s", old, branch);
-	argv_pushl(&a, "replay", "--onto", onto, NULL);
-	/* git carve moves the branch after its checks */
-	if (git_can(r, GIT_REPLAY_REF_ACTION))
-		argv_push(&a, "--ref-action=print");
-	argv_push(&a, range.buf);
-	rc = run_git(&a, NULL, &res, &e);
-	if (rc) {
-		sb_rtrim(&e);
-		repo_err(r, "the later commits do not replay without a "
-			    "conflict");
-		rc = 1;
-		goto out;
-	}
-	sb_addf(&want, "update refs/heads/%s ", branch);
-	p = strstr(sb_str(&res), want.buf);
-	if (!p) {
-		rc = 1;
-		repo_err(r, "git replay did not say where the branch goes");
-		goto out;
-	}
-	p += want.len;
-	sb_reset(out);
-	sb_add(out, p, strcspn(p, " \n"));
-out:
-	argv_clear(&a);
-	sb_release(&range);
-	sb_release(&res);
-	sb_release(&e);
-	sb_release(&want);
-	return rc;
-}
-
-/* Commit n of the first parents below tip (0 is tip), into out. */
-static int nth_parent(struct repo *r, const char *tip, long n,
-		      struct strbuf *out)
-{
-	struct cmeta c;
-
-	sb_reset(out);
-	sb_adds(out, tip);
-	while (n-- > 0) {
-		if (cmeta_read(r, out->buf, &c))
-			return -1;
-		if (!c.parent) {
-			cmeta_release(&c);
-			return repo_err(r, "the series is shorter than it was");
-		}
-		sb_reset(out);
-		sb_adds(out, c.parent);
-		cmeta_release(&c);
-	}
-	return 0;
-}
 
 static bool is_empty_commit(struct repo *r, const struct cmeta *c)
 {
@@ -402,13 +297,51 @@ out:
 	return rc;
 }
 
+/* Whether the lines a move gives an older commit create a file there. */
+static bool creates_file(const struct move_fast *f)
+{
+	return f->dd > f->dc && f->add &&
+	       (starts_with(f->add, "new file mode ") ||
+		strstr(f->add, "\nnew file mode "));
+}
+
+#define MID_REF "refs/worktree/carve/move-mid"
+
 /*
- * Lines into another commit. Into an older one, it gets them and the
- * commits after it are replayed: the one they came from no longer adds
- * them. Into a newer one, they leave the commit they are in, the commits
- * up to the newer one are replayed without them, and from the newer one
- * on every tree is as it was. The tip's tree stays.
+ * The commits above dest, which an older dest's move replays onto onto,
+ * the new tip in out. When the lines create a file the commit they came
+ * from would add it again, a conflict, but its tree is the same as
+ * before: the commits between are replayed (up to a ref of their own, as
+ * git replay names no other commit), the commit is made again with its
+ * tree, and the commits above it are replayed.
  */
+static int replay_older(struct repo *r, const struct move_fast *f,
+			const struct cmeta *c, const char *onto,
+			const char *branch, struct strbuf *out)
+{
+	struct strbuf mid = STRBUF_INIT, again = STRBUF_INIT;
+	int rc = 0;
+
+	if (!creates_file(f))
+		return replay_above(r, onto, f->dest, f->dd, branch, out);
+	if (f->dd - f->dc > 1) {
+		if (git_quiet(r, "update-ref", MID_REF, c->parent, NULL))
+			return -1;
+		rc = replay_ref(r, onto, f->dest, MID_REF, &mid);
+		if (git_quiet(r, "update-ref", "-d", MID_REF, NULL) && !rc)
+			rc = -1;
+	} else {
+		sb_adds(&mid, onto);
+	}
+	if (!rc)
+		rc = commit_again(r, c, c->tree, mid.buf, &again);
+	if (!rc)
+		rc = replay_above(r, again.buf, f->commit, f->dc, branch, out);
+	sb_release(&mid);
+	sb_release(&again);
+	return rc;
+}
+
 /*
  * The tree a move into dest d or after it starts from: d's with the lines
  * added for an older dest, else c's without them. In job->out.
@@ -428,6 +361,13 @@ static int dest_or_commit_tree(struct repo *r, const struct move_fast *f,
 	return trees_apply(r, job, 1);
 }
 
+/*
+ * Lines into another commit. Into an older one, it gets them and the
+ * commits after it are replayed: the one they came from no longer adds
+ * them. Into a newer one, they leave the commit they are in, the commits
+ * up to the newer one are replayed without them, and from the newer one
+ * on every tree is as it was. The tip's tree stays.
+ */
 static int move_into(struct repo *r, const struct move_fast *f,
 		     const char *branch, const struct cmeta *c,
 		     const struct cmeta *tip, struct strbuf *new_tip)
@@ -451,7 +391,7 @@ static int move_into(struct repo *r, const struct move_fast *f,
 	if (older) {
 		rc = commit_again(r, &d, job.out, d.parent, &nc);
 		if (!rc)
-			rc = replay(r, nc.buf, f->dest, branch, new_tip);
+			rc = replay_older(r, f, c, nc.buf, branch, new_tip);
 		if (!rc)
 			rc = emptied(r, new_tip->buf, f->head, f->dd + 1);
 	} else {
@@ -496,20 +436,6 @@ static int commit_with(struct repo *r, const char *tree, const char *parent,
 		   tree, "-p", parent, NULL))
 		return -1;
 	sb_rtrim(out);
-	return 0;
-}
-
-/*
- * The commits of old..branch, depth of them, replayed onto onto, as
- * replay. With none (old is the tip) the tip is onto.
- */
-static int replay_above(struct repo *r, const char *onto, const char *old,
-			long depth, const char *branch, struct strbuf *out)
-{
-	if (depth > 0)
-		return replay(r, onto, old, branch, out);
-	sb_reset(out);
-	sb_adds(out, onto);
 	return 0;
 }
 
@@ -574,7 +500,9 @@ static int move_new(struct repo *r, const struct move_fast *f,
 	while (!rc) {
 		rc = commit_with(r, ntree, base.buf,
 				 msg.len ? msg.buf : "carve", &n);
-		if (!rc)
+		if (!rc && older)
+			rc = replay_older(r, f, c, n.buf, branch, new_tip);
+		else if (!rc)
 			rc = replay_above(r, n.buf, f->dest, f->dd, branch,
 					  new_tip);
 		if (!rc)

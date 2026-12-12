@@ -114,6 +114,34 @@ int load_commit_diff_all(struct repo *r, const char *commit,
 	return rc;
 }
 
+/*
+ * The stage patch of a file the commit adds, from byte from of patch on,
+ * made to create it: it goes on the parent's side, which has no such
+ * file. build_patch writes a change of the file, as in the work tree its
+ * intent-to-add entry is there.
+ */
+static void as_new_file(const struct fdiff *fd, struct strbuf *patch,
+			size_t from)
+{
+	const char *mode = "100644", *old;
+	struct strbuf out = STRBUF_INIT;
+	size_t i, at, end;
+
+	for (i = 0; i < fd->nhdr; i++)
+		if (starts_with(fd->hdr[i], "new file mode "))
+			mode = fd->hdr[i] + 14;
+	old = strstr(sb_str(patch) + from, "\n--- ");
+	if (!old)
+		return;
+	at = (size_t)(old - patch->buf) + 1;
+	end = (size_t)(strchr(patch->buf + at, '\n') - patch->buf) + 1;
+	sb_add(&out, patch->buf, at);
+	sb_addf(&out, "new file mode %.6s\n--- /dev/null\n", mode);
+	sb_add(&out, patch->buf + end, patch->len - end);
+	sb_release(patch);
+	*patch = out;
+}
+
 /* commit_patch for the unstage and/or the stage rule, one diff. */
 static int patches(struct repo *r, const char *commit, const char *name,
 		   const char *path, const char *sel, struct strbuf *rem,
@@ -124,6 +152,7 @@ static int patches(struct repo *r, const char *commit, const char *name,
 	struct fdiff *fd = NULL;
 	const char *why;
 	int rc = -1, n;
+	size_t at;
 
 	if (nlines)
 		*nlines = 0;
@@ -177,11 +206,14 @@ static int patches(struct repo *r, const char *commit, const char *name,
 			 name);
 		goto out;
 	}
+	at = add ? add->len : 0;
 	if ((rem && build_patch(fd, PATCH_UNSTAGE, rem, &err) < 0) ||
 	    (add && build_patch(fd, PATCH_STAGE, add, &err) < 0)) {
 		repo_err(r, "%s", err.buf);
 		goto out;
 	}
+	if (add && fd->is_new)
+		as_new_file(fd, add, at);
 	if (nlines)
 		*nlines = n;
 	rc = 0;
