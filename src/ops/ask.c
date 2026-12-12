@@ -176,7 +176,6 @@ size_t sel_lines(const char *spec)
 	size_t n = 0;
 
 	while (p && *p) {
-		char *end;
 		long a, b;
 
 		p += strspn(p, " ,");
@@ -184,14 +183,12 @@ size_t sel_lines(const char *spec)
 			p += 4;
 		else if (*p == 'n' || *p == 'o')
 			p++;
-		a = strtol(p, &end, 10);
-		if (end == p)
+		if (parse_long(p, &p, &a))
 			break;
 		b = a;
-		if (*end == '-')
-			b = strtol(end + 1, &end, 10);
-		n += b >= a ? (size_t)(b - a + 1) : 1;
-		p = end;
+		if (*p == '-' && parse_long(p + 1, &p, &b))
+			break;
+		n += b >= a ? (size_t)(b - a) + 1 : 1;
 	}
 	return n;
 }

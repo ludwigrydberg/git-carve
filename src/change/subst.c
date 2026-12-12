@@ -158,8 +158,7 @@ int subst_ranges(const char *spec, struct line_range **out, size_t *n,
 	*n = 0;
 	while (*p) {
 		bool old = false;
-		char *end;
-		long a, b;
+		int a, b;
 
 		sel_side(&p, &old);
 		if (old) {
@@ -169,21 +168,15 @@ int subst_ranges(const char *spec, struct line_range **out, size_t *n,
 				spec);
 			goto fail;
 		}
-		a = strtol(p, &end, 10);
-		if (end == p || a < 1)
+		/* digits only, and no more than an int */
+		if (parse_int(p, &p, &a) || a < 1)
 			goto bad;
 		b = a;
-		p = end;
-		if (*p == '-') {
-			p++;
-			b = strtol(p, &end, 10);
-			if (end == p || b < a)
-				goto bad;
-			p = end;
-		}
+		if (*p == '-' && (parse_int(p + 1, &p, &b) || b < a))
+			goto bad;
 		ALLOC_GROW(*out, *n + 1, alloc);
-		(*out)[*n].from = (int)a;
-		(*out)[(*n)++].to = (int)b;
+		(*out)[*n].from = a;
+		(*out)[(*n)++].to = b;
 		if (*p == ',')
 			p++;
 		else if (*p)
