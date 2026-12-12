@@ -171,7 +171,7 @@ crash_check() {
 	_name=$1 _prep=$2
 	shift 2
 	_w=$(mktemp -d "$tmp/check.XXXXXX") || fail "mktemp"
-	fresh :
+	fresh "$_bp"
 	_orig=$(state)
 	fresh "$_prep"
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a crash"
@@ -236,7 +236,7 @@ random_runs() {
 	# _kill_abort: the git of the abort that is killed too, 0 none
 	while read -r _op _at _mode _sig _kill_abort; do
 		op "$_op"
-		fresh :
+		fresh "$_bp"
 		_orig=$(state)
 		fresh "$_p"
 		# shellcheck disable=SC2086

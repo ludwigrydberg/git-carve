@@ -46,7 +46,7 @@ check() {
 	_name=$1 _prep=$2
 	shift 2
 	_w=$(mktemp -d "$tmp/check.XXXXXX") || fail "mktemp"
-	fresh :
+	fresh "$_bp"
 	_orig=$(state)
 	fresh "$_prep"
 	"$@" >/dev/null 2>&1 || fail "$_name: fails without a failing git"
@@ -133,7 +133,7 @@ while [ $i -lt "$OPS" ]; do
 done
 # with an edit of your own, so the files are put back after it
 if op_mine 0; then
-	_back=
+	_back='' _bp=:
 	bg "squash, an edit of yours" 'edit "l 5" "l 5 x"; carve stage-file a.c &&
 		git commit -q --fixup HEAD~2 && edit "l 38" "l 38 mine"' \
 		carve squash

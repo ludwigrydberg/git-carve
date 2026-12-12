@@ -284,5 +284,32 @@ for f in $raw_ok; do
 		echo "structure: $f reads no number itself now: drop it from raw_ok" >&2
 done
 
+# Every command of the CLI is run interrupted at each git (lib-ops.sh), or
+# reads only (the list here), or tools/interrupt.allow says why not (rule
+# 24). A new command so always needs a decision.
+read_only='blame
+diff
+place
+prefix
+renames
+show
+status
+trailer-people
+version'
+awk '/^	\{ "[a-z-]+", cmd_/ { sub(/^	\{ "/, ""); sub(/".*/, ""); print }' 	src/cli/cli.c | sort -u >"$tmp/commands"
+sed -n 's/.*_c="carve \([a-z-]*\).*/\1/p' tests/lib-ops.sh |
+	sort -u >"$tmp/interrupted"
+sed -e '/^#/d' -e 's/ .*//' tools/interrupt.allow | sort -u >"$tmp/excused"
+echo "$read_only" | sort -u >"$tmp/reading"
+sort -u "$tmp/interrupted" "$tmp/excused" "$tmp/reading" >"$tmp/known"
+comm -23 "$tmp/commands" "$tmp/known" >"$tmp/unknown"
+[ -s "$tmp/unknown" ] &&
+	problem "commands not run interrupted (tests/lib-ops.sh), not read-only and not in tools/interrupt.allow: $(tr '\n' ' ' <"$tmp/unknown")"
+# and no list names what another has, or a command that is gone
+sort "$tmp/interrupted" "$tmp/excused" "$tmp/reading" | uniq -d >"$tmp/stale"
+comm -13 "$tmp/commands" "$tmp/known" >>"$tmp/stale"
+[ -s "$tmp/stale" ] &&
+	problem "commands in two lists or gone (lib-ops.sh, tools/interrupt.allow, read_only): $(tr '\n' ' ' <"$tmp/stale")"
+
 [ "$bad" = 0 ] || fail "structure rules broken (CONTRIBUTING.md)"
 exit 0

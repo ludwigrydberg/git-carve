@@ -1,0 +1,3 @@
+# Commands of the CLI that change the repository but do not run
+# interrupted in tests/lib-ops.sh, each with the reason
+# (CONTRIBUTING.md rule 24, tests/scenario/structure.sh).

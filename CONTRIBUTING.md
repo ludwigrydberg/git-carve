@@ -234,6 +234,26 @@ Input from outside:
     parser, the editor protocol and the config values random input; a
     new parser joins it.
 
+Interrupted operations:
+
+24. Every command that changes the repository (the index, the work
+    tree, a commit, a ref or the state of an operation) is an
+    operation of `tests/lib-ops.sh`, and so runs interrupted at each git
+    it starts. `crash.sh` kills git carve before that git, while it
+    runs and between its own steps, and takes git away from there on
+    (a disk that goes). `rollback.sh` makes that git fail, killed by a
+    signal, and done but failed (its work done, its output cut short,
+    exit 1). Afterwards the repository is as before or as done, or
+    abort brings it back, and no work is lost. *checked* (every command
+    of the CLI is in `tests/lib-ops.sh`, on the read-only list of
+    `structure.sh` or in `tools/interrupt.allow` with the reason, in
+    one of them only, so a new command always needs that decision)
+25. Never trust that a git which failed changed nothing. A git killed
+    right after its work reports failure with the work done: read
+    back what matters before rolling back (`ref_is`,
+    `git_ref_delete`), and remove the record of an operation only after
+    what it records is undone.
+
 ## A budget of git processes
 
 A git process costs about 14 ms to start on macOS, and one that reads
