@@ -87,9 +87,18 @@ static void check_add(const char *msg)
 {
 	static const char *const args[] = { "--if-exists", "addIfDifferent",
 					    "--trailer", ME, NULL };
-	struct strbuf got = STRBUF_INIT;
-	char *want = git_trailers(msg, args);
+	struct strbuf got = STRBUF_INIT, ended = STRBUF_INIT;
+	char *want;
 
+	/*
+	 * git 2.26 puts the trailer right under a last line without
+	 * its newline, and every git agrees on the message with it
+	 */
+	sb_adds(&ended, msg);
+	if (ended.len && ended.buf[ended.len - 1] != '\n')
+		sb_addch(&ended, '\n');
+	want = git_trailers(sb_str(&ended), args);
+	sb_release(&ended);
 	trailers_add(msg, strlen(msg), ME, &got);
 	unit_checks++;
 	if (strcmp(sb_str(&got), want)) {
