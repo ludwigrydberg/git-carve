@@ -537,6 +537,23 @@ static void save_abort_index(struct repo *r)
 	sb_release(&data);
 }
 
+/* An older commit's split from its record to the stop of the rebase. */
+#define START_MODE "older-start"
+
+/*
+ * The state of a split that did not start: the record goes last, as
+ * abort needs it while the ref or the rebase is left (git gone).
+ */
+static void give_up_start(struct repo *r)
+{
+	/* split_here may have written its own mode */
+	state_write(r, "mode", START_MODE, strlen(START_MODE));
+	if ((rebase_in_progress(r) && rebase_abort(r)) ||
+	    git_status_of(r, "update-ref", "-d", SPLIT_REF, NULL))
+		return;
+	state_remove(r);
+}
+
 static int split_here(struct repo *r, const char *mode)
 {
 	struct strbuf raw = STRBUF_INIT, par = STRBUF_INIT;
@@ -649,9 +666,13 @@ static int split_here(struct repo *r, const char *mode)
 	rc = 0;
 	goto out;
 fail_ref:
-	git_status_of(r, "update-ref", "-d", SPLIT_REF, NULL);
+	/* an older commit's start is given up by give_up_start */
+	if (!strcmp(mode, "older") ||
+	    git_status_of(r, "update-ref", "-d", SPLIT_REF, NULL))
+		goto out;
 fail:
-	state_remove(r);
+	if (strcmp(mode, "older"))
+		state_remove(r);
 out:
 	free(head);
 	free(parents);
@@ -734,7 +755,6 @@ int split_start_status(struct repo *r, struct file_status **out, size_t *n)
 }
 
 /* The mode of a split of an older commit until the rebase stopped. */
-#define START_MODE "older-start"
 
 int split_start(struct repo *r, const char *commit)
 {
@@ -790,13 +810,9 @@ int split_start(struct repo *r, const char *commit)
 	}
 	/* stop a rebase at the commit, then split it like HEAD */
 	sb_addf(&range, "%s..%s", full, head);
-	if (list_commits(r, range.buf, &old) || rebase_edit_at(r, full, NULL)) {
-		git_status_of(r, "update-ref", "-d", SPLIT_REF, NULL);
-		state_remove(r);
-		goto out;
-	}
-	if (split_here(r, "older")) {
-		rebase_abort(r);
+	if (list_commits(r, range.buf, &old) || rebase_edit_at(r, full, NULL) ||
+	    split_here(r, "older")) {
+		give_up_start(r);
 		goto out;
 	}
 	if (state_write(r, "tip", head, strlen(head)) ||

@@ -6,7 +6,7 @@ src/ops/absorb.c 641
 src/ops/fixup.c 892
 src/ops/move.c 1288
 src/ops/movefast.c 632
-src/ops/split.c 1235
+src/ops/split.c 1242
 src/ops/undo.c 1600
 src/shared/rebase.c 654
 src/ui/act_table.c 626
