@@ -17,7 +17,8 @@ carve status 2>&1 | grep -q 'git 2.26 or newer is required (found 2.20.1)' ||
 
 # the features of the table by version
 git_shim 'case "$1" in version) echo "git version 2.47.3"; exit 0 ;; esac'
-"$CARVE" --version >"$tmp/out" || fail "--version"
+# what the git can, without the flags of make torture that switch it off
+GIT_CARVE_TEST_FLAGS='' "$CARVE" --version >"$tmp/out" || fail "--version"
 grep -q '^git 2.47$' "$tmp/out" || fail "--version git: $(cat "$tmp/out")"
 grep -q '^  replay  *from 2.44  yes$' "$tmp/out" ||
 	fail "--version replay: $(cat "$tmp/out")"
