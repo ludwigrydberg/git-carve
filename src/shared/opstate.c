@@ -259,11 +259,15 @@ static int restore(struct repo *r, bool staged, bool check, char **first,
 		rc = -1;
 	if (rc) {
 		txn_abort(r, &t);
+		/* abort puts it back while the operation is in progress */
 		repo_warn(r,
 			  "warning: your work tree state is saved in %s "
-			  "(%.7s); restore it with git restore --source=%s "
-			  "--worktree -- .",
-			  WT_REF, s, WT_REF);
+			  "(%.7s); %s",
+			  WT_REF, s,
+			  op_in_progress(r) ?
+				  "{abort} puts it back" :
+				  "restore it with git restore --source=" WT_REF
+				  " --worktree -- .");
 		goto out;
 	}
 	test_point("restore:publish");
