@@ -90,8 +90,9 @@ git rebase --continue >/dev/null 2>"$tmp/err" ||
 git show HEAD~1 | grep -q '^+l 38 fix$' || fail "not amended into P3"
 git show HEAD~3:a.c | grep -q '^l 35 P3$' || fail "P1 after continue"
 
-# a move that cannot be made, since P2 changes l 34 next to l 35 and the
-# lines' context is not in P1. It says so and nothing changes.
+# a move that cannot be made in your rebase, since P2 changes l 34 next to
+# l 35 and the lines conflict in P1. It cannot stop for you to resolve them
+# there, so it says so and nothing changes.
 git checkout -q -b other "$orig~3"
 edit "l 20" "l 20 P2"
 edit "l 34" "l 34 P2"
@@ -105,7 +106,7 @@ other=$(git rev-parse HEAD)
 stop
 head=$(git rev-parse HEAD)
 must_fail carve move HEAD a.c o35,n35 --into HEAD~2
-grep -q 'do not apply to the commit there' "$tmp/must_fail.out" ||
+grep -q 'conflicts on its way to HEAD' "$tmp/must_fail.out" ||
 	fail "conflict: $(cat "$tmp/must_fail.out")"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "conflict moved HEAD"
 [ "$(worktrees)" = 1 ] || fail "worktree left after a conflict"

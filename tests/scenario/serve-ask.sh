@@ -97,7 +97,7 @@ git checkout -q a.c
 # its no request gives it up
 serve_asking "{\"op\":\"move\",\"commit\":\"$(git rev-parse HEAD~1)\",\"how\":\"out\",\"path\":\"a.c\",\"sel\":\"o30,n30\"}"
 has 1 '"stopped":true'
-has 1 '"ask":"The change conflicts with a later commit. Resolve it now? (n: give it up, nothing changes)"'
+has 1 '"ask":"The change conflicts with a commit of the series. Resolve it now? (n: give it up, nothing changes)"'
 has 1 '"no":{"op":"abort","yes":true}'
 has 1 '"kept":"resolve the conflict, stage it, then {finish} goes on ({abort} gives up)"'
 has 1 '"declined":"given up: nothing changed"'

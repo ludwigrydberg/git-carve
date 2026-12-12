@@ -861,7 +861,8 @@ and
 that is the tree without the lines. Otherwise everything is rolled
 back. Your own changes, staged and not, are saved first and put back as
 they were. A conflict, where a later commit
-touches the same lines, asks whether to resolve it now or give the
+touches the same lines or the commit they go into has other lines
+around them, asks whether to resolve it now or give the
 change up. After resolving,
 .B ZZ
 goes on and
@@ -897,8 +898,8 @@ of its own under
 removed afterwards, and HEAD then points at the result. The result must
 have the tree your rebase stopped at. Nothing is left to do later.
 .B git rebase \-\-abort
-drops the move with everything else the rebase did. A move that does
-not apply, because a commit between changes the lines around it, says
+drops the move with everything else the rebase did. A move that
+conflicts, because a commit between changes the lines around it, says
 why and changes nothing. Staged changes at the stop still go into the
 commit it stopped at on
 .BR "git rebase \-\-continue" .

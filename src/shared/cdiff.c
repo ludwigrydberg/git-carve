@@ -142,6 +142,38 @@ static void as_new_file(const struct fdiff *fd, struct strbuf *patch,
 	*patch = out;
 }
 
+/*
+ * The blob the patch from byte from of patch on applies to, in an index
+ * line after its diff --git line, which git apply --3way merges from. The
+ * stage patch goes on the old blob, the unstage patch, applied reversed,
+ * on the new one. The other side is what the selection makes, no blob.
+ */
+static void add_blob_id(const struct fdiff *fd, struct strbuf *patch,
+			size_t from, bool stage)
+{
+	const char *ids = NULL, *dots, *end, *nl;
+	struct strbuf out = STRBUF_INIT;
+	size_t i, at;
+
+	for (i = 0; i < fd->nhdr && !ids; i++)
+		if (starts_with(fd->hdr[i], "index "))
+			ids = fd->hdr[i] + 6;
+	nl = strchr(sb_str(patch) + from, '\n');
+	if (!ids || !(dots = strstr(ids, "..")) || !nl)
+		return;
+	end = dots + 2 + strcspn(dots + 2, " \n");
+	at = (size_t)(nl - patch->buf) + 1;
+	sb_add(&out, patch->buf, at);
+	if (stage)
+		sb_addf(&out, "index %.*s..0000000\n", (int)(dots - ids), ids);
+	else
+		sb_addf(&out, "index 0000000..%.*s\n", (int)(end - dots - 2),
+			dots + 2);
+	sb_add(&out, patch->buf + at, patch->len - at);
+	sb_release(patch);
+	*patch = out;
+}
+
 /* commit_patch for the unstage and/or the stage rule, one diff. */
 static int patches(struct repo *r, const char *commit, const char *name,
 		   const char *path, const char *sel, struct strbuf *rem,
@@ -151,8 +183,8 @@ static int patches(struct repo *r, const char *commit, const char *name,
 	struct strbuf err = STRBUF_INIT;
 	struct fdiff *fd = NULL;
 	const char *why;
+	size_t at, from;
 	int rc = -1, n;
-	size_t at;
 
 	if (nlines)
 		*nlines = 0;
@@ -207,6 +239,7 @@ static int patches(struct repo *r, const char *commit, const char *name,
 		goto out;
 	}
 	at = add ? add->len : 0;
+	from = rem ? rem->len : 0;
 	if ((rem && build_patch(fd, PATCH_UNSTAGE, rem, &err) < 0) ||
 	    (add && build_patch(fd, PATCH_STAGE, add, &err) < 0)) {
 		repo_err(r, "%s", err.buf);
@@ -214,6 +247,10 @@ static int patches(struct repo *r, const char *commit, const char *name,
 	}
 	if (add && fd->is_new)
 		as_new_file(fd, add, at);
+	else if (add)
+		add_blob_id(fd, add, at, true);
+	if (rem && !fd->is_deleted)
+		add_blob_id(fd, rem, from, false);
 	if (nlines)
 		*nlines = n;
 	rc = 0;

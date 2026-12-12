@@ -56,9 +56,12 @@ void ask_tidy(const struct strbuf *preview, struct strbuf *q);
 #define ASK_SQUASH_MESSAGE                                          \
 	"Edit all the messages together? (no: keep the message of " \
 	"the commit squashed into)"
-/* A move stopped on a conflict with a later commit: resolve it now? */
-#define ASK_MOVE_CONFLICT                                       \
-	"The change conflicts with a later commit. Resolve it " \
+/*
+ * A move stopped on a conflict, in the commit its lines go into or a later
+ * one: resolve it now?
+ */
+#define ASK_MOVE_CONFLICT                                               \
+	"The change conflicts with a commit of the series. Resolve it " \
 	"now? (n: give it up, nothing changes)"
 #define MOVE_CONFLICT_KEPT \
 	"resolve the conflict, stage it, then {finish} goes on ({abort} gives up)"
