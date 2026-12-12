@@ -279,24 +279,25 @@ Set these with `git config [--global] carve.<name> <value>`.
 | `carve.keepChangeId` | `first` | which piece of a split keeps the Gerrit `Change-Id` (`first`, `last` or `none`) |
 | `carve.suggestPrefix` | `true` | start commit messages with the usual subsystem prefix of the files |
 | `carve.untrackedFiles` | `async` | look for untracked files in the background, or `no` |
-| `carve.narrowWidth` | `100` | below this many columns the panes stack |
+| `carve.narrowWidth` | `100` | below this many columns the panes stack (0 to 10000, `0` never) |
 | `carve.layout` | `one` | `one` shows one diff pane for the cursor's section, `two` shows the unstaged and the staged diff |
 | `carve.startPane` | `series` | the pane git carve starts in: `series`, `message`, `diff` or `files` |
 | `carve.allFiles` | `true` | show the diffs of all files in one view at the start (`gD` toggles it) |
 | `carve.messagePane` | `true` | show the commit message pane at the start (`gc` toggles it) |
 | `carve.seriesPane` | `true` | set to `false` to start with the Series pane hidden |
-| `carve.seriesStep` | `5` | how many older commits the Series pane loads at a time |
-| `carve.tabWidth` | `8` | tab width |
+| `carve.seriesStep` | `5` | how many older commits the Series pane loads at a time (1 to 10000) |
+| `carve.tabWidth` | `8` | tab width (1 to 16) |
 | `carve.asciiLines` | `false` | plain ASCII frames, for a broken locale over ssh |
 | `carve.colors` | `8` | `256` uses a fixed palette for dark terminal backgrounds |
-| `carve.escDelay` | `100` | how many ms Esc waits for the rest of a key, more for a slow link |
-| `carve.diffLimit` | `100000` | the most lines a diff pane loads (`0` for no limit) |
-| `carve.maxFileSize` | `5m` | larger new or deleted files are not diffed |
+| `carve.escDelay` | `100` | how many ms Esc waits for the rest of a key, more for a slow link (0 to 1000) |
+| `carve.diffLimit` | `100000` | the most lines a diff pane loads (up to 1000000000, `0` for no limit) |
+| `carve.maxFileSize` | `5m` | larger new or deleted files are not diffed (`0` for no limit) |
 | `carve.skipDiff` | tag files | files that are never diffed or searched |
 | `carve.absorbCopies` | `false` | let absorb follow lines copied from other files (slower) |
-| `carve.undoLimit` | `50` | how many undo steps are kept (`0` turns undo off) |
+| `carve.undoLimit` | `50` | how many undo steps are kept (up to 10000, `0` turns undo off) |
 | `carve.keys.<action>` | | the keys for an action (`none` unbinds it) |
 
+A number outside its range, or no number, gets a warning and the default.
 `NO_COLOR` turns colours off. See `git carve --help` for details.
 
 ## How it works

@@ -461,7 +461,7 @@ int undo_list(struct repo *r, struct undo_entry **out, size_t *n)
 
 static int undo_limit(struct repo *r)
 {
-	return (int)repo_config_int(r, "carve.undoLimit", 50);
+	return (int)repo_config_range(r, "carve.undoLimit", 50, 0, 10000);
 }
 
 /* The state file of an operation spanning several commands exists. */

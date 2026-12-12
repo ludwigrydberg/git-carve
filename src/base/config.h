@@ -40,7 +40,12 @@ char *repo_config_dup(struct repo *r, const char *key);
 /* The value as git config --bool / --int would read it, else def. */
 bool repo_config_bool(struct repo *r, const char *key, bool def);
 
-long repo_config_int(struct repo *r, const char *key, long def);
+/*
+ * The number of key, from min to max, else def. A value that is no such
+ * number gives one warning saying so, however often key is read.
+ */
+long repo_config_range(struct repo *r, const char *key, long def, long min,
+		       long max);
 
 /*
  * parse_config_bool reads a value as git reads a bool, NULL being a key

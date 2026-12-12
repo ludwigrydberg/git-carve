@@ -792,9 +792,7 @@ void read_view_config(void)
 	struct repo *r = ui.r;
 	const char *ws, *u;
 
-	ui.cfg.tabw = (int)repo_config_int(r, "carve.tabWidth", 8);
-	if (ui.cfg.tabw < 1 || ui.cfg.tabw > 16)
-		ui.cfg.tabw = 8;
+	ui.cfg.tabw = (int)repo_config_range(r, "carve.tabWidth", 8, 1, 16);
 	diff_limits_load(r, &ui.cfg.lim);
 	/* git's defaults, and "-name" turns one off, as in git */
 	ws = repo_config(r, "core.whitespace");
@@ -804,7 +802,8 @@ void read_view_config(void)
 	ui.cfg.ascii_lines = repo_config_bool(r, "carve.asciiLines", false);
 	u = repo_config(r, "carve.colors");
 	ui.cfg.colors256 = u && !strcmp(u, "256");
-	ui.lay.narrow_width = (int)repo_config_int(r, "carve.narrowWidth", 100);
+	ui.lay.narrow_width =
+		(int)repo_config_range(r, "carve.narrowWidth", 100, 0, 10000);
 	u = repo_config(r, "carve.layout");
 	ui.lay.one = !u || strcmp(u, "two");
 	ui.untracked_async = untracked_wanted(r);

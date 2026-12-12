@@ -15,6 +15,7 @@
 struct config_cache {
 	bool loaded;
 	char **key, **val; /* a NULL value is a key without "=" */
+	bool *warned;	   /* repo_config_range said it is out of range */
 	size_t n;
 	char *editor, *committer;
 };
@@ -150,6 +151,7 @@ void repo_config_drop(struct repo *r)
 	}
 	free(c->key);
 	free(c->val);
+	free(c->warned);
 	memset(c, 0, sizeof(*c));
 }
 
@@ -186,6 +188,7 @@ static struct config_cache *config_load(struct repo *r)
 		c->key[c->n] = nl ? xstrndup(p, (size_t)(nl - p)) : xstrdup(p);
 		c->val[c->n++] = nl ? xstrdup(nl + 1) : NULL;
 	}
+	c->warned = xcalloc(c->n ? c->n : 1, sizeof(*c->warned));
 	sb_release(&out);
 	return c;
 }
@@ -209,6 +212,17 @@ const char *repo_config(struct repo *r, const char *key)
 	if (!i)
 		return NULL;
 	return c->val[i - 1] ? c->val[i - 1] : "";
+}
+
+/* parse_config_int of v, and v from min to max. Returns 0 or -1. */
+static int config_range_value(const char *v, long min, long max, long *out)
+{
+	long n;
+
+	if (parse_config_int(v, &n) || n < min || n > max)
+		return -1;
+	*out = n;
+	return 0;
 }
 
 int parse_config_bool(const char *v)
@@ -288,11 +302,27 @@ bool repo_config_bool(struct repo *r, const char *key, bool def)
 	return b < 0 ? def : b;
 }
 
-long repo_config_int(struct repo *r, const char *key, long def)
+long repo_config_range(struct repo *r, const char *key, long def, long min,
+		       long max)
 {
+	struct config_cache *c = config_load(r);
+	size_t i = config_find(c, key);
+	const char *v;
 	long n;
 
-	return parse_config_int(repo_config(r, key), &n) ? def : n;
+	if (!i)
+		return def;
+	v = c->val[i - 1];
+	if (!config_range_value(v, min, max, &n))
+		return n;
+	/* once for each key, however often it is read */
+	if (!c->warned[i - 1])
+		repo_warn(r,
+			  "warning: %s = %s is not a number from %ld to %ld: "
+			  "%ld is used",
+			  key, v ? v : "(no value)", min, max, def);
+	c->warned[i - 1] = true;
+	return def;
 }
 
 size_t repo_config_all(struct repo *r, const char *key, bool values_only,

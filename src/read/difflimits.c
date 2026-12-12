@@ -5,6 +5,7 @@
 #include "base/indexfile.h"
 #include "read/diffload.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -47,8 +48,10 @@ static void load_skip(struct repo *r, struct diff_limits *l)
 void diff_limits_load(struct repo *r, struct diff_limits *l)
 {
 	diff_limits_release(l);
-	l->lines = repo_config_int(r, "carve.diffLimit", 100000);
-	l->file_size = repo_config_int(r, "carve.maxFileSize", 5L << 20);
+	l->lines =
+		repo_config_range(r, "carve.diffLimit", 100000, 0, 1000000000L);
+	l->file_size = repo_config_range(r, "carve.maxFileSize", 5L << 20, 0,
+					 LONG_MAX);
 	load_skip(r, l);
 }
 

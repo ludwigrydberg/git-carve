@@ -134,9 +134,7 @@ static int hello(struct repo *r, const struct json_obj *q, bool *asks,
 		json_add_field(out, "warn", SNAPSHOT_KEPT_MSG,
 			       strlen(SNAPSHOT_KEPT_MSG));
 	sb_addf(out, ",\"seriesStep\":%ld",
-		repo_config_int(r, "carve.seriesStep", 0) > 0 ?
-			repo_config_int(r, "carve.seriesStep", 0) :
-			5);
+		repo_config_range(r, "carve.seriesStep", 5, 1, 10000));
 	sb_adds(out, ",\"ops\":[");
 	for (i = 0; i < ARRAY_SIZE(own_ops); i++) {
 		if (i)

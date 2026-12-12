@@ -233,9 +233,7 @@ int sv_open(struct repo *r, const char *range)
 	long cnt = 0;
 
 	s->follow = true;
-	s->step = 5;
-	if (repo_config_int(r, "carve.seriesStep", 0) > 0)
-		s->step = (size_t)repo_config_int(r, "carve.seriesStep", 0);
+	s->step = (size_t)repo_config_range(r, "carve.seriesStep", 5, 1, 10000);
 	/* your series only, <base>.. or <base>..HEAD */
 	if (range && (!dots || dots == range || dots[2] == '.' ||
 		      (dots[2] && strcmp(dots + 2, "HEAD"))))

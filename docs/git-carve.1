@@ -965,6 +965,12 @@ leaves them alone. Only the newest
 .B carve.undoLimit
 entries are kept.
 .SH CONFIGURATION
+A number setting outside its range, or a value that is no number, gives
+a warning and its default is used. Numbers take git's suffixes
+.BR k ,
+.B m
+and
+.BR g .
 .TP
 .B carve.keepChangeId
 Which commit of a split keeps the original Change-Id:
@@ -975,7 +981,7 @@ or
 .BR none .
 .TP
 .B carve.tabWidth
-Tab width in the TUI diff panes (default 8).
+Tab width in the TUI diff panes, from 1 to 16 (default 8).
 .TP
 .B carve.asciiLines
 Draw the frames of the panes with ASCII characters instead of
@@ -1027,8 +1033,8 @@ cursor's place among the files
 .RB ( "Files: 1203/14914" ).
 .TP
 .B carve.diffLimit
-The most diff lines a TUI pane shows. The default is 100000, and 0 means
-no limit. git is stopped as soon as a diff goes over it. The pane shows
+The most diff lines a TUI pane shows, at most 1000000000. The default is
+100000, and 0 means no limit. git is stopped as soon as a diff goes over it. The pane shows
 a note, and
 .B Space
 then stages or unstages the whole file.
@@ -1081,11 +1087,11 @@ staged files uses most (default true).
 .TP
 .B carve.seriesStep
 How many older commits the Series pane loads each time the cursor
-passes the last one (default 5).
+passes the last one, from 1 to 10000 (default 5).
 .TP
 .B carve.undoLimit
-How many undo entries to keep. The default is 50, and 0 turns
-recording off.
+How many undo entries to keep, at most 10000. The default is 50, and 0
+turns recording off.
 .TP
 .B carve.seriesPane
 Whether the TUI starts with the Series pane shown. The default is true,
@@ -1095,7 +1101,8 @@ toggles it.
 .TP
 .B carve.narrowWidth
 Below this many columns the TUI stacks its panes, with the lists
-across the whole width on top and the diffs below. The default is 100.
+across the whole width on top and the diffs below. The default is 100,
+the most 10000, and 0 never stacks them.
 .TP
 .B carve.layout
 .B one

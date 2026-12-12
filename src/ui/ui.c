@@ -521,9 +521,8 @@ int ui_main(struct repo *r, const char *range)
 	 * ncurses program.
 	 */
 	if (!getenv("ESCDELAY")) {
-		long ms = repo_config_int(r, "carve.escDelay", 100);
-
-		set_escdelay(ms < 0 ? 0 : ms > 1000 ? 1000 : (int)ms);
+		set_escdelay((int)repo_config_range(r, "carve.escDelay", 100, 0,
+						    1000));
 	}
 #endif
 	ui.uscan = (struct untracked_scan)UNTRACKED_SCAN_INIT;
