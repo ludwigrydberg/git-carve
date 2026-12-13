@@ -992,9 +992,8 @@ static int capture_after_files(struct repo *r, const struct undo_state *before,
 			xrealloc(after->files,
 				 (after->nfiles + 1) * sizeof(*after->files));
 		if (owned_image(r, p, &o->made, o->made_mode, false,
-				&after->files[after->nfiles]))
+				&after->files[after->nfiles++]))
 			return -1;
-		after->nfiles++;
 	}
 	return 0;
 }
