@@ -159,9 +159,22 @@ int replay_ok(struct repo *r, const char *old_ids, const char *range)
 			     "commits differ from the ones before");
 		goto out;
 	}
-	if (!check_replayed(r, old_ids, range))
+	rc = check_replayed(r, old_ids, range);
+	if (!rc)
 		goto out;
-	rc = -1;
+	/*
+	 * not checked is no difference to keep: only a check again, and
+	 * abort still goes back
+	 */
+	if (rc > 0) {
+		rc = -1;
+		if (state_str_set(r, "keep-head", "") ||
+		    state_str_set(r, "rollback", "1"))
+			goto out;
+		sb_adds(&r->err, ". {finish} checks again, {abort} goes back "
+				 "to the series before it");
+		goto out;
+	}
 	if (!head || wait_for_keep(r, head,
 				   "keep HEAD, though the replayed commits "
 				   "differ from the ones before?"))

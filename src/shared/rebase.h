@@ -80,9 +80,9 @@ int count_conflicts(struct repo *r);
 
 /*
  * After a replay the commits of range, oldest first, must have the trees
- * of old_ids, one id per line. Returns -1 with the first difference, and
- * also when it cannot tell (old_ids is NULL or git fails). The replay is
- * done by then, and the error says what was not checked.
+ * of old_ids, one id per line. Returns 0 when they do, -1 with the first
+ * difference, and 1 when it cannot tell (old_ids is NULL or git fails).
+ * The replay is done by then, and the error says what was not checked.
  */
 int check_replayed(struct repo *r, const char *old_ids, const char *range);
 

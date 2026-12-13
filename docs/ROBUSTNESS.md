@@ -97,7 +97,8 @@ A failed check rolls the whole operation back. After a split or defer
 of an older commit, whose replay runs last, the operation stays in
 progress until its check passes: abort goes back to the series before
 it, and only an explicit keep (y at the question of finish) takes a
-result that differs.
+result that differs. A replay git could not check is checked again at
+the next finish, never kept unchecked.
 
 **Moves without the work tree.** With git 2.44 or newer a drop, a move
 out of a commit, a move into another commit and an edit of a commit's

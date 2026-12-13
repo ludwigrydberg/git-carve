@@ -55,7 +55,7 @@ carve split --abort >/dev/null || fail "abort older"
 [ -z "$(short_status)" ] || fail "abort status"
 
 # a finish whose replayed commits git cannot list fails and says the trees
-# went unchecked
+# went unchecked. Nothing unchecked can be kept: finish checks again
 git_shim "case \"\$*\" in *'--no-walk=unsorted --format=%T'*)
 	[ -e '$tmp/failed' ] || { : >'$tmp/failed'; echo 'fatal: injected' >&2; exit 1; } ;;
 esac"
@@ -65,6 +65,13 @@ carve commit -m C3 >/dev/null || fail "commit unchecked"
 must_fail carve split --finish
 grep -q 'could not list it to check its trees' "$tmp/must_fail.out" ||
 	fail "unchecked: $(cat "$tmp/must_fail.out")"
+grep -q 'checks again' "$tmp/must_fail.out" ||
+	fail "unchecked: no check again: $(cat "$tmp/must_fail.out")"
+grep -q 'keeps it' "$tmp/must_fail.out" &&
+	fail "unchecked: a keep offered: $(cat "$tmp/must_fail.out")"
+must_fail carve continue --keep
+grep -q 'nothing waits to be kept' "$tmp/must_fail.out" ||
+	fail "unchecked: kept: $(cat "$tmp/must_fail.out")"
 [ -e "$tmp/failed" ] || fail "the tree check ran no git log"
 rm -f "$tmp/bin/git"
 [ "$(tree_of HEAD)" = "$(tree_of "$new_tip")" ] || fail "unchecked tip tree"

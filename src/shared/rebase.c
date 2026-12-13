@@ -396,16 +396,17 @@ int check_replayed(struct repo *r, const char *old_ids, const char *range)
 {
 	struct strbuf ids = STRBUF_INIT, ot = STRBUF_INIT, nt = STRBUF_INIT;
 	size_t no, nn, i;
-	int rc = -1;
+	int rc = 1;
 
 	if (!old_ids || list_commits(r, range, &ids))
 		goto unknown;
 	no = count_lines(old_ids, strlen(old_ids));
 	nn = count_lines(ids.buf, ids.len);
 	if (no != nn) {
-		repo_err(r,
-			 "the replayed series differs: %zu commits became %zu",
-			 no, nn);
+		rc = repo_err(r,
+			      "the replayed series differs: %zu commits "
+			      "became %zu",
+			      no, nn);
 		goto out;
 	}
 	if (trees_of(r, old_ids, &ot) || trees_of(r, sb_str(&ids), &nt))
@@ -415,7 +416,7 @@ int check_replayed(struct repo *r, const char *old_ids, const char *range)
 		const char *b = nth_line(sb_str(&nt), i);
 
 		if (!a || !b || strncmp(a, b, strcspn(a, "\n"))) {
-			repo_err(
+			rc = repo_err(
 				r,
 				"the replayed series differs: %.7s became %.7s "
 				"with a different tree",
