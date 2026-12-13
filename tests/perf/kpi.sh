@@ -224,6 +224,9 @@ until_screen() {
 			echo "$kpi - -" >>"$results"
 			printf '  %-22s timed out waiting for %s\n' "$kpi" "$1"
 			screen 2>/dev/null | sed 's/^/	/'
+			# whether the TUI still worked or waited for a key
+			echo "  the gits of $kpi:"
+			sed -n "$((mark + 1)),\$p" "$trace" | sed 's/^/	/'
 			return 1
 		fi
 		sleep 0.05
