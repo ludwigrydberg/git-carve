@@ -5,6 +5,7 @@
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include <sys/types.h>
 
 #define ARRAY_SIZE(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -96,6 +97,12 @@ void argv_clear(struct argv *a);
  */
 const char *next_line(const char **pos, const char *end, size_t *len);
 
+/*
+ * One read() from fd straight into the free room of sb, the bytes added.
+ * Only a full sb grows, first to size bytes, so where it grows and what
+ * that copies depend on what is read and not on the pieces read() gives.
+ */
+ssize_t sb_read(int fd, struct strbuf *sb, size_t size);
 /* Read a whole file into sb (added to it), 0 or -1 with errno. */
 int read_file(const char *path, struct strbuf *sb);
 /* Write a whole file, replacing it, 0 or -1 with errno. */

@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 void die(const char *fmt, ...)
@@ -66,6 +67,7 @@ char *xstrndup(const char *s, size_t n)
 void sb_reserve(struct strbuf *sb, size_t extra)
 {
 	size_t need = sb->len + extra + 1;
+	bool fresh = !sb->buf;
 
 	if (need <= sb->alloc && sb->buf)
 		return;
@@ -75,6 +77,12 @@ void sb_reserve(struct strbuf *sb, size_t extra)
 		need = 64;
 	sb->buf = xrealloc(sb->buf, need);
 	sb->alloc = need;
+	/*
+	 * a new buffer is an empty string before anything is added to it
+	 * (an old one ends in its '\0' already)
+	 */
+	if (fresh)
+		sb->buf[0] = '\0';
 }
 
 void sb_add(struct strbuf *sb, const void *data, size_t len)
@@ -214,21 +222,37 @@ const char *next_line(const char **pos, const char *end, size_t *len)
 	return start;
 }
 
+ssize_t sb_read(int fd, struct strbuf *sb, size_t size)
+{
+	ssize_t n;
+
+	if (sb->len + 1 >= sb->alloc)
+		sb_reserve(sb, sb->alloc > size ? sb->alloc : size - 1);
+	n = read(fd, sb->buf + sb->len, sb->alloc - sb->len - 1);
+	if (n > 0) {
+		sb->len += (size_t)n;
+		sb->buf[sb->len] = '\0';
+	}
+	return n;
+}
+
 int read_file(const char *path, struct strbuf *sb)
 {
 	int fd = open(path, O_RDONLY);
-	char buf[8192];
+	struct stat st;
 	ssize_t n;
 
 	if (fd < 0)
 		return -1;
+	/* the room for the whole file at once, and one byte to see its end */
+	if (!fstat(fd, &st) && st.st_size > 0)
+		sb_reserve(sb, (size_t)st.st_size + 1);
 	for (;;) {
-		n = read(fd, buf, sizeof(buf));
+		n = sb_read(fd, sb, 8192);
 		if (n < 0 && errno == EINTR)
 			continue;
 		if (n <= 0)
 			break;
-		sb_add(sb, buf, (size_t)n);
 	}
 	close(fd);
 	if (!sb->buf)

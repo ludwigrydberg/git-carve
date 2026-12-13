@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MIT
+#include <errno.h>
+#include <fcntl.h>
 #include <signal.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -29,6 +31,98 @@ static void test_strbuf(void)
 	sb_rtrim(&sb);
 	CHECK_STR(sb.buf, "abc-42/x");
 	sb_release(&sb);
+}
+
+/*
+ * Read total bytes written into a pipe in pieces of the sizes in sizes
+ * (cycled), each read as it comes. The growths of the buffer, its size
+ * at the end and the bytes are given back.
+ */
+static int read_pieces(const size_t *sizes, size_t nsizes, size_t total,
+		       struct strbuf *sb)
+{
+	size_t done = 0, i = 0, alloc = 0;
+	int p[2], grew = 0;
+	char piece[65536];
+
+	memset(piece, 'x', sizeof(piece));
+	if (pipe(p))
+		return -1;
+	fcntl(p[0], F_SETFL, O_NONBLOCK);
+	while (done < total) {
+		size_t n = sizes[i++ % nsizes];
+
+		if (n > total - done)
+			n = total - done;
+		if (write(p[1], piece, n) != (ssize_t)n)
+			break;
+		done += n;
+		while (sb_read(p[0], sb, 4096) > 0)
+			if (sb->alloc != alloc) {
+				alloc = sb->alloc;
+				grew++;
+			}
+	}
+	close(p[0]);
+	close(p[1]);
+	return grew;
+}
+
+/*
+ * A new buffer is an empty string before anything is added, not what its
+ * memory held (a freed block of that size, likely the one it gets), and
+ * so is one that read nothing.
+ */
+static void test_sb_new_empty(void)
+{
+	struct strbuf e = STRBUF_INIT, r = STRBUF_INIT;
+	char *junk = malloc(64);
+	int p[2];
+
+	memset(junk, 'j', 64);
+	free(junk);
+	sb_reserve(&e, 63);
+	CHECK_STR(e.buf, "");
+	CHECK(!pipe(p));
+	close(p[1]);
+	CHECK_INT(sb_read(p[0], &r, 4096), 0);
+	CHECK_STR(r.buf, "");
+	close(p[0]);
+	sb_release(&e);
+	sb_release(&r);
+}
+
+/*
+ * sb_read: the same bytes in other pieces grow the buffer at the same
+ * points, so what its growth copies does not follow how read() split
+ * them. read_file sizes its buffer once from the file.
+ */
+static void test_sb_read(void)
+{
+	static const size_t mixed[] = { 65536, 3, 50000, 7, 4093, 30000 };
+	struct strbuf a = STRBUF_INIT, b = STRBUF_INIT, f = STRBUF_INIT;
+	char path[] = "/tmp/carve-unit.XXXXXX";
+	static const size_t ones[] = { 1000 };
+	int ga, gb, fd;
+
+	ga = read_pieces(ones, 1, 200000, &a);
+	gb = read_pieces(mixed, 6, 200000, &b);
+	fd = mkstemp(path);
+
+	CHECK_INT(a.len, 200000);
+	CHECK_INT(b.len, 200000);
+	CHECK_INT(ga, gb);
+	CHECK_INT(a.alloc, b.alloc);
+	CHECK(fd >= 0 && write(fd, a.buf, a.len) == (ssize_t)a.len);
+	close(fd);
+	CHECK_INT(read_file(path, &f), 0);
+	CHECK_INT(f.len, 200000);
+	CHECK_INT(f.alloc, 200002);
+	CHECK(f.len == a.len && !memcmp(f.buf, a.buf, a.len));
+	unlink(path);
+	sb_release(&a);
+	sb_release(&b);
+	sb_release(&f);
 }
 
 static void test_next_line(void)
@@ -348,6 +442,8 @@ int main(void)
 	 */
 	signal(SIGPIPE, SIG_IGN);
 	RUN(test_strbuf);
+	RUN(test_sb_read);
+	RUN(test_sb_new_empty);
 	RUN(test_config_values);
 	RUN(test_state_write);
 	RUN(test_cat_worker);

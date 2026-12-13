@@ -70,6 +70,27 @@ static long elapsed_ms(const struct timespec *t0)
 	       (t.tv_nsec - t0->tv_nsec) / 1000000;
 }
 
+/* What one read() of a child takes at most. */
+#define PIECE 65536
+
+/*
+ * One read of the child's fd into the buffer that keeps it (out for the
+ * output fd, errb for the errors), or into buf (PIECE bytes) when none
+ * does. The lines of the output read are added to *lines if not NULL.
+ */
+static ssize_t read_child(int fd, int out_fd, struct strbuf *out,
+			  struct strbuf *errb, char *buf, size_t *lines)
+{
+	struct strbuf *into = fd == out_fd ? out : errb;
+	size_t had = into ? into->len : 0;
+	ssize_t n;
+
+	n = into ? sb_read(fd, into, PIECE) : read(fd, buf, PIECE);
+	if (n > 0 && lines && fd == out_fd)
+		*lines += count_lines(into ? into->buf + had : buf, (size_t)n);
+	return n;
+}
+
 /*
  * Feed the child its input and collect its output until both pipes close,
  * a key stops it (o->lim.cancel_on_tty) or it prints too much
@@ -86,8 +107,15 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 	enum run_stop stop = RUN_DONE;
 	struct pollfd fds[4];
 	struct timespec t0;
-	char buf[65536];
+	char buf[PIECE];
 
+	/*
+	 * the buffer of the errors before that of the output, so that it
+	 * never comes to lie behind the output's by chance and keep it from
+	 * growing in place
+	 */
+	if (errb)
+		sb_reserve(errb, 1023);
 	clock_gettime(CLOCK_MONOTONIC, &t0);
 	for (;;) {
 		int nf = 0, i, prc;
@@ -162,7 +190,8 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 				}
 				continue;
 			}
-			n = read(fds[i].fd, buf, sizeof(buf));
+			n = read_child(fds[i].fd, pout[0], out, errb, buf,
+				       o->lim.max_lines ? &lines : NULL);
 			if (n < 0 && (errno == EAGAIN || errno == EINTR))
 				continue;
 			if (n <= 0) {
@@ -174,16 +203,10 @@ static enum run_stop exchange(pid_t pid, const struct run_opts *o, int pout[2],
 				continue;
 			}
 			if (fds[i].fd == pout[0]) {
-				if (out)
-					sb_add(out, buf, (size_t)n);
 				got += (size_t)n;
-				if (o->lim.max_lines)
-					lines += count_lines(buf, (size_t)n);
 				if (o->lim.max_lines &&
 				    lines > o->lim.max_lines)
 					stop = RUN_LIMIT;
-			} else if (fds[i].fd == perr[0] && errb) {
-				sb_add(errb, buf, (size_t)n);
 			}
 		}
 		if (stop != RUN_DONE) {

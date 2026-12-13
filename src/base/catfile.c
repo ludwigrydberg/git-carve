@@ -102,10 +102,11 @@ static size_t worker_have(const struct cat_worker *w)
 }
 
 /*
- * Read until n bytes wait unconsumed, straight into buf. The bytes
- * consumed move out of the way only when a read needs their room, so how
- * far git got ahead does not change what is copied. Returns -1 when the
- * worker is gone.
+ * Read until n bytes wait unconsumed, straight into buf. Only a full
+ * buffer makes room: the bytes consumed move out of the way, or with none
+ * the buffer grows, which then happens only for an answer longer than it.
+ * How far git got ahead does not change what is copied. Returns -1 when
+ * the worker is gone.
  */
 static int worker_fill(struct cat_worker *w, size_t n)
 {
@@ -114,15 +115,17 @@ static int worker_fill(struct cat_worker *w, size_t n)
 	while (worker_have(w) < n) {
 		size_t want = n - worker_have(w) > chunk ? n - worker_have(w) :
 							   chunk;
+		bool full = w->buf.len + 1 >= w->buf.alloc;
 		ssize_t got;
 
-		if (w->buf.alloc < w->buf.len + want + 1 && w->pos) {
+		if (full && w->pos) {
 			memmove(w->buf.buf, w->buf.buf + w->pos,
 				worker_have(w));
 			sb_setlen(&w->buf, worker_have(w));
 			w->pos = 0;
+		} else if (full) {
+			sb_reserve(&w->buf, want);
 		}
-		sb_reserve(&w->buf, want);
 		got = read(w->out, w->buf.buf + w->buf.len,
 			   w->buf.alloc - w->buf.len - 1);
 		if (got < 0 && errno == EINTR)
