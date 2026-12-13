@@ -8,6 +8,7 @@
 #include "base/indexfile.h"
 #include "base/testpoint.h"
 #include "shared/opstate.h"
+#include "read/status.h"
 #include "base/catfile.h"
 #include "base/spawn.h"
 
@@ -317,16 +318,41 @@ static void index_changed(struct repo *r, int rc, const char *first)
 }
 
 int restore_worktree_restaged(struct repo *r, const struct strbuf *patch,
-			      bool *unfit)
+			      bool check, bool *unfit)
 {
 	char *first = NULL;
 	int rc;
 
 	*unfit = false;
-	rc = restore(r, false, false, &first, patch, unfit);
-	index_changed(r, rc, first);
+	rc = restore(r, false, check, &first, patch, unfit);
+	/* a file changed since: nothing was put back over it */
+	if (rc > 0 && first && strcmp(first, "the index"))
+		repo_warn(r,
+			  "warning: %s changed meanwhile, so your files from "
+			  "before stay saved in " WT_REF
+			  " (git restore --source=" WT_REF
+			  " --worktree -- . puts them back)\n",
+			  first);
+	else
+		index_changed(r, rc, first);
 	free(first);
 	return rc < 0 ? -1 : 0;
+}
+
+void restore_files_from(struct repo *r, const char *commit, bool check)
+{
+	struct strbuf what = STRBUF_INIT;
+	bool yours = check && !tree_is_clean(r, &what);
+
+	if (yours || git_quiet(r, "restore", "--source", commit, "--worktree",
+			       "--", ".", NULL))
+		repo_warn(r,
+			  "warning: the lines taken out stay in %.7s%s%s (git "
+			  "restore --source=%.7s --worktree -- . puts them "
+			  "back)",
+			  commit, yours ? " since you changed " : "", what.buf,
+			  commit);
+	sb_release(&what);
 }
 
 int restore_worktree(struct repo *r, bool staged)

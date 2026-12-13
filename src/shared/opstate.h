@@ -70,10 +70,18 @@ int restore_worktree_checked(struct repo *r, bool staged, bool check,
 /*
  * restore_worktree with the index as HEAD plus patch, staged in the same
  * step as the files come back. *unfit says the patch did not apply and
- * stays unstaged.
+ * stays unstaged. With check, a tracked file changed since the rebase
+ * keeps everything saved, with a warning, as restore_worktree_checked.
  */
 int restore_worktree_restaged(struct repo *r, const struct strbuf *patch,
-			      bool *unfit);
+			      bool check, bool *unfit);
+/*
+ * The tracked files of the work tree as in commit, the lines a move took
+ * out of the series back in them. With check, a tracked file changed
+ * since the rebase keeps them as they are, with a warning that says how
+ * to get the lines.
+ */
+void restore_files_from(struct repo *r, const char *commit, bool check);
 
 /* Refused (-1, with the error) while git has a merge, cherry-pick or revert. */
 int refuse_git_op(struct repo *r);

@@ -73,6 +73,39 @@ carve status | grep -q "nothing in progress" ||
 	fail "rebase --abort: $(carve status)"
 mine "rebase --abort"
 
+# a line of yours after the rebase --abort, before continue: it stays,
+# with your saved files kept in the snapshot, and so with nothing saved
+for saved in yes no; do
+	if [ $saved = yes ]; then
+		stop_at_p4 "own line"
+	else
+		git checkout -q -f main
+		git reset -q --hard "$tip"
+		must_fail carve move HEAD~2 a.c o30,n30 --out
+	fi
+	git rebase --abort
+	# a file the snapshot has, or with nothing saved one the move restores
+	if [ $saved = yes ]; then
+		echo own >>s.c
+		f=s.c
+	else
+		edit "l 5" own
+		f=a.c
+	fi
+	carve continue >"$tmp/out" 2>&1
+	grep -q '^own$' $f || fail "own line $saved: overwritten"
+	grep -q 'warning' "$tmp/out" || fail "own line $saved: not said: $(cat "$tmp/out")"
+	carve status | grep -q "nothing in progress" ||
+		fail "own line $saved: $(carve status)"
+	if [ $saved = yes ]; then
+		git rev-parse -q --verify refs/worktree/carve/worktree >/dev/null ||
+			fail "own line: the saved files went"
+		git show refs/worktree/carve/worktree:s.c | grep -q '^mine$' ||
+			fail "own line: mine not saved"
+		git update-ref -d refs/worktree/carve/worktree
+	fi
+done
+
 # a branch checked out meanwhile stays, and so does what it points at
 stop_at_p4 checkout
 git checkout -q -f -b other "$tip"

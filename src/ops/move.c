@@ -475,7 +475,8 @@ static int finish(struct repo *r)
 			repo_warn(r, "warning: what you had staged could not "
 				     "be read, so it is unstaged now");
 		free(file);
-		if (restore_worktree_restaged(r, &staged, &unfit)) {
+		/* after a stop you may have changed files: never over them */
+		if (restore_worktree_restaged(r, &staged, conflicted, &unfit)) {
 			/* still in progress, so that abort puts all back */
 			sb_release(&staged);
 			rc = repo_err(r, "the lines moved, but your files "
@@ -488,14 +489,9 @@ static int finish(struct repo *r)
 				     "commits)");
 		}
 		sb_release(&staged);
-	} else if (how && !strcmp(how, "out")) {
+	} else if (how && !strcmp(how, "out") && tip) {
 		/* the lines back in the work tree, unstaged */
-		if (tip && git_quiet(r, "restore", "--source", tip,
-				     "--worktree", "--", ".", NULL))
-			repo_warn(r,
-				  "the lines are in %.7s; the work tree could "
-				  "not get them back",
-				  tip);
+		restore_files_from(r, tip, conflicted);
 	}
 	if (saved && !strcmp(saved, "1"))
 		lines_in_worktree(r, how, false);
