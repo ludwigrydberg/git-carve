@@ -803,28 +803,28 @@ int split_start(struct repo *r, const char *commit)
 		goto out;
 	}
 	/*
-	 * The split is on record before the rebase starts. Killed from here
-	 * until split_here, git carve finds it again, and abort gives it up
-	 * with git rebase --abort alone.
+	 * The split is on record before the rebase starts, with the commits
+	 * its finish replays and checks. Killed from here until split_here,
+	 * git carve finds it again, and abort gives it up with git rebase
+	 * --abort alone. An update-ref that failed may have written the ref
+	 * all the same, which give_up_start takes away too.
 	 */
+	sb_addf(&range, "%s..%s", full, head);
 	if (state_write(r, "mode", START_MODE, strlen(START_MODE)) ||
 	    git_quiet(r, "update-ref", "-m", "carve: split", SPLIT_REF, full,
-		      NULL)) {
-		state_remove(r);
-		goto out;
-	}
-	/* stop a rebase at the commit, then split it like HEAD */
-	sb_addf(&range, "%s..%s", full, head);
-	if (list_commits(r, range.buf, &old) || rebase_edit_at(r, full, NULL) ||
-	    split_here(r, "older")) {
+		      NULL) ||
+	    list_commits(r, range.buf, &old) ||
+	    state_write(r, "tip", head, strlen(head)) ||
+	    state_write(r, "descendants", old.buf, old.len)) {
 		give_up_start(r);
 		goto out;
 	}
-	if (state_write(r, "tip", head, strlen(head)) ||
-	    state_write(r, "descendants", old.buf, old.len)) {
-		split_abort(r, true);
+	/* stop a rebase at the commit, then split it like HEAD */
+	if (rebase_edit_at(r, full, NULL) || split_here(r, "older")) {
+		give_up_start(r);
 		goto out;
 	}
+	test_point("split:started");
 	rc = 0;
 out:
 	free(full);

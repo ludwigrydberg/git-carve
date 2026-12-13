@@ -173,6 +173,39 @@ carve commit -m partial >/dev/null
 carve split --abort >"$tmp/out" 2>&1 || fail "abort again: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "abort again: HEAD"
 carve status | grep -q 'nothing in progress' || fail "abort again: state left"
+
+# a start killed once the rebase stopped at the commit: the split goes on,
+# and its finish checks the replay
+(env GIT_CARVE_KILL_AT="split:started:$tmp/kill" "$CARVE_CLI" \
+	split HEAD~2) >/dev/null 2>&1 && fail "start not killed"
+carve split --status | grep -q '^SPLIT' || fail "killed start: no split"
+carve stage-file c3.c
+carve commit -m C3a >/dev/null || fail "killed start: commit"
+carve stage-file a.c
+carve commit -m C3b >/dev/null || fail "killed start: commit"
+carve split --finish >"$tmp/out" 2>&1 || fail "killed start: $(cat "$tmp/out")"
+replayed "killed start"
+git reset -q --hard "$new_tip"
+# and abort goes back to the tip
+(env GIT_CARVE_KILL_AT="split:started:$tmp/kill" "$CARVE_CLI" \
+	split HEAD~2) >/dev/null 2>&1 && fail "start not killed"
+carve split --abort >"$tmp/out" 2>&1 || fail "killed start abort: $(cat "$tmp/out")"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "killed start abort: HEAD"
+carve status | grep -q 'nothing in progress' || fail "killed start abort: state left"
+
+# an update-ref that writes the split's ref but says it failed: the start
+# leaves no split behind, and the next one starts
+git_shim "case \"\$*\" in *'update-ref -m carve: split '*)
+	'$(command -v git)' \"\$@\"; echo 'fatal: injected' >&2; exit 1 ;;
+esac"
+must_fail carve split HEAD~2
+rm -f "$tmp/bin/git"
+git rev-parse -q --verify refs/worktree/carve/orig >/dev/null &&
+	fail "failed start: the split's ref left"
+carve status | grep -q 'nothing in progress' || fail "failed start: $(carve status)"
+[ "$(git rev-parse HEAD)" = "$new_tip" ] || fail "failed start: HEAD"
+carve split HEAD~2 >"$tmp/out" 2>&1 || fail "start after: $(cat "$tmp/out")"
+carve split --abort >/dev/null || fail "start after: abort"
 [ -z "$(short_status)" ] || fail "abort again: status"
 
 # refused when not an ancestor, with merges above, and with a dirty tree
