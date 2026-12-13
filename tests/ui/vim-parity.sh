@@ -142,7 +142,7 @@ keys ':qa!' Enter
 tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
 
 # a conflict resolved to another tree than fixup-to makes: ZZ stops and
-# names X, and ZZ again keeps it
+# names X, and ZZ again asks whether to keep it: n no, y yes
 new_repo wrong
 printf 'l1\nl2\nl3\n' >f.c
 commit_all C1
@@ -157,8 +157,16 @@ git add f.c
 vim_start
 wait_screen "ZZ: continue  X: abort" 150
 keys ZZ
-wait_screen "X goes back to the series before it, ZZ again keeps it"
+wait_screen "ZZ then y keeps it"
+# ZZ again asks, and n keeps nothing
 keys ZZ
+wait_screen "keep HEAD as you resolved it"
+keys n
+wait_screen "not kept: X goes back"
+carve status | grep -q '^FIXUP-TO' || fail "not kept: $(carve status)"
+keys ZZ
+wait_screen "keep HEAD as you resolved it"
+keys y
 wait_screen "kept as you chose"
 carve status | grep -q 'nothing in progress' ||
 	fail "left in progress: $(carve status)"

@@ -20,7 +20,8 @@ or the rest of your system do while git-carve runs?
    checks the trees after a rewrite. When a check fails it puts
    everything back and says so. After a conflict you resolved by hand
    it stops instead, names the files that differ, and keeps the result
-   only when you continue again.
+   only when you say so: y at the question of the TUI and of Vim,
+   `continue --keep` in the CLI. Continuing again only checks again.
 3. **An operation finishes, is taken back, or stays in progress where
    you can see it.** There is no fourth state. An interrupted operation
    (a crash, a kill, a closed terminal) is found the next
@@ -84,7 +85,8 @@ must leave something of its commit. The checks run after the rewrite.
 A failed check rolls the whole operation back. After a split or defer
 of an older commit, whose replay runs last, the operation stays in
 progress until its check passes: abort goes back to the series before
-it, and finish again keeps the result.
+it, and only an explicit keep (y at the question of finish) takes a
+result that differs.
 
 **Moves without the work tree.** With git 2.44 or newer a drop, a move
 out of a commit, a move into another commit and an edit of a commit's

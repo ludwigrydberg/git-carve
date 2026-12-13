@@ -14,6 +14,7 @@
 #include "base/config.h"
 #include "shared/message.h"
 #include "ops/gc.h"
+#include "ops/ask.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +32,8 @@ struct op {
 	ask_fn *ask;
 	const char *declined;
 };
+
+/* what no to keeping a HEAD that a check stopped says */
 
 static const struct op ops[] = {
 	{ "files", req_files, OPER_NONE, NULL, NULL, NULL },
@@ -65,10 +68,12 @@ static const struct op ops[] = {
 	{ "substitute", req_substitute, OPER_SUBSTITUTE, "path", NULL, NULL },
 	{ "commit", req_commit, OPER_COMMIT, NULL, NULL, NULL },
 	{ "split", req_split, OPER_SPLIT, NULL, ask_split_req, NULL },
-	{ "split-finish", req_split_finish, OPER_SPLIT, NULL, NULL, NULL },
+	{ "split-finish", req_split_finish, OPER_SPLIT, NULL, ask_keep_req,
+	  KEEP_DECLINED },
 	{ "split-abort", req_split_abort, OPER_SPLIT, NULL, ask_split_abort_req,
 	  NULL },
-	{ "continue", req_continue, OPER_CONTINUE, NULL, NULL, NULL },
+	{ "continue", req_continue, OPER_CONTINUE, NULL, ask_keep_req,
+	  KEEP_DECLINED },
 	{ "abort", req_abort, OPER_ABORT, NULL, ask_abort_req, NULL },
 	{ "undo", req_undo, OPER_NONE, NULL, NULL, NULL },
 	{ "fixup-to", req_fixup_to, OPER_FIXUP_TO, NULL, ask_fixup_to_req,

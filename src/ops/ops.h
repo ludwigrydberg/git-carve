@@ -9,6 +9,11 @@
  * move, fixup-to, defer or squash.
  */
 int op_continue(struct repo *r);
+/*
+ * op_continue that keeps the HEAD a check stopped at ({keep}). Fails when
+ * no HEAD waits to be kept.
+ */
+int op_continue_keep(struct repo *r);
 int op_abort(struct repo *r);
 /*
  * The status line of what is in progress, a split or an operation a

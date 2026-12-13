@@ -84,6 +84,12 @@ bool ask_split_abort_req(struct repo *r, const struct json_obj *q,
 	return true;
 }
 
+/* continue and split-finish at a HEAD a check stopped: keep it? */
+bool ask_keep_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	return ask_keep(r, a);
+}
+
 bool ask_abort_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
 	sb_adds(a, ASK_SERIES_ABORT);

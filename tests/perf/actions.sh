@@ -246,9 +246,9 @@ run() {
 	act_req continue '{"op":"continue"}' stopped
 	act_req resolve-2 '{"op":"resolve","path":"s1.c","side":"theirs"}'
 	# theirs drops the change, so the series ends in another tree than
-	# it should: continue stops, and continue again keeps it
+	# it should: continue stops, and only yes at its question keeps it
 	act_req continue-2 '{"op":"continue"}' refused
-	act_req continue-keep '{"op":"continue"}'
+	act_req continue-keep '{"op":"continue","yes":true}'
 	printf 'c1 fixed again\nd1\n' >s1.c
 	git add s1.c
 	act_req fixup-to-conflict2 "{\"op\":\"fixup-to\",\"commit\":\"$(c 1)\",\"cached\":true}" stopped

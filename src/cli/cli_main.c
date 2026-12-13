@@ -13,8 +13,8 @@
 #include "base/gitver.h"
 
 /*
- * Messages of the core name the keys that continue or give up an operation
- * as {finish} and {abort}, and the TUI puts its keys there. Here they are
+ * Messages of the core name the keys that continue, keep or give up an
+ * operation as {finish}, {keep} and {abort}, and the TUI puts its keys there. Here they are
  * the commands.
  */
 static void print_subst(const char *prefix, const char *s)
@@ -23,6 +23,7 @@ static void print_subst(const char *prefix, const char *s)
 		const char *from, *to;
 	} subst[] = {
 		{ "{finish}", "'git-carve-cli continue'" },
+		{ "{keep}", "'git-carve-cli continue --keep'" },
 		{ "{abort}", "'git-carve-cli abort'" },
 		{ "{undo}", "'git-carve-cli undo'" },
 	};

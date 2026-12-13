@@ -3,7 +3,7 @@
 # S splits an older commit chosen from a list, and f moves the selected
 # lines into an older commit. A conflict stops with a status line, and s
 # and X continue or abort. A conflict resolved to another tree than the
-# move makes stops at ZZ, and ZZ again keeps it.
+# move makes stops at ZZ, and ZZ again asks whether to keep it.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -100,7 +100,8 @@ git show HEAD~1:f.c | grep -q 'L2 fixed' || fail "fix not in C2"
 	fail "C3 content"
 tui_quit
 
-# resolved to another tree: ZZ stops and names X, and ZZ again keeps it
+# resolved to another tree: ZZ stops and names X, and ZZ again asks
+# whether to keep it: n keeps nothing, y keeps it
 git reset -q --hard HEAD
 printf 'l1\nL2 again\nL3 changed\n' >f.c
 must_fail carve fixup-to HEAD~1 f.c o2,n2
@@ -111,11 +112,19 @@ wait_screen "FIXUP-TO "
 keys Z Z
 wait_screen "Can't finish"
 wait_screen "the series differs from what it should make in"
-wait_screen "X goes back to the series before it, ZZ again keeps it"
+wait_screen "ZZ then y keeps it"
 keys Escape
 wait_gone "Can't finish"
 wait_screen "FIXUP-TO "
+# ZZ again asks, and n keeps nothing
 keys Z Z
+wait_screen "keep HEAD as you resolved it"
+keys n
+wait_screen "not kept: X goes back"
+wait_screen "FIXUP-TO "
+keys Z Z
+wait_screen "keep HEAD as you resolved it"
+keys y
 wait_screen "kept as you chose"
 wait_gone "FIXUP-TO"
 git show HEAD:f.c | grep -q '^L3 other$' || fail "not kept: $(git show HEAD:f.c)"

@@ -514,10 +514,25 @@ const char *keymap_key(const struct keymap *km, enum action a, char *buf,
 	return NULL;
 }
 
+/* {keep} is no action of its own: the finish, then y at its question. */
+static const char *keep_as_finish(const char *in, struct strbuf *pre)
+{
+	const char *k;
+
+	while ((k = strstr(in, "{keep}"))) {
+		sb_add(pre, in, k - in);
+		sb_adds(pre, "{finish} then y");
+		in = k + strlen("{keep}");
+	}
+	sb_adds(pre, in);
+	return pre->buf;
+}
+
 void keys_subst(const struct keymap *km, const char *in, struct strbuf *out,
 		bool fmt)
 {
-	const char *p = in;
+	struct strbuf pre = STRBUF_INIT;
+	const char *p = keep_as_finish(in, &pre);
 
 	while (*p) {
 		const char *close = *p == '{' ? strchr(p, '}') : NULL;
@@ -556,4 +571,5 @@ void keys_subst(const struct keymap *km, const char *in, struct strbuf *out,
 		}
 		p = close + 1;
 	}
+	sb_release(&pre);
 }

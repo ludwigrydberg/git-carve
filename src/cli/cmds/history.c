@@ -617,11 +617,20 @@ int cmd_defer(struct repo *r, int argc, char **argv)
 
 int cmd_continue(struct repo *r, int argc, char **argv)
 {
-	int np = parse_args(r, argc, argv, NULL, NULL, 0, "continue");
 	struct split_state sp;
+	bool keep = false;
+	const struct opt opts[] = {
+		{ "--keep", NULL, NULL, &keep },
+		{ NULL, NULL, NULL, NULL },
+	};
+	int np;
 
+	np = parse_args(r, argc, argv, opts, NULL, 0, "continue [--keep]");
 	if (np < 0)
 		return -1;
+	/* --keep: the HEAD a check stopped at, of a split too */
+	if (keep)
+		return series_result(r, op_continue_keep(r), "done");
 	split_state_load(r, &sp);
 	if (sp.active) {
 		split_state_release(&sp);

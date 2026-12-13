@@ -5,6 +5,7 @@
  * commits. A message always comes with the request: no editor runs.
  */
 #include "serve/requests.h"
+#include "shared/treecheck.h"
 #include "shared/commit.h"
 #include "shared/message.h"
 #include "ops/split.h"
@@ -80,7 +81,8 @@ int req_split_finish(struct repo *r, const struct json_obj *q,
 	char msg[64];
 	int n;
 
-	if (split_finish(r, &made)) {
+	if ((json_get_bool(q, "yes") && keep_result(r)) ||
+	    split_finish(r, &made)) {
 		sb_release(&made);
 		return -1;
 	}
@@ -108,9 +110,10 @@ int req_split_abort(struct repo *r, const struct json_obj *q,
 }
 
 /* continue and abort: the operation a rebase drives, after a conflict. */
+/* yes: the answer to ask_keep_req, keep the HEAD a check stopped at */
 int req_continue(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
-	return op_continue(r);
+	return json_get_bool(q, "yes") ? op_continue_keep(r) : op_continue(r);
 }
 
 int req_abort(struct repo *r, const struct json_obj *q, struct strbuf *out)

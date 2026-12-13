@@ -34,20 +34,61 @@ static void name_paths(const char *list, struct strbuf *out)
 		sb_adds(out, "the modes of files");
 }
 
-/* Whether the user chose to keep head as it is, with {finish} once more. */
-static bool keeps_head(struct repo *r, const char *head)
+/* Whether state name holds head. */
+static bool state_is(struct repo *r, const char *name, const char *head)
 {
-	char *k = state_str(r, "keep-head");
+	char *k = state_str(r, name);
 	bool yes = k && head && !strcmp(k, head);
 
 	free(k);
 	return yes;
 }
 
+/* Whether the user chose to keep head as it is ({keep}). */
+static bool keeps_head(struct repo *r, const char *head)
+{
+	return state_is(r, "kept", head);
+}
+
+/* head waits for the user to keep it, with question q for a frontend. */
+static int wait_for_keep(struct repo *r, const char *head, const char *q)
+{
+	if (state_str_set(r, "keep-head", head) ||
+	    state_str_set(r, "keep-ask", q) ||
+	    state_str_set(r, "rollback", "1"))
+		return -1;
+	return 0;
+}
+
+char *keep_question(struct repo *r)
+{
+	char *head = repo_rev(r, "HEAD"), *q = NULL;
+
+	if (state_is(r, "keep-head", head))
+		q = state_str(r, "keep-ask");
+	free(head);
+	return q;
+}
+
+int keep_result(struct repo *r)
+{
+	char *head = repo_rev(r, "HEAD");
+	int rc = -1;
+
+	if (!state_is(r, "keep-head", head))
+		repo_err(r, "nothing waits to be kept");
+	else if (state_str_set(r, "kept", head))
+		repo_err(r, "cannot keep the result");
+	else
+		rc = 0;
+	free(head);
+	return rc;
+}
+
 int conflict_tree_ok(struct repo *r, const char *want, const char *what)
 {
+	struct strbuf files = STRBUF_INIT, names = STRBUF_INIT, q = STRBUF_INIT;
 	char *head = repo_rev(r, "HEAD"), *now = repo_rev(r, "HEAD^{tree}");
-	struct strbuf files = STRBUF_INIT, names = STRBUF_INIT;
 	int rc = 0;
 
 	if (!want || !*want)
@@ -65,24 +106,28 @@ int conflict_tree_ok(struct repo *r, const char *want, const char *what)
 			  what);
 		goto out;
 	}
-	/* abort puts back the series before it (see series_abort) */
-	if (state_str_set(r, "keep-head", head) ||
-	    state_str_set(r, "rollback", "1")) {
-		rc = repo_err(r, "cannot keep the state of %s", what);
-		goto out;
-	}
 	git_out(r, &files, "diff", "--name-only", "--no-renames", want, now,
 		NULL);
 	sb_reset(&r->err);
 	name_paths(sb_str(&files), &names);
+	sb_addf(&q,
+		"keep HEAD as you resolved it, though %s differs from "
+		"what it should make in %s?",
+		what, names.buf);
+	/* abort puts back the series before it (see series_abort) */
+	if (wait_for_keep(r, head, q.buf)) {
+		rc = repo_err(r, "cannot keep the state of %s", what);
+		goto out;
+	}
 	rc = repo_err(r,
 		      "after your conflict resolution %s differs from what "
 		      "it should make in %s. {abort} goes back to the series "
-		      "before it, {finish} again keeps it",
+		      "before it, {keep} keeps it",
 		      what, names.buf);
 out:
 	sb_release(&files);
 	sb_release(&names);
+	sb_release(&q);
 	free(head);
 	free(now);
 	return rc;
@@ -101,10 +146,12 @@ int replay_ok(struct repo *r, const char *old_ids, const char *range)
 	if (!check_replayed(r, old_ids, range))
 		goto out;
 	rc = -1;
-	if (!head || state_str_set(r, "keep-head", head))
+	if (!head || wait_for_keep(r, head,
+				   "keep HEAD, though the replayed commits "
+				   "differ from the ones before?"))
 		goto out;
 	sb_adds(&r->err, ". {abort} goes back to the series before it, "
-			 "{finish} again keeps it");
+			 "{keep} keeps it");
 out:
 	free(head);
 	return rc;

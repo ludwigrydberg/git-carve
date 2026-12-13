@@ -68,12 +68,12 @@ grep -q 'could not list it to check its trees' "$tmp/must_fail.out" ||
 [ -e "$tmp/failed" ] || fail "the tree check ran no git log"
 rm -f "$tmp/bin/git"
 [ "$(tree_of HEAD)" = "$(tree_of "$new_tip")" ] || fail "unchecked tip tree"
-# the split stays until you choose, and finish again keeps the result
+# the split stays, and finish again checks again, with git back now
 carve split --status | grep -q 'not replayed yet' ||
 	fail "unchecked: split gone"
-carve split --finish >"$tmp/out" 2>&1 || fail "keep: $(cat "$tmp/out")"
-grep -q 'kept as you chose' "$tmp/out" || fail "keep: $(cat "$tmp/out")"
-carve status | grep -q 'nothing in progress' || fail "keep: state left"
+carve split --finish >"$tmp/out" 2>&1 || fail "again: $(cat "$tmp/out")"
+grep -q 'kept as you chose' "$tmp/out" && fail "kept unchecked: $(cat "$tmp/out")"
+carve status | grep -q 'nothing in progress' || fail "again: state left"
 git reset -q --hard "$new_tip"
 
 # split_c3: split C3 of the tip in two

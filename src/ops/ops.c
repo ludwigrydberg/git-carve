@@ -13,6 +13,7 @@
 #include "ops/split.h"
 #include "shared/opstate.h"
 #include "shared/rebase.h"
+#include "shared/treecheck.h"
 #include "base/catfile.h"
 
 #include <stdlib.h>
@@ -150,6 +151,13 @@ int op_continue(struct repo *r)
 	if (!k)
 		return repo_err(r, "nothing in progress to continue");
 	return k->cont(r);
+}
+
+int op_continue_keep(struct repo *r)
+{
+	if (keep_result(r))
+		return -1;
+	return op_continue(r);
 }
 
 int op_abort(struct repo *r)

@@ -107,7 +107,8 @@ enddef
 
 # msg with the TUI's key names ({finish}) as the keys in effect here.
 export def Expand(msg: string): string
-  var out = msg
+  # {keep} is no action of its own: the finish, then y at its question
+  var out = substitute(msg, '{keep}', '{finish} then y', 'g')
   for [name, ks, _, _, _] in TABLE
     if stridx(out, '{' .. name .. '}') >= 0
       out = substitute(out, '{' .. name .. '}', escape(get(KeysOf(name, ks), 0, name), '&\\'), 'g')

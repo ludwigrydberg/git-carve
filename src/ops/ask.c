@@ -4,6 +4,7 @@
 #include "base/revs.h"
 #include "ops/split.h"
 #include "read/status.h"
+#include "shared/treecheck.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -132,6 +133,17 @@ void ask_drop(bool one, struct strbuf *q)
 			 "({undo} undoes it)" :
 			 "Drop the selected lines (or the file) from the "
 			 "commit and the work tree? ({undo} undoes it)");
+}
+
+bool ask_keep(struct repo *r, struct strbuf *q)
+{
+	char *k = keep_question(r);
+
+	if (!k)
+		return false;
+	sb_adds(q, k);
+	free(k);
+	return true;
 }
 
 void ask_undo_force(const char *why, struct strbuf *q)

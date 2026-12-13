@@ -5,7 +5,9 @@
 # needs a question is answered with it and changes nothing, and again
 # with yes it runs. Without asks in hello nothing is asked. undo that
 # things moved on since refuses asks to force, and a move that conflicts
-# with a later commit asks to resolve it, its no request giving it up.
+# with a later commit asks to resolve it, its no request giving it up. A
+# resolution to another tree than the series should make stops continue
+# every time, and only yes at its question keeps it.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -104,4 +106,38 @@ has 1 '"declined":"given up: nothing changed"'
 serve_asking '{"op":"abort","yes":true}'
 has 1 '"ok":true'
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "the move was not given up"
+# a resolution to another tree: continue stops, then asks each time, and
+# only yes keeps it
+new_repo keep
+printf 'l1\nl2\nl3\n' >f.c
+commit_all C1
+printf 'l1\nL2 typo\nl3\n' >f.c
+commit_all C2
+printf 'l1\nL2 typo\nL3 changed\n' >f.c
+commit_all C3
+printf 'l1\nL2 again\nL3 changed\n' >f.c
+must_fail carve fixup-to HEAD~1 f.c o2,n2
+printf 'l1\nL2 again\nL3 other\n' >f.c
+git add f.c
+serve_asking '{"op":"continue"}' '{"op":"continue"}' '{"op":"continue"}'
+stopped=$(git rev-parse HEAD)
+has 1 '"ok":false'
+has 1 'the series differs from what it should make in f.c. {abort} goes back to the series before it, {keep} keeps it'
+for n in 2 3; do
+	has $n '"ok":false'
+	has $n '"ask":"keep HEAD as you resolved it, though the series differs from what it should make in f.c?"'
+	has $n '"again":{"yes":true}'
+	has $n '"declined":"not kept: {abort} goes back to the series before it"'
+done
+carve status | grep -q '^FIXUP-TO' || fail "keep: stopped no more: $(carve status)"
+# an editor that does not ask keeps nothing on continue either
+printf '{"op":"continue"}\n' | "$SERVE" >"$tmp/out" 2>"$tmp/err"
+has 1 '"ok":false'
+has 1 'the series differs from what it should make in f.c'
+serve_asking '{"op":"continue","yes":true}'
+has 1 '"ok":true'
+has 1 'kept as you chose'
+[ "$(git rev-parse HEAD)" = "$stopped" ] || fail "keep: HEAD moved"
+carve status | grep -q 'nothing in progress' || fail "keep: $(carve status)"
+git show HEAD:f.c | grep -q '^L3 other$' || fail "keep: not kept: $(git show HEAD:f.c)"
 exit 0

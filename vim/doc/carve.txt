@@ -227,7 +227,9 @@ absorb			ga	move every unstaged change block into the
 reword			r	the commit's message in the Message pane, :w
 				rewords it
 finish			ZZ	finish what is in progress (a split, a move
-				after its conflict)
+				after its conflict). A result that differs
+				from what it should make is kept only with y
+				at its question
 abort			X	give up what is in progress
 undo			u	undo the last change to the index or HEAD
 refresh			<F5>	read everything again, the configuration too

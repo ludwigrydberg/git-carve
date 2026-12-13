@@ -45,6 +45,13 @@ void ask_take_side(bool theirs, const char *path, struct strbuf *q);
 void ask_drop(bool one, struct strbuf *q);
 /* Undo although things moved on since: why, as undo refused. */
 void ask_undo_force(const char *why, struct strbuf *q);
+/*
+ * Keep the HEAD that the check after a conflict stopped at, whose tree
+ * differs from what the operation should make (shared/treecheck.h)?
+ * False when no result waits for that.
+ */
+bool ask_keep(struct repo *r, struct strbuf *q);
+#define KEEP_DECLINED "not kept: {abort} goes back to the series before it"
 /* Squash the fixups of the plan. */
 void ask_squash(struct repo *r, const struct squash_plan *p, struct strbuf *q);
 /*

@@ -145,7 +145,7 @@ carve status | grep -q '^DEFER' && fail "the defer is still in progress"
 [ -z "$(short_status)" ] || fail "left: $(short_status)"
 
 # a replay that changes a tree stops with the defer kept: abort goes back,
-# and continue again keeps the result
+# continue again stops again, and continue --keep keeps the result
 GIT_CARVE_TEST_FLAGS=no-fast-move
 export GIT_CARVE_TEST_FLAGS
 printf 'int r;\nint r2;\n' >r.c
@@ -170,7 +170,10 @@ for how in abort keep; do
 		[ "$(git rev-parse HEAD)" = "$tip" ] || fail "changed abort: HEAD"
 		[ -z "$(short_status)" ] || fail "changed abort: status"
 	else
-		carve continue >"$tmp/out" 2>&1 || fail "keep: $(cat "$tmp/out")"
+		must_fail carve continue
+		grep -q 'replayed series differs' "$tmp/must_fail.out" ||
+			fail "again: $(cat "$tmp/must_fail.out")"
+		carve continue --keep >"$tmp/out" 2>&1 || fail "keep: $(cat "$tmp/out")"
 		grep -q 'kept as you chose' "$tmp/out" || fail "keep: $(cat "$tmp/out")"
 		git show HEAD:w.c >/dev/null 2>&1 || fail "keep: not kept"
 	fi

@@ -19,10 +19,10 @@ serve_fn req_place;
 
 /* req_ask.c, the questions before an operation (ops/ask.h) */
 typedef bool ask_fn(struct repo *r, const struct json_obj *q, struct strbuf *a);
-ask_fn ask_split_req, ask_split_abort_req, ask_abort_req, ask_fixup_to_req,
-	ask_stage_file_req, ask_unstage_file_req, ask_discard_req,
-	ask_discard_file_req, ask_remove_req, ask_ignore_req, ask_resolve_req,
-	ask_drop_req, ask_squash_req, ask_gc_req, ask_tidy_req;
+ask_fn ask_keep_req, ask_split_req, ask_split_abort_req, ask_abort_req,
+	ask_fixup_to_req, ask_stage_file_req, ask_unstage_file_req,
+	ask_discard_req, ask_discard_file_req, ask_remove_req, ask_ignore_req,
+	ask_resolve_req, ask_drop_req, ask_squash_req, ask_gc_req, ask_tidy_req;
 /*
  * A question in an answer: with again the fields to send the request
  * again with on yes, with no the request to send on no (and kept what to

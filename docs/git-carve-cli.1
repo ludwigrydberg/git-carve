@@ -390,14 +390,17 @@ changes stay too. Without
 it only prints the plan. Nothing may be staged. If a move stops on a
 conflict, resolve it and continue, then absorb again for the rest.
 .TP
-.BR continue ", " abort " [" \-\-force "], " status
+.BR continue " [" \-\-keep "], " abort " [" \-\-force "], " status
 Continue, abort or show the operation in progress, a split too
 .RB ( "split \-\-finish" ", " "split \-\-abort" ).
 After a conflict
-resolved to another tree than fixup-to, move, drop or defer makes,
-continue stops with the files that differ. abort goes back to the series
-as it was, and continue again keeps the result. The same holds when the
-commits a defer replays come out with other trees. status also names
+resolved to another tree than fixup-to, a squash, move, drop or defer
+makes, continue stops with the files that differ. abort goes back to the
+series as it was, and only
+.B continue \-\-keep
+keeps the result: continue without it checks again and stops again. The
+same holds when the commits a defer or a split replays come out with
+other trees. status also names
 what an interrupted operation left behind for
 .BR gc ,
 and a kept snapshot of the work tree.

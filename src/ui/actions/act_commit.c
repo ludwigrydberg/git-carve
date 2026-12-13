@@ -3,6 +3,7 @@
 #include "ui/view/dview.h"
 #include "ui/actions/act_commit.h"
 #include "ui/ui_int.h"
+#include "shared/treecheck.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
 #include "ui/base/term.h"
@@ -63,11 +64,38 @@ void act_commit(bool amend)
 	reload();
 }
 
+/*
+ * A HEAD that a check stopped at waits for you: kept only with y at its
+ * question. Returns 0 to go on (none waits, or kept), else -1 and said.
+ */
+static int keep_asked(void)
+{
+	struct strbuf q = STRBUF_INIT, t = STRBUF_INIT;
+
+	if (!ask_keep(ui.r, &q))
+		return 0;
+	if (!ask_yes(&q)) {
+		keys_subst(&ui.keys, KEEP_DECLINED, &t, false);
+		set_msg(false, "%s", t.buf);
+		sb_release(&t);
+		return -1;
+	}
+	if (keep_result(ui.r)) {
+		msg_repo_err();
+		return -1;
+	}
+	return 0;
+}
+
 void act_split(void)
 {
 	struct strbuf ids = STRBUF_INIT, ask = STRBUF_INIT;
 
 	if (ui.split.active) {
+		if (keep_asked()) {
+			reload();
+			return;
+		}
 		if (split_finish(ui.r, &ids)) {
 			msg_repo_err();
 		} else {
@@ -366,7 +394,13 @@ void act_squash(void)
 
 static void act_series_continue(void)
 {
-	int rc = op_continue(ui.r);
+	int rc;
+
+	if (keep_asked()) {
+		reload();
+		return;
+	}
+	rc = op_continue(ui.r);
 
 	if (rc < 0 || rc == 1)
 		msg_repo_err();

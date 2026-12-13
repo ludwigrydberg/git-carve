@@ -1,9 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # A conflict resolved by hand to another tree than the operation makes.
-# fixup-to, defer and move stop with the state kept and name the files.
-# abort goes back to the series before, and continue again keeps the
-# result. A resolution to the right tree goes through as before.
+# fixup-to, defer, squash and move stop with the state kept and name the
+# files. abort goes back to the series before, continue again checks again
+# and stops again, and only continue --keep keeps the result. A resolution
+# to the right tree goes through as before.
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
@@ -48,13 +49,17 @@ carve abort >/dev/null || fail "fixup-to: abort"
 grep -q '^l 20 P2 fixed$' a.c || fail "fixup-to: abort lost the change"
 [ -d .git/carve ] && fail "fixup-to: state left after abort"
 
-# and continue again keeps it, only this HEAD
+# continue again stops again, and only --keep keeps it, only this HEAD
 must_fail carve fixup-to HEAD~1 a.c "o20,n20"
 resolve ours "l 5"
 must_fail carve continue
 wrong_tree "fixup-to again"
+grep -q "'git-carve-cli continue --keep' keeps it" "$tmp/must_fail.out" ||
+	fail "fixup-to: keep not named: $(cat "$tmp/must_fail.out")"
+must_fail carve continue
+wrong_tree "fixup-to once more"
 kept=$(git rev-parse HEAD)
-carve continue >"$tmp/out" 2>&1 || fail "fixup-to: keep: $(cat "$tmp/out")"
+carve continue --keep >"$tmp/out" 2>&1 || fail "fixup-to: keep: $(cat "$tmp/out")"
 grep -q 'kept as you chose' "$tmp/out" || fail "fixup-to: $(cat "$tmp/out")"
 [ "$(git rev-parse HEAD)" = "$kept" ] || fail "fixup-to: kept HEAD moved"
 git show HEAD:a.c | grep -q '^l 5 wrong$' ||
@@ -75,6 +80,18 @@ carve abort >/dev/null || fail "defer: abort"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "defer: abort HEAD"
 [ -z "$(short_status)" ] || fail "defer: abort status $(short_status)"
 [ -d .git/carve ] && fail "defer: state left after abort"
+# --keep keeps it
+must_fail carve defer HEAD~1 a.c "o20,n20" --after HEAD -m "P2 later"
+while [ -d .git/carve ] && git diff --name-only --diff-filter=U | grep -q .; do
+	resolve theirs "l 6"
+	carve continue >"$tmp/must_fail.out" 2>&1 && break
+done
+wrong_tree "defer again"
+carve continue --keep >"$tmp/out" 2>&1 || fail "defer: keep: $(cat "$tmp/out")"
+grep -q 'kept as you chose' "$tmp/out" || fail "defer: $(cat "$tmp/out")"
+git show HEAD:a.c | grep -q '^l 6 wrong$' || fail "defer: the resolution went"
+[ -d .git/carve ] && fail "defer: state left after keep"
+git reset -q --hard "$tip"
 
 # --- move: a drop of Q1's line, next to the one Q2 changes ---------------
 # the merge of Q2 conflicts, and the tip must be the old one without it.
@@ -140,10 +157,24 @@ for how in drop out; do
 	grep -q "after your conflict resolution the series differs from what it should make in c.c" \
 		"$tmp/must_fail.out" ||
 		fail "$how: no stop: $(cat "$tmp/must_fail.out")"
-	carve abort >/dev/null || fail "$how: abort"
-	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$how: abort HEAD"
-	[ -d .git/carve ] && fail "$how: state left after abort"
+	if [ $how = out ]; then
+		carve abort >/dev/null || fail "$how: abort"
+		[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$how: abort HEAD"
+		[ -d .git/carve ] && fail "$how: state left after abort"
+		continue
+	fi
+	kept=$(git rev-parse HEAD)
+	carve continue --keep >"$tmp/out" 2>&1 || fail "drop: keep: $(cat "$tmp/out")"
+	grep -q 'kept as you chose' "$tmp/out" || fail "drop: $(cat "$tmp/out")"
+	[ "$(git rev-parse HEAD)" = "$kept" ] || fail "drop: kept HEAD moved"
+	git show HEAD:c.c | grep -q '^k 5 wrong$' || fail "drop: the resolution went"
+	[ -d .git/carve ] && fail "drop: state left after keep"
+	git reset -q --hard "$tip"
 done
+# --keep with nothing that waits keeps nothing
+must_fail carve continue --keep
+grep -q 'nothing waits to be kept' "$tmp/must_fail.out" ||
+	fail "keep without a stop: $(cat "$tmp/must_fail.out")"
 # resolved right it goes through
 must_fail carve drop HEAD~1 c.c "o20,n20"
 right_c
@@ -198,4 +229,37 @@ commit_all R6
 [ "$(grep -c '^x$' u.c)" = 1 ] || fail "R6: not one x left"
 must_fail carve drop HEAD~1 u.c "o20,n20"
 expect_known no "once in the tip only"
+# --- squash: a fixup! of S1 made after S2, which changes the line next to it
+i=1; while [ $i -le 30 ]; do echo "s $i"; i=$((i + 1)); done >e.c
+commit_all e
+base=$(git rev-parse HEAD)
+edit "s 2" "s 2 S1" e.c; edit "s 20" "s 20 S1" e.c; commit_all S1
+edit "s 21" "s 21 S2" e.c; commit_all S2
+edit "s 20 S1" "s 20 S1 fixed" e.c; commit_all "fixup! S1"
+tip=$(git rev-parse HEAD)
+# squash_wrong: squashed, and every conflict resolved with s 5 wrong
+squash_wrong() {
+	must_fail carve squash "$base"
+	grep -q 'conflict' "$tmp/must_fail.out" ||
+		fail "squash: no conflict: $(cat "$tmp/must_fail.out")"
+	while [ -d .git/carve ] && git diff --name-only --diff-filter=U | grep -q .; do
+		awk '!/^(<<<<<<<|=======|>>>>>>>)/ && $0 != "s 20 S1" && $0 != "s 21"' \
+			e.c >e.tmp && mv e.tmp e.c
+		grep -q '^s 5 wrong$' e.c || edit "s 5" "s 5 wrong" e.c
+		git add e.c
+		carve continue >"$tmp/must_fail.out" 2>&1 && break
+	done
+	grep -q "after your conflict resolution the series differs from what it should make in e.c" \
+		"$tmp/must_fail.out" || fail "squash: no stop: $(cat "$tmp/must_fail.out")"
+}
+squash_wrong
+carve abort >/dev/null || fail "squash: abort"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "squash: abort HEAD"
+[ -d .git/carve ] && fail "squash: state left after abort"
+squash_wrong
+carve continue --keep >"$tmp/out" 2>&1 || fail "squash: keep: $(cat "$tmp/out")"
+grep -q 'kept as you chose' "$tmp/out" || fail "squash: $(cat "$tmp/out")"
+git show HEAD:e.c | grep -q '^s 5 wrong$' || fail "squash: the resolution went"
+[ -d .git/carve ] && fail "squash: state left after keep"
+git reset -q --hard "$tip"
 exit 0
