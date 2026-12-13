@@ -269,7 +269,9 @@ tui_start
 until_screen "Unstaged ("
 start untracked-scan watch
 until_screen "scanning untracked" gone
-echo "rss-kb $(rss) -" >>"$results"
+# its fail ends only the subshell
+kb=$(rss) || exit 1
+echo "rss-kb $kb -" >>"$results"
 
 # 2. holding j in the Files pane, 30 keys in one burst as a held key
 # sends them, and the diffs loaded
