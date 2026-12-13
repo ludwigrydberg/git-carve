@@ -59,3 +59,11 @@ unstage-move 217.7
 stage-move 136.7
 set-staged 167.6
 defer 209.2
+place 18.2
+place-first 41.9
+signoff 94.5
+trailer-menu 63.3
+trailer 93.6
+trailer-tidy 103.1
+gc 40.8
+continue-keep 279.2
