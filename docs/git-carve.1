@@ -867,10 +867,14 @@ change up. After resolving,
 .B ZZ
 goes on and
 .B X
-gives up. When fixup-to, a move, a drop or defer knows the tree the
-series must end in and your resolution ends somewhere else,
+gives up. When your resolution ends the series in another tree than
+fixup-to, a squash, a move, a drop or defer makes,
 .B ZZ
-stops and names the files that differ.
+stops, names the files that differ and the tree it should be. Where a
+later commit changed the moved lines themselves and that tree cannot
+be known,
+.B ZZ
+stops too and asks you to check the result.
 .B X
 then goes back to the series as it was.
 .B ZZ

@@ -76,7 +76,8 @@ carve reword HEAD~2 -m "P1 better" >/dev/null || fail reword
 [ "$(tree_of HEAD)" = "$tip" ] || fail "reword: tip changed"
 git reset -q --hard "$orig"
 
-# a conflict, P4 changes the line P2 gives up, and continue after resolving
+# a conflict, P4 changes the line P2 gives up, and continue after resolving:
+# the tree it should make cannot be known, so it stops until --keep
 edit "l 30 P2x" "l 30 P4"; commit_all P4
 must_fail carve move HEAD~2 a.c o30,n30 --out
 grep -q 'conflicts' "$tmp/must_fail.out" || fail "stop: $(cat "$tmp/must_fail.out")"
@@ -84,7 +85,10 @@ carve status | grep -q '^MOVE ' || fail "status: $(carve status)"
 awk '!/^(<<<<<<<|=======|>>>>>>>)/ && $0 != "l 30" { print }' a.c >a.tmp &&
 	mv a.tmp a.c
 git add a.c
-carve continue >/dev/null || fail "continue: $(carve status)"
+must_fail carve continue
+grep -q 'cannot tell the tree the series should make' "$tmp/must_fail.out" ||
+	fail "continue: $(cat "$tmp/must_fail.out")"
+carve continue --keep >/dev/null || fail "continue: $(carve status)"
 [ "$(git log -1 --format=%s)" = P4 ] || fail "after continue: $(subjects)"
 grep -q '^l 30 P4$' a.c || fail "P4 lost"
 carve status 2>&1 | grep -q '^MOVE' && fail "still in progress"

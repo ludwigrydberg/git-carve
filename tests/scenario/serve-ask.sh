@@ -122,7 +122,8 @@ git add f.c
 serve_asking '{"op":"continue"}' '{"op":"continue"}' '{"op":"continue"}'
 stopped=$(git rev-parse HEAD)
 has 1 '"ok":false'
-has 1 'the series differs from what it should make in f.c. {abort} goes back to the series before it, {keep} keeps it'
+has 1 'the series differs from what it should make in f.c (git diff '
+has 1 ' HEAD shows how). {abort} goes back to the series before it, {keep} keeps it'
 for n in 2 3; do
 	has $n '"ok":false'
 	has $n '"ask":"keep HEAD as you resolved it, though the series differs from what it should make in f.c?"'

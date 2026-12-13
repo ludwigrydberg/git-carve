@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /*
  * The tree after a conflict resolved by hand, against the one the
- * operation makes. A difference stops the operation until the user
- * gives it up or keeps the result.
+ * operation makes. A difference, or a tree that cannot be known, stops
+ * the operation until the user gives it up or keeps the result.
  */
 #include "shared/treecheck.h"
 #include "base/catfile.h"
@@ -30,8 +30,9 @@ static void name_paths(const char *list, struct strbuf *out)
 	}
 	if (n > SHOWN_PATHS)
 		sb_addf(out, " and %zu more files", n - SHOWN_PATHS);
+	/* git names a change of mode too: none is a diff that failed */
 	if (!n)
-		sb_adds(out, "the modes of files");
+		sb_adds(out, "files git could not list");
 }
 
 /* Whether state name holds head. */
@@ -89,45 +90,60 @@ int conflict_tree_ok(struct repo *r, const char *want, const char *what)
 {
 	struct strbuf files = STRBUF_INIT, names = STRBUF_INIT, q = STRBUF_INIT;
 	char *head = repo_rev(r, "HEAD"), *now = repo_rev(r, "HEAD^{tree}");
+	struct strbuf why = STRBUF_INIT;
 	int rc = 0;
 
-	if (!want || !*want)
-		goto out;
 	if (!head || !now) {
 		rc = repo_err(r, "cannot read HEAD to check %s", what);
 		goto out;
 	}
-	if (!strcmp(want, now))
+	if (want && *want && !strcmp(want, now))
 		goto out;
 	if (keeps_head(r, head)) {
 		repo_warn(r,
 			  "warning: kept as you chose: the series ends in "
-			  "another tree than %s makes",
+			  "another tree than %s makes, or one not known",
 			  what);
 		goto out;
 	}
-	git_out(r, &files, "diff", "--name-only", "--no-renames", want, now,
-		NULL);
-	sb_reset(&r->err);
-	name_paths(sb_str(&files), &names);
-	sb_addf(&q,
-		"keep HEAD as you resolved it, though %s differs from "
-		"what it should make in %s?",
-		what, names.buf);
+	/* not known: only you can tell, as for a tree that differs */
+	if (!want || !*want) {
+		sb_addf(&q,
+			"keep HEAD as you resolved it, though git carve "
+			"cannot tell the tree %s should make?",
+			what);
+		sb_addf(&why,
+			"git carve cannot tell the tree %s should make: check "
+			"HEAD",
+			what);
+	} else {
+		git_out(r, &files, "diff", "--name-only", "--no-renames", want,
+			now, NULL);
+		sb_reset(&r->err);
+		name_paths(sb_str(&files), &names);
+		sb_addf(&q,
+			"keep HEAD as you resolved it, though %s differs from "
+			"what it should make in %s?",
+			what, names.buf);
+		sb_addf(&why,
+			"%s differs from what it should make in %s (git diff "
+			"%s HEAD shows how)",
+			what, names.buf, want);
+	}
 	/* abort puts back the series before it (see series_abort) */
 	if (wait_for_keep(r, head, q.buf)) {
 		rc = repo_err(r, "cannot keep the state of %s", what);
 		goto out;
 	}
 	rc = repo_err(r,
-		      "after your conflict resolution %s differs from what "
-		      "it should make in %s. {abort} goes back to the series "
-		      "before it, {keep} keeps it",
-		      what, names.buf);
+		      "after your conflict resolution %s. {abort} goes back "
+		      "to the series before it, {keep} keeps it",
+		      why.buf);
 out:
 	sb_release(&files);
 	sb_release(&names);
 	sb_release(&q);
+	sb_release(&why);
 	free(head);
 	free(now);
 	return rc;

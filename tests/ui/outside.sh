@@ -1,8 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# A move stopped at a conflict, then a reset of another program: ZZ in the
-# TUI and in the Vim plugin finishes it and says that a commit is gone,
-# with the key that takes the move back.
+# A move stopped at a conflict, then a reset of another program. P4
+# changes the line the move takes out, so the tree it should make cannot
+# be known: ZZ in the TUI and in the Vim plugin stops, ZZ again asks to
+# keep it, and y finishes it and says that a commit is gone, with the key
+# that takes the move back.
 . "$(dirname "$0")/../lib-tmux.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 new_repo
@@ -33,6 +35,13 @@ stopped
 tui_start
 wait_screen 'MOVE'
 keys Z Z
+wait_screen 'cannot tell the tree'
+wait_screen 'ZZ then y keeps it'
+keys Escape
+wait_gone 'cannot tell the tree'
+keys Z Z
+wait_screen 'keep HEAD as you resolved it'
+keys y
 wait_screen 'fewer commits'
 wait_screen 'u takes the move back'
 tui_quit
@@ -51,5 +60,9 @@ trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 wait_screen 'MOVE' 150
 vim_focus series
 keys Z Z
+wait_screen 'ZZ then y keeps it'
+keys Z Z
+wait_screen 'keep HEAD as you resolved it'
+keys y
 wait_screen 'fewer commits'
 wait_screen 'u takes the move back'

@@ -32,6 +32,12 @@ wrong_tree() {
 		"$tmp/must_fail.out" ||
 		fail "$1: no stop: $(cat "$tmp/must_fail.out")"
 	[ -d .git/carve ] || fail "$1: the state went"
+	# the tree it names is the one that differs in a.c alone
+	_want=$(sed -n 's/.*(git diff \([0-9a-f]*\) HEAD shows how).*/\1/p' \
+		"$tmp/must_fail.out")
+	[ -n "$_want" ] || fail "$1: no tree named: $(cat "$tmp/must_fail.out")"
+	[ "$(git diff --name-only "$_want" HEAD)" = a.c ] ||
+		fail "$1: $_want differs in: $(git diff --name-only "$_want" HEAD)"
 }
 
 # --- fixup-to: a change of P2's line, which P3 changes again -------------
@@ -181,6 +187,46 @@ right_c
 carve continue >"$tmp/out" 2>&1 || fail "drop: right: $(cat "$tmp/out")"
 [ "$(git show HEAD:c.c | sed -n '20p;21p' | tr '\n' ' ')" = "k 20 k 21 R2 " ] ||
 	fail "drop: right: $(git show HEAD:c.c)"
+
+# --- drop and out of a line that a later commit changes again ------------
+# the tree cannot be known: a resolution with a wrong line outside the
+# conflict stops, continue stops again, and only --keep keeps it
+edit "k 3" "k 3 R3" c.c; edit "k 20" "k 20 R3" c.c; commit_all R3
+edit "k 20 R3" "k 20 R4" c.c; commit_all R4
+tip=$(git rev-parse HEAD)
+for how in drop out; do
+	if [ $how = drop ]; then
+		must_fail carve drop HEAD~1 c.c "o20,n20"
+	else
+		must_fail carve move HEAD~1 c.c "o20,n20" --out
+	fi
+	grep -q 'conflicts' "$tmp/must_fail.out" ||
+		fail "unknown $how: no conflict: $(cat "$tmp/must_fail.out")"
+	[ -s .git/carve/expect ] && fail "unknown $how: the tree is known"
+	awk '!/^(<<<<<<<|=======|>>>>>>>)/ && $0 != "k 20 R3"' c.c >c.tmp &&
+		mv c.tmp c.c
+	edit "k 5" "k 5 wrong" c.c
+	git add c.c
+	must_fail carve continue
+	grep -q "cannot tell the tree the series should make: check HEAD" \
+		"$tmp/must_fail.out" ||
+		fail "unknown $how: no stop: $(cat "$tmp/must_fail.out")"
+	must_fail carve continue
+	grep -q "cannot tell the tree the series should make" "$tmp/must_fail.out" ||
+		fail "unknown $how: again: $(cat "$tmp/must_fail.out")"
+	if [ $how = out ]; then
+		carve abort >/dev/null || fail "unknown out: abort"
+		[ "$(git rev-parse HEAD)" = "$tip" ] || fail "unknown out: abort HEAD"
+		[ -d .git/carve ] && fail "unknown out: state left after abort"
+		continue
+	fi
+	carve continue --keep >"$tmp/out" 2>&1 ||
+		fail "unknown drop: keep: $(cat "$tmp/out")"
+	grep -q 'kept as you chose' "$tmp/out" || fail "unknown drop: $(cat "$tmp/out")"
+	git show HEAD:c.c | grep -q '^k 5 wrong$' || fail "unknown drop: not kept"
+	[ -d .git/carve ] && fail "unknown drop: state left after keep"
+	git reset -q --hard "$tip"
+done
 
 # --- the tree from the lines alone only where they are once ---------------
 # lines that occur again (also overlapping), a hunk that only adds, one

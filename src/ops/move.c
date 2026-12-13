@@ -432,6 +432,7 @@ static int finish(struct repo *r)
 	char *how = state_str(r, "how"), *expect = state_str(r, "expect"),
 	     *conflicted = state_str(r, "conflicted"),
 	     *saved = state_str(r, "saved"), *tree = NULL;
+	char *tip = state_str(r, "tip"), *head = repo_rev(r, "HEAD");
 	int rc = -1;
 
 	tree = repo_rev(r, "HEAD^{tree}");
@@ -442,23 +443,24 @@ static int finish(struct repo *r)
 				    "back");
 		goto out;
 	}
-	if (conflicted && conflict_tree_ok(r, expect, "the series"))
+	/*
+	 * HEAD at the old tip itself is a rebase aborted by hand: the series
+	 * as it was, nothing to check
+	 */
+	if (conflicted && !(tip && head && !strcmp(tip, head)) &&
+	    conflict_tree_ok(r, expect, "the series"))
 		goto out;
 	/*
 	 * After a conflict a commit skipped or a reset of another program
 	 * meanwhile can leave a commit out, and the tree is no proof then.
 	 * Said, so that a commit gone is not gone unseen.
 	 */
-	if (conflicted && commits_lost(r, how)) {
-		char *tip = state_str(r, "tip");
-
+	if (conflicted && commits_lost(r, how))
 		repo_warn(r,
 			  "warning: the series has fewer commits than it had "
 			  "(a commit was skipped or reset meanwhile); {undo} "
 			  "takes the move back (old tip %.7s)\n",
 			  tip ? tip : "?");
-		free(tip);
-	}
 	if (saved && !strcmp(saved, "1")) {
 		/*
 		 * Your files exactly as they were, and the index as the
@@ -488,15 +490,12 @@ static int finish(struct repo *r)
 		sb_release(&staged);
 	} else if (how && !strcmp(how, "out")) {
 		/* the lines back in the work tree, unstaged */
-		char *tip = state_str(r, "tip");
-
 		if (tip && git_quiet(r, "restore", "--source", tip,
 				     "--worktree", "--", ".", NULL))
 			repo_warn(r,
 				  "the lines are in %.7s; the work tree could "
 				  "not get them back",
 				  tip);
-		free(tip);
 	}
 	if (saved && !strcmp(saved, "1"))
 		lines_in_worktree(r, how, false);
@@ -508,6 +507,8 @@ out:
 	free(conflicted);
 	free(saved);
 	free(tree);
+	free(tip);
+	free(head);
 	return rc;
 }
 

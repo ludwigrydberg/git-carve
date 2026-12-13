@@ -23,7 +23,8 @@ edit "l 30" "l 30 P2x"
 commit_all P2
 edit "l 35" "l 35 P3"
 commit_all P3
-# P4 changes the line P2 gives up, so the move stops there
+# P4 changes the line P2 gives up, so the move stops there, and the tree
+# it should make cannot be known: continue stops until it is kept
 edit "l 30 P2x" "l 30 P4"
 commit_all P4
 tip=$(git rev-parse HEAD)
@@ -42,7 +43,10 @@ mine() { [ "$(tail -n 1 s.c)" = mine ] || fail "$1: your change to s.c lost"; }
 # a reset of another program, then continue: says a commit is gone
 stop_at_p4 reset
 git reset -q --hard
-carve continue >"$tmp/out" 2>&1 || fail "reset: $(cat "$tmp/out")"
+must_fail carve continue
+grep -q 'cannot tell the tree' "$tmp/must_fail.out" ||
+	fail "reset: $(cat "$tmp/must_fail.out")"
+carve continue --keep >"$tmp/out" 2>&1 || fail "reset: $(cat "$tmp/out")"
 grep -q "fewer commits" "$tmp/out" || fail "reset: not said: $(cat "$tmp/out")"
 grep -q "git-carve-cli undo" "$tmp/out" || fail "reset: no undo: $(cat "$tmp/out")"
 mine reset
@@ -53,6 +57,8 @@ carve undo >/dev/null || fail "reset: undo"
 stop_at_p4 skip
 git rebase --skip >/dev/null 2>&1
 serve_one '{"op":"continue"}'
+has 1 'cannot tell the tree'
+serve_one '{"op":"continue","yes":true}'
 has 1 '"ok":true'
 has 1 'fewer commits'
 mine skip

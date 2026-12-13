@@ -22,6 +22,17 @@ or the rest of your system do while git-carve runs?
    it stops instead, names the files that differ, and keeps the result
    only when you say so: y at the question of the TUI and of Vim,
    `continue --keep` in the CLI. Continuing again only checks again.
+   Where the tree it should make cannot be known (a later commit
+   changed the moved lines themselves), it stops as well: a result
+   nobody checked is never taken without you.
+
+   One limit: for a move out, a drop or an edit whose lines a later
+   commit moved around, git-carve finds the tree from the lines
+   themselves, and only where they occur once, both in the commit and
+   at the tip of the series. git keeps no identity of lines, so a later
+   commit that deletes those lines and adds the same lines elsewhere
+   makes the lines elsewhere count as the ones meant. A resolution that
+   keeps them is then stopped, and one that removes them goes through.
 3. **An operation finishes, is taken back, or stays in progress where
    you can see it.** There is no fourth state. An interrupted operation
    (a crash, a kill, a closed terminal) is found the next

@@ -9,8 +9,9 @@
  * operation what makes against the tree of HEAD. When they differ the
  * operation stops with its state kept and names the files: {abort} goes
  * back to the series before it, and only {keep} (keep_result) keeps this
- * HEAD. A continue without it checks again. Returns 0 to go on, else -1
- * with the error in r->err. A want of NULL or "" checks nothing.
+ * HEAD. A continue without it checks again. A want of NULL or "", a tree
+ * that cannot be known, stops the same way. Returns 0 to go on, else -1
+ * with the error in r->err.
  */
 int conflict_tree_ok(struct repo *r, const char *want, const char *what);
 
