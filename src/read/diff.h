@@ -47,6 +47,11 @@ void fdiff_free(struct fdiff *fd);
 /* A copy of src that owns everything it points to. */
 void fdiff_dup(const struct fdiff *src, struct fdiff *dst);
 void fdiff_free_array(struct fdiff *fd, size_t n);
+/*
+ * The blob id of a side of fd from its "index <old>..<new>" line, the new
+ * side's or the old one's. NULL without that line.
+ */
+char *fdiff_blob(const struct fdiff *fd, bool new_side);
 
 /*
  * Whether line-level operations make sense for this diff. If not, *why

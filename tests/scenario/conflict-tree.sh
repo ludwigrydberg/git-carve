@@ -112,4 +112,90 @@ git add b.c
 carve continue >"$tmp/out" 2>&1 || fail "move: right: $(cat "$tmp/out")"
 grep -q '^m 20 Q1$' b.c && fail "move: the line stayed: $(cat b.c)"
 [ "$(git log -1 --format=%s)" = Q3 ] || fail "move: $(git log --format=%s)"
+# --- drop and out: a line next to one that a later commit changes --------
+# the tip has another line around it, so the lines alone give its tree, and
+# a wrong line outside the conflict stops as one inside it does
+i=1; while [ $i -le 30 ]; do echo "k $i"; i=$((i + 1)); done >c.c
+commit_all c
+edit "k 2" "k 2 R1" c.c; edit "k 20" "k 20 R1" c.c; commit_all R1
+edit "k 21" "k 21 R2" c.c; commit_all R2
+tip=$(git rev-parse HEAD)
+# right_c [wrong]: R1's line gone, R2's line kept, and a line wrong on top
+right_c() {
+	awk '!/^(<<<<<<<|=======|>>>>>>>)/ && $0 != "k 20 R1" && $0 != "k 21"' \
+		c.c >c.tmp && mv c.tmp c.c
+	[ -z "$1" ] || edit "$1" "$1 wrong" c.c
+	git add c.c
+}
+for how in drop out; do
+	if [ $how = drop ]; then
+		must_fail carve drop HEAD~1 c.c "o20,n20"
+	else
+		must_fail carve move HEAD~1 c.c "o20,n20" --out
+	fi
+	grep -q 'conflicts' "$tmp/must_fail.out" ||
+		fail "$how: no conflict: $(cat "$tmp/must_fail.out")"
+	right_c "k 5"
+	must_fail carve continue
+	grep -q "after your conflict resolution the series differs from what it should make in c.c" \
+		"$tmp/must_fail.out" ||
+		fail "$how: no stop: $(cat "$tmp/must_fail.out")"
+	carve abort >/dev/null || fail "$how: abort"
+	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$how: abort HEAD"
+	[ -d .git/carve ] && fail "$how: state left after abort"
+done
+# resolved right it goes through
+must_fail carve drop HEAD~1 c.c "o20,n20"
+right_c
+carve continue >"$tmp/out" 2>&1 || fail "drop: right: $(cat "$tmp/out")"
+[ "$(git show HEAD:c.c | sed -n '20p;21p' | tr '\n' ' ')" = "k 20 k 21 R2 " ] ||
+	fail "drop: right: $(git show HEAD:c.c)"
+
+# --- the tree from the lines alone only where they are once ---------------
+# lines that occur again (also overlapping), a hunk that only adds, one
+# such hunk among sure ones, and lines that occur again in the commit but
+# once in the tip leave the tree not known
+# expect_known <yes|no> <what>: after the stop of a drop of R5's lines
+expect_known() {
+	grep -q 'conflicts' "$tmp/must_fail.out" ||
+		fail "$2: no conflict: $(cat "$tmp/must_fail.out")"
+	if [ "$1" = yes ]; then
+		[ -s .git/carve/expect ] || fail "$2: no tree"
+	else
+		[ -s .git/carve/expect ] && fail "$2: a tree from a guess"
+	fi
+	carve abort >/dev/null || fail "$2: abort"
+}
+i=1; while [ $i -le 30 ]; do echo "u $i"; i=$((i + 1)); done >u.c
+edit "u 22" x u.c
+commit_all u
+ubase=$(git rev-parse HEAD)
+# x x x from line 20: R5's two x are at line 20 and at line 21
+edit "u 2" "u 2 R5" u.c; edit "u 20" x u.c; edit "u 21" x u.c; commit_all R5
+edit "u 19" "u 19 R6" u.c; commit_all R6
+must_fail carve drop HEAD~1 u.c "o20-21,n20-21"
+expect_known no overlapping
+# the same lines once: two hunks, both sure
+git reset -q --hard "$ubase"
+edit "u 2" "u 2 R5" u.c; edit "u 20" "u 20 R5" u.c; edit "u 21" "u 21 R5" u.c
+commit_all R5
+edit x "x R6" u.c; commit_all R6
+must_fail carve drop HEAD~1 u.c "o20-21,n20-21"
+expect_known yes "once"
+# a line gone in R5 that its drop adds back: nothing to match
+git reset -q --hard "$ubase"
+edit "u 2" "u 2 R5" u.c; awk '$0 != "u 20"' u.c >u.tmp && mv u.tmp u.c
+commit_all R5
+edit "u 21" "u 21 R6" u.c; commit_all R6
+must_fail carve drop HEAD~1 u.c "o20"
+expect_known no "only adds"
+# lines twice in the commit and once in the tip, since a later commit
+# took away the ones meant: the one left is another
+git reset -q --hard "$ubase"
+edit "u 2" "u 2 R5" u.c; edit "u 20" x u.c; commit_all R5
+awk 'NR == 19 { print "u 19 R6"; next } NR != 20' u.c >u.tmp && mv u.tmp u.c
+commit_all R6
+[ "$(grep -c '^x$' u.c)" = 1 ] || fail "R6: not one x left"
+must_fail carve drop HEAD~1 u.c "o20,n20"
+expect_known no "once in the tip only"
 exit 0

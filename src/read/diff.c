@@ -286,6 +286,23 @@ void fdiff_dup(const struct fdiff *src, struct fdiff *dst)
 	*p = '\0';
 }
 
+char *fdiff_blob(const struct fdiff *fd, bool new_side)
+{
+	size_t i;
+
+	for (i = 0; fd && i < fd->nhdr; i++) {
+		const char *h = fd->hdr[i], *dots;
+
+		if (strncmp(h, "index ", 6) || !(dots = strstr(h, "..")))
+			continue;
+		if (!new_side)
+			return xstrndup(h + 6, dots - (h + 6));
+		dots += 2;
+		return xstrndup(dots, strcspn(dots, " \n"));
+	}
+	return NULL;
+}
+
 void fdiff_free_array(struct fdiff *fd, size_t n)
 {
 	size_t i;

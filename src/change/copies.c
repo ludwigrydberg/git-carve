@@ -68,22 +68,6 @@ static struct copy_cache *copies(struct repo *r)
 	return r->copies;
 }
 
-/* The new side's blob id in the diff's "index <old>..<new>" line. */
-static char *new_blob_of(const struct fdiff *fd)
-{
-	size_t i;
-
-	for (i = 0; fd && i < fd->nhdr; i++) {
-		const char *h = fd->hdr[i], *dots;
-
-		if (strncmp(h, "index ", 6) || !(dots = strstr(h, "..")))
-			continue;
-		dots += 2;
-		return xstrndup(dots, strcspn(dots, " \n"));
-	}
-	return NULL;
-}
-
 static int blob_cmp(const void *a, const void *b)
 {
 	return strcmp(((const struct head_blob *)a)->oid,
@@ -182,7 +166,7 @@ char *copy_source(struct repo *r, const char *path, bool cached,
 {
 	struct copy_cache *c = copies(r);
 	struct strbuf spec = STRBUF_INIT;
-	char *sha = new_blob_of(fd);
+	char *sha = fdiff_blob(fd, true);
 	size_t lo = 0, hi, k, sl;
 	char *src = NULL;
 

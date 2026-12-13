@@ -15,6 +15,7 @@
 #include <unistd.h>
 
 #include "read/diff.h"
+#include "read/linesonce.h"
 #include "change/index.h"
 #include "change/patch.h"
 #include "change/treebuild.h"
@@ -244,11 +245,9 @@ static bool at_break(struct repo *r)
 static void expected_tree(struct repo *r, const char *tip, bool index_is_tip,
 			  int change, struct strbuf *out)
 {
-	struct strbuf envs = STRBUF_INIT, patch = STRBUF_INIT, e = STRBUF_INIT;
+	struct strbuf envs = STRBUF_INIT, patch = STRBUF_INIT;
 	char *idx = carve_path(r, "move-index");
 	const char *env[] = { NULL, NULL };
-	struct argv a = ARGV_INIT;
-	struct run_opts o = { 0 };
 
 	sb_reset(out);
 	unlink(idx);
@@ -273,30 +272,18 @@ static void expected_tree(struct repo *r, const char *tip, bool index_is_tip,
 	} else if (git_env(r, env, NULL, "read-tree", tip, NULL)) {
 		goto out;
 	}
-	if (change) {
-		/* the lines gone from the tip (1), or changed in it (2) */
-		if (state_read(r, change == 1 ? "remove" : "add", &patch))
-			goto out;
-		o.env = env;
-		o.in = patch.buf;
-		o.inlen = patch.len;
-		argv_pushl(&a, "apply", "--cached", NULL);
-		if (change == 1)
-			argv_push(&a, "--reverse");
-		argv_pushl(&a, "--whitespace=nowarn", "-", NULL);
-		if (run_git(&a, &o, NULL, &e))
-			goto out;
-	}
+	/* the lines gone from the tip (1), or changed in it (2) */
+	if (change && (state_read(r, change == 1 ? "remove" : "add", &patch) ||
+		       apply_lines(r, env, tip, &patch, change == 1)))
+		goto out;
 	git_env(r, env, out, "write-tree", NULL);
 	sb_rtrim(out);
 out:
 	sb_reset(&r->err);
 	unlink(idx);
 	free(idx);
-	argv_clear(&a);
 	sb_release(&envs);
 	sb_release(&patch);
-	sb_release(&e);
 }
 
 /*
