@@ -15,6 +15,8 @@ path_without_git "$tmp/nogit"
 mkdir -p "$tmp/gitdir"
 ln -s "$(command -v git)" "$tmp/gitdir/git"
 mkfifo "$tmp/in"
+# there before serve opens it, so that request counts its lines
+: >"$tmp/out"
 PATH=$tmp/gitdir:$tmp/nogit "$SERVE" <"$tmp/in" >"$tmp/out" 2>"$tmp/err" &
 pid=$!
 exec 3>"$tmp/in"
