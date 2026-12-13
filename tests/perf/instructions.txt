@@ -39,7 +39,7 @@ absorb-plan 504060
 absorb 2891217
 move 1284939
 drop 1456725
-edit 1308439
+edit 1386117
 reword 1115963
 fixup-to 2597106
 undo 1409695
@@ -57,7 +57,7 @@ continue-2 1322087
 continue-keep 994403
 fixup-to-conflict2 2747640
 abort 1462726
-move-into 2051623
+move-into 2188104
 unstage-move 1652260
 stage-move 1596700
 set-staged 1823473
