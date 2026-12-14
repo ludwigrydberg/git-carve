@@ -70,13 +70,14 @@ static long elapsed_ms(const struct timespec *t0)
 	       (t.tv_nsec - t0->tv_nsec) / 1000000;
 }
 
-/* What one read() of a child takes at most. */
+/* What one read() of a child takes at most when nothing keeps it. */
 #define PIECE 65536
 
 /*
  * One read of the child's fd into the buffer that keeps it (out for the
  * output fd, errb for the errors), or into buf (PIECE bytes) when none
- * does. The lines of the output read are added to *lines if not NULL.
+ * does. A buffer starts at 4 KiB, as most gits print a few lines. The
+ * lines of the output read are added to *lines if not NULL.
  */
 static ssize_t read_child(int fd, int out_fd, struct strbuf *out,
 			  struct strbuf *errb, char *buf, size_t *lines)
@@ -85,7 +86,7 @@ static ssize_t read_child(int fd, int out_fd, struct strbuf *out,
 	size_t had = into ? into->len : 0;
 	ssize_t n;
 
-	n = into ? sb_read(fd, into, PIECE) : read(fd, buf, PIECE);
+	n = into ? sb_read(fd, into, 4096) : read(fd, buf, PIECE);
 	if (n > 0 && lines && fd == out_fd)
 		*lines += count_lines(into ? into->buf + had : buf, (size_t)n);
 	return n;

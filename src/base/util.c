@@ -67,10 +67,11 @@ char *xstrndup(const char *s, size_t n)
 void sb_reserve(struct strbuf *sb, size_t extra)
 {
 	size_t need = sb->len + extra + 1;
-	bool fresh = !sb->buf;
+	bool fresh;
 
 	if (need <= sb->alloc && sb->buf)
 		return;
+	fresh = !sb->buf;
 	if (sb->alloc * 2 > need)
 		need = sb->alloc * 2;
 	if (need < 64)
@@ -99,9 +100,13 @@ void sb_adds(struct strbuf *sb, const char *s)
 	sb_add(sb, s, strlen(s));
 }
 
+/* As sb_add, without a call per character while there is room. */
 void sb_addch(struct strbuf *sb, char c)
 {
-	sb_add(sb, &c, 1);
+	if (!sb->buf || sb->len + 1 >= sb->alloc)
+		sb_reserve(sb, 1);
+	sb->buf[sb->len++] = c;
+	sb->buf[sb->len] = '\0';
 }
 
 void sb_vaddf(struct strbuf *sb, const char *fmt, va_list ap)
