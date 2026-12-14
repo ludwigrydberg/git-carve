@@ -929,6 +929,21 @@ commits the rest with the original message.
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,
 fixups, squash, discarding lines and taking a side of a conflict.
+The keys do the same from every pane: in the Series pane, on the work
+tree row,
+.BR Space ,
+.B d
+and
+.B t
+act on the file of the Files cursor as in the Files pane, and
+.B e
+on a commit rewords it, each with its entry. On a commit there
+.BR Space ,
+.BR d ,
+.B t
+and
+.B O
+are refused: its lines and files move from the Diff and Files panes.
 .B u
 reverts the newest entry, and HEAD and the index go back to what they
 were before it. Undoing a commit is

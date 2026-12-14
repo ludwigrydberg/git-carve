@@ -22,7 +22,9 @@ tui_start() {
 	: >"$tmp/idle"
 	tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x "${TUI_W:-120}" -y "${TUI_H:-40}" \
 		-s t "LC_ALL=${TUI_LOCALE:-C} TERM=${TUI_TERM:-screen} \
-		GIT_CARVE_IDLE=$tmp/idle ${TUI_ENV} \
+		GIT_CARVE_IDLE=$tmp/idle \
+		GIT_CARVE_TEST_FLAGS=check-undo${GIT_CARVE_TEST_FLAGS:+,$GIT_CARVE_TEST_FLAGS} \
+		${TUI_ENV} \
 		$CARVE 2>>$tmp/tui.err" ||
 		fail "tmux new-session"
 	trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
@@ -230,12 +232,15 @@ wait_fcur() {
 	fail "Files cursor not on '$1'"
 }
 
-# The TUI's stderr goes to $tmp/tui.err, where sanitizer reports end up.
+# The TUI's stderr goes to $tmp/tui.err, where sanitizer reports end up,
+# and those of check-undo: a key that changed the repository without an
+# undo entry (act_table.c).
 check_sanitizers() {
-	if grep -q -e 'runtime error' -e 'Sanitizer' "$tmp/tui.err" 2>/dev/null
+	if grep -q -e 'runtime error' -e 'Sanitizer' -e '^check-undo:' \
+		"$tmp/tui.err" 2>/dev/null
 	then
 		cat "$tmp/tui.err" >&2
-		fail "sanitizer report from the TUI"
+		fail "sanitizer or check-undo report from the TUI"
 	fi
 }
 

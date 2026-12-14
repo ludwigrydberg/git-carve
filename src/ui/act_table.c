@@ -4,6 +4,8 @@
  * are a few lines that call the others, and the file stays one table.
  */
 #include "ui/act_table.h"
+#include "base/statemark.h"
+#include "base/testpoint.h"
 #include "base/carvelock.h"
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
@@ -92,6 +94,30 @@ static bool commit_lines(void)
 }
 
 /*
+ * Where the line and file keys act, as their handlers decide it: with no
+ * diff pane active (the Files pane, or the Series pane on the work tree
+ * row) on the file of the Files cursor. undo_op asks the same, so that
+ * what is recorded cannot part from what is done.
+ */
+static bool on_file_row(void)
+{
+	return !active_dp();
+}
+
+/*
+ * A key that moves lines or files, on a commit of the Series pane. It
+ * has nothing to act on there (the commit's lines and files are in the
+ * Diff and Files panes) and is refused, where the Files cursor would
+ * otherwise reach the work tree's file of that name.
+ */
+static bool series_commit_key(enum action act)
+{
+	return ui.active == P_SERIES && ui.ccommit &&
+	       (act == ACT_STAGE || act == ACT_DISCARD || act == ACT_FIXUP ||
+		act == ACT_OURS);
+}
+
+/*
  * The operation an action is where the cursor is (one of the CLI's
  * commands), or OPER_NONE for actions that change nothing.
  */
@@ -100,13 +126,15 @@ static enum op_id undo_op(enum action act)
 	if (act == ACT_TRAILERS || (act == ACT_THEIRS && !t_takes_side()))
 		return OPER_TRAILER;
 	/*
-	 * the Series pane has no lines or files, but its commit keys (S, r,
-	 * c, s) are operations like anywhere else
+	 * e on a commit of the Series pane rewords it, on the work tree row
+	 * it writes the message
 	 */
-	if (ui.active == P_SERIES &&
-	    (act == ACT_REMOVE || act == ACT_STAGE || act == ACT_STAGE_FILE ||
-	     act == ACT_DISCARD || act == ACT_EDIT || act == ACT_FIXUP ||
-	     act == ACT_OURS || act == ACT_THEIRS))
+	if (ui.active == P_SERIES && act == ACT_EDIT)
+		return ui.ccommit ? OPER_REWORD : OPER_NONE;
+	/* Enter there goes to the commit, R works in Files only */
+	if ((ui.active == P_SERIES &&
+	     (act == ACT_STAGE_FILE || act == ACT_REMOVE)) ||
+	    series_commit_key(act))
 		return OPER_NONE;
 	switch (act) {
 	case ACT_REMOVE:
@@ -115,7 +143,7 @@ static enum op_id undo_op(enum action act)
 	case ACT_STAGE_FILE:
 		if (browse_commit())
 			return OPER_MOVE;
-		if (ui.active == P_FILES)
+		if (on_file_row())
 			return ui.fcur < ui.nitems && ui.items[ui.fcur].sec ==
 							      SEC_STAGED ?
 				       OPER_UNSTAGE_FILE :
@@ -124,7 +152,7 @@ static enum op_id undo_op(enum action act)
 	case ACT_DISCARD:
 		if (browse_commit())
 			return OPER_DROP;
-		return ui.active == P_FILES ? OPER_DISCARD_FILE : OPER_DISCARD;
+		return on_file_row() ? OPER_DISCARD_FILE : OPER_DISCARD;
 	case ACT_EDIT:
 		return commit_lines() ? OPER_EDIT : OPER_NONE;
 	case ACT_COMMIT:
@@ -659,6 +687,11 @@ static bool action_intercepted(enum action act, const struct dpane *dp)
 			"them, {edit} edits them");
 		return true;
 	}
+	if (series_commit_key(act)) {
+		set_msg(true, "a commit's lines and files move from the Diff "
+			      "and Files panes, not from the Series pane");
+		return true;
+	}
 	/*
 	 * on the Untracked section's row Enter and l unfold it and h folds
 	 * it, while Space stages all of it
@@ -674,11 +707,24 @@ static bool action_intercepted(enum action act, const struct dpane *dp)
 	return false;
 }
 
+/*
+ * The keys whose handlers can change the index, HEAD or the work tree.
+ * Without an undo operation they still take the lock, and with the test
+ * flag check-undo a change they make is reported, so that a case
+ * undo_op misses shows instead of going past undo.
+ */
+static bool may_change(enum action act)
+{
+	return act == ACT_STAGE || act == ACT_STAGE_FILE ||
+	       act == ACT_DISCARD || act == ACT_FIXUP || act == ACT_REMOVE ||
+	       (act == ACT_EDIT && (ui.ccommit || commit_lines()));
+}
+
 /* Whether act changes the repository: an operation, or one without undo. */
 static bool changes_repo(enum action act, const char *op)
 {
-	return op || act == ACT_UNDO || act == ACT_OURS || act == ACT_THEIRS ||
-	       act == ACT_IGNORE || act == ACT_FINISH;
+	return op || may_change(act) || act == ACT_UNDO || act == ACT_OURS ||
+	       act == ACT_THEIRS || act == ACT_IGNORE || act == ACT_FINISH;
 }
 
 bool handle_action(enum action act, int c)
@@ -731,9 +777,26 @@ bool handle_action(enum action act, int c)
 		quit = !((ui.split.active || ui.series.op != OP_NONE) &&
 			 !confirm(ASK_QUIT_IN_PROGRESS " [y/N] "));
 	} else if (act < NACTIONS && action_fn[act]) {
+		size_t was = 0, is = 0;
+		char *mark = !op && may_change(act) && test_flag("check-undo") ?
+				     repo_state_mark(ui.r, ui.path, &was) :
+				     NULL;
+
 		ui.in_action = locked;
 		action_fn[act]();
 		ui.in_action = false;
+		if (mark) {
+			char *now = repo_state_mark(ui.r, ui.path, &is);
+
+			/* the status of -z has NULs, compared whole */
+			if (was != is || memcmp(mark, now, is))
+				fprintf(stderr,
+					"check-undo: %s changed the repository "
+					"without an undo entry\n",
+					actions[act].name);
+			free(now);
+			free(mark);
+		}
 	} else if (c == KEY_DOWN || c == KEY_UP) {
 		/* arrows always move, whatever the key map says */
 		move_cursor(c == KEY_DOWN ? 1 : -1);

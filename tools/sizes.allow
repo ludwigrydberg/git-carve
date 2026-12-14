@@ -9,5 +9,5 @@ src/ops/movefast.c 632
 src/ops/split.c 1240
 src/ops/undo.c 1601
 src/shared/rebase.c 655
-src/ui/act_table.c 626
+src/ui/act_table.c 664
 src/ui/view/state.c 614
