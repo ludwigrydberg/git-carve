@@ -43,6 +43,11 @@ int rebase_amend_follow(struct repo *r, const char *was, const char *now);
 
 /* The commit the rebase in progress replays onto, or NULL. */
 char *rebase_onto(struct repo *r);
+/*
+ * Refuses (-1) to go on with the rebase in progress when what it rewrites,
+ * onto..orig-head, has become published since it began (publish.h).
+ */
+int rebase_refuse_published(struct repo *r);
 
 /*
  * A rebase you started is in progress, not one of git carve's (a split of
@@ -87,13 +92,12 @@ int count_conflicts(struct repo *r);
 int check_replayed(struct repo *r, const char *old_ids, const char *range);
 
 /*
- * The series is the commits of HEAD that are not upstream yet. It ends at
- * HEAD's upstream, else at what the remote-tracking branches have. Pushes
- * the revisions for git log or rev-list onto a ("HEAD" and "^<upstream>",
- * or "HEAD --not --remotes") and returns 0. With neither an upstream nor a
- * remote-tracking branch it pushes "-n SERIES_MAX HEAD" and returns 1.
- * name, if not NULL, gets what to call the end, such as "origin/main" or
- * "pushed".
+ * The series is the commits of HEAD that are neither upstream nor
+ * published (publish.h). Pushes the revisions for git log or rev-list onto
+ * a ("HEAD --not [<upstream>]" and publish_args) and returns 0. With
+ * neither an upstream nor a remote-tracking branch it pushes "-n
+ * SERIES_MAX HEAD --not --tags" and returns 1. name, if not NULL, gets
+ * what to call the end, such as "origin/main" or "published".
  */
 #define SERIES_MAX 200
 int series_revs(struct repo *r, struct argv *a, char **name);
@@ -112,20 +116,8 @@ int series_older(struct repo *r, const struct strbuf *log, int n,
 		 struct strbuf *out);
 
 /*
- * Where the series of tip ends without an upstream: at the default branch
- * of the remote (repo_remote_head), or above it at the newest
- * remote-tracking branch with a commit of someone else's since the end
- * below it. One with only your commits since then (by your committer
- * email) is a push of yours, such as a branch for CI, and the series goes
- * on below it. One git log. Returns the end, a commit id or a ref name,
- * *name what to call it and *count the first-parent commits above it, or
- * NULL without a default branch: the series then ends at every
- * remote-tracking branch.
- */
-char *series_end(struct repo *r, const char *tip, char **name, long *count);
-/*
- * How many first-parent commits of tip are not in base, or in no
- * remote-tracking branch when base is NULL. -1 when git cannot tell.
+ * How many first-parent commits of tip are neither in base (if not NULL)
+ * nor published (publish.h). -1 when git cannot tell.
  */
 long series_count(struct repo *r, const char *tip, const char *base);
 

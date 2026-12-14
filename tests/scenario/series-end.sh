@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Without an upstream the series ends at the remote's default branch
-# (origin/HEAD), or above it at a remote branch with commits of someone
-# else's, such as a tree you based your branch on. A remote branch with
-# only your commits, such as one pushed for CI, does not end it. Without a
-# default branch it ends at every remote branch as before.
+# The series ends at the newest published commit: one a tag or a
+# remote-tracking branch has, unless all the remote branches that have it
+# match carve.rewritableRemote. Tags and the remote's default branch
+# always count. A tag on a release branch that moved on ends it too, as
+# a gdb release tag did, where the series ran down 298 released commits.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -39,31 +39,74 @@ done
 # a tree of someone else's ends it
 series net/main "mine 3" "mine 2" "mine 1"
 
-# a push of yours does not
+# a push of yours ends it too, as nothing says it may be rewritten
 git update-ref refs/remotes/origin/ci HEAD~1
-series net/main "mine 3" "mine 2" "mine 1"
-
-# a branch with their commit under it, with no branch of theirs left,
-# is taken for theirs
-git update-ref -d refs/remotes/net/main
 series origin/ci "mine 3"
 
-# with only yours since the default branch it is a push of yours
+# unless a pattern says so, as the only remote branch that has them
+git config --add carve.rewritableRemote 'origin/c*'
+series net/main "mine 3" "mine 2" "mine 1"
+git config --unset-all carve.rewritableRemote
+git config --add carve.rewritableRemote refs/remotes/origin/ci
+series net/main "mine 3" "mine 2" "mine 1"
+
+# another branch with the same commit keeps it published
+git update-ref refs/remotes/net/other HEAD~1
+series net/other "mine 3"
+git update-ref -d refs/remotes/net/other
+
+# the branch you started from moved on: its commit stays published
+git update-ref -d refs/remotes/net/main
+git checkout -q -b moved HEAD~3
+echo x >x
+(GIT_COMMITTER_EMAIL=them@x && export GIT_COMMITTER_EMAIL && commit_all later)
+git update-ref refs/remotes/net/rel HEAD
+git checkout -q -
+series published "mine 3" "mine 2" "mine 1"
+git update-ref -d refs/remotes/net/rel
+git update-ref refs/remotes/net/main HEAD~3
+
+# the default branch always, a pattern that takes it in or not
+git config --add carve.rewritableRemote 'origin/*'
+git update-ref refs/remotes/origin/main HEAD~1
+series origin/main "mine 3"
+git update-ref refs/remotes/origin/main HEAD~4
+git config --unset-all carve.rewritableRemote
+
+# a tag on the release branch that moved on, light or annotated
+git config --add carve.rewritableRemote origin/ci
+git tag v1 HEAD~2
+series v1 "mine 3" "mine 2"
+git tag -d v1 >/dev/null
+git tag -a -m "release" v2 HEAD~1
+series v2 "mine 3"
+git tag -d v2 >/dev/null
+
+# A-B-C-D-E-F-G: v1.0 at B, origin/ci at E (rewritable), the default
+# branch at A. C to G are yours to rewrite, B is not. Someone's branch
+# at C ends it there.
+new_repo
+for c in A B C D E F G; do
+	echo "$c" >"$c"
+	commit_all "$c"
+done
+git update-ref refs/remotes/origin/main HEAD~6
+git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+git tag v1.0 HEAD~5
+git update-ref refs/remotes/origin/ci HEAD~2
+git config carve.rewritableRemote 'origin/ci'
+series v1.0 G F E D C
+git update-ref refs/remotes/net/x HEAD~4
+series net/x G F E D
+git update-ref -d refs/remotes/net/x
+
+# without any remote a tag still ends it
 git update-ref -d refs/remotes/origin/ci
-git update-ref refs/remotes/origin/main HEAD~3
-git update-ref refs/remotes/origin/ci HEAD~1
-series origin/main "mine 3" "mine 2" "mine 1"
-
-# your email from the config as well
-git config user.email t@t
-(unset GIT_COMMITTER_EMAIL &&
-	series origin/main "mine 3" "mine 2" "mine 1") || exit 1
-
-# without a default branch every remote branch ends it
 git symbolic-ref -d refs/remotes/origin/HEAD
-series pushed "mine 3"
-
-# the default branch of the only remote that has one
-git symbolic-ref refs/remotes/up/HEAD refs/remotes/origin/main
-series origin/main "mine 3" "mine 2" "mine 1"
+git update-ref -d refs/remotes/origin/main
+git tag v2.0 HEAD~1
+serve_one '{"op":"series"}'
+_got=$(grep -o '"subject":"[^"]*"' "$tmp/out" | sed 's/.*:"//; s/"$//' |
+	tr '\n' ' ')
+[ "$_got" = "G " ] || fail "without a remote the series is '$_got', not 'G '"
 exit 0

@@ -4,6 +4,7 @@
 #include "shared/trailers.h"
 #include "shared/message.h"
 #include "ui/ui_int.h"
+#include "shared/publish.h"
 #include "shared/rebase.h"
 #include "base/config.h"
 #include "base/catfile.h"
@@ -224,6 +225,36 @@ static char *upstream_of_head(struct repo *r)
 	return up ? up : xstrdup("");
 }
 
+/*
+ * The series of cnt commits ends at tip~cnt: a published commit, unless
+ * it is the upstream. Whether it ends there, so cnt counts the series.
+ */
+static bool published_end(struct repo *r, struct sview *s, long cnt)
+{
+	struct strbuf spec = STRBUF_INIT;
+	char *end;
+
+	if (cnt < 0)
+		return false;
+	sb_addf(&spec, "%s~%ld", s->tip, cnt);
+	end = repo_rev(r, spec.buf);
+	sb_release(&spec);
+	if (!end) {
+		/* down to the root: no end */
+		sb_reset(&r->err);
+		return false;
+	}
+	if (!s->base || strcmp(end, s->base)) {
+		free(s->base);
+		free(s->base_name);
+		s->base = end;
+		s->base_name = publish_name_at(r, end);
+	} else {
+		free(end);
+	}
+	return true;
+}
+
 int sv_open(struct repo *r, const char *range)
 {
 	const char *dots = range ? strstr(range, "..") : NULL;
@@ -277,13 +308,12 @@ int sv_open(struct repo *r, const char *range)
 			s->base = repo_rev(r, ui.upstream);
 			if (s->base)
 				s->base_name = short_ref(ui.upstream);
-		} else if (repo_has_remotes(r)) {
-			/* the default branch, or a branch of someone else's */
-			char *end = series_end(r, s->tip, &s->base_name, &cnt);
-
-			s->base = end ? repo_rev(r, end) : NULL;
-			counted = s->base != NULL;
-			free(end);
+		}
+		/* down to the newest published commit (publish.h) */
+		if (s->base || repo_has_remotes(r) ||
+		    repo_has_refs(r, "refs/tags")) {
+			cnt = series_count(r, s->tip, s->base);
+			counted = published_end(r, s, cnt);
 		}
 	}
 	sb_reset(&r->err);
@@ -293,15 +323,6 @@ int sv_open(struct repo *r, const char *range)
 			cnt = series_count(r, s->tip, s->base);
 		s->inrange = cnt >= 0 ? (size_t)cnt : 1;
 		s->bounded = true;
-	} else if (!range && repo_has_remotes(r)) {
-		/* without an upstream, yours are what no remote branch has */
-		cnt = series_count(r, s->tip, NULL);
-		if (cnt >= 0) {
-			s->inrange = (size_t)cnt;
-			s->bounded = true;
-			free(s->base_name);
-			s->base_name = xstrdup("pushed");
-		}
 	}
 	/* the range, at least its tip */
 	sv_load(s->inrange > SV_CHUNK ? SV_CHUNK : s->inrange ? s->inrange : 1);

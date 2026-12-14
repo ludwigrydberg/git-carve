@@ -183,10 +183,7 @@ struct sview {
 	char *right;	 /* the tip as given (HEAD by default) */
 	char *base;	 /* what it leaves out (the upstream), or NULL */
 	char *base_name; /* e.g. origin/master, for the divider */
-	/*
-	 * the range ends below, at base or without an upstream at what the
-	 * remote-tracking branches have ("pushed")
-	 */
+	/* the range ends below, at base: the upstream or published */
 	bool bounded;
 	bool own;     /* tip is HEAD */
 	char **ids;   /* newest first */

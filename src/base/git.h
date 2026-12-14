@@ -172,8 +172,12 @@ int repo_git_gone(struct repo *r, int rc);
 void repo_on_release(struct repo *r, void (*fn)(struct repo *r));
 /* What the operation changed: status_paths, as n paths (none: NULL, 0). */
 void repo_status_paths(struct repo *r, const char *const *paths, size_t n);
-/* Whether the repository has remote-tracking branches, usually without git. */
-bool repo_has_remotes(struct repo *r);
+/*
+ * Whether the repository has refs under dir_name ("refs/remotes",
+ * "refs/tags"), usually without git.
+ */
+bool repo_has_refs(struct repo *r, const char *dir_name);
+#define repo_has_remotes(r) repo_has_refs(r, "refs/remotes")
 /* After repo_err(), keep what git printed as the error's detail. */
 void repo_err_detail(struct repo *r, const struct strbuf *out);
 void repo_warn(struct repo *r, const char *fmt, ...) PRINTF_LIKE(2, 3);

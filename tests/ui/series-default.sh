@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# Without an upstream the Series pane ends the series at the remote's
-# default branch, below a branch pushed for CI with only your commits.
+# Without an upstream the Series pane ends the series at the newest
+# published commit: at a branch pushed for CI, unless carve.rewritableRemote
+# names it, and then at the remote's default branch.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -15,6 +16,12 @@ for n in 1 2 3; do
 done
 git update-ref refs/remotes/origin/ci HEAD~1
 
+TUI_W=110 TUI_H=34 tui_start
+wait_screen "Series: HEAD"
+wait_screen " -- origin/ci --"
+tui_quit
+
+git config carve.rewritableRemote 'origin/ci'
 TUI_W=110 TUI_H=34 tui_start
 wait_screen "Series: HEAD"
 wait_screen " -- origin/main --"

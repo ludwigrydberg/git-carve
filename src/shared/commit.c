@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "shared/commit.h"
+#include "shared/publish.h"
 #include "shared/message.h"
 #include "shared/opstate.h"
 #include "base/config.h"
@@ -22,6 +23,8 @@ int commit_run(struct repo *r, const struct commit_opts *o, const char *file,
 	struct argv a = ARGV_INIT;
 	int rc;
 
+	if (o->amend && publish_refuse_from(r, "HEAD"))
+		return -1;
 	if (mode == MSG_TEMPLATE || mode == MSG_EDIT_FILE) {
 		/*
 		 * Our templates keep their notes below a scissors line.
@@ -341,7 +344,7 @@ int commit_amend_owned(struct repo *r, const char *head,
 	int rc = -1;
 
 	*made = NULL;
-	if (refuse_git_op(r))
+	if (refuse_git_op(r) || publish_refuse_from(r, head))
 		return -1;
 	if (txn_begin(r, &t))
 		return -1;

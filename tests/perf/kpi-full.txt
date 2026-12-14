@@ -10,9 +10,9 @@ commit-one 8 0.96
 stage-all 7 0.56
 unstage-all 6 0.57
 commit-all 8 0.18
-split 16 0.35
+split 17 0.35
 split-abort 10 0.19
 reword 15 0.18
-undo-reword 10 0.19
+undo-reword 11 0.19
 drop 23 0.26
-undo-drop 15 0.18
+undo-drop 16 0.18

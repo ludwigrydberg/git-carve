@@ -142,11 +142,14 @@ The diff pane shows the unstaged changes of a file in Unstaged and the
 staged changes of a file in Staged. Space moves a line from one to the
 other.
 
-The **Series** pane shows your commits since the upstream branch. With
-no upstream set, it shows the commits since the remote's default
-branch (`origin/HEAD`), down to another remote branch with someone
-else's commits. A branch you pushed yourself, say for CI, does not end
-it. Without a default branch it shows the commits no remote branch has.
+The **Series** pane shows your commits since the upstream branch, down
+to the newest published commit at most. git carve never rewrites
+published history: every commit reachable from a tag or a
+remote-tracking branch, unless its only remote branches match
+`carve.rewritableRemote`. Tags and the remote's default branch always
+count, so a branch you started from a release tag ends at the tag. To
+rewrite a branch you pushed for CI, name it, for example
+`git config carve.rewritableRemote 'origin/ci/*'`.
 A `!` marks a commit without your Signed-off-by (when the others have
 it) or with a broken trailer block, and the status line says what is
 wrong. To choose a base for a session, run `git carve origin/main..`
@@ -285,6 +288,7 @@ Set these with `git config [--global] carve.<name> <value>`.
 | `carve.allFiles` | `true` | show the diffs of all files in one view at the start (`gD` toggles it) |
 | `carve.messagePane` | `true` | show the commit message pane at the start (`gc` toggles it) |
 | `carve.seriesPane` | `true` | set to `false` to start with the Series pane hidden |
+| `carve.rewritableRemote` | none | remote branches git carve may rewrite, such as `origin/ci/*` (a pattern, more than one allowed); every other pushed or tagged commit is never rewritten |
 | `carve.seriesStep` | `5` | how many older commits the Series pane loads at a time (1 to 10000) |
 | `carve.tabWidth` | `8` | tab width (1 to 16) |
 | `carve.asciiLines` | `false` | plain ASCII frames, for a broken locale over ssh |

@@ -5,6 +5,7 @@
  * stay one module for it.
  */
 #include "base/carvelock.h"
+#include "shared/publish.h"
 #include "base/indexfile.h"
 #include "change/cachetree.h"
 #include "change/snapshot.h"
@@ -1799,6 +1800,12 @@ static int revert_newest(struct repo *r, bool force, struct strbuf *done)
 		goto out;
 	}
 	e = &v[n - 1];
+	/* the commits it would take back, pushed since */
+	if (strcmp(e->before.head, e->after.head) &&
+	    publish_refuse(r,
+			   strcmp(e->before.head, "-") ? e->before.head : NULL,
+			   "HEAD"))
+		goto out;
 	/* another git (an editor's, a background status) may hold the index */
 	wait_index_lock(r);
 	if (e->patch) {

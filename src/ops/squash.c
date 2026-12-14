@@ -4,6 +4,7 @@
  * the tree of the series kept.
  */
 #include "ops/squash.h"
+#include "shared/publish.h"
 #include "shared/trailers.h"
 #include "shared/rewrite.h"
 #include "shared/treeseq.h"
@@ -418,6 +419,8 @@ int squash_run(struct repo *r, struct squash_plan *p)
 		return repo_err(r, REBASE_BUSY_MSG);
 	if (op_in_progress(r))
 		return repo_err(r, OP_BUSY_MSG);
+	if (publish_refuse_from(r, p->c[p->first].id))
+		return -1;
 	rc = squash_fast(r, p);
 	if (rc <= 0)
 		return rc;
@@ -595,10 +598,11 @@ int squash_into_plan(struct repo *r, const char *target, const char *const *ids,
 	for (i = 0; i < p->n; i++)
 		p->c[i].kind = 0;
 	t = index_of(p, v[0]);
-	if (t < 0) {
+	/* out of the series for being published: say so */
+	if (t < 0 && !publish_refuse_from(r, v[0]))
 		repo_err(r, NOT_IN_SERIES, v[0]);
+	if (t < 0)
 		goto out;
-	}
 	for (i = 1; i <= n; i++) {
 		long k = index_of(p, v[i]);
 

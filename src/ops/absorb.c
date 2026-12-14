@@ -105,9 +105,9 @@ static int range_commits(struct repo *r, const char *range, struct strbuf *out)
 	if (!out->len) {
 		rc = range ? repo_err(r, "no commits in %s", range) :
 			     repo_err(r, "no commits above %s",
-				      name && strcmp(name, "pushed") ?
+				      name && strcmp(name, "published") ?
 					      name :
-					      "the remote branches");
+					      "what is published");
 		goto out;
 	}
 	free(ab_cache(r)->key);

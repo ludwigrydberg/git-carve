@@ -7,6 +7,7 @@
  * branch, whatever their number.
  */
 #include "ops/trailer.h"
+#include "shared/publish.h"
 #include "base/catfile.h"
 #include "base/spawn.h"
 #include "base/config.h"
@@ -408,6 +409,11 @@ static int rewrite(struct repo *r, const struct argv *ids, long first,
 	if (first < 0 || (size_t)first >= ids->n || !ids->v) {
 		free(head);
 		return repo_err(r, "nothing to change");
+	}
+	if (publish_refuse_from(r, ids->v[first])) {
+		free(head);
+		sb_release(&tip);
+		return -1;
 	}
 	sb_addf(&tip, "%s^", ids->v[first]);
 	onto = first ? xstrdup(ids->v[first - 1]) : repo_rev(r, tip.buf);

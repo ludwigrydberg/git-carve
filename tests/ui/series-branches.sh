@@ -1,8 +1,9 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # The Series pane names the branches at its commits, local green and
-# remote-tracking red, but not HEAD's own. It ends the series where no
-# remote branch has it ("pushed"), and its title says what is shown, the
+# remote-tracking red, but not HEAD's own. It ends the series at the
+# newest published commit, named by its branch, and its title says what
+# is shown, the
 # work tree, HEAD, or a commit below it. Only the active pane title
 # gets a background in the default colour palette.
 . "$(dirname "$0")/../lib-tmux.sh"
@@ -22,7 +23,7 @@ TUI_W=110 TUI_H=34 tui_start
 wait_screen "M a.c"
 wait_screen "Series: work tree"
 wait_screen "~1 "
-wait_screen " -- pushed --"
+wait_screen " -- origin/main --"
 keys J J J J
 wait_screen "(master)"
 wait_screen "(origin/ma"
@@ -31,8 +32,8 @@ esc=$(printf '\033')
 row_sgr "master" | grep -q "$esc\[[0-9;]*32mmaster" || fail "local not green"
 row_sgr "origin/ma" | grep -q "$esc\[[0-9;]*31morigin/ma" ||
 	fail "remote not red"
-# the commits below the divider are pushed, and ~2 is the first of them
-screen | awk '/-- pushed --/ { d = 1 } d && /~2 / { ok = 1 } END { exit !ok }' ||
+# the commits below the divider are published, and ~2 is the first of them
+screen | awk '/-- origin\/main --/ { d = 1 } d && /~2 / { ok = 1 } END { exit !ok }' ||
 	fail "divider: $(screen | head -12)"
 keys K K K
 wait_screen "Series: HEAD"

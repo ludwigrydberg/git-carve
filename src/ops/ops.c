@@ -6,6 +6,7 @@
  * and give it up when no other operation is in progress.
  */
 #include "ops/ops.h"
+#include "shared/publish.h"
 #include "ops/move.h"
 #include "ops/series.h"
 #include "ops/fixup.h"
@@ -150,6 +151,9 @@ int op_continue(struct repo *r)
 		return split_finish(r, NULL);
 	if (!k)
 		return repo_err(r, "nothing in progress to continue");
+	/* refs fetched since it began */
+	if (rebase_refuse_published(r))
+		return -1;
 	return k->cont(r);
 }
 

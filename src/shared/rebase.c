@@ -6,6 +6,7 @@
  * and user configuration and hooks apply as usual.
  */
 #include "shared/rebase.h"
+#include "shared/publish.h"
 #include "shared/opstate.h"
 #include "base/spawn.h"
 #include "base/catfile.h"
@@ -88,18 +89,19 @@ out:
 	return rc;
 }
 
-char *rebase_onto(struct repo *r)
+/* rebase-merge/name or rebase-apply/name of the rebase in progress. */
+static char *rebase_file(struct repo *r, const char *name)
 {
-	static const char *const files[] = { "rebase-merge/onto",
-					     "rebase-apply/onto" };
+	static const char *const dirs[] = { "rebase-merge/", "rebase-apply/" };
 	struct strbuf path = STRBUF_INIT, sb = STRBUF_INIT;
 	char *res = NULL;
 	size_t i;
 
-	for (i = 0; i < ARRAY_SIZE(files) && !res; i++) {
+	for (i = 0; i < ARRAY_SIZE(dirs) && !res; i++) {
 		sb_reset(&path);
 		sb_reset(&sb);
-		git_dir_path(r, files[i], &path);
+		git_dir_path(r, dirs[i], &path);
+		sb_adds(&path, name);
 		if (!read_file(path.buf, &sb)) {
 			sb_rtrim(&sb);
 			if (sb.len)
@@ -109,6 +111,30 @@ char *rebase_onto(struct repo *r)
 	sb_release(&path);
 	sb_release(&sb);
 	return res;
+}
+
+char *rebase_onto(struct repo *r)
+{
+	return rebase_file(r, "onto");
+}
+
+int rebase_refuse_published(struct repo *r)
+{
+	char *onto, *orig;
+	int rc = 0;
+
+	if (!rebase_in_progress(r))
+		return 0;
+	onto = rebase_file(r, "onto");
+	orig = rebase_file(r, "orig-head");
+	if (!onto || !orig)
+		rc = repo_err(r, "cannot tell what the rebase rewrites: "
+				 "nothing rewritten");
+	else
+		rc = publish_refuse(r, onto, orig);
+	free(onto);
+	free(orig);
+	return rc;
 }
 
 /* The number in file name of $GIT_DIR, or 0. */
@@ -265,6 +291,8 @@ int check_series_commit(struct repo *r, const char *commit, char **full)
 			 id);
 		goto out;
 	}
+	if (publish_refuse_from(r, id))
+		goto out;
 	/* the commits above it are kept for list_commits while HEAD stays */
 	free(sl_cache(r)->id);
 	free(sl_cache(r)->head);
@@ -437,107 +465,6 @@ out:
 	return rc;
 }
 
-/*
- * The name of a remote-tracking branch in decorations d ("nn/main,
- * nn/HEAD"), one that is not a HEAD if there is one, into out.
- */
-static void deco_name(const char *d, size_t len, struct strbuf *out)
-{
-	const char *end = d + len, *p = d;
-
-	sb_reset(out);
-	while (p < end) {
-		const char *comma = memchr(p, ',', (size_t)(end - p));
-		size_t n = (size_t)((comma ? comma : end) - p);
-		bool head = n >= 5 && !memcmp(p + n - 5, "/HEAD", 5);
-
-		if (!out->len || !head) {
-			sb_reset(out);
-			sb_add(out, p, n);
-			if (!head)
-				return;
-		}
-		p = comma ? comma + 2 : end;
-	}
-}
-
-char *series_end(struct repo *r, const char *tip, char **name, long *count)
-{
-	struct strbuf out = STRBUF_INIT, spec = STRBUF_INIT, nm = STRBUF_INIT;
-	const char *me = getenv("GIT_COMMITTER_EMAIL"), *p, *l, *stop;
-	char *def = repo_remote_head(r), *end = NULL;
-	size_t n = 0, cap = 0, len, k;
-	const char **lines = NULL;
-	bool foreign = false;
-	size_t *lens = NULL;
-	long cut = -1;
-
-	*name = NULL;
-	if (!def)
-		return NULL;
-	if (!me || !*me)
-		me = repo_config(r, "user.email");
-	sb_addf(&spec, "%s..%s", def, tip);
-	if (git_out(r, &out, "log", "--first-parent", "--no-show-signature",
-		    "--format=%H%x00%ce%x00%D", "--decorate-refs=refs/remotes/",
-		    spec.buf, "--", NULL)) {
-		/* a default branch that is gone: every remote, as before */
-		sb_reset(&r->err);
-		goto out;
-	}
-	/* newest first, walked from the oldest up */
-	p = out.buf;
-	while ((l = next_line(&p, out.buf + out.len, &len))) {
-		if (n == cap) {
-			cap = cap ? 2 * cap : 64;
-			lines = xrealloc(lines, cap * sizeof(*lines));
-			lens = xrealloc(lens, cap * sizeof(*lens));
-		}
-		lens[n] = len;
-		lines[n++] = l;
-	}
-	for (k = n; k-- > 0;) {
-		const char *ce, *deco;
-
-		l = lines[k];
-		stop = l + lens[k];
-		ce = memchr(l, '\0', (size_t)(stop - l));
-		deco = ce ? memchr(ce + 1, '\0', (size_t)(stop - ce - 1)) :
-			    NULL;
-		if (!deco)
-			continue;
-		ce++;
-		deco++;
-		if (!me || (size_t)(deco - 1 - ce) != strlen(me) ||
-		    strncasecmp(ce, me, strlen(me)))
-			foreign = true;
-		if (deco < stop && foreign) {
-			/* a branch of someone else's: the series is above */
-			cut = (long)k;
-			deco_name(deco, (size_t)(stop - deco), &nm);
-			foreign = false;
-		}
-	}
-	if (cut >= 0) {
-		end = xstrndup(lines[cut], 40);
-		end[strcspn(end, "\0")] = '\0';
-		*name = sb_detach(&nm);
-		*count = cut;
-	} else {
-		end = xstrdup(def);
-		*name = xstrdup(def + strlen("refs/remotes/"));
-		*count = (long)n;
-	}
-out:
-	free(def);
-	free(lines);
-	free(lens);
-	sb_release(&out);
-	sb_release(&spec);
-	sb_release(&nm);
-	return end;
-}
-
 int series_revs(struct repo *r, struct argv *a, char **name)
 {
 	char *up = repo_upstream(r);
@@ -545,40 +472,58 @@ int series_revs(struct repo *r, struct argv *a, char **name)
 
 	if (name)
 		*name = NULL;
-	if (up) {
-		argv_push(a, "HEAD");
-		argv_push(a, "--not");
-		argv_push(a, up);
+	if (up || repo_has_remotes(r)) {
+		argv_pushl(a, "HEAD", "--not", NULL);
+		if (up)
+			argv_push(a, up);
+		publish_args(r, a);
 		if (name)
-			*name = xstrdup(up +
-					(starts_with(up, "refs/remotes/") ? 13 :
-					 starts_with(up, "refs/heads/")	  ? 11 :
-									    0));
+			*name = up ? xstrdup(up +
+					     (starts_with(up, "refs/remotes/") ?
+						      13 :
+					      starts_with(up, "refs/heads/") ?
+						      11 :
+						      0)) :
+				     xstrdup("published");
 		free(up);
 		return 0;
 	}
-	if (repo_has_remotes(r)) {
-		char *nm, *end;
-		long cnt;
-
-		end = series_end(r, "HEAD", &nm, &cnt);
-		if (end) {
-			argv_pushl(a, "HEAD", "--not", end, NULL);
-			free(end);
-			if (name)
-				*name = nm;
-			else
-				free(nm);
-			return 0;
-		}
-		argv_pushl(a, "HEAD", "--not", "--remotes", NULL);
-		if (name)
-			*name = xstrdup("pushed");
-		return 0;
-	}
+	/* no remote: a tag still ends it */
 	snprintf(num, sizeof(num), "-n%d", SERIES_MAX);
-	argv_pushl(a, num, "HEAD", NULL);
+	argv_pushl(a, num, "HEAD", "--not", "--tags", NULL);
 	return 1;
+}
+
+/*
+ * The series of log ends under its oldest commit (HEAD if it is empty).
+ * Unless that is the upstream *name, call it by the tag or branch that has
+ * it published.
+ */
+static void name_end(struct repo *r, const struct strbuf *log, char **name)
+{
+	const char *p = sb_str(log), *l, *last = NULL, *us;
+	char *end = NULL, *up = NULL;
+	size_t len, last_len = 0;
+
+	while ((l = next_line(&p, sb_str(log) + log->len, &len))) {
+		last = l;
+		last_len = len;
+	}
+	us = last ? memchr(last, '\x1f', last_len) : NULL;
+	/* its first parent, none for a root */
+	if (us && us[1] != '\x1f' && us[1] != ' ')
+		end = xstrndup(us + 1, strcspn(us + 1, " \x1f\n"));
+	else if (!last)
+		end = repo_rev(r, "HEAD");
+	if (strcmp(*name, "published"))
+		up = repo_rev(r, *name);
+	if (end && !(up && !strncmp(up, end, strlen(up)))) {
+		free(*name);
+		*name = publish_name_at(r, end);
+	}
+	sb_reset(&r->err);
+	free(end);
+	free(up);
 }
 
 int series_list(struct repo *r, struct strbuf *out, char **base)
@@ -594,7 +539,11 @@ int series_list(struct repo *r, struct strbuf *out, char **base)
 	argv_push(&a, "--");
 	rc = git_argv(r, &a, out, NULL);
 	argv_clear(&a);
-	return rc ? repo_err(r, "cannot list the series") : 0;
+	if (rc)
+		return repo_err(r, "cannot list the series");
+	if (base && *base)
+		name_end(r, out, base);
+	return 0;
 }
 
 int series_older(struct repo *r, const struct strbuf *log, int n,
@@ -625,21 +574,22 @@ int series_older(struct repo *r, const struct strbuf *log, int n,
 
 long series_count(struct repo *r, const char *tip, const char *base)
 {
-	struct strbuf spec = STRBUF_INIT;
-	char *cnt;
-	long n;
+	struct strbuf out = STRBUF_INIT;
+	struct argv a = ARGV_INIT;
+	long n = -1;
 
-	if (base) {
-		sb_addf(&spec, "^%s", base);
-		cnt = git_line(r, "rev-list", "--count", "--first-parent", tip,
-			       spec.buf, NULL);
-	} else {
-		cnt = git_line(r, "rev-list", "--count", "--first-parent", tip,
-			       "--not", "--remotes", NULL);
+	argv_pushl(&a, "rev-list", "--count", "--first-parent", tip, "--not",
+		   NULL);
+	if (base)
+		argv_push(&a, base);
+	publish_args(r, &a);
+	argv_push(&a, "--");
+	if (!git_argv(r, &a, &out, NULL)) {
+		sb_rtrim(&out);
+		n = number_or(sb_str(&out), -1);
 	}
-	n = number_or(cnt, -1);
-	free(cnt);
-	sb_release(&spec);
+	argv_clear(&a);
+	sb_release(&out);
 	return n;
 }
 

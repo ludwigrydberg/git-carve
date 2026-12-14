@@ -659,10 +659,10 @@ char *repo_git_path_dup(struct repo *r, const char *name)
 	return p ? xstrdup(p) : NULL;
 }
 
-bool repo_has_remotes(struct repo *r)
+bool repo_has_refs(struct repo *r, const char *dir_name)
 {
-	const char *dir = repo_git_path(r, "refs/remotes");
-	struct strbuf data = STRBUF_INIT;
+	struct strbuf data = STRBUF_INIT, pat = STRBUF_INIT;
+	const char *dir = repo_git_path(r, dir_name);
 	const char *packed;
 	bool any = false;
 	DIR *d;
@@ -671,13 +671,15 @@ bool repo_has_remotes(struct repo *r)
 
 	/* the reftable backend keeps no files, ask git */
 	if (git_path_exists(r, "reftable")) {
-		char *one = git_line(r, "for-each-ref", "--count=1",
-				     "--format=%(refname)", "refs/remotes/",
-				     NULL);
+		char *one;
 
+		sb_addf(&pat, "%s/", dir_name);
+		one = git_line(r, "for-each-ref", "--count=1",
+			       "--format=%(refname)", pat.buf, NULL);
 		any = one && *one;
 		free(one);
 		sb_reset(&r->err);
+		sb_release(&pat);
 		return any;
 	}
 	if (dir && (d = opendir(dir))) {
@@ -687,9 +689,11 @@ bool repo_has_remotes(struct repo *r)
 			any = e->d_name[0] != '.';
 		closedir(d);
 	}
+	sb_addf(&pat, " %s/", dir_name);
 	if (!any && packed && !read_file(packed, &data))
-		any = strstr(sb_str(&data), " refs/remotes/") != NULL;
+		any = strstr(sb_str(&data), pat.buf) != NULL;
 	sb_release(&data);
+	sb_release(&pat);
 	return any;
 }
 

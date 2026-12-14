@@ -8,6 +8,7 @@
  * stay together.
  */
 #include "shared/commit.h"
+#include "shared/publish.h"
 #include "ops/split.h"
 #include "shared/message.h"
 #include "read/status.h"
@@ -788,7 +789,8 @@ int split_start(struct repo *r, const char *commit)
 	if (check_no_operation(r, !commit))
 		goto out;
 	if (!commit) {
-		rc = split_here(r, "head");
+		if (!publish_refuse_from(r, "HEAD"))
+			rc = split_here(r, "head");
 		goto out;
 	}
 

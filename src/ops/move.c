@@ -5,6 +5,7 @@
  * and its rollback, which keeps them in one module.
  */
 #include "ops/move.h"
+#include "shared/publish.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -1483,6 +1484,17 @@ int move_lines(struct repo *r, const struct move_req *m, struct strbuf *msg)
 	head = repo_rev(r, "HEAD");
 	full = resolve_commit(r, m->commit);
 	sb_reset(&r->err);
+	/*
+	 * The paths without check_series_commit: HEAD (a new commit before
+	 * it leaves its parent as it is), and in your rebase the commit and
+	 * where its lines go
+	 */
+	if (head && full && !strcmp(head, full) && publish_refuse_from(r, full))
+		goto out;
+	if (head && full && strcmp(head, full) && foreign_rebase(r) &&
+	    (publish_refuse_from(r, full) ||
+	     (m->dest && publish_refuse_from(r, m->dest))))
+		goto out;
 	if (head && full && !strcmp(head, full) &&
 	    (m->how == MOVE_OUT || m->how == MOVE_DROP ||
 	     m->how == MOVE_REWORD)) {

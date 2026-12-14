@@ -10,9 +10,9 @@ commit-one 8 -
 stage-all 7 -
 unstage-all 6 -
 commit-all 8 -
-split 16 -
+split 17 -
 split-abort 10 -
 reword 18 -
-undo-reword 10 -
+undo-reword 11 -
 drop 24 -
-undo-drop 15 -
+undo-drop 16 -

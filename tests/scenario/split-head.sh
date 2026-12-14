@@ -71,13 +71,17 @@ git rev-parse -q --verify refs/worktree/carve/orig >/dev/null && fail "ref left"
 [ -d .git/carve ] && fail "state left"
 carve split --status | grep -q 'no split in progress' || fail "status end"
 
-# splitting a pushed commit warns (but works)
+# a pushed commit is not split (published history)
 git init -q --bare "$tmp/remote.git"
 git remote add origin "$tmp/remote.git"
 git push -q -u origin main 2>/dev/null || fail "push"
-carve split >"$tmp/out" 2>"$tmp/err" || fail "split pushed"
-grep -q "already in the upstream" "$tmp/err" || fail "no pushed warning"
-carve split --abort >/dev/null || fail "abort pushed"
+pushed=$(git rev-parse HEAD)
+must_fail carve split
+grep -q "is published" "$tmp/must_fail.out" ||
+	fail "split pushed: $(cat "$tmp/must_fail.out")"
+[ "$(git rev-parse HEAD)" = "$pushed" ] || fail "split pushed moved HEAD"
+carve split --status | grep -q 'no split in progress' ||
+	fail "split pushed began"
 
 # merge commits cannot be split
 git checkout -q -b side HEAD~1

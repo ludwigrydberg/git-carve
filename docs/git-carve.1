@@ -158,22 +158,17 @@ columns the panes stack. Series and Files take the whole width on top,
 with the message and the diff below.
 .PP
 The Series pane shows your branch, newest first. Your series is
-.BR @{upstream}..HEAD .
-Without an upstream it is the commits since the remote's default branch
-.RB ( origin/HEAD ),
-down to the newest remote-tracking branch with commits of someone
-else's since that branch. A remote-tracking branch with only your own
-commits (by your committer email), such as one pushed for CI, does not
-end it. Without a default branch it is the commits no remote-tracking
-branch has yet.
+.BR @{upstream}..HEAD ,
+and it ends at the newest published commit at most (see
+.BR "PUBLISHED HISTORY" ).
 .B "git carve HEAD~10.."
 gives another base. Absorb and squash use the same series. The pane
 starts with the work tree, then
 .BR HEAD ,
 .BR ~1 ,
 .B ~2
-and further. A divider marks where the series ends, with the name of the branch it
-ends at or "pushed",
+and further. A divider marks where the series ends, with the name of the
+tag or branch it ends at, or "published",
 .B M
 marks a merge, and
 .B !
@@ -925,6 +920,26 @@ refused until yours is done. In a conflict the commit is not made yet.
 Stage parts of it, commit them, and
 .B git rebase \-\-continue
 commits the rest with the original message.
+.SH PUBLISHED HISTORY
+git carve protects every commit reachable from a tag or a
+remote-tracking branch, unless its only remote branches are configured
+as rewritable with
+.BR carve.rewritableRemote .
+Tags, your own local ones too, and the remote's default branch
+.RB ( origin/HEAD )
+always count. Everything below a published commit is published too. No
+operation rewrites it: a reword, a trailer, a squash, a move or drop of
+lines, a split, a fixup into it, a defer, absorb and an amend are refused,
+and the status line names the tag or branch. The check runs when the
+operation does, so a fetch meanwhile counts, and again before a stopped
+operation goes on. Undo refuses to take back commits that are published
+since. A branch started from a release tag ends at that tag, whatever
+the release branch did after it. To rewrite a branch pushed for CI, name
+it:
+.B "git config carve.rewritableRemote 'origin/ci/*'"
+(a pattern of a remote and branch, as
+.B git log \-\-exclude
+takes them; more than one is allowed).
 .SH UNDO
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,
@@ -1106,6 +1121,14 @@ Signed-off-by goes last whatever it says, and Change-Id after it.
 .B carve.suggestPrefix
 Start commit messages with the subsystem prefix the history of the
 staged files uses most (default true).
+.TP
+.B carve.rewritableRemote
+A remote branch git carve may rewrite, as a pattern such as
+.B origin/ci/*
+(the key may be given more than once). Every other commit a remote
+branch or a tag has is never rewritten (see
+.BR "PUBLISHED HISTORY" ).
+Unset by default.
 .TP
 .B carve.seriesStep
 How many older commits the Series pane loads each time the cursor
