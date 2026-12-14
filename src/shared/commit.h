@@ -24,6 +24,11 @@ struct commit_opts {
 	 * the state anyway.
 	 */
 	bool no_status;
+	/*
+	 * HEAD is checked as not published, at the stop of an operation
+	 * that checked it before its rebase (continue checks it again).
+	 */
+	bool checked;
 };
 
 /*

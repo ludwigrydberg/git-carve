@@ -23,7 +23,7 @@ int commit_run(struct repo *r, const struct commit_opts *o, const char *file,
 	struct argv a = ARGV_INIT;
 	int rc;
 
-	if (o->amend && publish_refuse_from(r, "HEAD"))
+	if (o->amend && !o->checked && publish_refuse_from(r, "HEAD"))
 		return -1;
 	if (mode == MSG_TEMPLATE || mode == MSG_EDIT_FILE) {
 		/*

@@ -147,7 +147,7 @@ static int apply_state(struct repo *r, const char *name, bool reverse)
 /* Commit a step's result, as an amend, a new commit or a new message. */
 static int commit_step(struct repo *r, const char *step)
 {
-	struct commit_opts co = { 0 };
+	struct commit_opts co = { .checked = true };
 	char *note = NULL;
 	char *msg;
 	int rc;
