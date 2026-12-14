@@ -96,6 +96,15 @@ bool ask_abort_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 	return true;
 }
 
+/* Before a rewrite of commit and those above it. */
+static bool ask_one(struct repo *r, const char *what, const char *commit,
+		    struct strbuf *a)
+{
+	struct rewrite w = { what, &commit, 1, NULL, false };
+
+	return commit && ask_rewrite_commits(r, &w, a);
+}
+
 bool ask_fixup_to_req(struct repo *r, const struct json_obj *q,
 		      struct strbuf *a)
 {
@@ -107,7 +116,70 @@ bool ask_fixup_to_req(struct repo *r, const struct json_obj *q,
 	split_state_release(&st);
 	if (split)
 		ask_split_fixup(r, 0, a);
+	else
+		return ask_one(r, REWRITE_FIXUP, json_get(q, "commit"), a);
 	return split;
+}
+
+bool ask_move_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	const char *how = json_get(q, "how"), *c = json_get(q, "commit");
+	bool out = how && !strcmp(how, "out");
+	struct rewrite w = { out ? REWRITE_OUT : REWRITE_MOVE, &c, 1,
+			     out ? NULL : json_get(q, "dest"),
+			     how && !strcmp(how, "new-after") };
+
+	/* lines into an older commit, or a new one: the rewrite starts there */
+	return c && ask_rewrite_commits(r, &w, a);
+}
+
+bool ask_edit_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	return ask_one(r, REWRITE_EDIT, json_get(q, "commit"), a);
+}
+
+bool ask_reword_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	return ask_one(r, REWRITE_REWORD, json_get(q, "commit"), a);
+}
+
+/* Before squashing commits into target: target and those above it. */
+bool ask_squash_into_req(struct repo *r, const struct json_obj *q,
+			 struct strbuf *a)
+{
+	const struct argv *ids = json_get_list(q, "commits");
+	struct strbuf w = STRBUF_INIT;
+	bool ask;
+
+	sb_addf(&w, "Squash %zu commit%s into", ids ? ids->n : 0,
+		ids && ids->n == 1 ? "" : "s");
+	ask = ask_one(r, w.buf, json_get(q, "target"), a);
+	sb_release(&w);
+	return ask;
+}
+
+/* Before a trailer or a sign-off on commits. None: the draft. */
+static bool ask_commits(struct repo *r, const char *what,
+			const struct json_obj *q, struct strbuf *a)
+{
+	const struct argv *ids = json_get_list(q, "commits");
+	struct rewrite w = { what, NULL, 0, NULL, false };
+
+	if (!ids || !ids->n)
+		return false;
+	w.ids = (const char *const *)ids->v;
+	w.n = ids->n;
+	return ask_rewrite_commits(r, &w, a);
+}
+
+bool ask_trailer_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	return ask_commits(r, REWRITE_TRAILER, q, a);
+}
+
+bool ask_signoff_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	return ask_commits(r, REWRITE_SIGNOFF, q, a);
 }
 
 bool ask_stage_file_req(struct repo *r, const struct json_obj *q,
@@ -172,6 +244,9 @@ bool ask_resolve_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 
 bool ask_drop_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
+	/* below HEAD the question of the rewrite says it all */
+	if (ask_one(r, REWRITE_DROP, json_get(q, "commit"), a))
+		return true;
 	ask_drop(count_paths(q) == 1 && request_lines(q) == 1, a);
 	return true;
 }

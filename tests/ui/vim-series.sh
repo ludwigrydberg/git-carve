@@ -59,6 +59,7 @@ clear_msg
 keys gg '/+TWO!$' Enter gm '/+Q!$' Enter gm t
 wait_screen "Move the lines into"
 keys j Enter
+answer_rewrite
 wait_screen "moved the selection"
 [ "$(git show HEAD~1:a.c | sed -n 2p)" = 'TWO!' ] || fail "a.c not in ~1: $(git show HEAD~1:a.c)"
 [ "$(git show HEAD~1:b.c | sed -n 2p)" = 'Q!' ] || fail "b.c not in ~1: $(git show HEAD~1:b.c)"
@@ -72,6 +73,7 @@ clear_msg
 keys gg '/+TWO!$' Enter gm '/+Q!$' Enter gm t
 wait_screen "Move the lines into"
 keys j Enter
+answer_rewrite
 wait_screen "moved the selection"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "left over: $(git --no-optional-locks status --porcelain)"
 

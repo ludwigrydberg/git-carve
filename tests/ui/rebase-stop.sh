@@ -69,6 +69,7 @@ wait_screen 'Commit HEAD (1)'
 keys / 'l 20 P2' Enter v k t
 wait_screen 'Move the lines into which commit?'
 keys j j j j Enter
+answer_rewrite
 wait_screen 'moved from '
 [ "$(git log -1 --format=%s HEAD~2)" = P1 ] || fail "P1 subject"
 git show HEAD~2 | grep -q '^+l 20 P2$' || fail "not in P1"

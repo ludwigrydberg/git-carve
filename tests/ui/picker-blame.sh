@@ -58,6 +58,7 @@ picked "fixup! drv: add b"
 keys b
 picked "drv: add c"
 keys Enter
+answer_rewrite
 wait_screen 'moved into "drv: add c"'
 [ "$(git show HEAD~2:c.c)" = C ] || fail "t content: $(git log --stat)"
 [ "$(git log -1 --format=%s HEAD~2)" = "drv: add c" ] || fail "t target"

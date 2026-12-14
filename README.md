@@ -180,7 +180,7 @@ keys beyond the quick start:
 | `F` | make an amend! commit with a new message |
 | `S` | squash the fixup! and amend! commits |
 | `m` `gs` | in the Series pane, mark commits and squash them into an older one |
-| `gt` | add your Signed-off-by to every commit of the series without it (marked `!`) |
+| `gt` | add your Signed-off-by to the commit under the cursor in the Series pane, or to the marked commits |
 | `T` `gT` | add a trailer (Reviewed-by, Tested-by, Co-developed-by, Fixes, Link...) to the message or to commits |
 | `Ctrl-S` | sign-off on or off |
 | `ga` | absorb fixes into their commits |

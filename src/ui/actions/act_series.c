@@ -7,6 +7,7 @@
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
 #include "ui/base/term.h"
+#include "ui/actions/rewrite.h"
 #include "change/index.h"
 #include "ops/move.h"
 #include "base/catfile.h"
@@ -170,9 +171,22 @@ static bool commit_ops_ok(void)
  */
 static void run_move(const struct move_req *req, bool editor, struct dpane *dp)
 {
+	static const char *const texts[] = {
+		[MOVE_OUT] = REWRITE_OUT,	[MOVE_DROP] = REWRITE_DROP,
+		[MOVE_INTO] = REWRITE_MOVE,	[MOVE_NEW] = REWRITE_MOVE,
+		[MOVE_REWORD] = REWRITE_REWORD, [MOVE_EDIT] = REWRITE_EDIT,
+	};
+	struct rewrite w = { texts[req->how], &req->commit, 1, NULL, false };
 	struct strbuf msg = STRBUF_INIT;
 	int rc;
 
+	/* lines into an older commit, or a new one: the rewrite starts there */
+	if (req->how == MOVE_INTO || req->how == MOVE_NEW) {
+		w.also = req->dest;
+		w.kept = req->how == MOVE_NEW;
+	}
+	if (!ask_rewrite_w(&w))
+		return;
 	if (editor)
 		suspend_curses();
 	rc = move_lines(ui.r, req, &msg);
@@ -263,6 +277,11 @@ void act_commit_drop(void)
 
 	if (!commit_ops_ok())
 		return;
+	/* below HEAD the question of the rewrite says it all */
+	if (!head_shown()) {
+		commit_move(MOVE_DROP, ui.ccommit, NULL);
+		return;
+	}
 	ask_drop(dp && dp->fd && fdiff_line_ops(dp->fd, NULL) &&
 			 dp->nmarked == 0 && !dp->ranging,
 		 &ask);

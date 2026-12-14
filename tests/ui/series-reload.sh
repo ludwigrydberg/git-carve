@@ -36,6 +36,7 @@ wait_screen 'Commit ~2 ('
 wait_idle
 mark=$(wc -l <"$tmp/trace" | tr -d ' ')
 keys r
+answer_rewrite
 wait_screen 'has its new message'
 wait_idle
 [ "$(git log -1 --format=%s HEAD~2)" = "P1: reworded" ] ||
@@ -54,7 +55,7 @@ wait_screen 'Commit ~1 ('
 wait_idle
 tui_focus 'Commit ~1:'
 keys / 'l 30 P2x' Enter v k d
-wait_screen 'Drop the selected lines'
+wait_screen 'Drop the lines, from the work tree too'
 mark=$(wc -l <"$tmp/trace" | tr -d ' ')
 keys y
 wait_screen 'dropped from '

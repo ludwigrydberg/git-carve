@@ -62,6 +62,7 @@ screen | grep -q -E '~3 +[0-9a-f]+ A: one' || fail "A not listed: $(screen)"
 keys Enter
 wait_screen 'Edit all the messages together?'
 keys n
+answer_rewrite
 wait_screen 'squashed 2 commits into'
 [ "$(series_subjects)" = "C: three|A: one|" ] || fail "into A: $(series_subjects)"
 [ "$(tree_of HEAD)" = "$tree" ] || fail "into A: the tip changed"
@@ -106,6 +107,7 @@ wait_screen 'Edit all the messages together?'
 keys y
 wait_screen ':w squashes, Esc gives up'
 keys ggdG i 'C and D' Escape ':w' Enter
+answer_rewrite
 wait_screen 'squashed 1 commit into'
 [ "$(series_subjects)" = "C and D|B: two|A: one|" ] || fail "into C: $(series_subjects)"
 [ "$(tree_of HEAD)" = "$tree" ] || fail "into C: the tip changed"

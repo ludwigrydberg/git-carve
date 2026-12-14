@@ -69,6 +69,28 @@ has 1 '"ok":true'
 grep -q '^l 5 W$' a.c && fail "not discarded with yes"
 rm n.c
 
+# a rewrite below HEAD names the commit and how many commits get new ids,
+# HEAD alone is not asked, a new commit after a commit leaves that one,
+# and a sign-off takes the chosen commits only
+p2=$(git rev-parse HEAD~1)
+p1=$(git rev-parse HEAD~2)
+serve_asking "{\"op\":\"reword\",\"commit\":\"$p2\",\"message\":\"P2 new\"}" \
+	"{\"op\":\"move\",\"commit\":\"$head\",\"how\":\"into\",\"dest\":\"$p1\",\"path\":\"a.c\",\"sel\":\"o30,n30\"}" \
+	"{\"op\":\"signoff\",\"commits\":[\"$p1\",\"$p2\"]}" \
+	"{\"op\":\"move\",\"commit\":\"$p2\",\"how\":\"new-after\",\"dest\":\"$p1\",\"path\":\"a.c\",\"sel\":\"o20,n20\",\"message\":\"N\"}"
+has 1 "\"ask\":\"Reword $(git rev-parse --short=7 "$p2") \\\"P2\\\"? 2 commits get new ids\""
+has 1 '"declined":"nothing rewritten"'
+has 2 '"ask":"Move the lines of '"$short"' \"P4\"? 3 commits get new ids"'
+has 3 '"ask":"Add your Signed-off-by to 2 commits? 3 commits get new ids"'
+# P1 stays below the new commit
+has 4 '? 2 commits get new ids"'
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "rewritten before the answer"
+# HEAD alone goes ahead
+serve_asking '{"op":"reword","commit":"HEAD","message":"P4 new"}'
+has 1 '"ok":true'
+[ "$(git log -1 --format=%s)" = "P4 new" ] || fail "HEAD alone: $(git log -1 --format=%s)"
+git reset -q --hard "$head"
+
 # more than 100 files
 i=0; while [ $i -le 100 ]; do echo $i >u$i.t; i=$((i + 1)); done
 paths=$(i=0; while [ $i -le 100 ]; do printf '%s"u%d.t"' "$([ $i = 0 ] || echo ,)" $i; i=$((i + 1)); done)
@@ -97,7 +119,7 @@ git checkout -q a.c
 
 # a move that conflicts with a later commit: asked after it stopped, and
 # its no request gives it up
-serve_asking "{\"op\":\"move\",\"commit\":\"$(git rev-parse HEAD~1)\",\"how\":\"out\",\"path\":\"a.c\",\"sel\":\"o30,n30\"}"
+serve_asking "{\"op\":\"move\",\"yes\":true,\"commit\":\"$(git rev-parse HEAD~1)\",\"how\":\"out\",\"path\":\"a.c\",\"sel\":\"o30,n30\"}"
 has 1 '"stopped":true'
 has 1 '"ask":"The change conflicts with a commit of the series. Resolve it now? (n: give it up, nothing changes)"'
 has 1 '"no":{"op":"abort","yes":true}'

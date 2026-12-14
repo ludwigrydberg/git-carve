@@ -211,7 +211,7 @@ run() {
 	act_req squash '{"op":"squash"}'
 	act_req squash-into-plan "{\"op\":\"squash-into-plan\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
 	act_req squash-into "{\"op\":\"squash-into\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
-	act_req signoff '{"op":"signoff"}'
+	act_req signoff "{\"op\":\"signoff\",\"commits\":[\"$(c 1)\"]}"
 	act_req trailer-menu '{"op":"trailer-menu"}'
 	act_req trailer "{\"op\":\"trailer\",\"kind\":\"Reviewed-by\",\"value\":\"R <r@r>\",\"commits\":[\"$(c 1)\",\"$(c 2)\"]}"
 	act_req trailer-tidy "{\"op\":\"trailer-tidy\",\"yes\":true,\"commits\":[\"$(c 1)\",\"$(c 2)\"]}"

@@ -239,12 +239,16 @@ int req_squash(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	return rc;
 }
 
-/* signoff: your Signed-off-by on the commits of the series without it. */
+/* signoff: your Signed-off-by on the commits, those without it. */
 int req_signoff(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
+	const struct argv *ids = json_get_list(q, "commits");
 	struct strbuf done = STRBUF_INIT;
-	int rc = series_signoff(r, json_get(q, "base"), &done);
+	int rc;
 
+	if (!ids || !ids->n)
+		return repo_err(r, "signoff needs the commits to sign off");
+	rc = commits_signoff(r, (const char *const *)ids->v, ids->n, &done);
 	if (!rc)
 		add_msg(out, done.buf);
 	sb_release(&done);

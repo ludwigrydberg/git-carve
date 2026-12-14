@@ -4,9 +4,9 @@
 # Signed-off-by, or with something wrong in its trailers, and the status
 # line says what. Commits under the series are not marked, and a missing
 # Signed-off-by only where another commit has yours or carve.signoff is
-# set. gt signs off
-# every commit of the series without it in one step, their marks go, and
-# u takes it back.
+# set. gt signs off the commit under the cursor, or the marked ones, never
+# a guess at more, after a question that names it and says how many
+# commits get new ids. Its mark goes, and u takes it back.
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
@@ -49,16 +49,36 @@ wait_screen "old: not mine"
 screen | grep -q -E '^x. ~3 +[0-9a-f]+ \(up\) old: no' ||
 	fail "a commit under the series marked: $(screen)"
 
+# under the series: not one gt signs off
 keys gt
+wait_screen "or with commits marked (m)"
+close_box
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "gt under the series"
+# on ~1: the question names it, n changes nothing
+keys k k
+wait_screen "Commit ~1"
+keys gt
+wait_screen 'drv: not signed"? 2 commits get new ids [y/N]'
+keys n
+wait_screen "nothing rewritten"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "n rewrote"
+keys gt
+answer_rewrite
 wait_screen "signed off 1 commit"
-# the Co-developed-by stays for you to fix, the commit keeps its mark
+# only ~1 signed off, the Co-developed-by stays for you to fix
 screen | grep -q -E '^x !~1 ' && fail "~1 still marked: $(screen)"
 screen | grep -q -E '^x !HEAD ' || fail "HEAD not marked: $(screen)"
 [ "$(git log -1 --format=%B HEAD~1)" = "drv: not signed
 
 Signed-off-by: T <t@t>" ] || fail "message: $(git log -1 --format=%B HEAD~1)"
+[ "$(git rev-parse HEAD~2)" = "$(git rev-parse "$tip~2")" ] ||
+	fail "~2 rewritten"
+# on the work tree row with nothing marked it says how
+keys g g
+wait_screen "Series: work tree"
 keys gt
-wait_screen "every commit of the series is signed off"
+wait_screen "or with commits marked (m)"
+close_box
 keys u
 wait_screen "undid signoff"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"

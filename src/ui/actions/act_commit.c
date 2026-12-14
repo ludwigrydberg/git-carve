@@ -25,6 +25,7 @@
 #include "ui/base/paint.h"
 #include "ui/view/focus.h"
 #include "ui/actions/overlay.h"
+#include "ui/actions/rewrite.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -248,6 +249,11 @@ void act_fixup(void)
 	}
 	if (!c)
 		return;
+	if (!ui.split.active &&
+	    !ask_rewrite(REWRITE_FIXUP, (const char *const *)&c, 1)) {
+		free(c);
+		return;
+	}
 	/* the index before the staging, which a failed fixup takes back */
 	ui.r->txn_keep = was_clean;
 	if (was_clean && stage_here(dp))

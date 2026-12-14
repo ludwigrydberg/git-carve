@@ -54,6 +54,7 @@ wait_screen "Add a trailer to the 2 marked commits"
 keys j j j Enter
 wait_screen "Acked-by: Name <email>"
 keys "Bo <bo@x>" Enter
+answer_rewrite
 wait_screen "added to 2 commits: Acked-by: Bo <bo@x>"
 [ "$(git log --format=%B -2 | grep -c '^Acked-by: Bo <bo@x>$')" = 2 ] ||
 	fail "marked: $(git log --format=%B -3)"

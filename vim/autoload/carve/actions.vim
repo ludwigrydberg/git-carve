@@ -959,9 +959,19 @@ export def Squash()
   Run([{op: 'squash'}])
 enddef
 
-# gt: your Signed-off-by on every commit of the series without it.
+# gt: your Signed-off-by on the marked commits, else the commit under the
+# cursor in the Series pane or the one shown, after the server's question.
 export def SignoffSeries()
-  Run([{op: 'signoff'}])
+  var st = state.S()
+  var ids = !empty(st.smarks) ? keys(st.smarks)
+    : [Pane() == 'series' ? SeriesCommit() : st.commit]
+  if ids == ['']
+    Err('gt signs off the commit under the cursor in the Series pane, or the commits marked (m)')
+    return
+  endif
+  if Run([{op: 'signoff', commits: ids}])
+    st.smarks = {}
+  endif
 enddef
 
 # --- trailers ------------------------------------------------------------

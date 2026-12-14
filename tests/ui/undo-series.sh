@@ -157,6 +157,7 @@ files_to 'M f.c'
 keys t
 wait_screen "Move the change into which commit?"
 keys j Enter
+answer_rewrite
 wait_screen 'moved into "C1: base"'
 [ "$(git show HEAD~1:f.c)" = "$(printf 'f1 x\nf2')" ] ||
 	fail "t content: $(git show HEAD~1:f.c)"

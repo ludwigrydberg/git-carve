@@ -333,3 +333,10 @@ tui_focus() {
 vim_focus() {
 	keys ":call carve#view#Focus(\"$1\")" Enter
 }
+
+# answer_rewrite: the question before a rewrite of commits below HEAD
+# (ask_rewrite_text), in the TUI or Vim, answered yes.
+answer_rewrite() {
+	wait_screen 'get new ids'
+	keys y
+}

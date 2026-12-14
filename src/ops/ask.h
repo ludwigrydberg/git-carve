@@ -84,4 +84,40 @@ void ask_tidy(const struct strbuf *preview, struct strbuf *q);
 /* How many changed lines a selection (n12,o7,n20-22) names. */
 size_t sel_lines(const char *spec);
 
+/* What a rewrite does, for the question before it. */
+#define REWRITE_OUT "Take the lines out of"
+#define REWRITE_DROP "Drop the lines, from the work tree too, of"
+#define REWRITE_MOVE "Move the lines of"
+#define REWRITE_REWORD "Reword"
+#define REWRITE_EDIT "Edit the lines of"
+#define REWRITE_FIXUP "Move the change into"
+#define REWRITE_SIGNOFF "Add your Signed-off-by to"
+#define REWRITE_TRAILER "Add the trailer to"
+
+/*
+ * The question before a rewrite: what the commit id (with subject subj,
+ * or NULL) or n commits, and how many get new ids (count, 0 if unknown).
+ */
+void ask_rewrite_text(const char *what, const char *id, const char *subj,
+		      size_t n, long count, struct strbuf *q);
+/*
+ * A rewrite of commits ids, and of also if not NULL (the commit lines go
+ * into), or with kept of the commits above also only (a new commit
+ * after it).
+ */
+struct rewrite {
+	const char *what;
+	const char *const *ids;
+	size_t n;
+	const char *also;
+	bool kept;
+};
+
+/*
+ * ask_rewrite_text for w, with one git log. False, and no question,
+ * when only HEAD changes or an id is not of the series, which the
+ * rewrite refuses itself.
+ */
+bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
+			 struct strbuf *q);
 #endif

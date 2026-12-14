@@ -34,6 +34,7 @@ wait_screen 'Commit ~1 (1)'
 wait_screen 'l 30 P2x'
 tui_focus 'Commit ~1:'
 keys / 'l 30 P2x' Enter v k Space
+answer_rewrite
 wait_screen 'taken out of '
 [ "$(changes HEAD~1)" = "-l 20 +l 20 P2 " ] || fail "out: $(changes HEAD~1)"
 git diff | grep -q '^+l 30 P2x$' || fail "not in the work tree: $(git diff)"
@@ -46,6 +47,7 @@ keys / 'l 20 P2' Enter v k t
 wait_screen 'Move the lines into which commit?'
 wait_screen '-- a new commit before '
 keys j Enter
+answer_rewrite
 wait_screen 'into a new commit'
 [ "$(git log --format=%s | tr '\n' ' ')" = "P3 P2 P2a P1 base " ] ||
 	fail "f: $(git log --format=%s)"
@@ -71,6 +73,7 @@ printf 'P1 better\n' >"$tmp/msg"
 keys J J J
 wait_screen 'Commit ~3 (1)'
 keys r
+answer_rewrite
 wait_screen 'has its new message'
 [ "$(git log -1 --format=%s HEAD~3)" = "P1 better" ] ||
 	fail "r: $(git log --format=%s)"
@@ -96,6 +99,7 @@ wait_screen 'Commit ~2 (1)'
 printf 'l 10 EDITED\n' >"$tmp/msg"
 tui_focus 'Commit ~2:'
 keys / 'l 10 P1' Enter e
+answer_rewrite
 wait_screen 'has the lines as edited'
 git show HEAD~2 | grep -q '^+l 10 EDITED$' || fail "e: $(git show HEAD~2)"
 grep -q '^l 10 EDITED$' a.c || fail "e: the work tree"

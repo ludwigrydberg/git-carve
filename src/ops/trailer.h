@@ -64,6 +64,13 @@ int commits_add_lines(struct repo *r, const char *const *ids, size_t n,
  * commits_add_lines adds it.
  */
 int series_signoff(struct repo *r, const char *base, struct strbuf *msg);
+/*
+ * Your Signed-off-by on the commits ids that lack it, as gt adds it in the
+ * Series pane: only those messages change, and the commits above them get
+ * new ids. msg says which were signed off.
+ */
+int commits_signoff(struct repo *r, const char *const *ids, size_t n,
+		    struct strbuf *msg);
 
 /*
  * The trailer blocks tidied (trailers_tidy, in the order of

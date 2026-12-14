@@ -177,7 +177,7 @@ commit has yours, or carve.signoff is set), or with a Co-developed-by
 not followed by its Signed-off-by, a trailer twice, two Change-Ids or
 text in the trailer block. The status line says which, and
 .B gt
-adds the missing Signed-off-by lines. Each commit names the branches at it after its id, as
+on the commit adds the missing Signed-off-by. Each commit names the branches at it after its id, as
 .B "git log"
 does, with local branches green and remote-tracking ones red. The
 branch HEAD is on is in the top line. The pane's title says what the
@@ -697,10 +697,11 @@ stay as they are. A conflict stops as fixup-to's does, and
 undoes a finished squash.
 .TP
 .B gt
-Add your Signed-off-by to every commit of the series that has none, at
-the end of its trailer block as
+Add your Signed-off-by to the commit under the cursor in the Series
+pane, or to the marked commits, at the end of its trailer block as
 .B "git commit \-s"
-adds it. The other lines of the messages, the trees, authors and dates
+adds it. A commit below HEAD asks first, naming it and how many commits
+get new ids. The other lines of the messages, the trees, authors and dates
 stay as they are, and no rebase runs. It needs a branch, and refuses a
 merge in the series and commit.gpgsign.
 .B u
@@ -940,6 +941,12 @@ it:
 (a pattern of a remote and branch, as
 .B git log \-\-exclude
 takes them; more than one is allowed).
+.PP
+A rewrite of commits that are not published asks first when it changes
+more than HEAD: the question names the commit, or how many were chosen,
+and how many commits get new ids. Only the commit under the cursor or
+the marked commits are chosen, never a guess at more. An amend, and any
+change to HEAD alone, goes straight through.
 .SH UNDO
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,

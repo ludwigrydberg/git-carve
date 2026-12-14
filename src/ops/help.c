@@ -119,11 +119,12 @@ const struct help_action help_actions[] = {
 	  "are replayed; {undo} undoes it)",
 	  NULL, HELP_SERIES },
 	{ SEC_COMMITTING, "signoff-series",
-	  "your Signed-off-by on the commits without it",
-	  "add your Signed-off-by to every commit of the series that has "
-	  "none (marked ! in the Series pane), as git commit -s adds it; "
-	  "only the messages change ({undo} undoes it)",
-	  NULL, HELP_FILES | HELP_SERIES },
+	  "your Signed-off-by on a commit or the marked ones",
+	  "add your Signed-off-by to the commit under the cursor in the "
+	  "Series pane, or to the commits marked with {mark}, as git commit "
+	  "-s adds it, after a question that says how many commits get new "
+	  "ids; only the messages change ({undo} undoes it)",
+	  NULL, HELP_SERIES },
 	{ SEC_COMMITTING, "trailers", "add a trailer (also T)",
 	  "add a trailer to what the Message pane shows, the message being "
 	  "written or a commit, or in the Series pane to the marked "

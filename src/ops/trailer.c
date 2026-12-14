@@ -575,6 +575,38 @@ int draft_tidy(struct repo *r, struct strbuf *msg)
 	return rc;
 }
 
+/* "signed off 2 commits" from "added to 2 commits: ...", else none. */
+static void said_signed(const struct strbuf *m, const char *none,
+			struct strbuf *msg)
+{
+	const char *b = sb_str(m);
+
+	if (!strncmp(b, "added to ", 9))
+		sb_addf(msg, "signed off %.*s", (int)strcspn(b + 9, ":"),
+			b + 9);
+	else
+		sb_adds(msg, none);
+}
+
+int commits_signoff(struct repo *r, const char *const *ids, size_t n,
+		    struct strbuf *msg)
+{
+	struct argv lines = ARGV_INIT;
+	struct strbuf m = STRBUF_INIT;
+	int rc;
+
+	rc = trailer_lines(r, SOB, NULL, &lines) ?
+		     -1 :
+		     commits_add_lines(r, ids, n, &lines, &m);
+	if (!rc)
+		said_signed(&m,
+			    n == 1 ? "it is signed off" : "they are signed off",
+			    msg);
+	argv_clear(&lines);
+	sb_release(&m);
+	return rc;
+}
+
 int series_signoff(struct repo *r, const char *base, struct strbuf *msg)
 {
 	struct argv ids = ARGV_INIT, lines = ARGV_INIT;
@@ -588,11 +620,9 @@ int series_signoff(struct repo *r, const char *base, struct strbuf *msg)
 	edit_init(r, &e, &lines, NULL);
 	rc = edit_to(r, &ids, NULL, &e, &m);
 	free(e.me);
-	if (!rc && !strncmp(sb_str(&m), "added to ", 9))
-		sb_addf(msg, "signed off %.*s", (int)strcspn(m.buf + 9, ":"),
-			m.buf + 9);
-	else if (!rc)
-		sb_adds(msg, "every commit of the series is signed off");
+	if (!rc)
+		said_signed(&m, "every commit of the series is signed off",
+			    msg);
 out:
 	argv_clear(&ids);
 	argv_clear(&lines);

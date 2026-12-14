@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: MIT
+/* The question before a rewrite of commits, with what it rewrites. */
+#include "ui/actions/rewrite.h"
+#include "ui/ui_int.h"
+#include "ui/view/sview.h"
+#include "ui/base/msg.h"
+#include "ui/base/term.h"
+
+#include <stdio.h>
+#include <string.h>
+
+/* The index of id among the commits of the pane, newest first, or -1. */
+static long commit_index(const char *id)
+{
+	size_t row = sv_row_of(id);
+
+	if (row == (size_t)-1)
+		return -1;
+	return (long)(row - (ui.sv.own ? 1 : 0));
+}
+
+bool ask_rewrite(const char *what, const char *const *ids, size_t n)
+{
+	struct rewrite w = { what, ids, n, NULL, false };
+
+	return ask_rewrite_w(&w);
+}
+
+/*
+ * How many commits w gives new ids, 0 if one is not loaded, -1 (with
+ * the message) if one is published.
+ */
+static long sv_rewritten(const struct rewrite *w)
+{
+	long count = 0, k;
+	const char *id;
+	size_t i;
+
+	for (i = 0; i < w->n + (w->also ? 1 : 0); i++) {
+		id = i < w->n ? w->ids[i] : w->also;
+		k = commit_index(id);
+		/* below the divider: published */
+		if (k >= 0 && ui.sv.bounded && (size_t)k >= ui.sv.inrange) {
+			set_msg(true,
+				"%.7s is published (%s): git carve does not "
+				"rewrite it",
+				id,
+				ui.sv.base_name ? ui.sv.base_name :
+						  "below the series");
+			return -1;
+		}
+		if (k < 0)
+			return 0;
+		/* a new commit after also leaves also as it is */
+		k += i < w->n || !w->kept ? 1 : 0;
+		if (k > count)
+			count = k;
+	}
+	return count;
+}
+
+bool ask_rewrite_w(const struct rewrite *w)
+{
+	long count = sv_rewritten(w), k;
+	struct strbuf q = STRBUF_INIT;
+	const char *subj = NULL;
+	bool yes;
+
+	if (count < 0)
+		return false;
+	/* HEAD alone, as amend */
+	if (count == 1)
+		return true;
+	k = w->n == 1 ? commit_index(w->ids[0]) : -1;
+	if (k >= 0) {
+		subj = strchr(ui.sv.lines[k], ' ');
+		subj = subj ? subj + 1 : ui.sv.lines[k];
+	}
+	ask_rewrite_text(w->what, w->ids[0], subj, w->n, count, &q);
+	yes = ask_yes(&q);
+	if (!yes)
+		set_msg(false, "nothing rewritten");
+	return yes;
+}

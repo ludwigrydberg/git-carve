@@ -10,6 +10,7 @@
 #include "ui/view/sview.h"
 #include "ui/base/msg.h"
 #include "ui/actions/overlay.h"
+#include "ui/actions/rewrite.h"
 #include "ui/actions/act_edit.h"
 #include "ops/trailer.h"
 #include "ops/ask.h"
@@ -201,9 +202,14 @@ out:
 static void add(const struct argv *ids, const struct argv *lines)
 {
 	struct strbuf done = STRBUF_INIT;
-	int rc = ids->n ? commits_add_lines(ui.r, (const char *const *)ids->v,
-					    ids->n, lines, &done) :
-			  draft_add_lines(ui.r, lines, &done);
+	int rc;
+
+	if (ids->n &&
+	    !ask_rewrite(REWRITE_TRAILER, (const char *const *)ids->v, ids->n))
+		return;
+	rc = ids->n ? commits_add_lines(ui.r, (const char *const *)ids->v,
+					ids->n, lines, &done) :
+		      draft_add_lines(ui.r, lines, &done);
 
 	if (rc) {
 		msg_repo_err();

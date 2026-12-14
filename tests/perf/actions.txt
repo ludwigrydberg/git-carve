@@ -31,7 +31,7 @@ squash-plan gits 2 reads 0 scans 0
 squash gits 11 reads 0 scans 0 # without a rebase (shared/treeseq.c): rev-parse, one log of the series, one merge-tree for every merge, var for the committer, one fast-import for every commit, update-ref of the branch and the temporary ref. Two more than the rebase, which reads the index 7 times and scans the work tree; git var stays, as its rules for who you are and the date are git's own; undo (for-each-ref, commit-tree, update-ref)
 squash-into-plan gits 4 reads 0 scans 0
 squash-into gits 12 reads 0 scans 0 # as squash, with the target resolved
-signoff gits 10 reads 0 scans 0 # without a rebase on every git (shared/treeseq.c, no merge): rev-parse of the upstream, rev-list of the series, cat-file for the messages and trees, var for the committer and date, one fast-import for every commit, update-ref of the branch; undo (for-each-ref, commit-tree, update-ref)
+signoff gits 9 reads 0 scans 0 # the commits chosen, without a rebase on every git (shared/treeseq.c, no merge): rev-list of the commits up to HEAD, cat-file for the messages and trees, var for the committer and date, one fast-import for every commit, update-ref of the branch; undo (for-each-ref, commit-tree, update-ref)
 trailer-menu gits 1 reads 0 scans 0
 trailer gits 10 reads 0 scans 0 # as signoff, for the commits chosen: merge-base for the oldest of several (none for one), rev-list from it to HEAD, var, fast-import, update-ref; undo (for-each-ref, commit-tree, update-ref)
 trailer-tidy gits 10 reads 0 scans 0 # as trailer, the blocks tidied instead of a line added

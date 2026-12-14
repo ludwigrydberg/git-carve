@@ -96,6 +96,7 @@ keys J J
 wait_screen "Commit ~1: a.c"
 vim_focus diff
 keys gg '/+l 30 P2x$' Enter Space
+answer_rewrite
 wait_screen "The change conflicts with a commit of the series. Resolve it now? (n: give it up, nothing changes)"
 keys n
 wait_screen "given up: nothing changed"

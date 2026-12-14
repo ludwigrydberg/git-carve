@@ -38,8 +38,9 @@ g:carve_serve = '$SERVE'
 g:carve_timeout = 60000
 var top = server.Open('$PWD').top
 var d = server.Request(top, {op: 'diff', all: true, cached: true})
+# yes: the answer to the question before the rewrite
 var a = server.Request(top, {op: 'fixup-to', commit: '$target', cached: true,
-  expect: get(d, 'all_id', '')})
+  expect: get(d, 'all_id', ''), yes: true})
 writefile([string(get(a, 'ok', false)), get(a, 'warn', ''),
   get(a, 'err', '')], '$tmp/$1')
 qa!

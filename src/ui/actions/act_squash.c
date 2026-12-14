@@ -12,6 +12,7 @@
 #include "ui/base/msg.h"
 #include "ui/actions/nav.h"
 #include "ui/actions/overlay.h"
+#include "ui/actions/rewrite.h"
 #include "ops/squash.h"
 #include "ops/ask.h"
 #include "shared/message.h"
@@ -48,7 +49,7 @@ void act_series_mark(void)
  * the cursor's. *oldest is the row of the oldest in ui.sv.ids. NULL with
  * the reason shown when there is none.
  */
-static const char **chosen(size_t *n, size_t *oldest)
+static const char **chosen(size_t *n, size_t *oldest, const char *none)
 {
 	const char **v = xcalloc(ui.sv.n + 1, sizeof(*v));
 	const char *cur = cursor_commit();
@@ -64,10 +65,16 @@ static const char **chosen(size_t *n, size_t *oldest)
 			v[(*n)++] = s->ids[k];
 		}
 	if (!*n) {
-		set_msg(true, ui.nsmarks ? "the marked commits are not in the "
-					   "series" :
-					   "on a commit of the series: "
-					   "{squash-into} squashes it");
+		struct strbuf t = STRBUF_INIT;
+
+		/* {action} in none becomes its key */
+		keys_subst(&ui.keys,
+			   ui.nsmarks ?
+				   "the marked commits are not in the series" :
+				   none,
+			   &t, false);
+		set_msg(true, "%s", t.buf);
+		sb_release(&t);
 		free(v);
 		return NULL;
 	}
@@ -166,12 +173,22 @@ void act_squash_into(void)
 	}
 	/* every commit of the range, not just those the pane has shown */
 	sv_load_range();
-	ids = chosen(&n, &oldest);
+	ids = chosen(&n, &oldest,
+		     "on a commit of the series: {squash-into} squashes it");
 	if (!ids)
 		return;
 	t = pick_target(n, oldest);
 	if (t < 0)
 		goto out;
+	{
+		const char *target = ui.sv.ids[t];
+		char what[64];
+
+		snprintf(what, sizeof(what), "Squash %zu commit%s into", n,
+			 n == 1 ? "" : "s");
+		if (!ask_rewrite(what, &target, 1))
+			goto out;
+	}
 	if (squash_into_plan(ui.r, ui.sv.ids[t], ids, n, NULL, &p)) {
 		msg_repo_err();
 		goto out;
@@ -209,15 +226,35 @@ out:
 void act_signoff_series(void)
 {
 	struct strbuf done = STRBUF_INIT;
+	size_t n = 0, oldest = 0;
+	const char **ids;
+	int rc;
 
 	if (ui.split.active || ui.series.op != OP_NONE) {
 		set_msg(true, OP_BUSY_MSG);
 		return;
 	}
-	if (series_signoff(ui.r, ui.sv.own ? ui.sv.base : NULL, &done))
-		msg_repo_err();
-	else
-		set_msg(false, "%s", done.buf);
+	if (!ui.sv.own) {
+		set_msg(true, "sign off works on the series of HEAD");
+		return;
+	}
+	/* the commits chosen, never a guess at the whole series */
+	sv_load_range();
+	ids = chosen(&n, &oldest,
+		     "on a commit of the series, or with commits marked (m): "
+		     "{signoff-series} signs them off");
+	if (!ids)
+		return;
+	if (ask_rewrite(REWRITE_SIGNOFF, ids, n)) {
+		rc = commits_signoff(ui.r, ids, n, &done);
+		if (rc) {
+			msg_repo_err();
+		} else {
+			set_msg(false, "%s", done.buf);
+			smarks_clear();
+		}
+		reload();
+	}
+	free(ids);
 	sb_release(&done);
-	reload();
 }

@@ -4,8 +4,11 @@
 #include "base/revs.h"
 #include "ops/split.h"
 #include "read/status.h"
+#include "shared/publish.h"
+#include "shared/rebase.h"
 #include "shared/treecheck.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -205,4 +208,107 @@ size_t sel_lines(const char *spec)
 		n += b >= a ? (size_t)(b - a) + 1 : 1;
 	}
 	return n;
+}
+
+void ask_rewrite_text(const char *what, const char *id, const char *subj,
+		      size_t n, long count, struct strbuf *q)
+{
+	if (n == 1 && subj)
+		sb_addf(q, "%s %.7s \"%.40s\"? ", what, id, subj);
+	else if (n == 1)
+		sb_addf(q, "%s %.7s? ", what, id);
+	else
+		sb_addf(q, "%s %zu commits? ", what, n);
+	if (count > 0)
+		sb_addf(q, "%ld commits get new ids", count);
+	else
+		sb_adds(q, "It and the commits above get new ids");
+}
+
+/* Whether id is a commit id, which the log can show. */
+static bool is_oid(const char *id)
+{
+	size_t len = strlen(id);
+
+	return len >= 7 && strspn(id, "0123456789abcdef") == len;
+}
+
+/* The index of commit id among the lines "<oid> <subject>" of l, or -1. */
+static long line_of(struct repo *r, const struct argv *l, const char *id)
+{
+	char *oid = is_oid(id) ? NULL : repo_rev(r, id);
+	const char *c = oid ? oid : id;
+	long k = -1;
+	size_t i;
+
+	for (i = 0; k < 0 && i < l->n; i++)
+		if (!strncmp(l->v[i], c, strlen(c)))
+			k = (long)i;
+	free(oid);
+	return k;
+}
+
+/*
+ * How many commits w gives new ids among the lines of l, 0 if unknown,
+ * -1 if one is past the series (published: the rewrite says so).
+ */
+static long rewritten(struct repo *r, const struct rewrite *w,
+		      const struct argv *l)
+{
+	long count = 0, k;
+	size_t i;
+
+	for (i = 0; i < w->n + (w->also ? 1 : 0); i++) {
+		k = line_of(r, l, i < w->n ? w->ids[i] : w->also);
+		if (k < 0)
+			return l->n < SERIES_MAX ? -1 : 0;
+		/* a new commit after also leaves also as it is */
+		k += i < w->n || !w->kept ? 1 : 0;
+		if (k > count)
+			count = k;
+	}
+	return count;
+}
+
+bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
+			 struct strbuf *q)
+{
+	struct strbuf out = STRBUF_INIT, one = STRBUF_INIT;
+	struct argv a = ARGV_INIT, l = ARGV_INIT;
+	const char *p, *line, *subj = NULL;
+	bool ask = false;
+	long count, k;
+	char num[16];
+	size_t len;
+
+	snprintf(num, sizeof(num), "-n%d", SERIES_MAX);
+	argv_pushl(&a, "log", "--first-parent", num, "--format=%H %s", "HEAD",
+		   "--not", NULL);
+	publish_args(r, &a);
+	if (git_argv(r, &a, &out, NULL))
+		goto out;
+	p = sb_str(&out);
+	while ((line = next_line(&p, sb_str(&out) + out.len, &len))) {
+		sb_reset(&one);
+		sb_add(&one, line, len);
+		argv_push(&l, one.buf);
+	}
+	count = rewritten(r, w, &l);
+	/* past the series, or HEAD alone as amend */
+	if (count < 0 || count == 1)
+		goto out;
+	k = w->n == 1 ? line_of(r, &l, w->ids[0]) : -1;
+	if (k >= 0) {
+		line = l.v[k];
+		subj = strchr(line, ' ') ? strchr(line, ' ') + 1 : "";
+	}
+	ask_rewrite_text(w->what, k >= 0 ? l.v[k] : w->ids[0], subj, w->n,
+			 count, q);
+	ask = true;
+out:
+	argv_clear(&a);
+	argv_clear(&l);
+	sb_release(&out);
+	sb_release(&one);
+	return ask;
 }

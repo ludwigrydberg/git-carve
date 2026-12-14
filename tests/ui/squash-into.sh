@@ -53,6 +53,7 @@ wait_screen 'Squash 2 commits into which commit?'
 screen | grep -q -E 'x {9}x>  ~3 +[0-9a-f]+ A: one' || fail "A: $(screen)"
 screen | grep -q -E 'x {9}x.  ~1 ' && fail "C listed: $(screen)"
 keys Enter
+answer_rewrite
 wait_screen 'Edit all the messages together?'
 keys n
 wait_screen 'squashed 2 commits into'
@@ -69,6 +70,7 @@ step_keys gg j
 keys gs
 wait_screen 'Squash 1 commit into which commit?'
 keys Enter
+answer_rewrite
 wait_screen 'Edit all the messages together?'
 keys Escape
 wait_screen 'not squashed'
@@ -80,6 +82,7 @@ step_keys gg j
 keys gs
 wait_screen 'Squash 1 commit into which commit?'
 keys Enter
+answer_rewrite
 wait_screen 'Edit all the messages together?'
 keys y
 wait_screen 'squashed 1 commit into'

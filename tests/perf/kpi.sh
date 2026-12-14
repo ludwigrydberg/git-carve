@@ -366,15 +366,18 @@ printf 'kpi: reworded\n' >"$1"
 X
 keys J J
 wait_screen "Commit ~1 ("
-start reword
+# the question before the rewrite answered with the clock running
 keys r
+wait_screen "get new ids"
+start reword
+keys y
 until_screen "has its new message"
 start undo-reword
 keys u
 until_screen "undid "
 tui_focus "Commit ~1:"
 step_keys g g ')' d
-wait_screen "Drop the "
+wait_screen "get new ids"
 start drop
 keys y
 until_screen "dropped from "
