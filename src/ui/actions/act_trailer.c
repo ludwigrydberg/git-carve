@@ -205,7 +205,8 @@ static void add(const struct argv *ids, const struct argv *lines)
 	int rc;
 
 	if (ids->n &&
-	    !ask_rewrite(REWRITE_TRAILER, (const char *const *)ids->v, ids->n))
+	    !ask_rewrite_messages(REWRITE_TRAILER, (const char *const *)ids->v,
+				  ids->n))
 		return;
 	rc = ids->n ? commits_add_lines(ui.r, (const char *const *)ids->v,
 					ids->n, lines, &done) :

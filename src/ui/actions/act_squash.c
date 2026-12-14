@@ -245,7 +245,7 @@ void act_signoff_series(void)
 		     "{signoff-series} signs them off");
 	if (!ids)
 		return;
-	if (ask_rewrite(REWRITE_SIGNOFF, ids, n)) {
+	if (ask_rewrite_messages(REWRITE_SIGNOFF, ids, n)) {
 		rc = commits_signoff(ui.r, ids, n, &done);
 		if (rc) {
 			msg_repo_err();

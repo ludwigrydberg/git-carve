@@ -85,7 +85,12 @@ has 3 '"ask":"Add your Signed-off-by to 2 commits? 3 commits get new ids"'
 # P1 stays below the new commit
 has 4 '? 2 commits get new ids"'
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "rewritten before the answer"
-# HEAD alone goes ahead
+# HEAD alone goes ahead, but for a sign-off or a trailer
+serve_asking '{"op":"signoff","commits":["HEAD"]}' \
+	'{"op":"trailer","kind":"Acked-by","value":"A <a@a>","commits":["HEAD"]}'
+has 1 '"ask":"Add your Signed-off-by to '"$short"' \"P4\"? 1 commit gets a new id"'
+has 2 '"ask":"Add the trailer to '"$short"' \"P4\"? 1 commit gets a new id"'
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "signed off before the answer"
 serve_asking '{"op":"reword","commit":"HEAD","message":"P4 new"}'
 has 1 '"ok":true'
 [ "$(git log -1 --format=%s)" = "P4 new" ] || fail "HEAD alone: $(git log -1 --format=%s)"

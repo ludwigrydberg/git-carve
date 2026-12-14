@@ -44,6 +44,7 @@ wait_screen "Tested-by: Name <email>, or part of a name"
 keys a n Enter
 wait_screen "Tested-by: who?"
 keys Enter
+answer_rewrite
 wait_screen "added to 1 commit: Tested-by: Ann <ann@x>"
 [ "$(git log -1 --format=%B)" = "drv: c
 

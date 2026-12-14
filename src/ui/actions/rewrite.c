@@ -35,7 +35,14 @@ bool ask_amend(const char *what)
 
 bool ask_rewrite(const char *what, const char *const *ids, size_t n)
 {
-	struct rewrite w = { what, ids, n, NULL, false };
+	struct rewrite w = { what, ids, n, NULL, false, false };
+
+	return ask_rewrite_w(&w);
+}
+
+bool ask_rewrite_messages(const char *what, const char *const *ids, size_t n)
+{
+	struct rewrite w = { what, ids, n, NULL, false, true };
 
 	return ask_rewrite_w(&w);
 }
@@ -83,7 +90,7 @@ bool ask_rewrite_w(const struct rewrite *w)
 	if (count < 0)
 		return false;
 	/* HEAD alone, as amend, asks only on a branch for CI */
-	if (count == 1)
+	if (count == 1 && !w->head_asks)
 		return ask_amend(w->what);
 	k = w->n == 1 ? commit_index(w->ids[0]) : -1;
 	if (k >= 0) {

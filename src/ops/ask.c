@@ -219,7 +219,9 @@ void ask_rewrite_text(const char *what, const char *id, const char *subj,
 		sb_addf(q, "%s %.7s? ", what, id);
 	else
 		sb_addf(q, "%s %zu commits? ", what, n);
-	if (count > 0)
+	if (count == 1)
+		sb_adds(q, "1 commit gets a new id");
+	else if (count > 0)
 		sb_addf(q, "%ld commits get new ids", count);
 	else
 		sb_adds(q, "It and the commits above get new ids");
@@ -307,10 +309,10 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 	}
 	count = rewritten(r, w, &l);
 	/* HEAD alone as amend, asked only on a branch for CI */
-	if (count == 1)
+	if (count == 1 && !w->head_asks)
 		ask = ask_rewrite_head(r, w->what, q);
 	/* or past the series */
-	if (count < 0 || count == 1)
+	if (count < 0 || (count == 1 && !w->head_asks))
 		goto out;
 	k = w->n == 1 ? line_of(r, &l, w->ids[0]) : -1;
 	if (k >= 0) {

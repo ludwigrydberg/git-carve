@@ -176,7 +176,9 @@ static void run_move(const struct move_req *req, bool editor, struct dpane *dp)
 		[MOVE_INTO] = REWRITE_MOVE,	[MOVE_NEW] = REWRITE_MOVE,
 		[MOVE_REWORD] = REWRITE_REWORD, [MOVE_EDIT] = REWRITE_EDIT,
 	};
-	struct rewrite w = { texts[req->how], &req->commit, 1, NULL, false };
+	struct rewrite w = { .what = texts[req->how],
+			     .ids = &req->commit,
+			     .n = 1 };
 	struct strbuf msg = STRBUF_INIT;
 	int rc;
 

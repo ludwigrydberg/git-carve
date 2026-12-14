@@ -22,4 +22,6 @@ bool ask_rewrite_w(const struct rewrite *w);
 bool ask_amend(const char *what);
 /* ask_rewrite_w for the commits ids and nothing else. */
 bool ask_rewrite(const char *what, const char *const *ids, size_t n);
+/* ask_rewrite for messages (sign-off, trailer), which asks for HEAD too. */
+bool ask_rewrite_messages(const char *what, const char *const *ids, size_t n);
 #endif

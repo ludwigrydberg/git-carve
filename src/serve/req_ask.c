@@ -100,7 +100,7 @@ bool ask_abort_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 static bool ask_one(struct repo *r, const char *what, const char *commit,
 		    struct strbuf *a)
 {
-	struct rewrite w = { what, &commit, 1, NULL, false };
+	struct rewrite w = { what, &commit, 1, NULL, false, false };
 
 	return commit && ask_rewrite_commits(r, &w, a);
 }
@@ -125,9 +125,12 @@ bool ask_move_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
 	const char *how = json_get(q, "how"), *c = json_get(q, "commit");
 	bool out = how && !strcmp(how, "out");
-	struct rewrite w = { out ? REWRITE_OUT : REWRITE_MOVE, &c, 1,
+	struct rewrite w = { out ? REWRITE_OUT : REWRITE_MOVE,
+			     &c,
+			     1,
 			     out ? NULL : json_get(q, "dest"),
-			     how && !strcmp(how, "new-after") };
+			     how && !strcmp(how, "new-after"),
+			     false };
 
 	/* lines into an older commit, or a new one: the rewrite starts there */
 	return c && ask_rewrite_commits(r, &w, a);
@@ -169,8 +172,8 @@ bool ask_squash_into_req(struct repo *r, const struct json_obj *q,
 static bool ask_commits(struct repo *r, const char *what,
 			const struct json_obj *q, struct strbuf *a)
 {
+	struct rewrite w = { what, NULL, 0, NULL, false, true };
 	const struct argv *ids = json_get_list(q, "commits");
-	struct rewrite w = { what, NULL, 0, NULL, false };
 
 	if (!ids || !ids->n)
 		return false;

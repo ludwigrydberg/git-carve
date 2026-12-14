@@ -700,8 +700,8 @@ undoes a finished squash.
 Add your Signed-off-by to the commit under the cursor in the Series
 pane, or to the marked commits, at the end of its trailer block as
 .B "git commit \-s"
-adds it. A commit below HEAD asks first, naming it and how many commits
-get new ids. The other lines of the messages, the trees, authors and dates
+adds it. It asks first, naming the commit and how many commits get new
+ids. The other lines of the messages, the trees, authors and dates
 stay as they are, and no rebase runs. It needs a branch, and refuses a
 merge in the series and commit.gpgsign.
 .B u
@@ -945,10 +945,11 @@ takes them; more than one is allowed).
 A rewrite of commits that are not published asks first when it changes
 more than HEAD: the question names the commit, or how many were chosen,
 and how many commits get new ids. Only the commit under the cursor or
-the marked commits are chosen, never a guess at more. An amend, and any
-change to HEAD alone, goes straight through, unless a remote branch that
-carve.rewritableRemote names has HEAD: then it asks once, naming the
-branch, which needs a force push after.
+the marked commits are chosen, never a guess at more. A sign-off or a
+trailer asks for HEAD too. An amend, and any other change to HEAD alone
+(its lines or its message), goes straight through, unless a remote branch
+that carve.rewritableRemote names has HEAD: then it asks once, naming
+the branch, which needs a force push after.
 .SH UNDO
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,

@@ -118,6 +118,8 @@ struct rewrite {
 	size_t n;
 	const char *also;
 	bool kept;
+	/* asks for HEAD alone too, unlike an amend (sign-off, trailer) */
+	bool head_asks;
 };
 
 /*

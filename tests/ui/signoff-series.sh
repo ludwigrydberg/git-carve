@@ -98,4 +98,14 @@ tui_start
 wait_screen "drv: plain"
 screen | grep -q -E '^x.!HEAD +[0-9a-f]+ drv: plain' ||
 	fail "carve.signoff: not marked: $(screen)"
+# gt on HEAD asks too, as it is not an amend
+plain=$(git rev-parse HEAD)
+keys gt
+wait_screen 'drv: plain"? 1 commit gets a new id [y/N]'
+keys n
+wait_screen "nothing rewritten"
+[ "$(git rev-parse HEAD)" = "$plain" ] || fail "gt on HEAD without a yes"
+keys gt
+answer_rewrite
+wait_screen "signed off 1 commit"
 tui_quit
