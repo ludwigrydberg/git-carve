@@ -143,4 +143,19 @@ git update-ref refs/remotes/net/main "$p1"
 pub_refused "continue" carve continue
 carve abort >/dev/null || fail "abort"
 unset GIT_CARVE_TEST_FLAGS
+git update-ref -d refs/remotes/net/main
+
+# a split finishes only while what it splits stays unpublished, for HEAD
+# and for an older commit, and abort is left
+for _c in HEAD HEAD~1; do
+	tip=$(git rev-parse HEAD)
+	carve split "$_c" >/dev/null || fail "split $_c"
+	carve stage-file a.c >/dev/null
+	carve commit -m "part" >/dev/null || fail "commit the part of $_c"
+	git update-ref refs/remotes/net/main "$tip"
+	pub_refused "split $_c --finish" carve split --finish
+	carve split --abort >/dev/null || fail "abort the split of $_c"
+	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "abort of $_c: HEAD"
+	git update-ref -d refs/remotes/net/main
+done
 exit 0

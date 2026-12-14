@@ -847,6 +847,9 @@ int split_finish(struct repo *r, struct strbuf *out)
 
 	if (!orig)
 		return repo_err(r, "no split in progress");
+	/* published since it began (a fetch): abort is left */
+	if (publish_refuse_from(r, orig))
+		goto out;
 	if (split_replaying(r)) {
 		rc = split_replay(r, out);
 		goto out;

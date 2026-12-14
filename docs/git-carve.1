@@ -933,10 +933,10 @@ operation rewrites it: a reword, a trailer, a squash, a move or drop of
 lines, a split, a fixup into it, a defer, absorb and an amend are refused,
 and the status line names the tag or branch. The check runs when the
 operation does, so a fetch meanwhile counts, and again before a stopped
-operation goes on. Undo refuses to take back commits that are published
-since. A branch started from a release tag ends at that tag, whatever
-the release branch did after it. To rewrite a branch pushed for CI, name
-it:
+operation goes on or a split finishes. Undo refuses to take back
+commits that are published since. A branch started from a release tag
+ends at that tag, whatever the release branch did after it. To rewrite
+a branch pushed for CI, name it:
 .B "git config carve.rewritableRemote 'origin/ci/*'"
 (a pattern of a remote and branch, as
 .B git log \-\-exclude

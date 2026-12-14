@@ -47,7 +47,7 @@ gc gits 4 reads 0 scans 0
 split gits 12 reads 4 scans 2 # status, update-ref of the original, rev-parse, merge-base, reset, restore, rev-list, diff-tree; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 split-abort gits 7 reads 4 scans 1 # diff and two diff-index (nothing of yours lost), reset, update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 split-again gits 10 reads 3 scans 2 # as split, the undo entry already begun
-split-finish gits 6 reads 1 scans 1 # status, rev-list (the tree check), update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
+split-finish gits 7 reads 1 scans 1 # status, rev-list (published since the split began, a fetch meanwhile), rev-list (the tree check), update-ref -d; undo (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, commit-tree, update-ref)
 fixup-to-conflict gits 19 reads 13 scans 3 # as fixup-to up to the stop, ls-files of the conflicts
 conflicts gits 0 reads 0 scans 0
 resolve gits 9 reads 2 scans 0 # the stages and the file checked (hash-object, the index read in place), checkout of the side, git add; undo with the files saved (for-each-ref, the index tree from the last entry, the changed entries or the tree cache, else one write-tree, hash-object, mktree, two commit-tree, update-ref)
