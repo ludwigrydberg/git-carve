@@ -199,46 +199,6 @@ static char *symref_target(struct repo *r, const char *dir, const char *name)
 	return target;
 }
 
-char *repo_remote_head(struct repo *r)
-{
-	const char *dir = repo_git_path(r, "refs/remotes");
-	struct strbuf name = STRBUF_INIT;
-	char *target;
-	DIR *d;
-
-	if (!dir)
-		return NULL;
-	target = symref_target(r, dir, "origin/HEAD");
-	if (target || git_path_exists(r, "reftable"))
-		return target;
-	/* no origin: the HEAD of the only remote that has one */
-	d = opendir(dir);
-	while (d) {
-		struct dirent *e = readdir(d);
-		char *t;
-
-		if (!e)
-			break;
-		if (e->d_name[0] == '.')
-			continue;
-		sb_reset(&name);
-		sb_addf(&name, "%s/HEAD", e->d_name);
-		t = symref_target(r, dir, name.buf);
-		if (t && target) {
-			free(t);
-			free(target);
-			target = NULL;
-			break;
-		}
-		if (t)
-			target = t;
-	}
-	if (d)
-		closedir(d);
-	sb_release(&name);
-	return target;
-}
-
 int repo_head_info(struct repo *r, char **branch, char **line)
 {
 	struct strbuf out = STRBUF_INIT;
@@ -347,4 +307,38 @@ void commit_parents(const char *obj, struct argv *out)
 			break;
 		p = eol + 1;
 	}
+}
+
+void repo_remote_heads(struct repo *r, struct argv *heads)
+{
+	const char *dir = repo_git_path(r, "refs/remotes");
+	struct strbuf name = STRBUF_INIT;
+	char *t;
+	DIR *d;
+
+	if (!dir)
+		return;
+	/* a reftable has no files: origin's only, rev-list's glob has all */
+	d = git_path_exists(r, "reftable") ? NULL : opendir(dir);
+	if (!d && (t = symref_target(r, dir, "origin/HEAD"))) {
+		argv_push(heads, t);
+		free(t);
+	}
+	while (d) {
+		struct dirent *e = readdir(d);
+
+		if (!e)
+			break;
+		if (e->d_name[0] == '.')
+			continue;
+		sb_reset(&name);
+		sb_addf(&name, "%s/HEAD", e->d_name);
+		t = symref_target(r, dir, name.buf);
+		if (t)
+			argv_push(heads, t);
+		free(t);
+	}
+	if (d)
+		closedir(d);
+	sb_release(&name);
 }

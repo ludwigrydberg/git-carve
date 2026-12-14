@@ -146,7 +146,7 @@ The **Series** pane shows your commits since the upstream branch, down
 to the newest published commit at most. git carve never rewrites
 published history: every commit reachable from a tag or a
 remote-tracking branch, unless its only remote branches match
-`carve.rewritableRemote`. Tags and the remote's default branch always
+`carve.rewritableRemote`. Tags and every remote's default branch always
 count, so a branch you started from a release tag ends at the tag. To
 rewrite a branch you pushed for CI, name it, for example
 `git config carve.rewritableRemote 'origin/ci/*'`. Every rewrite of

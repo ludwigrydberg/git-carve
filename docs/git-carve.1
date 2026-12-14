@@ -926,8 +926,8 @@ git carve protects every commit reachable from a tag or a
 remote-tracking branch, unless its only remote branches are configured
 as rewritable with
 .BR carve.rewritableRemote .
-Tags, your own local ones too, and the remote's default branch
-.RB ( origin/HEAD )
+Tags, your own local ones too, and the default branch of every remote
+.RB ( origin/HEAD ", " fork/HEAD )
 always count. Everything below a published commit is published too. No
 operation rewrites it: a reword, a trailer, a squash, a move or drop of
 lines, a split, a fixup into it, a defer, absorb and an amend are refused,

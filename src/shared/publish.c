@@ -35,15 +35,12 @@ static void patterns(struct repo *r, struct argv *pats)
 
 void publish_args(struct repo *r, struct argv *a)
 {
-	char *def = repo_remote_head(r);
 	struct strbuf ex = STRBUF_INIT;
 	struct argv pats = ARGV_INIT;
 	size_t i;
 
-	argv_push(a, "--tags");
-	/* the default branch even when a pattern takes it in */
-	if (def)
-		argv_push(a, def);
+	/* every remote's default branch even when a pattern takes it in */
+	argv_pushl(a, "--tags", "--glob=refs/remotes/*/HEAD", NULL);
 	patterns(r, &pats);
 	for (i = 0; i < pats.n; i++) {
 		sb_reset(&ex);
@@ -53,17 +50,17 @@ void publish_args(struct repo *r, struct argv *a)
 	argv_push(a, "--remotes");
 	argv_clear(&pats);
 	sb_release(&ex);
-	free(def);
 }
 
 /* Whether the remote branch name (without refs/remotes/) is rewritable. */
 static bool rewritable(const struct argv *pats, const char *name,
-		       const char *def)
+		       const struct argv *defs)
 {
 	size_t i;
 
-	if (def && !strcmp(def + 13, name))
-		return false;
+	for (i = 0; i < defs->n; i++)
+		if (!strcmp(defs->v[i] + 13, name))
+			return false;
 	for (i = 0; i < pats->n; i++)
 		if (!fnmatch(pats->v[i], name, 0))
 			return true;
@@ -77,9 +74,8 @@ static bool rewritable(const struct argv *pats, const char *name,
 static void protected_by(struct repo *r, const char *commit,
 			 struct strbuf *name)
 {
-	char *def = repo_remote_head(r);
+	struct argv defs = ARGV_INIT, pats = ARGV_INIT;
 	struct strbuf out = STRBUF_INIT;
-	struct argv pats = ARGV_INIT;
 	const char *p, *l;
 	size_t len;
 
@@ -87,6 +83,7 @@ static void protected_by(struct repo *r, const char *commit,
 		    "--format=%(refname)", "refs/tags/", "refs/remotes/", NULL))
 		sb_reset(&r->err);
 	patterns(r, &pats);
+	repo_remote_heads(r, &defs);
 	p = sb_str(&out);
 	while ((l = next_line(&p, sb_str(&out) + out.len, &len))) {
 		bool tag = len > 10 && !strncmp(l, "refs/tags/", 10);
@@ -98,7 +95,7 @@ static void protected_by(struct repo *r, const char *commit,
 			sb_addf(name, "tag %s", one.buf + 10);
 		} else if (!name->len && len > 13 &&
 			   strcmp(one.buf + len - 5, "/HEAD") &&
-			   !rewritable(&pats, one.buf + 13, def)) {
+			   !rewritable(&pats, one.buf + 13, &defs)) {
 			sb_adds(name, one.buf + 13);
 		}
 		sb_release(&one);
@@ -107,7 +104,7 @@ static void protected_by(struct repo *r, const char *commit,
 	}
 	argv_clear(&pats);
 	sb_release(&out);
-	free(def);
+	argv_clear(&defs);
 }
 
 /* The refusal for published commit, with the tag or branch that has it. */
@@ -211,9 +208,8 @@ int publish_refuse_from(struct repo *r, const char *commit)
 char *publish_name_at(struct repo *r, const char *commit)
 {
 	struct strbuf out = STRBUF_INIT, name = STRBUF_INIT;
-	char *def = repo_remote_head(r);
+	struct argv defs = ARGV_INIT, pats = ARGV_INIT;
 	struct strbuf one = STRBUF_INIT;
-	struct argv pats = ARGV_INIT;
 	const char *p, *end;
 
 	if (git_out(r, &out, "log", "-1", "--no-show-signature", "--format=%D",
@@ -222,6 +218,7 @@ char *publish_name_at(struct repo *r, const char *commit)
 		sb_reset(&r->err);
 	sb_rtrim(&out);
 	patterns(r, &pats);
+	repo_remote_heads(r, &defs);
 	/* "tag: v1, origin/x, origin/HEAD": a tag, else a protected branch */
 	for (p = sb_str(&out); *p; p = *end ? end + 2 : end) {
 		end = strstr(p, ", ");
@@ -236,13 +233,13 @@ char *publish_name_at(struct repo *r, const char *commit)
 		}
 		if (!name.len &&
 		    (one.len < 5 || strcmp(one.buf + one.len - 5, "/HEAD")) &&
-		    !rewritable(&pats, one.buf, def))
+		    !rewritable(&pats, one.buf, &defs))
 			sb_adds(&name, one.buf);
 	}
 	argv_clear(&pats);
 	sb_release(&out);
 	sb_release(&one);
-	free(def);
+	argv_clear(&defs);
 	if (!name.len)
 		sb_adds(&name, "published");
 	return sb_detach(&name);
@@ -251,9 +248,9 @@ char *publish_name_at(struct repo *r, const char *commit)
 char *publish_rewritable_at(struct repo *r, const char *commit)
 {
 	struct strbuf out = STRBUF_INIT, one = STRBUF_INIT;
-	char *def = NULL, *name = NULL;
-	struct argv pats = ARGV_INIT;
+	struct argv defs = ARGV_INIT, pats = ARGV_INIT;
 	const char *p, *l;
+	char *name = NULL;
 	size_t len;
 
 	patterns(r, &pats);
@@ -263,7 +260,7 @@ char *publish_rewritable_at(struct repo *r, const char *commit)
 	/* on no remote branch */
 	if (out.len)
 		goto out;
-	def = repo_remote_head(r);
+	repo_remote_heads(r, &defs);
 	if (git_out(r, &out, "for-each-ref", "--contains", commit,
 		    "--format=%(refname)", "refs/remotes/", NULL))
 		goto out;
@@ -272,7 +269,7 @@ char *publish_rewritable_at(struct repo *r, const char *commit)
 		sb_reset(&one);
 		sb_add(&one, l, len);
 		if (len > 13 && strcmp(one.buf + len - 5, "/HEAD") &&
-		    rewritable(&pats, one.buf + 13, def))
+		    rewritable(&pats, one.buf + 13, &defs))
 			name = xstrdup(one.buf + 13);
 	}
 out:
@@ -280,6 +277,6 @@ out:
 	argv_clear(&pats);
 	sb_release(&out);
 	sb_release(&one);
-	free(def);
+	argv_clear(&defs);
 	return name;
 }

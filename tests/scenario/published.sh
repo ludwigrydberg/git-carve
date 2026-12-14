@@ -101,6 +101,26 @@ pub_refused "reword with the default branch" carve reword HEAD~4 -m x
 git config --unset-all carve.rewritableRemote
 git update-ref -d refs/remotes/origin/topic
 
+# every remote's default branch counts, whatever the patterns take in:
+# a second remote's, and with no origin/HEAD those of several remotes
+git update-ref refs/remotes/fork/main HEAD
+git symbolic-ref refs/remotes/fork/HEAD refs/remotes/fork/main
+git config carve.rewritableRemote 'fork/*'
+pub_refused "a second remote's default branch" carve reword HEAD -m x
+grep -q '(fork/main)' "$tmp/must_fail.out" ||
+	fail "not named: $(cat "$tmp/must_fail.out")"
+git config carve.rewritableRemote '*'
+pub_refused "every branch rewritable" carve reword HEAD -m x
+git update-ref refs/remotes/up/dev HEAD
+git symbolic-ref refs/remotes/up/HEAD refs/remotes/up/dev
+git symbolic-ref -d refs/remotes/origin/HEAD
+pub_refused "remotes without origin/HEAD" carve reword HEAD -m x
+git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/main
+for _r in fork/HEAD fork/main up/HEAD up/dev; do
+	git update-ref --no-deref -d "refs/remotes/$_r"
+done
+git config --unset-all carve.rewritableRemote
+
 # a stopped rewrite goes on only while it stays unpublished
 new_repo
 i=1
