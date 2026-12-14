@@ -93,6 +93,7 @@ size_t sel_lines(const char *spec);
 #define REWRITE_FIXUP "Move the change into"
 #define REWRITE_SIGNOFF "Add your Signed-off-by to"
 #define REWRITE_TRAILER "Add the trailer to"
+#define REWRITE_AMEND "Amend"
 
 /*
  * The question before a rewrite: what the commit id (with subject subj,
@@ -100,6 +101,12 @@ size_t sel_lines(const char *spec);
  */
 void ask_rewrite_text(const char *what, const char *id, const char *subj,
 		      size_t n, long count, struct strbuf *q);
+/*
+ * Before what (such as "Amend") rewrites HEAD alone, when a remote branch
+ * that carve.rewritableRemote names has it: the question naming it.
+ */
+bool ask_rewrite_head(struct repo *r, const char *what, struct strbuf *q);
+
 /*
  * A rewrite of commits ids, and of also if not NULL (the commit lines go
  * into), or with kept of the commits above also only (a new commit

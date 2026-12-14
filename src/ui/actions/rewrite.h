@@ -15,6 +15,11 @@
  * the series is published: refused with a message. Whether to go on.
  */
 bool ask_rewrite_w(const struct rewrite *w);
+/*
+ * Before what rewrites HEAD alone: a question only when a remote branch
+ * for CI has HEAD (carve.rewritableRemote). Whether to go on.
+ */
+bool ask_amend(const char *what);
 /* ask_rewrite_w for the commits ids and nothing else. */
 bool ask_rewrite(const char *what, const char *const *ids, size_t n);
 #endif

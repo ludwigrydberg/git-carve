@@ -133,6 +133,13 @@ bool ask_move_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 	return c && ask_rewrite_commits(r, &w, a);
 }
 
+/* Before an amend: only on a branch for CI (carve.rewritableRemote). */
+bool ask_commit_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
+{
+	return json_get_bool(q, "amend") &&
+	       ask_rewrite_head(r, REWRITE_AMEND, a);
+}
+
 bool ask_edit_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
 	return ask_one(r, REWRITE_EDIT, json_get(q, "commit"), a);

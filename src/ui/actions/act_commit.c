@@ -47,6 +47,8 @@ void act_commit(bool amend)
 		set_msg(true, "nothing staged to commit");
 		return;
 	}
+	if (amend && !ask_amend(REWRITE_AMEND))
+		return;
 	suspend_curses();
 	/* a message written in the message pane is committed with it */
 	if (!amend && ui.draft.len ? commit_draft(ui.r, &o) :

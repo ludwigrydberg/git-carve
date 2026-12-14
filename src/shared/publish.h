@@ -31,4 +31,11 @@ int publish_refuse_from(struct repo *r, const char *commit);
  * else "published". One git log.
  */
 char *publish_name_at(struct repo *r, const char *commit);
+
+/*
+ * The remote branch a carve.rewritableRemote pattern lets git carve
+ * rewrite that has commit (such as origin/ci/x), or NULL. No git without
+ * a pattern, else one rev-list, and a for-each-ref when a remote has it.
+ */
+char *publish_rewritable_at(struct repo *r, const char *commit);
 #endif

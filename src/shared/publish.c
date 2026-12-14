@@ -247,3 +247,39 @@ char *publish_name_at(struct repo *r, const char *commit)
 		sb_adds(&name, "published");
 	return sb_detach(&name);
 }
+
+char *publish_rewritable_at(struct repo *r, const char *commit)
+{
+	struct strbuf out = STRBUF_INIT, one = STRBUF_INIT;
+	char *def = NULL, *name = NULL;
+	struct argv pats = ARGV_INIT;
+	const char *p, *l;
+	size_t len;
+
+	patterns(r, &pats);
+	if (!pats.n || git_out(r, &out, "rev-list", "-n1", commit, "--not",
+			       "--remotes", NULL))
+		goto out;
+	/* on no remote branch */
+	if (out.len)
+		goto out;
+	def = repo_remote_head(r);
+	if (git_out(r, &out, "for-each-ref", "--contains", commit,
+		    "--format=%(refname)", "refs/remotes/", NULL))
+		goto out;
+	p = sb_str(&out);
+	while (!name && (l = next_line(&p, sb_str(&out) + out.len, &len))) {
+		sb_reset(&one);
+		sb_add(&one, l, len);
+		if (len > 13 && strcmp(one.buf + len - 5, "/HEAD") &&
+		    rewritable(&pats, one.buf + 13, def))
+			name = xstrdup(one.buf + 13);
+	}
+out:
+	sb_reset(&r->err);
+	argv_clear(&pats);
+	sb_release(&out);
+	sb_release(&one);
+	free(def);
+	return name;
+}

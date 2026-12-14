@@ -946,7 +946,9 @@ A rewrite of commits that are not published asks first when it changes
 more than HEAD: the question names the commit, or how many were chosen,
 and how many commits get new ids. Only the commit under the cursor or
 the marked commits are chosen, never a guess at more. An amend, and any
-change to HEAD alone, goes straight through.
+change to HEAD alone, goes straight through, unless a remote branch that
+carve.rewritableRemote names has HEAD: then it asks once, naming the
+branch, which needs a force push after.
 .SH UNDO
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,

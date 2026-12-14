@@ -90,6 +90,20 @@ serve_asking '{"op":"reword","commit":"HEAD","message":"P4 new"}'
 has 1 '"ok":true'
 [ "$(git log -1 --format=%s)" = "P4 new" ] || fail "HEAD alone: $(git log -1 --format=%s)"
 git reset -q --hard "$head"
+# HEAD alone on a branch for CI: asked once, naming it
+git update-ref refs/remotes/origin/ci/x "$head"
+git config carve.rewritableRemote 'origin/ci/*'
+serve_asking '{"op":"reword","commit":"HEAD","message":"P4 new"}' \
+	'{"op":"commit","amend":true,"message":"P4 amended"}'
+has 1 '"ask":"Reword HEAD? origin/ci/x has it and needs a force push after"'
+has 1 '"declined":"nothing rewritten"'
+has 2 '"ask":"Amend HEAD? origin/ci/x has it and needs a force push after"'
+[ "$(git rev-parse HEAD)" = "$head" ] || fail "rewritten before the answer"
+serve_asking '{"op":"reword","commit":"HEAD","message":"P4 new","yes":true}'
+has 1 '"ok":true'
+git reset -q --hard "$head"
+git config --unset carve.rewritableRemote
+git update-ref -d refs/remotes/origin/ci/x
 
 # more than 100 files
 i=0; while [ $i -le 100 ]; do echo $i >u$i.t; i=$((i + 1)); done

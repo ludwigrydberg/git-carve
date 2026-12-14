@@ -24,7 +24,7 @@ ask_fn ask_keep_req, ask_split_req, ask_split_abort_req, ask_abort_req,
 	ask_discard_req, ask_discard_file_req, ask_remove_req, ask_ignore_req,
 	ask_resolve_req, ask_drop_req, ask_squash_req, ask_gc_req, ask_tidy_req,
 	ask_move_req, ask_edit_req, ask_reword_req, ask_squash_into_req,
-	ask_trailer_req, ask_signoff_req;
+	ask_trailer_req, ask_signoff_req, ask_commit_req;
 /*
  * A question in an answer: with again the fields to send the request
  * again with on yes, with no the request to send on no (and kept what to

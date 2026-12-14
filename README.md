@@ -149,7 +149,9 @@ remote-tracking branch, unless its only remote branches match
 `carve.rewritableRemote`. Tags and the remote's default branch always
 count, so a branch you started from a release tag ends at the tag. To
 rewrite a branch you pushed for CI, name it, for example
-`git config carve.rewritableRemote 'origin/ci/*'`.
+`git config carve.rewritableRemote 'origin/ci/*'`. Every rewrite of
+commits below HEAD asks first, saying how many commits get new ids, and
+an amend asks when such a CI branch has HEAD.
 A `!` marks a commit without your Signed-off-by (when the others have
 it) or with a broken trailer block, and the status line says what is
 wrong. To choose a base for a session, run `git carve origin/main..`

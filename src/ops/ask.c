@@ -270,6 +270,18 @@ static long rewritten(struct repo *r, const struct rewrite *w,
 	return count;
 }
 
+bool ask_rewrite_head(struct repo *r, const char *what, struct strbuf *q)
+{
+	char *name = publish_rewritable_at(r, "HEAD");
+	bool ask = name != NULL;
+
+	if (ask)
+		sb_addf(q, "%s HEAD? %s has it and needs a force push after",
+			what, name);
+	free(name);
+	return ask;
+}
+
 bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 			 struct strbuf *q)
 {
@@ -294,7 +306,10 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 		argv_push(&l, one.buf);
 	}
 	count = rewritten(r, w, &l);
-	/* past the series, or HEAD alone as amend */
+	/* HEAD alone as amend, asked only on a branch for CI */
+	if (count == 1)
+		ask = ask_rewrite_head(r, w->what, q);
+	/* or past the series */
 	if (count < 0 || count == 1)
 		goto out;
 	k = w->n == 1 ? line_of(r, &l, w->ids[0]) : -1;

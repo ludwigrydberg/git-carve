@@ -19,6 +19,20 @@ static long commit_index(const char *id)
 	return (long)(row - (ui.sv.own ? 1 : 0));
 }
 
+bool ask_amend(const char *what)
+{
+	struct strbuf q = STRBUF_INIT;
+
+	if (!ask_rewrite_head(ui.r, what, &q)) {
+		sb_release(&q);
+		return true;
+	}
+	if (ask_yes(&q))
+		return true;
+	set_msg(false, "nothing rewritten");
+	return false;
+}
+
 bool ask_rewrite(const char *what, const char *const *ids, size_t n)
 {
 	struct rewrite w = { what, ids, n, NULL, false };
@@ -68,9 +82,9 @@ bool ask_rewrite_w(const struct rewrite *w)
 
 	if (count < 0)
 		return false;
-	/* HEAD alone, as amend */
+	/* HEAD alone, as amend, asks only on a branch for CI */
 	if (count == 1)
-		return true;
+		return ask_amend(w->what);
 	k = w->n == 1 ? commit_index(w->ids[0]) : -1;
 	if (k >= 0) {
 		subj = strchr(ui.sv.lines[k], ' ');
