@@ -258,7 +258,7 @@ int req_signoff(struct repo *r, const struct json_obj *q, struct strbuf *out)
 /*
  * trailer-menu: the kinds of the trailer menu, each with what its value
  * is (self, person, commit, text), and people, those of the trailers in
- * the history, the most frequent first.
+ * the history, the most frequent first, after you where you is true.
  */
 int req_trailer_menu(struct repo *r, const struct json_obj *q,
 		     struct strbuf *out)
@@ -266,9 +266,10 @@ int req_trailer_menu(struct repo *r, const struct json_obj *q,
 	static const char *const what[] = { "self", "person", "commit",
 					    "text" };
 	struct argv people = ARGV_INIT;
+	bool you;
 	size_t i;
 
-	if (trailer_people(r, TRAILER_PEOPLE_COMMITS, &people))
+	if (trailer_people(r, TRAILER_PEOPLE_COMMITS, &people, &you))
 		return -1;
 	sb_adds(out, ",\"kinds\":[");
 	for (i = 0; i < ntrailer_kinds; i++) {
@@ -285,7 +286,7 @@ int req_trailer_menu(struct repo *r, const struct json_obj *q,
 			sb_addch(out, ',');
 		json_add_str(out, people.v[i], strlen(people.v[i]));
 	}
-	sb_addch(out, ']');
+	sb_adds(out, you ? "],\"you\":true" : "],\"you\":false");
 	argv_clear(&people);
 	return 0;
 }

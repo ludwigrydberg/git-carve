@@ -71,7 +71,7 @@ static const char usage_text[] =
 	"                                    squash commits into an older one\n"
 	"   trailer [-v <value>] (--draft <kind> | <kind> <commit>...)\n"
 	"                                    a trailer on the message or commits\n"
-	"   trailer-people [-n <count>]      the people in the history's trailers\n"
+	"   trailer-people [-n <count>]      you and the people of the trailers\n"
 	"   trailer-tidy [--dry-run] (--draft | <commit>...)\n"
 	"                                    the trailers in order, once each\n"
 	"   fixup-to <commit> <path> <sel>   move unstaged lines into an older commit\n"

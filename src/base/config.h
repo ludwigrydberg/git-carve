@@ -33,6 +33,11 @@ const char *repo_config(struct repo *r, const char *key);
  * once.
  */
 char *repo_committer_cfg(struct repo *r);
+/*
+ * The same where the name and the email are set, NULL without asking git
+ * otherwise, as git var makes one up from the user and the host.
+ */
+char *repo_committer_set(struct repo *r);
 
 /* repo_config as a copy. */
 char *repo_config_dup(struct repo *r, const char *key);

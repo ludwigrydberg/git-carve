@@ -136,8 +136,23 @@ assert_eq "$(cat "$(git rev-parse --git-path CARVE_MESSAGE)")" "msg
 Reviewed-by: R <r@r>
 Signed-off-by: T <t@t>"
 
-# the people, Ann most often, then the others by count and name
-assert_eq "$(carve trailer-people)" "Ann <ann@x>
+# the people, you first and once though the history names you, then Ann
+# most often, then the others by count and name
+assert_eq "$(carve trailer-people)" "T <t@t>  (you)
+Ann <ann@x>
+Bo <bo@x>"
+# your email matches whatever the case and the name the history gives it
+out=$(GIT_COMMITTER_NAME="Tee Tee" GIT_COMMITTER_EMAIL=T@T \
+	"$CARVE_CLI" trailer-people) || fail "people as Tee: $out"
+assert_eq "$out" "Tee Tee <T@T>  (you)
+Ann <ann@x>
+Bo <bo@x>"
+# without a name and an email set nobody is you and git var is not asked
+out=$(env -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL -u EMAIL \
+	GIT_CARVE_TRACE="$tmp/trace" "$CARVE_CLI" trailer-people) ||
+	fail "people without you: $out"
+assert_eq "$out" "Ann <ann@x>
 T <t@t>
 Bo <bo@x>"
+grep -q ' var ' "$tmp/trace" && fail "git var asked: $(cat "$tmp/trace")"
 exit 0

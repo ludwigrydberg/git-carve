@@ -63,9 +63,11 @@ static bool matches(const char *s, const char *f)
  */
 static char *ask_person(const char *kind)
 {
-	struct argv people = ARGV_INIT, shown = ARGV_INIT;
+	struct argv people = ARGV_INIT, shown = ARGV_INIT, rows = ARGV_INIT;
 	char q[160], buf[256] = "", title[200];
+	struct strbuf row = STRBUF_INIT;
 	char *res = NULL;
+	bool you;
 	size_t i;
 	long k;
 
@@ -76,13 +78,21 @@ static char *ask_person(const char *kind)
 		return NULL;
 	if (strchr(buf, '<') && strchr(buf, '@') && buf[strlen(buf) - 1] == '>')
 		return xstrdup(buf);
-	if (trailer_people(ui.r, TRAILER_PEOPLE_COMMITS, &people)) {
+	if (trailer_people(ui.r, TRAILER_PEOPLE_COMMITS, &people, &you)) {
 		msg_repo_err();
 		return NULL;
 	}
-	for (i = 0; i < people.n; i++)
-		if (matches(people.v[i], buf))
-			argv_push(&shown, people.v[i]);
+	/* you first, marked on the screen only */
+	for (i = 0; i < people.n; i++) {
+		if (!matches(people.v[i], buf))
+			continue;
+		argv_push(&shown, people.v[i]);
+		sb_reset(&row);
+		sb_adds(&row, people.v[i]);
+		if (you && !i)
+			sb_adds(&row, "  (you)");
+		argv_push(&rows, row.buf);
+	}
 	if (!shown.n) {
 		set_msg(true,
 			"no one in the history's trailers matches '%s': "
@@ -90,12 +100,14 @@ static char *ask_person(const char *kind)
 			buf);
 	} else {
 		snprintf(title, sizeof(title), "%s: who?", kind);
-		k = pick_list(title, shown.v, shown.n, 0, NULL);
+		k = pick_list(title, rows.v, rows.n, 0, NULL);
 		if (k >= 0)
 			res = xstrdup(shown.v[k]);
 	}
 	argv_clear(&people);
 	argv_clear(&shown);
+	argv_clear(&rows);
+	sb_release(&row);
 	return res;
 }
 

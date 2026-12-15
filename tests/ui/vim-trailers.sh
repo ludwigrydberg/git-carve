@@ -67,6 +67,29 @@ keys u
 wait_match "undid trailer$" || fail "no second undo: $(screen)"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"
 
+# Reviewed-by with nothing typed: you first, marked (you) on the screen
+# only
+keys 2G T
+wait_screen "Add a trailer to $(git rev-parse HEAD | cut -c1-7)"
+keys j Enter
+wait_screen "Reviewed-by: Name <email>, or part of a name"
+keys Enter
+wait_screen "Reviewed-by: who?"
+wait_screen "T <t@t>  (you)"
+you=$(screen | grep -n 'T <t@t>  (you)' | cut -d: -f1)
+ann=$(screen | grep -n 'Ann <ann@x>' | tail -n 1 | cut -d: -f1)
+[ "$you" -lt "$ann" ] || fail "you are not first: $(screen)"
+keys Enter
+answer_rewrite
+wait_screen "added to 1 commit: Reviewed-by: T <t@t>"
+[ "$(git log -1 --format=%B)" = "drv: c
+
+Signed-off-by: T <t@t>
+Reviewed-by: T <t@t>" ] || fail "HEAD: $(git log -1 --format=%B)"
+keys u
+wait_match "undid trailer$" || fail "undo: $(screen)"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"
+
 # the work tree row: into the message being written
 keys 1G T
 wait_screen "Add a trailer to the message being written"

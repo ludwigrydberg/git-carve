@@ -99,7 +99,7 @@ static const char *first_set(struct repo *r, const char *env, const char *key1,
 	return v && *v ? v : NULL;
 }
 
-char *repo_committer_cfg(struct repo *r)
+char *repo_committer_set(struct repo *r)
 {
 	const char *name = first_set(r, "GIT_COMMITTER_NAME", "committer.name",
 				     "user.name");
@@ -111,13 +111,20 @@ char *repo_committer_cfg(struct repo *r)
 	if (!mail)
 		mail = getenv("EMAIL");
 	if (!name || !mail || !*mail)
-		return repo_committer(r);
+		return NULL;
 	dot = !git_can(r, GIT_IDENT_DOT);
 	add_without_crud(&sb, name, dot);
 	sb_adds(&sb, " <");
 	add_without_crud(&sb, mail, dot);
 	sb_addch(&sb, '>');
 	return sb_detach(&sb);
+}
+
+char *repo_committer_cfg(struct repo *r)
+{
+	char *id = repo_committer_set(r);
+
+	return id ? id : repo_committer(r);
 }
 
 int run_editor(struct repo *r, const char *file, int line)

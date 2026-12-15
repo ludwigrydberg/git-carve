@@ -1006,7 +1006,7 @@ export def Trailers()
   endif
   var rows = mapnew(copy(menu.kinds), (_, k) => k.token) + ['Tidy the trailers: in order, once each']
   edit.Pick('Add a trailer to ' .. what, rows, 1,
-    (n) => n > len(menu.kinds) ? TidyTrailers(ids) : TrailerValue(menu.kinds[n - 1], menu.people, ids))
+    (n) => n > len(menu.kinds) ? TidyTrailers(ids) : TrailerValue(menu.kinds[n - 1], menu.people, get(menu, 'you', false), ids))
 enddef
 
 # The trailers of the commits ids in order, after the server's question
@@ -1040,9 +1040,9 @@ def SetMessage(text: string)
 enddef
 
 # The value of trailer kind k: a person (typed, or chosen among people
-# matching what was typed), a commit (typed, or chosen from the Series
-# pane), or text.
-def TrailerValue(k: dict<any>, people: list<string>, ids: list<string>)
+# matching what was typed, you first where you is true and marked on the
+# screen only), a commit (typed, or chosen from the Series pane), or text.
+def TrailerValue(k: dict<any>, people: list<string>, you: bool, ids: list<string>)
   if k.value == 'self'
     AddTrailer(k.token, '', ids)
   elseif k.value == 'person'
@@ -1051,12 +1051,14 @@ def TrailerValue(k: dict<any>, people: list<string>, ids: list<string>)
       AddTrailer(k.token, t, ids)
       return
     endif
+    var me = you && !empty(people) ? people[0] : ''
     var shown = filter(copy(people), (_, p) => stridx(tolower(p), tolower(t)) >= 0)
     if empty(shown)
       Err("no one in the history's trailers matches '" .. t .. "': type Name <email>")
       return
     endif
-    edit.Pick(k.token .. ': who?', shown, 1, (n) => AddTrailer(k.token, shown[n - 1], ids))
+    var rows = mapnew(copy(shown), (i, p) => i == 0 && p ==# me ? p .. '  (you)' : p)
+    edit.Pick(k.token .. ': who?', rows, 1, (n) => AddTrailer(k.token, shown[n - 1], ids))
   elseif k.value == 'commit'
     var t = input(k.token .. ': a commit (Enter: choose from a list): ')
     if t != ''

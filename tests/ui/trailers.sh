@@ -47,6 +47,29 @@ keys u
 wait_screen "undid trailer"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"
 
+# HEAD: Reviewed-by, with nothing typed you come first, marked (you) on
+# the screen only, and once though the history names you too
+keys g g j T
+wait_screen "Add a trailer to $(git rev-parse --short=7 HEAD)"
+keys j Enter
+wait_screen "Reviewed-by: Name <email>, or part of a name"
+keys Enter
+wait_screen "Reviewed-by: who?"
+wait_screen "T <t@t>  (you)"
+you=$(screen | grep -n 'T <t@t>  (you)' | cut -d: -f1)
+ann=$(screen | grep -n 'Ann <ann@x>' | tail -n 1 | cut -d: -f1)
+[ "$you" -lt "$ann" ] || fail "you are not first: $(screen)"
+keys Enter
+answer_rewrite
+wait_screen "added to 1 commit: Reviewed-by: T <t@t>"
+[ "$(git log -1 --format=%B)" = "drv: d
+
+Signed-off-by: T <t@t>
+Reviewed-by: T <t@t>" ] || fail "HEAD: $(git log -1 --format=%B)"
+keys u
+wait_screen "undid trailer"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo: not the old tip"
+
 # the two newest marked, Acked-by typed
 keys g g j m m
 wait_screen "2 commits marked"

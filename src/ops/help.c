@@ -131,7 +131,8 @@ const struct help_action help_actions[] = {
 	  "commits: your Signed-off-by, Reviewed-by, Tested-by, Acked-by, "
 	  "Reported-by, Suggested-by, Co-developed-by (with that person's "
 	  "Signed-off-by after it), Fixes (a commit), Link or Closes; "
-	  "people come from the trailers of the history; the last entry "
+	  "people: you first, then those of the history's trailers; the "
+	  "last entry "
 	  "tidies the block (order, duplicates, your Signed-off-by last), "
 	  "on commits after showing it ({undo} undoes it on commits)",
 	  NULL, HELP_ANY },

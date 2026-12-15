@@ -443,7 +443,7 @@ int cmd_trailer_tidy(struct repo *r, int argc, char **argv)
 	return rc;
 }
 
-/* trailer-people: the people of the trailers in the history. */
+/* trailer-people: you and the people of the trailers in the history. */
 int cmd_trailer_people(struct repo *r, int argc, char **argv)
 {
 	static const char u[] = "trailer-people [-n <count>]";
@@ -454,6 +454,7 @@ int cmd_trailer_people(struct repo *r, int argc, char **argv)
 		{ "--count", "-n", &count, NULL },
 		{ NULL, NULL, NULL, NULL },
 	};
+	bool you;
 	size_t i;
 
 	if (parse_args(r, argc, argv, opts, NULL, 0, u) < 0)
@@ -461,10 +462,10 @@ int cmd_trailer_people(struct repo *r, int argc, char **argv)
 	if (count && (parse_int(count, NULL, &n) || n <= 0))
 		return repo_err(r, "-n is a number of commits, not '%s'",
 				count);
-	if (trailer_people(r, (size_t)n, &people))
+	if (trailer_people(r, (size_t)n, &people, &you))
 		return -1;
 	for (i = 0; i < people.n; i++)
-		printf("%s\n", people.v[i]);
+		printf("%s%s\n", people.v[i], you && !i ? "  (you)" : "");
 	argv_clear(&people);
 	return 0;
 }

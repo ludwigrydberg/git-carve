@@ -4,6 +4,7 @@
  * offer: one git log of the recent commits' trailer blocks.
  */
 #include "ops/people.h"
+#include "base/config.h"
 #include "ops/trailer.h"
 
 #include <stdio.h>
@@ -55,19 +56,40 @@ static void count_person(struct person **p, size_t *n, size_t *alloc,
 	(*p)[(*n)++].n = 1;
 }
 
-int trailer_people(struct repo *r, size_t count, struct argv *out)
+/* The email of "Name <email>", its length into len. */
+static const char *email_of(const char *who, size_t *len)
 {
+	const char *lt = strrchr(who, '<'), *gt = lt ? strchr(lt, '>') : NULL;
+
+	*len = gt ? (size_t)(gt - lt - 1) : 0;
+	return gt ? lt + 1 : "";
+}
+
+static bool same_email(const char *a, const char *b)
+{
+	size_t na, nb;
+	const char *ea = email_of(a, &na), *eb = email_of(b, &nb);
+
+	return na && na == nb && !strncasecmp(ea, eb, na);
+}
+
+int trailer_people(struct repo *r, size_t count, struct argv *out, bool *you)
+{
+	char *me = repo_committer_set(r);
 	struct strbuf log = STRBUF_INIT;
 	size_t n = 0, alloc = 0, i;
 	struct person *p = NULL;
 	const char *s, *end;
 	char num[32];
 
+	*you = false;
 	snprintf(num, sizeof(num), "-n%zu", count);
 	if (git_out(r, &log, "log", "--no-color", num,
 		    "--format=%(trailers:unfold,separator=%x1e)", "HEAD", "--",
-		    NULL))
+		    NULL)) {
+		free(me);
 		return -1;
+	}
 	s = sb_str(&log);
 	end = s + log.len;
 	while (s < end) {
@@ -86,11 +108,17 @@ int trailer_people(struct repo *r, size_t count, struct argv *out)
 	/* glibc wants a non-null array even for none */
 	if (n)
 		qsort(p, n, sizeof(*p), by_count);
+	if (me) {
+		argv_push(out, me);
+		*you = true;
+	}
 	for (i = 0; i < n; i++) {
-		argv_push(out, p[i].who);
+		if (!me || !same_email(p[i].who, me))
+			argv_push(out, p[i].who);
 		free(p[i].who);
 	}
 	free(p);
+	free(me);
 	sb_release(&log);
 	return 0;
 }
