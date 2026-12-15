@@ -32,8 +32,11 @@ X
 chmod +x "$tmp/editor"
 export GIT_EDITOR="$tmp/editor"
 
-# same_as_start <what>: HEAD, index and work tree as at the start
+# same_as_start <what>: HEAD, index and work tree as at the start, once
+# the TUI is done with the key, as its status refresh holds index.lock
+# where git write-tree fails
 same_as_start() {
+	wait_idle
 	[ "$(state)" = "$start" ] || fail "$1: not as at the start
 $(git status --short)"
 }
