@@ -27,9 +27,9 @@ remove 1677881
 commit 1123999
 commit-amend 608255
 fixup 1148604
-squash-plan 427621
+squash-plan 449952
 squash 944605
-squash-into-plan 457129
+squash-into-plan 478418
 squash-into 954276
 signoff 826886
 trailer-menu 402606
@@ -42,7 +42,7 @@ drop 1378306
 edit 1251221
 reword 1048709
 fixup-to 2068732
-undo 1176502
+undo 1217445
 gc 819574
 split 860444
 split-abort 1382608
