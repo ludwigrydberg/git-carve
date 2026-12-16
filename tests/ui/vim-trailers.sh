@@ -1,9 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# T in the Vim plugin opens the trailer menu, as in the TUI. On a commit
-# of the Series pane a person is chosen among those of the history's
-# trailers, and on the work tree a Link goes into the message being
-# written in the Message pane, kept as its draft. u undoes it on commits.
+# T in the Vim plugin opens the trailer menu, as in the TUI. A person
+# trailer, Signed-off-by too, lists you first and the people of the
+# history's trailers, / filters them, and the last row always takes
+# someone else typed as Name <email>. On a commit of the Series pane the
+# trailer goes on it, and on the work tree into the message being written
+# in the Message pane, kept as its draft. u undoes it on commits.
 # The last entry tidies the block, on commits after the server's question.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
@@ -40,9 +42,14 @@ vim_focus series
 keys 2G T
 wait_screen "Add a trailer to $(git rev-parse HEAD | cut -c1-7)"
 keys j j Enter
-wait_screen "Tested-by: Name <email>, or part of a name"
-keys a n Enter
 wait_screen "Tested-by: who?"
+keys /
+wait_screen "filter:"
+keys a n n Enter
+wait_screen "(filter: ann)"
+# the row to type someone else stays through the filter
+wait_screen "Someone else: type Name <email>"
+screen | grep -q 't@t>  (you)' && fail "the filter kept you: $(screen)"
 keys Enter
 answer_rewrite
 wait_screen "added to 1 commit: Tested-by: Ann <ann@x>"
@@ -72,8 +79,6 @@ wait_match "undid trailer$" || fail "no second undo: $(screen)"
 keys 2G T
 wait_screen "Add a trailer to $(git rev-parse HEAD | cut -c1-7)"
 keys j Enter
-wait_screen "Reviewed-by: Name <email>, or part of a name"
-keys Enter
 wait_screen "Reviewed-by: who?"
 wait_screen "T <t@t>  (you)"
 you=$(screen | grep -n 'T <t@t>  (you)' | cut -d: -f1)
@@ -100,4 +105,35 @@ wait_screen "added Link"
 wait_screen "Link: https://lore/x"
 [ "$(cat "$(git rev-parse --git-path CARVE_MESSAGE)")" = "
 Link: https://lore/x" ] ||
+	fail "draft: $(cat "$(git rev-parse --git-path CARVE_MESSAGE)")"
+
+# Signed-off-by is a person too: someone else typed into the draft, and
+# what is not Name <email> is refused
+keys T
+wait_screen "Add a trailer to the message being written"
+keys Enter
+wait_screen "Signed-off-by: who?"
+keys /
+wait_screen "filter:"
+keys s o m e o n e Enter
+wait_screen "(filter: someone)"
+keys Enter
+wait_screen "Signed-off-by: Name <email>:"
+keys "<@>" Enter
+wait_screen "Signed-off-by takes Name <email>, not '<@>'"
+keys T
+wait_screen "Add a trailer to the message being written"
+keys Enter
+wait_screen "Signed-off-by: who?"
+keys /
+wait_screen "filter:"
+keys s o m e o n e Enter
+wait_screen "(filter: someone)"
+keys Enter
+wait_screen "Signed-off-by: Name <email>:"
+keys "Cy <cy@x>" Enter
+wait_screen "added Signed-off-by"
+[ "$(cat "$(git rev-parse --git-path CARVE_MESSAGE)")" = "
+Link: https://lore/x
+Signed-off-by: Cy <cy@x>" ] ||
 	fail "draft: $(cat "$(git rev-parse --git-path CARVE_MESSAGE)")"

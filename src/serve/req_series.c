@@ -257,14 +257,13 @@ int req_signoff(struct repo *r, const struct json_obj *q, struct strbuf *out)
 
 /*
  * trailer-menu: the kinds of the trailer menu, each with what its value
- * is (self, person, commit, text), and people, those of the trailers in
+ * is (person, commit, text), and people, those of the trailers in
  * the history, the most frequent first, after you where you is true.
  */
 int req_trailer_menu(struct repo *r, const struct json_obj *q,
 		     struct strbuf *out)
 {
-	static const char *const what[] = { "self", "person", "commit",
-					    "text" };
+	static const char *const what[] = { "person", "commit", "text" };
 	struct argv people = ARGV_INIT;
 	bool you;
 	size_t i;

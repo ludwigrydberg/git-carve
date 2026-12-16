@@ -21,7 +21,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 
 /*
  * The commits the trailer goes on into ids, none for the message being
@@ -46,24 +45,17 @@ static void targets(struct argv *ids, char *what, size_t sz)
 	}
 }
 
-/* Whether s, any case, has every character of the filter f in it. */
-static bool matches(const char *s, const char *f)
-{
-	size_t n = strlen(f);
-
-	for (; *s; s++)
-		if (!strncasecmp(s, f, n))
-			return true;
-	return !n;
-}
+#define TYPE_ROW "Someone else: type Name <email>"
 
 /*
- * A person for kind: "Name <email>" typed, else chosen among the people
- * of the history that match what was typed. NULL when given up.
+ * A person for kind, chosen from a list: you first (marked on the screen
+ * only), the people of the history's trailers, and last a row to type
+ * someone else as Name <email>, which comes at once with nobody to list.
+ * NULL when given up.
  */
 static char *ask_person(const char *kind)
 {
-	struct argv people = ARGV_INIT, shown = ARGV_INIT, rows = ARGV_INIT;
+	struct argv people = ARGV_INIT, rows = ARGV_INIT;
 	char q[160], buf[256] = "", title[200];
 	struct strbuf row = STRBUF_INIT;
 	char *res = NULL;
@@ -71,41 +63,30 @@ static char *ask_person(const char *kind)
 	size_t i;
 	long k;
 
-	snprintf(q, sizeof(q),
-		 "%s: Name <email>, or part of a name (Enter: everyone): ",
-		 kind);
-	if (!prompt(q, buf, sizeof(buf)))
-		return NULL;
-	if (strchr(buf, '<') && strchr(buf, '@') && buf[strlen(buf) - 1] == '>')
-		return xstrdup(buf);
 	if (trailer_people(ui.r, TRAILER_PEOPLE_COMMITS, &people, &you)) {
 		msg_repo_err();
 		return NULL;
 	}
-	/* you first, marked on the screen only */
 	for (i = 0; i < people.n; i++) {
-		if (!matches(people.v[i], buf))
-			continue;
-		argv_push(&shown, people.v[i]);
 		sb_reset(&row);
 		sb_adds(&row, people.v[i]);
 		if (you && !i)
 			sb_adds(&row, "  (you)");
 		argv_push(&rows, row.buf);
 	}
-	if (!shown.n) {
-		set_msg(true,
-			"no one in the history's trailers matches '%s': "
-			"type Name <email>",
-			buf);
-	} else {
-		snprintf(title, sizeof(title), "%s: who?", kind);
-		k = pick_list(title, rows.v, rows.n, 0, NULL);
-		if (k >= 0)
-			res = xstrdup(shown.v[k]);
+	argv_push(&rows, TYPE_ROW);
+	snprintf(title, sizeof(title), "%s: who?", kind);
+	k = people.n ? pick_filtered(title, rows.v, rows.n, true) : 0;
+	if (k >= 0 && (size_t)k < people.n) {
+		res = xstrdup(people.v[k]);
+	} else if (k >= 0) {
+		snprintf(q, sizeof(q), "%s: Name <email>: ", kind);
+		if (prompt(q, buf, sizeof(buf)) && trailer_person_ok(buf))
+			res = xstrdup(buf);
+		else if (*buf)
+			set_msg(true, TRAILER_NOT_PERSON, kind, buf);
 	}
 	argv_clear(&people);
-	argv_clear(&shown);
 	argv_clear(&rows);
 	sb_release(&row);
 	return res;
@@ -137,22 +118,16 @@ static char *ask_text(const char *kind)
 #define TIDY_ENTRY "Tidy the trailers: in order, once each"
 
 /*
- * The menu's lines: each kind, your Signed-off-by with your name, and the
- * tidy last.
+ * The menu's lines: each kind and the tidy last.
  */
 static char **menu_lines(void)
 {
 	char **lines = xcalloc(ntrailer_kinds + 1, sizeof(*lines));
-	char *me = signoff_line(ui.r);
 	size_t i;
 
-	sb_reset(&ui.r->err);
 	for (i = 0; i < ntrailer_kinds; i++)
-		lines[i] = xstrdup(trailer_kinds[i].value == TV_SELF && me ?
-					   me :
-					   trailer_kinds[i].token);
+		lines[i] = xstrdup(trailer_kinds[i].token);
 	lines[ntrailer_kinds] = xstrdup(TIDY_ENTRY);
-	free(me);
 	return lines;
 }
 
@@ -265,9 +240,8 @@ void act_trailers(void)
 	k = &trailer_kinds[pick];
 	value = k->value == TV_PERSON ? ask_person(k->token) :
 		k->value == TV_COMMIT ? ask_fixes(k->token) :
-		k->value == TV_TEXT   ? ask_text(k->token) :
-					NULL;
-	if (k->value != TV_SELF && !value)
+					ask_text(k->token);
+	if (!value)
 		goto out;
 	if (trailer_lines(ui.r, k->token, value, &lines))
 		msg_repo_err();

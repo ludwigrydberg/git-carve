@@ -67,6 +67,16 @@ Co-developed-by: Bo <bo@x>
 Signed-off-by: Bo <bo@x>"
 carve undo >/dev/null || fail "undo co-developed"
 
+# someone else's Signed-off-by after the chain there, which stays
+out=$(carve trailer -v "Dee <dee@x>" signed-off-by HEAD~1) ||
+	fail "sign-off of someone else: $out"
+assert_eq "$(git log -1 --format=%B HEAD~1)" "drv: add b
+
+Signed-off-by: T <t@t>
+Signed-off-by: Dee <dee@x>"
+carve undo >/dev/null || fail "undo the sign-off of someone else"
+assert_eq "$(git rev-parse HEAD)" "$tip"
+
 # Fixes and your sign-off on the message being written
 carve trailer -v "$(git rev-parse HEAD~1)" --draft Fixes >/dev/null ||
 	fail "fixes"
@@ -80,6 +90,13 @@ carve trailer -v "x" Nonsense HEAD 2>"$tmp/err" && fail "an unknown kind"
 grep -q "no trailer 'Nonsense'" "$tmp/err" || fail "kind: $(cat "$tmp/err")"
 carve trailer Reviewed-by HEAD 2>"$tmp/err" && fail "no value"
 grep -q "needs a value" "$tmp/err" || fail "value: $(cat "$tmp/err")"
+# a person is Name <local@domain>, from the CLI and serve too
+for bad in "<@>" "Ann <@x>" "Ann <ann@>" "<ann@x>" "Ann <a@b@c>"; do
+	carve trailer -v "$bad" Reviewed-by HEAD 2>"$tmp/err" &&
+		fail "took $bad"
+	assert_eq "$(cat "$tmp/err")" "git-carve-cli: Reviewed-by takes Name <email>, not '$bad'"
+done
+assert_eq "$(git rev-parse HEAD)" "$tip"
 carve trailer -v "Cy <cy@x>" Acked-by up 2>"$tmp/err" &&
 	fail "the root commit"
 git branch -q side "$(git commit-tree -p up -m side 'up^{tree}')"

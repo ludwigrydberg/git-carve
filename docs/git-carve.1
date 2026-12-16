@@ -710,12 +710,16 @@ undoes it.
 .BR gT ", " T
 A trailer for what the Message pane shows: the message being written,
 or the commit shown. In the Series pane it goes on the marked commits,
-else on the commit under the cursor. A menu offers your Signed-off-by,
+else on the commit under the cursor. A menu offers Signed-off-by,
 Reviewed-by, Tested-by, Acked-by, Reported-by, Suggested-by,
-Co-developed-by, Fixes, Link and Closes. A person is typed as
-"Name <email>", or part of a name chooses among you (user.name and
-user.email, marked "(you)") and the people in the trailers of the last
-2000 commits, the most frequent first. Fixes takes
+Co-developed-by, Fixes, Link and Closes. A person, Signed-off-by too, is
+chosen from a list: you first (user.name and user.email, marked
+"(you)"), then the people in the trailers of the last 2000 commits, the
+most frequent first.
+.B /
+filters the list, and its last row, always shown, takes someone else
+typed as "Name <email>". With nobody to list it asks for that at once.
+Fixes takes
 a commit, typed or chosen from a list, and writes it as
 .BR "Fixes: <12 hex> (\(dqsubject\(dq)" .
 Co-developed-by goes right before that person's Signed-off-by, or adds

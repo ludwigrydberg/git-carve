@@ -78,9 +78,10 @@ export def Pick(title: string, items: list<string>, cur: number,
 enddef
 
 # Pick with / to type a filter (smart case, as the Files filter): the
-# menu then shows only the items matching it. Done gets the index into
-# items, from 1.
-export def PickFiltered(title: string, items: list<string>, Done: func)
+# menu then shows only the items matching it, and the last one always
+# with keep_last. Done gets the index into items, from 1.
+export def PickFiltered(title: string, items: list<string>, Done: func,
+    keep_last = false)
   var shown = range(len(items))
   popup_menu(items, {
     title: ' ' .. title .. ' ',
@@ -90,7 +91,8 @@ export def PickFiltered(title: string, items: list<string>, Done: func)
         return popup_filter_menu(w, key)
       endif
       var f = input('filter: ')
-      var keep = filter(range(len(items)), (_, i) => SmartMatch(items[i], f))
+      var keep = filter(range(len(items)), (_, i) => SmartMatch(items[i], f)
+        || (keep_last && i == len(items) - 1))
       if !empty(keep)
         shown = keep
         popup_settext(w, mapnew(copy(keep), (_, i) => items[i]))

@@ -11,8 +11,7 @@
  */
 
 enum trailer_value {
-	TV_SELF,   /* you, as git commit -s signs off */
-	TV_PERSON, /* "Name <email>", offered from the history */
+	TV_PERSON, /* "Name <email>", you and the people of the history */
 	TV_COMMIT, /* a commit, written as the kernel cites one */
 	TV_TEXT,   /* a link or anything else */
 };
@@ -27,8 +26,17 @@ extern const struct trailer_kind trailer_kinds[];
 extern const size_t ntrailer_kinds;
 
 /*
+ * Whether s is a person, "Name <local@domain>": a name, then one address
+ * in brackets that ends it, with something on both sides of its one @ and
+ * no spaces or brackets in it.
+ */
+bool trailer_person_ok(const char *s);
+/* The refusal of a value that is not a person, with the kind and value. */
+#define TRAILER_NOT_PERSON "%s takes Name <email>, not '%s'"
+
+/*
  * The lines of a trailer of kind token (any case) with value into lines:
- * your Signed-off-by for TV_SELF (value unused), the person's
+ * your Signed-off-by for Signed-off-by without a value, the person's
  * Signed-off-by after a Co-developed-by, and for Fixes the commit value
  * as "Fixes: <12 hex> ("subject")".
  */

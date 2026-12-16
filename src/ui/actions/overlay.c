@@ -130,7 +130,8 @@ static long filter_typed(void *ctx, size_t cur, char *note, size_t sz)
 	return OV_AGAIN;
 }
 
-long pick_filtered(const char *title, char *const *lines, size_t n)
+long pick_filtered(const char *title, char *const *lines, size_t n,
+		   bool keep_last)
 {
 	struct ov_hook hook = { '/', "/: filter", filter_typed, NULL };
 	char **shown = xcalloc(n + 1, sizeof(*shown));
@@ -143,7 +144,8 @@ long pick_filtered(const char *title, char *const *lines, size_t n)
 	hook.ctx = filter;
 	do {
 		for (m = i = 0; i < n; i++)
-			if (smart_match(lines[i], strlen(lines[i]), filter)) {
+			if (smart_match(lines[i], strlen(lines[i]), filter) ||
+			    (keep_last && i == n - 1)) {
 				at[m] = i;
 				shown[m++] = lines[i];
 			}

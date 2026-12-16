@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MIT
 /*
  * The trailer block of a message (shared/trailers.c): cases of its own, and
- * random messages read and signed off as git interpret-trailers does.
+ * random messages read and signed off as git interpret-trailers does. And
+ * what the trailer menu takes as a person (ops/trailer.c).
  */
 #include "base/spawn.h"
+#include "ops/trailer.h"
 #include "shared/trailers.h"
 #include "unit.h"
 
@@ -316,6 +318,41 @@ static void test_change_id(void)
 	sb_release(&out);
 }
 
+/* A person is "Name <local@domain>", nothing less and nothing after. */
+static void test_person(void)
+{
+	static const char *const bad[] = {
+		"<@>",
+		"Ann <@x>",
+		"Ann <ann@>",
+		"<ann@x>",
+		"  <ann@x>",
+		"Ann",
+		"Ann <annx>",
+		"Ann <ann@x",
+		"Ann ann@x>",
+		"Ann <ann@x> ",
+		"Ann <ann@x>.",
+		"Ann <a@b@c>",
+		"Ann <a b@c>",
+		"Ann <<ann@x>",
+		"Ann <ann@x>>",
+		"Ann > <ann@x>",
+		"",
+	};
+	static const char *const ok[] = {
+		"Ann <ann@x>",		"Ann Example <ann.e+lkml@example.org>",
+		"Åsa Öberg <asa@x.se>", "A <a@b>",
+		"\"Ann, E\" <ann@x>",
+	};
+	size_t i;
+
+	for (i = 0; i < sizeof(ok) / sizeof(*ok); i++)
+		CHECK(trailer_person_ok(ok[i]));
+	for (i = 0; i < sizeof(bad) / sizeof(*bad); i++)
+		CHECK(!trailer_person_ok(bad[i]));
+}
+
 int main(void)
 {
 	RUN(test_cases);
@@ -323,5 +360,6 @@ int main(void)
 	RUN(test_problems);
 	RUN(test_tidy);
 	RUN(test_change_id);
+	RUN(test_person);
 	return unit_done("test_trailers");
 }

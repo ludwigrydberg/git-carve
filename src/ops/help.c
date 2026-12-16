@@ -128,10 +128,11 @@ const struct help_action help_actions[] = {
 	{ SEC_COMMITTING, "trailers", "add a trailer (also T)",
 	  "add a trailer to what the Message pane shows, the message being "
 	  "written or a commit, or in the Series pane to the marked "
-	  "commits: your Signed-off-by, Reviewed-by, Tested-by, Acked-by, "
+	  "commits: Signed-off-by, Reviewed-by, Tested-by, Acked-by, "
 	  "Reported-by, Suggested-by, Co-developed-by (with that person's "
-	  "Signed-off-by after it), Fixes (a commit), Link or Closes; "
-	  "people: you first, then those of the history's trailers; the "
+	  "Signed-off-by after it), Fixes (a commit), Link or Closes; a "
+	  "person from a list, you first, then those of the history's "
+	  "trailers, / filters it and its last row types someone else; the "
 	  "last entry "
 	  "tidies the block (order, duplicates, your Signed-off-by last), "
 	  "on commits after showing it ({undo} undoes it on commits)",

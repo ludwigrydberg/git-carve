@@ -117,7 +117,7 @@ static void open_from_series(void)
 	if (!n)
 		set_msg(false, "no files");
 	else if (n > 1)
-		pick = pick_filtered(title, lines, n);
+		pick = pick_filtered(title, lines, n, false);
 	for (i = 0; i < n; i++)
 		free(lines[i]);
 	free(lines);

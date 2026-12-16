@@ -1027,6 +1027,18 @@ def TidyTrailers(ids: list<string>)
   endif
 enddef
 
+# A person typed as Name <email> for trailer kind token: a name, then one
+# address in brackets that ends it, with something on both sides of its
+# one @ (trailer_person_ok of the server, which checks it again).
+def TypePerson(token: string, ids: list<string>)
+  var t = input(token .. ': Name <email>: ')
+  if t =~ '^\s*[^<>[:space:]][^<>]*<[^<>@[:space:]]\+@[^<>@[:space:]]\+>$'
+    AddTrailer(token, t, ids)
+  elseif t != ''
+    Err(token .. " takes Name <email>, not '" .. t .. "'")
+  endif
+enddef
+
 # The Message pane's text, kept as the draft.
 def SetMessage(text: string)
   var b = state.S().bufs.message
@@ -1039,26 +1051,19 @@ def SetMessage(text: string)
   pane.SaveDraft()
 enddef
 
-# The value of trailer kind k: a person (typed, or chosen among people
-# matching what was typed, you first where you is true and marked on the
-# screen only), a commit (typed, or chosen from the Series pane), or text.
+# The value of trailer kind k: a person chosen from a list (you first,
+# marked on the screen only, the people of the history, and last a row to
+# type someone else, which comes at once with nobody to list), a commit
+# (typed, or chosen from the Series pane), or text.
 def TrailerValue(k: dict<any>, people: list<string>, you: bool, ids: list<string>)
-  if k.value == 'self'
-    AddTrailer(k.token, '', ids)
+  if k.value == 'person' && empty(people)
+    TypePerson(k.token, ids)
   elseif k.value == 'person'
-    var t = input(k.token .. ': Name <email>, or part of a name (Enter: everyone): ')
-    if t =~ '<.*@.*>$'
-      AddTrailer(k.token, t, ids)
-      return
-    endif
     var me = you && !empty(people) ? people[0] : ''
-    var shown = filter(copy(people), (_, p) => stridx(tolower(p), tolower(t)) >= 0)
-    if empty(shown)
-      Err("no one in the history's trailers matches '" .. t .. "': type Name <email>")
-      return
-    endif
-    var rows = mapnew(copy(shown), (i, p) => i == 0 && p ==# me ? p .. '  (you)' : p)
-    edit.Pick(k.token .. ': who?', rows, 1, (n) => AddTrailer(k.token, shown[n - 1], ids))
+    var rows = mapnew(copy(people), (i, p) => i == 0 && p ==# me ? p .. '  (you)' : p)
+      + ['Someone else: type Name <email>']
+    edit.PickFiltered(k.token .. ': who?', rows,
+      (n) => n <= len(people) ? AddTrailer(k.token, people[n - 1], ids) : TypePerson(k.token, ids), true)
   elseif k.value == 'commit'
     var t = input(k.token .. ': a commit (Enter: choose from a list): ')
     if t != ''

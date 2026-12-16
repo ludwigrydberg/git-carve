@@ -1,10 +1,12 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# T opens the trailer menu for what the Message pane shows. On a commit of
-# the Series pane a person is chosen among those of the history's
-# trailers, on the marked commits a person typed as Name <email> goes on
-# each, and on the work tree row the trailer goes into the message being
-# written, Fixes with a commit chosen from a list. u undoes it on commits.
+# T opens the trailer menu for what the Message pane shows. A person
+# trailer, Signed-off-by too, lists you first and the people of the
+# history's trailers, / filters them, and the last row always takes
+# someone else typed as Name <email>. On a commit of the Series pane the
+# trailer goes on it, on the marked commits on each, and on the work tree
+# row into the message being written, Fixes with a commit chosen from a
+# list. u undoes it on commits.
 # The last entry tidies the block, on commits after showing it. Two
 # Change-Ids in a block are a problem the Series pane shows.
 . "$(dirname "$0")/../lib-tmux.sh"
@@ -32,9 +34,14 @@ wait_screen "work tree"
 keys 1 g g j T
 wait_screen "Add a trailer to $(git rev-parse --short=7 HEAD)"
 keys j j Enter
-wait_screen "Tested-by: Name <email>, or part of a name"
-keys a n Enter
 wait_screen "Tested-by: who?"
+keys /
+wait_screen "filter:"
+keys a n n Enter
+wait_screen "(filter: ann)"
+# the row to type someone else stays through the filter
+wait_screen "Someone else: type Name <email>"
+screen | grep -q 't@t>  (you)' && fail "the filter kept you: $(screen)"
 keys Enter
 answer_rewrite
 wait_screen "added to 1 commit: Tested-by: Ann <ann@x>"
@@ -52,8 +59,6 @@ wait_screen "undid trailer"
 keys g g j T
 wait_screen "Add a trailer to $(git rev-parse --short=7 HEAD)"
 keys j Enter
-wait_screen "Reviewed-by: Name <email>, or part of a name"
-keys Enter
 wait_screen "Reviewed-by: who?"
 wait_screen "T <t@t>  (you)"
 you=$(screen | grep -n 'T <t@t>  (you)' | cut -d: -f1)
@@ -76,7 +81,9 @@ wait_screen "2 commits marked"
 keys T
 wait_screen "Add a trailer to the 2 marked commits"
 keys j j j Enter
-wait_screen "Acked-by: Name <email>"
+wait_screen "Acked-by: who?"
+keys G Enter
+wait_screen "Acked-by: Name <email>:"
 keys "Bo <bo@x>" Enter
 answer_rewrite
 wait_screen "added to 2 commits: Acked-by: Bo <bo@x>"
@@ -111,6 +118,30 @@ id=$(git rev-parse HEAD~1 | cut -c1-12)
 Fixes: $id (\"drv: c\")" ] ||
 	fail "draft: $(cat "$(git rev-parse --git-path CARVE_MESSAGE)")"
 wait_screen "Fixes: $id"
+
+# Signed-off-by is a person too: someone else typed into the draft, and
+# what is not Name <email> is refused
+keys T
+wait_screen "Add a trailer to the message being written"
+keys Enter
+wait_screen "Signed-off-by: who?"
+keys G Enter
+wait_screen "Signed-off-by: Name <email>:"
+keys "<@>" Enter
+wait_screen "Signed-off-by takes Name <email>, not '<@>'"
+close_box
+keys T
+wait_screen "Add a trailer to the message being written"
+keys Enter
+wait_screen "Signed-off-by: who?"
+keys G Enter
+wait_screen "Signed-off-by: Name <email>:"
+keys "Cy <cy@x>" Enter
+wait_screen "added Signed-off-by: Cy <cy@x>"
+[ "$(cat "$(git rev-parse --git-path CARVE_MESSAGE)")" = "
+Fixes: $id (\"drv: c\")
+Signed-off-by: Cy <cy@x>" ] ||
+	fail "draft: $(cat "$(git rev-parse --git-path CARVE_MESSAGE)")"
 tui_quit
 
 # a hook's second Change-Id: the Series pane says so on the commit

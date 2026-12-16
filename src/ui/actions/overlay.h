@@ -21,10 +21,11 @@ long pick_list(const char *title, char *const *lines, size_t n, size_t cur,
 	       line_paint_fn paint);
 /*
  * pick_list with / to type a filter (smart case, as the Files filter), the
- * list then shows only the lines matching it. Returns the chosen index into
- * lines, or -1.
+ * list then shows only the lines matching it, and the last line always
+ * with keep_last. Returns the chosen index into lines, or -1.
  */
-long pick_filtered(const char *title, char *const *lines, size_t n);
+long pick_filtered(const char *title, char *const *lines, size_t n,
+		   bool keep_last);
 bool confirm_list(const char *title, char *const *lines, size_t n,
 		  const char *verb, line_paint_fn paint);
 /* The action of key c in an overlay. A prefix (g of gg) reads its sequence. */

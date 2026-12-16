@@ -27,18 +27,33 @@
 #define SOB "Signed-off-by"
 
 const struct trailer_kind trailer_kinds[] = {
-	{ SOB, TV_SELF },
-	{ "Reviewed-by", TV_PERSON },
-	{ "Tested-by", TV_PERSON },
-	{ "Acked-by", TV_PERSON },
-	{ "Reported-by", TV_PERSON },
-	{ "Suggested-by", TV_PERSON },
-	{ CODEV, TV_PERSON },
-	{ "Fixes", TV_COMMIT },
-	{ "Link", TV_TEXT },
-	{ "Closes", TV_TEXT },
+	{ SOB, TV_PERSON },	      { "Reviewed-by", TV_PERSON },
+	{ "Tested-by", TV_PERSON },   { "Acked-by", TV_PERSON },
+	{ "Reported-by", TV_PERSON }, { "Suggested-by", TV_PERSON },
+	{ CODEV, TV_PERSON },	      { "Fixes", TV_COMMIT },
+	{ "Link", TV_TEXT },	      { "Closes", TV_TEXT },
 };
 const size_t ntrailer_kinds = sizeof(trailer_kinds) / sizeof(*trailer_kinds);
+
+bool trailer_person_ok(const char *s)
+{
+	const char *lt = strchr(s, '<'), *at, *p;
+
+	/* a name before the address */
+	for (p = s; p < (lt ? lt : s) && (*p == ' ' || *p == '\t'); p++)
+		;
+	if (!lt || p == lt || memchr(s, '>', (size_t)(lt - s)))
+		return false;
+	/* one <local@domain> that ends it, without spaces or brackets */
+	at = strchr(lt, '@');
+	if (!at || at == lt + 1 || at[1] == '>' || at[1] == '\0')
+		return false;
+	for (p = lt + 1; *p != '>'; p++)
+		if (!*p || *p == '<' || *p == ' ' || *p == '\t' ||
+		    (*p == '@' && p != at))
+			return false;
+	return !p[1];
+}
 
 static const struct trailer_kind *kind_of(const char *token)
 {
@@ -80,7 +95,8 @@ int trailer_lines(struct repo *r, const char *token, const char *value,
 	if (!k)
 		return repo_err(r, "no trailer '%s' in the menu",
 				token ? token : "");
-	if (k->value == TV_SELF) {
+	/* without a value your own, as git commit -s signs off */
+	if (!strcmp(k->token, SOB) && (!value || !*value)) {
 		me = signoff_line(r);
 		if (!me)
 			return -1;
@@ -92,6 +108,8 @@ int trailer_lines(struct repo *r, const char *token, const char *value,
 		value++;
 	if (!value || !*value || strchr(value, '\n'))
 		return repo_err(r, "%s needs a value on one line", k->token);
+	if (k->value == TV_PERSON && !trailer_person_ok(value))
+		return repo_err(r, TRAILER_NOT_PERSON, k->token, value);
 	if (k->value == TV_COMMIT) {
 		if (fixes_line(r, value, &sb))
 			return -1;
