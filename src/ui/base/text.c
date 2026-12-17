@@ -370,6 +370,155 @@ static void middle_cut(const char *s, int maxw, struct strbuf *out)
 	}
 }
 
+/* Columns of the first n bytes of s. */
+static int cols_of(const char *s, size_t n)
+{
+	return text_col(s, n, n);
+}
+
+/* s with its bytes from to to replaced by an ellipsis. */
+static void cut_out(struct strbuf *out, const char *s, size_t from, size_t to)
+{
+	sb_reset(out);
+	sb_add(out, s, from);
+	sb_adds(out, ui.cfg.utf8 ? "\xe2\x80\xa6" : "~");
+	sb_adds(out, s + to);
+}
+
+/* Where the answer keys of question q start, its last " [", or its end. */
+static size_t keys_at(const char *q)
+{
+	const char *p = q, *k = NULL;
+
+	while ((p = strstr(p, " ["))) {
+		k = p;
+		p += 2;
+	}
+	return k ? (size_t)(k - q) : strlen(q);
+}
+
+/*
+ * The longest text in double quotes before byte end of s, from *open
+ * after its first quote to *close at its last.
+ */
+static bool longest_quoted(const char *s, size_t end, size_t *open,
+			   size_t *close)
+{
+	bool found = false;
+	const char *a, *b;
+	size_t i = 0;
+
+	while (i < end && (a = memchr(s + i, '"', end - i))) {
+		b = memchr(a + 1, '"', end - (size_t)(a + 1 - s));
+		if (!b)
+			break;
+		if (!found || (size_t)(b - a) - 1 > *close - *open) {
+			*open = (size_t)(a + 1 - s);
+			*close = (size_t)(b - s);
+			found = true;
+		}
+		i = (size_t)(b - s) + 1;
+	}
+	return found;
+}
+
+/*
+ * Word w of n bytes after the cols columns of the line out ends in: on
+ * that line after a space when it fits, else on a new one. A word wider
+ * than maxw is cut by characters. Returns the columns of the last line.
+ */
+static int add_word(struct strbuf *out, const char *w, size_t n, int cols,
+		    int maxw, int *lines)
+{
+	size_t k;
+
+	if (cols && cols + 1 + cols_of(w, n) > maxw) {
+		sb_adds(out, "\n");
+		++*lines;
+		cols = 0;
+	} else if (cols) {
+		sb_adds(out, " ");
+		cols++;
+	}
+	while (cols_of(w, n) > maxw - cols) {
+		for (k = n; k && cols_of(w, k) > maxw - cols;)
+			k = char_start(w, k - 1, true);
+		/* one character at least, though wider than the room */
+		if (!k)
+			k = char_start(w, 1, false);
+		sb_add(out, w, k);
+		sb_adds(out, "\n");
+		++*lines;
+		w += k;
+		n -= k;
+		cols = 0;
+	}
+	sb_add(out, w, n);
+	return cols + cols_of(w, n);
+}
+
+/*
+ * s wrapped at its spaces into lines of at most maxw columns, a newline
+ * between them, its answer keys (from byte keys on) one word. Returns the
+ * number of lines.
+ */
+static int wrap_words(const char *s, size_t keys, int maxw, struct strbuf *out)
+{
+	size_t i = 0, len = strlen(s), n;
+	int lines = 1, cols = 0;
+
+	sb_reset(out);
+	while (len && s[len - 1] == ' ')
+		len--;
+	while (i < len) {
+		if (s[i] == ' ') {
+			i++;
+			continue;
+		}
+		n = i > keys ? len - i : strcspn(s + i, " ");
+		if (i + n > len)
+			n = len - i;
+		cols = add_word(out, s + i, n, cols, maxw, &lines);
+		i += n;
+	}
+	return lines;
+}
+
+int fit_question(const char *q, int maxw, int maxlines, struct strbuf *out)
+{
+	struct strbuf cut = STRBUF_INIT;
+	size_t open, close, end;
+	int n;
+
+	sb_reset(out);
+	sb_adds(out, q);
+	if (maxw < 1)
+		return 0;
+	if (cols_of(q, strlen(q)) <= maxw)
+		return 1;
+	/* one line with a shorter subject, down to a few columns of it */
+	sb_adds(&cut, q);
+	if (longest_quoted(q, keys_at(q), &open, &close))
+		for (end = close;
+		     cols_of(cut.buf, cut.len) > maxw &&
+		     cols_of(q + open, end - open) > SUBJECT_MIN;) {
+			end = char_start(q, end - 1, true);
+			cut_out(&cut, q, end, close);
+		}
+	if (cols_of(cut.buf, cut.len) <= maxw) {
+		sb_reset(out);
+		sb_add(out, cut.buf, cut.len);
+		sb_release(&cut);
+		return 1;
+	}
+	/* more lines, the subject whole if they hold it, else shortened */
+	n = wrap_words(q, keys_at(q), maxw, out);
+	if (n > maxlines)
+		n = wrap_words(cut.buf, keys_at(cut.buf), maxw, out);
+	sb_release(&cut);
+	return n <= maxlines ? n : 0;
+}
+
 int puts_scrolled(int y, int x, int maxw, const char *s, int off)
 {
 	size_t len = strlen(s);

@@ -72,6 +72,16 @@ int puts_scrolled(int y, int x, int maxw, const char *s, int off);
  */
 void draw_intraline(int y, int x, int maxw, const struct hunk *h, size_t j,
 		    int skip, bool cursor);
+/*
+ * Question q in at most maxw columns, its words and its answer keys (from
+ * its last " [" on) never cut. On one line if its longest subject in
+ * quotes, shortened down to SUBJECT_MIN columns with an ellipsis, lets
+ * it. Else over more lines, a newline between them, broken at its spaces,
+ * with the subject whole when maxlines hold it and shortened when not.
+ * Returns the number of lines, 0 when it needs more than maxlines.
+ */
+#define SUBJECT_MIN 12
+int fit_question(const char *q, int maxw, int maxlines, struct strbuf *out);
 /* Columns of s, counted in code points, which is enough for these lines. */
 size_t text_cols(const char *s);
 chtype line_ch(chtype acs, char ascii);

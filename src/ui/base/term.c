@@ -18,21 +18,67 @@ bool ask_yes(struct strbuf *q)
 	return yes;
 }
 
-/* The question in the status line, and the key that answers it. */
+/* The most lines of the screen's bottom a question takes. */
+#define QUESTION_LINES 3
+/* In place of a question that does not fit. */
+#define QUESTION_NARROW_MSG "a question, too narrow: make it wider or Esc"
+
+/* The lines of fit (n of them) at the bottom of the screen, bold. */
+static void draw_question(const struct strbuf *fit, int n)
+{
+	const char *s = fit->buf, *nl;
+	int y = LINES - n;
+
+	attron(A_BOLD);
+	for (; y < LINES; y++) {
+		nl = strchr(s, '\n');
+		move(y, 0);
+		clrtoeol();
+		put_text(y, 0, COLS, s, nl ? (size_t)(nl - s) : strlen(s));
+		s = nl ? nl + 1 : s + strlen(s);
+	}
+	attroff(A_BOLD);
+}
+
+/*
+ * The question at the bottom of the screen, and the key that answers it.
+ * A resize draws the screen and the question again and waits on. While
+ * the terminal is too narrow for the question, its words whole and its
+ * answer keys, only Esc, a no, answers.
+ */
 static int ask_key(const char *question)
 {
-	struct strbuf q = STRBUF_INIT;
-	int c;
+	struct strbuf q = STRBUF_INIT, fit = STRBUF_INIT;
+	bool shown;
+	int c, n;
 
 	keys_subst(&ui.keys, question, &q, false);
-	move(LINES - 1, 0);
-	clrtoeol();
-	attron(A_BOLD);
-	puts_at(LINES - 1, 0, COLS, sb_str(&q));
+	for (;;) {
+		n = fit_question(sb_str(&q), COLS, QUESTION_LINES, &fit);
+		shown = n > 0 && n < LINES;
+		/* the message over the lines it needs, else cut */
+		if (!shown) {
+			n = fit_question(QUESTION_NARROW_MSG, COLS, LINES,
+					 &fit);
+			if (!n) {
+				sb_reset(&fit);
+				sb_adds(&fit, QUESTION_NARROW_MSG);
+				n = 1;
+			}
+		}
+		draw_question(&fit, n);
+		refresh();
+		c = user_key();
+		if (c == KEY_RESIZE) {
+			if (ui.redraw)
+				ui.redraw();
+			continue;
+		}
+		if (shown || c == 27)
+			break;
+	}
 	sb_release(&q);
-	attroff(A_BOLD);
-	refresh();
-	c = user_key();
+	sb_release(&fit);
 	msg_clear();
 	return c;
 }

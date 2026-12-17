@@ -153,7 +153,8 @@ rewrite a branch you pushed for CI, name it, for example
 commits below HEAD asks first, saying how many commits get new ids, and
 so does a sign-off or trailer on HEAD. An amend asks only when such a CI
 branch has HEAD. When something else moved HEAD while a question was
-open, the yes does nothing.
+open, the yes does nothing. A question always shows its answer keys,
+on a narrow terminal over up to three lines with the subject shortened.
 A `!` marks a commit without your Signed-off-by (when the others have
 it) or with a broken trailer block, and the status line says what is
 wrong. To choose a base for a session, run `git carve origin/main..`

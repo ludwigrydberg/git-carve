@@ -958,6 +958,12 @@ the branch, which needs a force push after.
 A yes holds for the series the question showed: when a commit or rebase
 from elsewhere moved HEAD while it was open, nothing is done and the
 status line says so.
+.PP
+A question always shows its answer keys. On a narrow terminal the
+subject it names is shortened first, then the question takes up to three
+lines at the bottom. Narrower still it says so, and only Esc answers it,
+with no, until the terminal is wider. A resize while it is open draws it
+again.
 .SH UNDO
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,
