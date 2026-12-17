@@ -233,7 +233,7 @@ void ask_rewrite_text(const char *what, const char *id, const char *subj,
 		      size_t n, long count, struct strbuf *q)
 {
 	if (n == 1 && subj)
-		sb_addf(q, "%s %.7s \"%.40s\"? ", what, id, subj);
+		sb_addf(q, "%s %.7s \"%s\"? ", what, id, subj);
 	else if (n == 1)
 		sb_addf(q, "%s %.7s? ", what, id);
 	else

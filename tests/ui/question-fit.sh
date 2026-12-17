@@ -41,7 +41,7 @@ screen | tail -n 1 | grep -q -E "^Add your Signed-off-by to $long \"drv: a subj[
 # whole
 tui_resize 44 24
 wait_screen "new ids [y/N]"
-question_bottom 3 | grep -q -E "^Add your Signed-off-by to $long \"drv: a subject long enough that the qu[a-z]*\"\? 2 commits get new ids \[y/N\] ?$" ||
+question_bottom 3 | grep -q -E "^Add your Signed-off-by to $long \"drv: a subject long enough that the question cannot hold it at 80\"\? 2 commits get new ids \[y/N\] ?$" ||
 	fail "44x24: $(screen | tail -n 3)"
 # narrower: the subject shortened to keep it within three lines
 tui_resize 30 24
