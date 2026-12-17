@@ -32,7 +32,10 @@ focus_bar() {
 }
 
 for size in 80x24 120x40; do
-	TUI_W=${size%x*} TUI_H=${size#*x} tui_start
+	# set for the rest of the loop: dash keeps no assignment before a
+	# function
+	TUI_W=${size%x*} TUI_H=${size#*x}
+	tui_start
 	wait_screen "Series"
 	focus_bar 1 "Series: work tree" \
 		"3: diff  4: files  c: commit  u: undo  ?: keys"
