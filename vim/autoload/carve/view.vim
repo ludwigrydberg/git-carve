@@ -288,6 +288,42 @@ const PANE_LETTER = {files: 'f', diff: 'd', series: 's', message: 'm'}
 const PANE_TITLE = {f: 'Keys in the Files pane', d: 'Keys in the diff',
   s: 'Keys in the Series pane', m: 'Keys in the message pane'}
 
+# After the prefix key pre in pane p (f, d or s) and no second key within
+# 'timeoutlen': a menu of the keys that follow it here. The key typed then
+# runs, the plugin's or Vim's own (gg, gj, with the count).
+export def Prefix(pre: string, p: string)
+  var count = v:count > 0 ? string(v:count) : ''
+  var conflicts = !empty(filter(copy(state.S().rows), (_, r) => get(r, 'kind', '') == 'conflict'))
+  var rows = keys.PrefixRows(state.Help(), pre, p, state.InProgress(), conflicts)
+  # typed on already, or nothing to list: no menu
+  if getchar(1) != 0 || empty(rows)
+    var key = getcharstr()
+    if key != "\<Esc>"
+      PrefixGo(pre, p, count, key)
+    endif
+    return
+  endif
+  popup_create(rows, extend(edit.TextPopup(), {
+    title: ' ' .. PANE_TITLE[p] .. ' after ' .. pre .. '   Esc: close ',
+    line: &lines - 2, col: 1, pos: 'botleft', mapping: false,
+    filter: (id, key) => PrefixKey(id, pre, p, count, key)}))
+enddef
+
+def PrefixKey(id: number, pre: string, p: string, count: string, key: string): bool
+  popup_close(id)
+  if key != "\<Esc>"
+    PrefixGo(pre, p, count, key)
+  endif
+  return true
+enddef
+
+# pre then key as typed: the plugin's mapping, else Vim's own command,
+# before the keys typed after them (i)
+def PrefixGo(pre: string, p: string, count: string, key: string)
+  var mine = index(mapnew(keys.PrefixKeys(pre, p), (_, e) => e[0]), pre .. key) >= 0
+  feedkeys(mine ? pre .. key : count .. pre .. key, mine ? 'mi' : 'ni')
+enddef
+
 export def Help()
   var st = state.S()
   help.pane = 'd'

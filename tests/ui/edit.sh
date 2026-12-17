@@ -88,10 +88,10 @@ done
 grep -q 'COMMIT_EDITMSG\|carve' "$tmp/args" ||
 	fail "series e: $(cat "$tmp/args")"
 
-# after a prefix key the status line lists what can follow it
+# after a prefix key a menu lists what can follow it (prefix-menu.sh)
 keys g
-wait_screen "g:  "
-wait_screen "c message-pane"
+wait_screen "after g"
+wait_screen "gs  squash commits into an older one"
 keys Escape
-wait_gone "c message-pane"
+wait_gone "after g"
 tui_quit

@@ -165,6 +165,7 @@ with the appropriate ref.
 
 `?` lists the keys of the pane you are in, and `?` again every key. `/`
 in the help searches them, and Enter runs the one under the cursor.
+After `g` a menu shows what can follow it there.
 `D` shows the whole commit, its message, stat and diff. The most useful
 keys beyond the quick start:
 

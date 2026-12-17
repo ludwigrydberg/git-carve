@@ -120,6 +120,12 @@ has what is in progress too, also when no tab line is shown. The status
 line of the window in focus ends with the keys that act there, as the
 TUI's bottom line has them, the keys as |g:carve_keys| binds them.
 
+g and no second key within 'timeoutlen' opens a menu of the keys that
+follow g in the window in focus and what each does, as the TUI's. The
+next key runs: a key of the plugin, or Vim's own such as gg or gj with
+its count. Esc closes it. g with its second key typed on at once shows
+no menu.
+
 The view reads git carve's configuration as the TUI does, and <F5> reads
 it again:
 	carve.untrackedFiles	untracked files after the tracked ones

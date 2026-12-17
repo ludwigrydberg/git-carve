@@ -205,7 +205,21 @@ static size_t help_step(const struct help_list *l, size_t k, int dir)
 	return k;
 }
 
-static const char *help_pane_name(void)
+const char *help_brief_here(enum action a)
+{
+	size_t i;
+
+	for (i = 0; i < help_nactions; i++) {
+		const struct help_action *h = &help_actions[i];
+
+		if (action_by_name(h->name, strlen(h->name)) == a &&
+		    help_here(h->where))
+			return h->brief;
+	}
+	return NULL;
+}
+
+const char *help_pane_name(void)
 {
 	switch (ui.active) {
 	case P_FILES:

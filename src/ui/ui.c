@@ -5,6 +5,7 @@
 #include "ui/view/dcache.h"
 #include "ui/view/ccache.h"
 #include "ui/actions/act_pane.h"
+#include "ui/actions/prefix.h"
 #include "ui/draw/draw.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
@@ -247,18 +248,12 @@ static bool handle_key(int c)
 	ui.cur_act = act;
 	if (act == ACT_PREFIX) {
 		/* the second key of a sequence such as gg */
-		struct strbuf hint = STRBUF_INIT;
 		char first[16];
 		int c2;
 
 		snprintf(first, sizeof(first), "%s", key_label(c));
-		keymap_seq_hint(&ui.keys, c, &hint);
-		set_msg(false, "%s", hint.buf);
-		sb_release(&hint);
-		draw();
-		c2 = next_key();
-		set_msg(false, "%s", "");
-		if (c2 == 27 || c2 == KEY_RESIZE)
+		c2 = prefix_key(c);
+		if (c2 == 27)
 			return true;
 		act = key_seq_action(&ui.keys, c, c2);
 		ui.cur_act = act;

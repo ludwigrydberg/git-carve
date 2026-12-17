@@ -89,6 +89,45 @@ export def Install(p: string)
       endif
     endfor
   endfor
+  # g alone, after 'timeoutlen' without a second key: the menu of what
+  # follows it here
+  if !empty(PrefixKeys('g', p))
+    execute 'nnoremap <buffer> <silent> g <Cmd>call carve#view#Prefix("g", "' .. p .. '")<CR>'
+  endif
+enddef
+
+# The keys of pane p of two characters that start with pre, with their
+# actions: [[key, name]], in the order of the keys.
+export def PrefixKeys(pre: string, p: string): list<list<string>>
+  var out: list<list<string>> = []
+  for [name, ks, panes, _, _] in TABLE
+    if stridx(panes, p) >= 0
+      for k in KeysOf(name, ks)
+        if strchars(k) == 2 && k[0] == pre
+          add(out, [k, name])
+        endif
+      endfor
+    endif
+  endfor
+  # by letter, gs before gS, as the TUI
+  return sort(out, (a, b) => tolower(a[0]) != tolower(b[0])
+    ? (tolower(a[0]) < tolower(b[0]) ? -1 : 1)
+    : a[0] == b[0] ? 0 : a[0] < b[0] ? 1 : -1)
+enddef
+
+# The rows of the menu after pre in pane p, "gt  what it does", for the
+# keys of the actions the help of p lists.
+export def PrefixRows(help: dict<any>, pre: string, p: string, busy: bool,
+    conflicts: bool): list<string>
+  var out: list<string> = []
+  for [k, name] in PrefixKeys(pre, p)
+    for h in help.actions
+      if h.name == name && Here(name, h.panes, p, busy, conflicts)
+        add(out, k .. '  ' .. h.brief)
+      endif
+    endfor
+  endfor
+  return out
 enddef
 
 # The Message pane is Vim's for writing: only the keys of the panes, which
