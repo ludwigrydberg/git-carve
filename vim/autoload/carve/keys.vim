@@ -105,6 +105,16 @@ export def InstallMessage()
   endfor
 enddef
 
+# The first key of action name in effect here, or '' without one.
+export def KeyOf(name: string): string
+  for [n, ks, _, _, _] in TABLE
+    if n == name
+      return get(KeysOf(n, ks), 0, '')
+    endif
+  endfor
+  return ''
+enddef
+
 # msg with the TUI's key names ({finish}) as the keys in effect here.
 export def Expand(msg: string): string
   # {keep} is no action of its own: the finish, then y at its question

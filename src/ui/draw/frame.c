@@ -224,33 +224,192 @@ void draw_scroll_thumb(int pane, size_t top, size_t shown, size_t total)
 	attroff(a);
 }
 
+/* A key of the bar, and what it does where the focus is. */
+struct bar_key {
+	enum action a;
+	const char *what;
+};
+
+#define BAR_END                \
+	{ ACT_HELP, "keys" },  \
+	{                      \
+		ACT_NONE, NULL \
+	}
+
+/* Series on the work tree, and on a commit */
+static const struct bar_key bar_tree[] = { { ACT_PANE_DIFF, "diff" },
+					   { ACT_PANE_FILES, "files" },
+					   { ACT_COMMIT, "commit" },
+					   { ACT_UNDO, "undo" },
+					   BAR_END };
+static const struct bar_key bar_commit[] = {
+	{ ACT_STAGE_FILE, "files" }, { ACT_REWORD, "reword" },
+	{ ACT_SPLIT, "split" },	     { ACT_OPEN_WHOLE, "open" },
+	{ ACT_UNDO, "undo" },	     BAR_END
+};
+/* the diffs: unstaged and staged lines, and the lines of a commit */
+static const struct bar_key bar_unstaged[] = {
+	{ ACT_STAGE, "stage line" }, { ACT_MARK_PAIR, "pair" },
+	{ ACT_RANGE, "range" },	     { ACT_FIXUP, "move" },
+	{ ACT_UNDO, "undo" },	     BAR_END
+};
+static const struct bar_key bar_staged[] = { { ACT_STAGE, "unstage line" },
+					     { ACT_RANGE, "range" },
+					     { ACT_FIXUP, "move" },
+					     { ACT_UNDO, "undo" },
+					     BAR_END };
+static const struct bar_key bar_lines[] = {
+	{ ACT_STAGE, "take out" }, { ACT_RANGE, "range" },
+	{ ACT_FIXUP, "move" },	   { ACT_DISCARD, "drop" },
+	{ ACT_UNDO, "undo" },	   BAR_END
+};
+/* Files: unstaged and staged files, and the files of a commit */
+static const struct bar_key bar_files[] = { { ACT_STAGE_FILE, "stage file" },
+					    { ACT_DISCARD, "discard file" },
+					    { ACT_PANE_DIFF, "diff" },
+					    { ACT_UNDO, "undo" },
+					    BAR_END };
+static const struct bar_key bar_sfiles[] = { { ACT_STAGE_FILE, "unstage file" },
+					     { ACT_PANE_DIFF, "diff" },
+					     { ACT_UNDO, "undo" },
+					     BAR_END };
+/* a section's row: Enter takes all its files */
+static const struct bar_key bar_all[] = { { ACT_STAGE_FILE, "stage all" },
+					  { ACT_PANE_DIFF, "diff" },
+					  { ACT_UNDO, "undo" },
+					  BAR_END };
+static const struct bar_key bar_sall[] = { { ACT_STAGE_FILE, "unstage all" },
+					   { ACT_PANE_DIFF, "diff" },
+					   { ACT_UNDO, "undo" },
+					   BAR_END };
+static const struct bar_key bar_cfiles[] = { { ACT_STAGE_FILE, "take out" },
+					     { ACT_PANE_DIFF, "diff" },
+					     { ACT_FIXUP, "move" },
+					     { ACT_UNDO, "undo" },
+					     BAR_END };
+/* the message of the work tree, and of a commit */
+static const struct bar_key bar_msg[] = { { ACT_EDIT, "edit" },
+					  { ACT_COMMIT, "commit" },
+					  { ACT_UNDO, "undo" },
+					  BAR_END };
+static const struct bar_key bar_cmsg[] = { { ACT_REWORD, "reword" },
+					   { ACT_UNDO, "undo" },
+					   BAR_END };
+
+/* The keys of the bar for the pane in focus and what it shows. */
+static const struct bar_key *bar_keys(void)
+{
+	bool commit = ui.ccommit != NULL;
+	const struct fitem *it;
+
+	switch (ui.active) {
+	case P_SERIES:
+		return commit ? bar_commit : bar_tree;
+	case P_MESSAGE:
+		return commit ? bar_cmsg : bar_msg;
+	case P_FILES:
+		if (commit)
+			return bar_cfiles;
+		if (ui.fcur >= ui.nitems)
+			return bar_files;
+		it = &ui.items[ui.fcur];
+		if (it->header)
+			return it->sec == SEC_STAGED ? bar_sall : bar_all;
+		return it->sec == SEC_STAGED ? bar_sfiles : bar_files;
+	case P_STAGED:
+		return bar_staged;
+	default:
+		return commit ? bar_lines : bar_unstaged;
+	}
+}
+
+/*
+ * The keys of the pane in focus, as many whole ones as fit in maxw
+ * columns with ? for all keys after them: the last ones go first, and ?
+ * always stays.
+ */
+static void bar_text(char *buf, size_t size, size_t maxw)
+{
+	char key[32], one[64], help[48] = "";
+	size_t len = 0, w, hw = 0;
+	const struct bar_key *k;
+
+	buf[0] = '\0';
+	if (keymap_key(&ui.keys, ACT_HELP, key, sizeof(key))) {
+		snprintf(help, sizeof(help), "%s: keys", key);
+		hw = text_cols(help);
+	}
+	for (k = bar_keys(); k->what; k++) {
+		/* an unbound action has no key to show, gm only on a pair */
+		if (k->a == ACT_HELP ||
+		    !keymap_key(&ui.keys, k->a, key, sizeof(key)) ||
+		    (k->a == ACT_MARK_PAIR && !cursor_has_pair()))
+			continue;
+		w = (size_t)snprintf(one, sizeof(one), "%s%s: %s",
+				     len ? "  " : "", key, k->what);
+		if (text_cols(buf) + text_cols(one) + (hw ? hw + 2 : 0) >
+			    maxw ||
+		    len + w + sizeof(help) + 2 >= size)
+			break;
+		memcpy(buf + len, one, w + 1);
+		len += w;
+	}
+	/* ? stays, the way to all the other keys */
+	if (hw)
+		snprintf(buf + len, size - len, "%s%s", len ? "  " : "", help);
+}
+
+void status_hint(char *buf, size_t size)
+{
+	bar_text(buf, size, COLS > 2 ? (size_t)COLS - 2 : 0);
+}
+
+/*
+ * Whether the Series pane, beside the diffs, cuts a subject of subj
+ * columns (a row has the mark, the label and the id before it).
+ */
+static bool series_cuts(size_t subj)
+{
+	const struct box *b = &ui.lay.box[P_SERIES];
+
+	return !ui.lay.stacked && b->w > 0 && subj + 16 > (size_t)b->w;
+}
+
 void status_text(int w, struct strbuf *out)
 {
 	const struct status_line *s = &ui.st;
 	size_t fixed, room, subj, k;
-	bool keys = true;
-	const char *p;
+	const char *p, *bar = s->keys;
+	char focus[160];
+
+	/*
+	 * for a commit shown, the keys of the pane in focus, in the room
+	 * its label, what is wrong with it, its id and some of its subject
+	 * leave
+	 */
+	if (s->optional_keys) {
+		struct strbuf info = STRBUF_INIT;
+		size_t used;
+
+		keys_subst(&ui.keys, s->info, &info, false);
+		subj = text_cols(s->subject);
+		/* the whole subject where the Series pane cuts it */
+		if (subj > SUBJECT_MIN && !series_cuts(subj))
+			subj = SUBJECT_MIN;
+		used = text_cols(s->head) + 2 +
+		       (info.len ? 3 + text_cols(info.buf) : 0) +
+		       (*s->id ? 3 + strlen(s->id) + 3 + subj : 0);
+		bar_text(focus, sizeof(focus),
+			 w > 0 && (size_t)w > used ? (size_t)w - used : 0);
+		sb_release(&info);
+		bar = focus;
+	}
 
 	sb_adds(out, s->head);
-	/*
-	 * the keys as bound for {action}, left out when the whole subject
-	 * would not fit with them, since the subject is what the pane cuts
-	 */
-	if (*s->keys && *s->id && s->optional_keys) {
-		struct strbuf t = STRBUF_INIT;
-
-		keys_subst(&ui.keys, s->keys, &t, false);
-		if (*s->info)
-			keys_subst(&ui.keys, s->info, &t, false);
-		if (text_cols(s->head) + 2 + text_cols(sb_str(&t)) + 3 + 3 +
-			    strlen(s->id) + 3 + text_cols(s->subject) >
-		    (size_t)w)
-			keys = false;
-		sb_release(&t);
-	}
-	if (*s->keys && keys) {
+	/* the keys first, the subject shortened to fit after them */
+	if (*bar) {
 		sb_adds(out, "  ");
-		keys_subst(&ui.keys, s->keys, out, false);
+		keys_subst(&ui.keys, bar, out, false);
 	}
 	if (*s->info) {
 		sb_adds(out, " \xe2\x80\x94 ");
@@ -313,35 +472,6 @@ bool split_hint(char *buf, size_t size)
 bool too_small(void)
 {
 	return COLS < MIN_COLS || LINES < MIN_LINES;
-}
-
-void status_hint(char *buf, size_t size)
-{
-	static const struct {
-		enum action a;
-		const char *what;
-	} items[] = {
-		{ ACT_NEXT_PANE, "pane" }, { ACT_STAGE, "stage/unstage" },
-		{ ACT_RANGE, "range" },	   { ACT_EDIT, "edit" },
-		{ ACT_COMMIT, "commit" },  { ACT_QUIT, "quit" },
-		{ ACT_HELP, "keys" },
-	};
-	size_t i, len = 0;
-	char key[32];
-
-	buf[0] = '\0';
-	if (cursor_has_pair() &&
-	    keymap_key(&ui.keys, ACT_MARK_PAIR, key, sizeof(key)))
-		len = (size_t)snprintf(buf, size, "%s: mark both lines", key);
-	for (i = 0; i < ARRAY_SIZE(items) && len < size; i++) {
-		int k = keymap_first(&ui.keys, items[i].a);
-
-		if (k < 0)
-			continue;
-		len += (size_t)snprintf(buf + len, size - len, "%s%s: %s",
-					len ? "  " : "", key_label(k),
-					items[i].what);
-	}
 }
 
 /* The frame of an overlay (the help's): lines, or ASCII where there are none. */

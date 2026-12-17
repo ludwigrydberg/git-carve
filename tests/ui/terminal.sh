@@ -16,7 +16,7 @@ TUI_W=80 TUI_H=24 tui_start
 wait_screen "M f.c"
 wait_screen "Unstaged: f.c"
 wait_screen "Staged: f.c"
-[ "$(screen_row 'Tab: pane')" = 23 ] || fail "status line at 80x24"
+[ "$(screen_row '?: keys')" = 23 ] || fail "status line at 80x24"
 tui_focus "Unstaged:"
 keys : 2 Enter Space
 wait_index f.c 'one\ntwo\nTWO\nthree\n'
@@ -54,7 +54,7 @@ wait_row() {
 
 # --- resize bigger, too small (keys ignored), and back
 tui_resize 120 40
-wait_row 'Tab: pane' 39
+wait_row '?: keys' 39
 tui_resize 30 8
 wait_screen "terminal too small"
 wait_screen "need 40x10, have 30x8"
@@ -63,7 +63,7 @@ step_keys Space j Space c
 [ "$(index_blob f.c)" = "$before" ] || fail "keys acted while too small"
 tui_resize 100 30
 wait_gone "terminal too small"
-wait_row 'Tab: pane' 29
+wait_row '?: keys' 29
 keys : 4 Enter Space
 wait_index f.c 'one\ntwo\nTWO\nthree\nfour\n'
 tui_quit
@@ -84,12 +84,12 @@ keys e
 # the status line on the last row of the new size once the editor is done.
 # Wait for it, since the editor may take a while on a busy machine.
 _n=$WAIT_TRIES
-while [ "$(screen_row 'Tab: pane')" != 25 ] && [ "$_n" -gt 0 ]; do
+while [ "$(screen_row '?: keys')" != 25 ] && [ "$_n" -gt 0 ]; do
 	sleep 0.1
 	_n=$((_n - 1))
 done
-[ "$(screen_row 'Tab: pane')" = 25 ] ||
-	fail "size change during the editor not picked up: $(screen_row 'Tab: pane')"
+[ "$(screen_row '?: keys')" = 25 ] ||
+	fail "size change during the editor not picked up: $(screen_row '?: keys')"
 tui_quit
 export GIT_EDITOR=true
 
@@ -122,7 +122,7 @@ wait_shell
 # resize while stopped, then come back
 tui_resize 90 28
 keys fg Enter
-wait_row 'Tab: pane' 27
+wait_row '?: keys' 27
 keys g g Enter
 wait_screen "Staged (1)"
 keys q
@@ -140,7 +140,7 @@ keys C-z
 wait_shell
 rm "$tmp/bin/git"
 keys fg Enter
-wait_screen "Tab: pane"
+wait_screen "?: keys"
 keys q
 wait_shell
 
@@ -172,7 +172,7 @@ keys C-z
 wait_shell
 rm "$tmp/bin/git"
 keys fg Enter
-wait_screen "Tab: pane"
+wait_screen "?: keys"
 keys q
 wait_shell
 check_sanitizers

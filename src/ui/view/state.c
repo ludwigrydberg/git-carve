@@ -231,10 +231,7 @@ static void build_status(struct status_line *s)
 
 		sv_label(k, l, sizeof(l));
 		snprintf(s->head, sizeof(s->head), "%s", l);
-		/* s splits the commit shown, on a branch checked out here */
-		snprintf(
-			s->keys, sizeof(s->keys),
-			"{next-commit}/{prev-commit}: commits  {split}: split");
+		/* the keys of the pane in focus, which status_text draws */
 		s->optional_keys = true;
 		snprintf(s->id, sizeof(s->id), "%.*s",
 			 sp ? (int)(sp - line) : 7, line);

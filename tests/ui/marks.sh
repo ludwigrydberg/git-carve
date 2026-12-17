@@ -33,9 +33,10 @@ step_keys Escape
 [ "$(screen | cut -c34- | grep -c '^+')" = 0 ] || fail "Esc kept marks"
 
 # gm marks a changed line and its pair in one key (the old side of the pair
-# here), and again unmarks both. Then the pair is staged.
+# here), and again unmarks both. Then the pair is staged. The bottom line
+# shows gm on a pair only.
 keys : o 3 Enter
-wait_screen "gm: mark both lines"
+wait_screen "gm: pair"
 keys g m
 wait_screen "2 lines marked"
 [ "$(screen | cut -c34- | grep -c '^+')" = 2 ] || fail "gm: $(screen)"
@@ -43,7 +44,7 @@ keys : o 3 Enter g m
 wait_screen "0 lines marked"
 # a context line has no pair
 keys : n 1 Enter
-wait_gone "gm: mark both lines"
+wait_gone "gm: pair"
 keys g m
 wait_screen "gm marks a changed line and its pair"
 keys : n 3 Enter g m

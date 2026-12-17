@@ -15,11 +15,11 @@ git config carve.keys.next-pane "Tab F2"
 git config carve.keys.quit Ctrl-Q
 tui_start
 wait_screen "M f.c"
-wait_screen "Tab: pane  y: stage/unstage"
-wait_screen "Ctrl-Q: quit"
 keys F2
 wait_active "Series"
 tui_focus "Unstaged: f.c"
+# the bar of the diff, with stage as bound
+wait_screen "y: stage line  gm: pair"
 step_keys : n2 Enter Space
 assert_index_text f.c 'a\nb\nc\n'
 keys y

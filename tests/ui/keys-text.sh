@@ -29,7 +29,8 @@ screen | grep -q -F '`F7` to split HEAD' ||
 	fail "hint: $(screen | tail -n 2)"
 tui_quit
 
-# with a commit shown, the status line names the keys as bound
+# with a commit shown, the status line names the keys of the pane in
+# focus as bound
 git branch -q up HEAD~2
 git branch -q --set-upstream-to=up
 tui_start
@@ -37,9 +38,12 @@ wait_screen 'Commit HEAD'
 # refresh lost its key (F5): a warning at startup
 wait_screen 'action refresh has no key any more'
 close_box
-wait_screen 'HEAD  F5/F6: commits  F7: split'
+# in Files the keys of a commit's files, in Series those of a commit
+wait_screen 'HEAD  Enter: take out  3: diff'
+keys 1
+wait_screen 'HEAD  Enter: files  r: reword  F7: split'
 keys F5
 wait_screen 'Commit ~1'
-wait_screen '~1  F5/F6: commits  F7: split'
+wait_screen '~1  Enter: files  r: reword  F7: split'
 tui_quit
 exit 0

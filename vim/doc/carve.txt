@@ -116,7 +116,9 @@ of the series), and the plugin puts the questions to you.
 The tab line says what the TUI's top bar says: git-carve, the branch and
 HEAD, and what is in progress (a split, a move stopped on a conflict)
 with its keys. A 'tabline' of your own is kept. The Files status line
-has what is in progress too, also when no tab line is shown.
+has what is in progress too, also when no tab line is shown. The status
+line of the window in focus ends with the keys that act there, as the
+TUI's bottom line has them, the keys as |g:carve_keys| binds them.
 
 The view reads git carve's configuration as the TUI does, and <F5> reads
 it again:

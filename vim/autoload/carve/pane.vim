@@ -109,6 +109,59 @@ enddef
 
 var following = false
 
+# A key as the bar shows it: Space, Enter, Ctrl-S.
+def KeyLabel(k: string): string
+  if k ==? '<Space>'
+    return 'Space'
+  elseif k ==? '<CR>'
+    return 'Enter'
+  endif
+  return substitute(substitute(k, '\c^<C-\(.\)>$', 'Ctrl-\1', ''), '^<\(.*\)>$', '\1', '')
+enddef
+
+# The keys that act in pane name and what they do there, as the TUI's bar
+# has them, at the right of the status line of the window in focus only.
+export def Bar(name: string): string
+  # while a status line is drawn its window is the current one, and
+  # actual_curwin (a string) the one in focus
+  if str2nr(get(g:, 'actual_curwin', '0')) != win_getid()
+    return ''
+  endif
+  var st = state.S()
+  var head = st.cur.path == ''
+  var keys: list<list<string>>
+  if name == 'series'
+    keys = st.commit != ''
+      ? [['reword', 'reword'], ['split', 'split'], ['open-file', 'open'], ['undo', 'undo']]
+      : [['commit', 'commit'], ['undo', 'undo']]
+  elseif name == 'diff'
+    keys = st.dkind == 'commit'
+      ? [['stage', 'take out'], ['fixup-to', 'move'], ['discard', 'drop'], ['undo', 'undo']]
+      : st.dkind == 'staged'
+      ? [['stage', 'unstage line'], ['fixup-to', 'move'], ['undo', 'undo']]
+      : [['stage', 'stage line']]
+        + (model.PairOf(st.diff, line('.')) != 0 ? [['mark-pair', 'pair']] : [])
+        + [['fixup-to', 'move'], ['undo', 'undo']]
+  elseif name == 'files'
+    keys = st.cur.kind == 'commit'
+      ? [['stage-file', 'take out'], ['fixup-to', 'move'], ['undo', 'undo']]
+      : st.cur.kind == 'staged'
+      ? [['stage-file', head ? 'unstage all' : 'unstage file'], ['undo', 'undo']]
+      : head ? [['stage-file', 'stage all'], ['undo', 'undo']]
+      : [['stage-file', 'stage file'], ['discard', 'discard file'], ['undo', 'undo']]
+  else
+    return ''
+  endif
+  var out: list<string>
+  for [action, what] in keys + [['help', 'keys']]
+    var k = keymap.KeyOf(action)
+    if k != ''
+      add(out, KeyLabel(k) .. ': ' .. what)
+    endif
+  endfor
+  return join(out, '  ') .. ' '
+enddef
+
 export def DrawFiles()
   var st = state.S()
   SetLines(Buf('files'), mapnew(st.rows, (_, r) => model.FileRowText(r)) + Hint())
@@ -660,7 +713,7 @@ export def StatusLines()
   }
   for [name, title] in items(titles)
     if Shown(name)
-      setwinvar(Win(name), '&statusline', Esc(title) .. '%=')
+      setwinvar(Win(name), '&statusline', Esc(title) .. '%=%{carve#pane#Bar("' .. name .. '")}')
     endif
   endfor
   # the tab line has what is in progress

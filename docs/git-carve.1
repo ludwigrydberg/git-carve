@@ -151,6 +151,12 @@ other key closes the box and does nothing else. A key typed ahead never
 acts on a screen you have not read. Warnings, such as a key
 binding that could not be applied, come in the same box. Other
 messages, and searches or jumps that find nothing, use the bottom line.
+Otherwise it shows the keys that act where the focus is, as they are
+bound: on the work tree or on a commit in Series, on unstaged, staged
+or a commit's lines in the diff, on a file or a section in Files, and in
+the message pane, with ? for all of them last. When a line is too
+narrow the keys before ? go from the end. A commit keeps its id and
+its whole subject where the Series pane cuts it, else the start of it.
 .PP
 Below
 .B carve.narrowWidth
@@ -198,7 +204,8 @@ past the last commit loads
 older ones. The Series and Files column is as wide as the subjects
 need, at most two fifths of the window and so that the diff keeps 90
 columns, and the same in every pane. Longer subjects are cut there, and
-the status line always has the whole subject of the commit shown. A clean work tree shows HEAD and changes in it show the work
+the status line has the subject of the commit shown, shortened only
+where the line is too narrow. A clean work tree shows HEAD and changes in it show the work
 tree, until a row is chosen. Opening it is one
 .B git log
 whatever its size. Two columns in front of each diff row show the cursor

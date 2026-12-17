@@ -115,8 +115,9 @@ shows the last commit instead. `Tab` moves on to Message, the diff and
 Files, and back to Series. The active pane has a heavy frame, and its
 top line names the pane `Tab` goes to next. In the diff, put the
 cursor on a changed line and press `Space` to stage it. For a replacement, press `gm` to
-mark both the old and new lines before pressing `Space`. The status bar
-shows the shortcut when the diff cursor is on a paired line. Select the
+mark both the old and new lines before pressing `Space`. The bottom
+line shows the keys that act where you are, `gm` among them in the
+diff. Select the
 file under **Staged** to check the result, then press `c` to commit.
 
 | Key | Action |

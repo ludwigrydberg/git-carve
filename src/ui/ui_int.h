@@ -168,7 +168,8 @@ struct status_line {
 	char info[160];
 	char id[16];
 	char subject[256];
-	bool optional_keys; /* the keys go before the subject is cut */
+	/* a commit shown: the keys of the pane in focus instead of keys */
+	bool optional_keys;
 };
 
 /*
