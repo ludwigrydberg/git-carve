@@ -4,6 +4,9 @@
 
 #include "ui/ui_int.h"
 
+/* The most lines of the screen's bottom a question takes. */
+#define QUESTION_LINES 3
+
 /* A question at the bottom line. Only y says yes. */
 bool confirm(const char *question);
 /*

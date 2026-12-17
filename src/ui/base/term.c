@@ -18,8 +18,6 @@ bool ask_yes(struct strbuf *q)
 	return yes;
 }
 
-/* The most lines of the screen's bottom a question takes. */
-#define QUESTION_LINES 3
 /* In place of a question that does not fit. */
 #define QUESTION_NARROW_MSG "a question, too narrow: make it wider or Esc"
 

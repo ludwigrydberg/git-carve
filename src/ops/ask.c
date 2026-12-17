@@ -229,15 +229,26 @@ size_t sel_lines(const char *spec)
 	return n;
 }
 
-void ask_rewrite_text(const char *what, const char *id, const char *subj,
-		      size_t n, long count, struct strbuf *q)
+void ask_rewrite_text(const char *what, const char *id,
+		      const char *const *subjs, size_t n, long count,
+		      struct strbuf *q)
 {
-	if (n == 1 && subj)
-		sb_addf(q, "%s %.7s \"%s\"? ", what, id, subj);
-	else if (n == 1)
+	size_t i, known = 0;
+
+	for (i = 0; subjs && n <= REWRITE_NAMED && i < n; i++)
+		known += subjs[i] != NULL;
+	if (n == 1 && known) {
+		sb_addf(q, "%s %.7s \"%s\"? ", what, id, subjs[0]);
+	} else if (n == 1) {
 		sb_addf(q, "%s %.7s? ", what, id);
-	else
+	} else if (known == n) {
+		sb_addf(q, "%s %zu commits (", what, n);
+		for (i = 0; i < n; i++)
+			sb_addf(q, "%s\"%s\"", i ? ", " : "", subjs[i]);
+		sb_adds(q, ")? ");
+	} else {
 		sb_addf(q, "%s %zu commits? ", what, n);
+	}
 	if (count == 1)
 		sb_adds(q, "1 commit gets a new id");
 	else if (count > 0)
@@ -307,12 +318,13 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 			 struct strbuf *q)
 {
 	struct strbuf out = STRBUF_INIT, one = STRBUF_INIT;
+	const char *subjs[REWRITE_NAMED] = { NULL }, *first = NULL;
 	struct argv a = ARGV_INIT, l = ARGV_INIT;
-	const char *p, *line, *subj = NULL;
+	const char *p, *line;
 	bool ask = false;
+	size_t len, i;
 	long count, k;
 	char num[16];
-	size_t len;
 
 	snprintf(num, sizeof(num), "-n%d", SERIES_MAX);
 	argv_pushl(&a, "log", "--first-parent", num, "--format=%H %s", "HEAD",
@@ -333,13 +345,16 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 	/* or past the series */
 	if (count < 0 || (count == 1 && !w->head_asks))
 		goto out;
-	k = w->n == 1 ? line_of(r, &l, w->ids[0]) : -1;
-	if (k >= 0) {
-		line = l.v[k];
-		subj = strchr(line, ' ') ? strchr(line, ' ') + 1 : "";
+	/* the subjects of the few named, after the id of each line */
+	for (i = 0; w->n <= REWRITE_NAMED && i < w->n; i++) {
+		k = line_of(r, &l, w->ids[i]);
+		line = k >= 0 ? strchr(l.v[k], ' ') : NULL;
+		subjs[i] = line ? line + 1 : NULL;
+		if (!i && k >= 0)
+			first = l.v[k];
 	}
-	ask_rewrite_text(w->what, k >= 0 ? l.v[k] : w->ids[0], subj, w->n,
-			 count, q);
+	ask_rewrite_text(w->what, first ? first : w->ids[0], subjs, w->n, count,
+			 q);
 	ask = true;
 out:
 	argv_clear(&a);

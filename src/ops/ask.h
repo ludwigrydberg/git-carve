@@ -103,12 +103,17 @@ void move_scope(struct strbuf *out, bool staged, size_t lines, size_t whole,
 #define REWRITE_TRAILER "Add the trailer to"
 #define REWRITE_AMEND "Amend"
 
+/* The most commits a rewrite question names by their subjects. */
+#define REWRITE_NAMED 3
 /*
- * The question before a rewrite: what the commit id (with subject subj,
- * or NULL) or n commits, and how many get new ids (count, 0 if unknown).
+ * The question before a rewrite: what the commit id or n commits, with
+ * their subjects subjs (n of them, NULL or one NULL for unknown) when
+ * there are at most REWRITE_NAMED, and how many get new ids (count, 0
+ * if unknown).
  */
-void ask_rewrite_text(const char *what, const char *id, const char *subj,
-		      size_t n, long count, struct strbuf *q);
+void ask_rewrite_text(const char *what, const char *id,
+		      const char *const *subjs, size_t n, long count,
+		      struct strbuf *q);
 /*
  * Before what (such as "Amend") rewrites HEAD alone, when a remote branch
  * that carve.rewritableRemote names has it: the question naming it.

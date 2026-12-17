@@ -73,6 +73,31 @@ screen | grep -q 'y/N' && fail "still asking: $(screen | tail -n 2)"
 assert_eq "$(git rev-parse HEAD)" "$tip"
 tui_quit
 
+# two marked commits: named by their subjects where three lines hold
+# them, else counted
+git commit -q --amend -m "drv: on top, with a subject long enough to take a line"
+tip=$(git rev-parse HEAD)
+TUI_W=80 TUI_H=24 tui_start
+wait_screen "Series: HEAD"
+keys m m
+wait_screen "2 commits marked"
+keys g t
+wait_screen "[y/N]"
+question_bottom 3 | grep -q -E 'to 2 commits \("drv: a subj[^"]*", "drv: on top[^"]*"\)\? 2 commits get new ids \[y/N\]' ||
+	fail "80x24 marked: $(screen | tail -n 3)"
+keys n
+wait_screen "nothing rewritten"
+tui_resize 40 24
+wait_idle
+keys g t
+wait_screen "[y/N]"
+question_bottom 3 | grep -q -E 'to 2 commits\? 2 commits get new ids \[y/N\]' ||
+	fail "40x24 marked: $(screen | tail -n 3)"
+keys n
+wait_screen "nothing rewritten"
+assert_eq "$(git rev-parse HEAD)" "$tip"
+tui_quit
+
 # wide characters, cut whole, and an ellipsis in UTF-8
 git commit -q --amend --allow-empty -s -m "drv: 日本語の件名はとても長いのでこの質問には入りません"
 tip=$(git rev-parse HEAD)

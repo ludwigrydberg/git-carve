@@ -85,6 +85,10 @@ wait_screen "Acked-by: who?"
 keys G Enter
 wait_screen "Acked-by: Name <email>:"
 keys "Bo <bo@x>" Enter
+# a few marked commits are named by their subjects
+wait_screen 'new ids'
+screen | grep -q -F '2 commits ("drv: d", "drv: c")? 2 commits get new ids' ||
+	fail "marked question: $(screen | tail -n 2)"
 answer_rewrite
 wait_screen "added to 2 commits: Acked-by: Bo <bo@x>"
 [ "$(git log --format=%B -2 | grep -c '^Acked-by: Bo <bo@x>$')" = 2 ] ||

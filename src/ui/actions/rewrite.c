@@ -7,6 +7,7 @@
 #include "ui/view/sview.h"
 #include "ui/base/msg.h"
 #include "ui/base/term.h"
+#include "ui/base/text.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -115,9 +116,10 @@ static long sv_rewritten(const struct rewrite *w)
 
 bool ask_rewrite_w(const struct rewrite *w)
 {
+	struct strbuf q = STRBUF_INIT, fit = STRBUF_INIT, t = STRBUF_INIT;
+	const char *subjs[REWRITE_NAMED] = { NULL };
 	long count = sv_rewritten(w), k;
-	struct strbuf q = STRBUF_INIT;
-	const char *subj = NULL;
+	size_t i;
 	int yes;
 
 	if (count < 0)
@@ -128,13 +130,21 @@ bool ask_rewrite_w(const struct rewrite *w)
 	/* not loaded in the pane: git says its subject and the count */
 	if (count || !ask_rewrite_commits(ui.r, w, &q)) {
 		sb_reset(&q);
-		k = w->n == 1 ? commit_index(w->ids[0]) : -1;
-		if (k >= 0) {
-			subj = strchr(ui.sv.lines[k], ' ');
-			subj = subj ? subj + 1 : ui.sv.lines[k];
+		for (i = 0; w->n <= REWRITE_NAMED && i < w->n; i++) {
+			k = commit_index(w->ids[i]);
+			subjs[i] = k >= 0 ? strchr(ui.sv.lines[k], ' ') : NULL;
+			subjs[i] = subjs[i] ? subjs[i] + 1 : NULL;
 		}
-		ask_rewrite_text(w->what, w->ids[0], subj, w->n, count, &q);
+		ask_rewrite_text(w->what, w->ids[0], subjs, w->n, count, &q);
 	}
+	/* subjects that leave the answer keys no room: the count alone */
+	sb_addf(&t, "%s [y/N] ", q.buf);
+	if (w->n > 1 && !fit_question(t.buf, COLS, QUESTION_LINES, &fit)) {
+		sb_reset(&q);
+		ask_rewrite_text(w->what, w->ids[0], NULL, w->n, count, &q);
+	}
+	sb_release(&t);
+	sb_release(&fit);
 	yes = ask_for_head(&q);
 	if (!yes)
 		set_msg(false, "nothing rewritten");

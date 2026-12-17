@@ -81,7 +81,8 @@ serve_asking "{\"op\":\"reword\",\"commit\":\"$p2\",\"message\":\"P2 new\"}" \
 has 1 "\"ask\":\"Reword $(git rev-parse --short=7 "$p2") \\\"P2\\\"? 2 commits get new ids\""
 has 1 '"declined":"nothing rewritten"'
 has 2 '"ask":"Move the lines of '"$short"' \"P4\"? 3 commits get new ids"'
-has 3 '"ask":"Add your Signed-off-by to 2 commits? 3 commits get new ids"'
+# a few commits are named by their subjects
+has 3 '"ask":"Add your Signed-off-by to 2 commits (\"P1\", \"P2\")? 3 commits get new ids"'
 # P1 stays below the new commit
 has 4 '? 2 commits get new ids"'
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "rewritten before the answer"
