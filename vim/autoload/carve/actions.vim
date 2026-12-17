@@ -833,6 +833,43 @@ def PickCommit(title: string, Done: func)
     cur, (n) => Done(cs[n - 1].id))
 enddef
 
+# How many changed lines a selection (n12,o7,n20-22) names, counted as
+# the server counts them (sel_lines).
+def SelLines(spec: string): number
+  var n = 0
+  for item in split(spec, ',')
+    var m = matchlist(item, '^\s*\%(new:\|old:\|[no]\)\=\(\d\+\)\%(-\(\d\+\)\)\=')
+    if empty(m)
+      break
+    endif
+    var a = str2nr(m[1])
+    var b = m[2] == '' ? a : str2nr(m[2])
+    n += b >= a ? b - a + 1 : 1
+  endfor
+  return n
+enddef
+
+# What t moves of sel ([[path, sel], ...], an empty sel a whole file),
+# worded as the server words it (move_scope).
+def Scope(sel: list<list<string>>): string
+  var lines = 0
+  var whole = 0
+  for [_, s] in sel
+    if s == ''
+      whole += 1
+    else
+      lines += SelLines(s)
+    endif
+  endfor
+  var of = len(sel) == 1 ? sel[0][0] : len(sel) .. ' files'
+  if lines > 0 && whole == 0
+    return lines .. ' line' .. (lines == 1 ? '' : 's') .. ' of ' .. of
+  elseif whole > 0 && lines == 0
+    return 'all changes of ' .. of
+  endif
+  return 'the changes of ' .. of
+enddef
+
 # t: move the unstaged lines (or the files, or what is staged) into an
 # older commit, all of them in one rewrite. On a commit's lines: into
 # another commit, or a new one.
@@ -848,7 +885,7 @@ export def FixupTo(visual: bool)
     if !shown.ok
       return
     endif
-    PickCommit('Move what is staged into', (id) => {
+    PickCommit('Move what is staged into which commit?', (id) => {
       Run([{op: 'fixup-to', commit: id, cached: true, expect: shown.all_id}])
     })
     return
@@ -871,7 +908,7 @@ export def FixupTo(visual: bool)
     Run([extend(copy(req), {commit: st.series.commits[0].id})])
     return
   endif
-  PickCommit('Move the lines into', (id) => {
+  PickCommit('Move ' .. Scope(sel) .. ' into which commit?', (id) => {
     Run([extend(copy(req), {commit: id})])
   })
 enddef

@@ -32,6 +32,8 @@ ask_fn ask_keep_req, ask_split_req, ask_split_abort_req, ask_abort_req,
  */
 void add_ask(struct strbuf *out, const struct strbuf *ask, const char *again,
 	     const char *no, const char *kept, const char *declined);
+/* What a fixup-to request moves, as move_scope words it (req_ask.c). */
+void request_scope(const struct json_obj *q, struct strbuf *out);
 /* The questions after a refusal or a stop (req_ask.c). */
 void ask_undo_after(struct repo *r, struct strbuf *out);
 void ask_split_abort_after(struct repo *r, struct strbuf *out);

@@ -83,6 +83,15 @@ void ask_tidy(const struct strbuf *preview, struct strbuf *q);
 
 /* How many changed lines a selection (n12,o7,n20-22) names. */
 size_t sel_lines(const char *spec);
+/*
+ * What a move of lines into a commit takes, for its picker, its question
+ * and its result, the same in every frontend: "what is staged", "2 lines
+ * of a.c", "all changes of a.c", "the changes of 3 files" (lines of some,
+ * all of others). lines counts the changed lines chosen, whole the files
+ * taken whole, of nfiles files, path the one when nfiles is 1.
+ */
+void move_scope(struct strbuf *out, bool staged, size_t lines, size_t whole,
+		const char *path, size_t nfiles);
 
 /* What a rewrite does, for the question before it. */
 #define REWRITE_OUT "Take the lines out of"
@@ -90,7 +99,6 @@ size_t sel_lines(const char *spec);
 #define REWRITE_MOVE "Move the lines of"
 #define REWRITE_REWORD "Reword"
 #define REWRITE_EDIT "Edit the lines of"
-#define REWRITE_FIXUP "Move the change into"
 #define REWRITE_SIGNOFF "Add your Signed-off-by to"
 #define REWRITE_TRAILER "Add the trailer to"
 #define REWRITE_AMEND "Amend"

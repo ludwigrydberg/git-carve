@@ -168,23 +168,30 @@ int req_fixup_to(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	const char *c = need_str(r, q, "commit");
 	struct line_sel *v;
 	size_t n = 0;
+	char *subj;
 	int rc;
 
 	if (!c)
 		return -1;
+	/* the id changes when the commit is rewritten, the subject stays */
+	subj = repo_commit_subject(r, c);
 	if (json_get_bool(q, "cached")) {
 		rc = fixup_to_staged(r, c, json_get(q, "expect"));
-		if (!rc)
-			add_msg(out, "moved the staged changes");
-		return rc;
+	} else {
+		v = need_lines(r, q, &n);
+		rc = v ? fixup_to_lines(r, c, v, n) : -1;
+		free(v);
 	}
-	v = need_lines(r, q, &n);
-	if (!v)
-		return -1;
-	rc = fixup_to_lines(r, c, v, n);
-	if (!rc)
-		add_msg(out, "moved the selection");
-	free(v);
+	if (!rc) {
+		struct strbuf m = STRBUF_INIT;
+
+		sb_adds(&m, "moved ");
+		request_scope(q, &m);
+		sb_addf(&m, " into \"%s\"", subj ? subj : c);
+		add_msg(out, m.buf);
+		sb_release(&m);
+	}
+	free(subj);
 	return rc;
 }
 

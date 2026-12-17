@@ -34,10 +34,10 @@ wait_gone "All keys"
 # a list to pick from at 80x24, f in the Staged pane
 tui_focus "Staged:"
 keys t
-wait_screen "Move the change into which commit?"
+wait_screen "Move what is staged into which commit?"
 wait_screen "Esc: cancel"
 keys Escape
-wait_gone "Move the change into which commit?"
+wait_gone "Move what is staged into which commit?"
 tui_focus "Unstaged:"
 
 # wait_row <text> <row>: until text is on that row (after a resize the

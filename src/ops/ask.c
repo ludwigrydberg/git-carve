@@ -185,6 +185,25 @@ void ask_tidy(const struct strbuf *preview, struct strbuf *q)
 	sb_rtrim(q);
 }
 
+void move_scope(struct strbuf *out, bool staged, size_t lines, size_t whole,
+		const char *path, size_t nfiles)
+{
+	if (staged) {
+		sb_adds(out, "what is staged");
+		return;
+	}
+	if (lines && !whole)
+		sb_addf(out, "%zu line%s of ", lines, lines == 1 ? "" : "s");
+	else if (whole && !lines)
+		sb_adds(out, "all changes of ");
+	else
+		sb_adds(out, "the changes of ");
+	if (nfiles == 1 && path)
+		sb_adds(out, path);
+	else
+		sb_addf(out, "%zu files", nfiles);
+}
+
 size_t sel_lines(const char *spec)
 {
 	const char *p = spec;

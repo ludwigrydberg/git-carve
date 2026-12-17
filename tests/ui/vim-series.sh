@@ -39,7 +39,7 @@ wait_screen "Series: HEAD" 150
 # one and not one an earlier step left.
 clear_msg() {
 	keys ':echo' Enter
-	wait_gone "moved the selection"
+	wait_gone "moved "
 }
 
 # t: lines of two files into ~1, chosen in the menu, in one rewrite that
@@ -57,10 +57,10 @@ vim_focus diff
 wait_screen "Diff (unstaged): a.c"
 clear_msg
 keys gg '/+TWO!$' Enter gm '/+Q!$' Enter gm t
-wait_screen "Move the lines into"
+wait_screen "Move 4 lines of 2 files into which commit?"
 keys j Enter
 answer_rewrite
-wait_screen "moved the selection"
+wait_screen "moved 4 lines of 2 files into"
 [ "$(git show HEAD~1:a.c | sed -n 2p)" = 'TWO!' ] || fail "a.c not in ~1: $(git show HEAD~1:a.c)"
 [ "$(git show HEAD~1:b.c | sed -n 2p)" = 'Q!' ] || fail "b.c not in ~1: $(git show HEAD~1:b.c)"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "left over: $(git --no-optional-locks status --porcelain)"
@@ -71,10 +71,10 @@ wait_screen "undid fixup-to"
 	fail "u did not bring both back: $(git --no-optional-locks status --porcelain)"
 clear_msg
 keys gg '/+TWO!$' Enter gm '/+Q!$' Enter gm t
-wait_screen "Move the lines into"
+wait_screen "Move 4 lines of 2 files into which commit?"
 keys j Enter
 answer_rewrite
-wait_screen "moved the selection"
+wait_screen "moved 4 lines of 2 files into"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "left over: $(git --no-optional-locks status --porcelain)"
 
 # t on a commit's line: a new commit on top
@@ -171,9 +171,9 @@ wait_screen "  M bin"
 wait_screen "  M t.txt"
 clear_msg
 keys gg '/  M bin$' Enter V j t
-wait_screen "Move the lines into"
+wait_screen "Move all changes of 2 files into which commit?"
 keys Enter
-wait_screen "moved the selection"
+wait_screen "moved all changes of 2 files into"
 [ "$(git rev-parse HEAD:bin)" = "$(git hash-object bin)" ] ||
 	fail "bin was not moved: $(git log --stat --format=%s -2) $(screen)"
 [ "$(git show HEAD:t.txt)" = text2 ] || fail "t.txt was not moved"

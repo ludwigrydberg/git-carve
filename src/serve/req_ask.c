@@ -63,6 +63,18 @@ static size_t request_lines(const struct json_obj *q)
 	return n;
 }
 
+void request_scope(const struct json_obj *q, struct strbuf *out)
+{
+	const struct argv *p = json_get_list(q, "paths");
+	const struct argv *s = json_get_list(q, "sels");
+	size_t i, whole = 0;
+
+	for (i = 0; s && i < s->n; i++)
+		whole += !*s->v[i];
+	move_scope(out, json_get_bool(q, "cached"), request_lines(q), whole,
+		   p && p->n ? p->v[0] : NULL, count_paths(q));
+}
+
 bool ask_split_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
 	char *head = repo_rev(r, "HEAD^{commit}");
@@ -114,11 +126,19 @@ bool ask_fixup_to_req(struct repo *r, const struct json_obj *q,
 	split_state_load(r, &st);
 	split = st.active;
 	split_state_release(&st);
-	if (split)
-		ask_split_fixup(r, 0, a);
-	else
-		return ask_one(r, REWRITE_FIXUP, json_get(q, "commit"), a);
-	return split;
+	if (!split) {
+		struct strbuf what = STRBUF_INIT;
+		bool asks;
+
+		sb_adds(&what, "Move ");
+		request_scope(q, &what);
+		sb_adds(&what, " into");
+		asks = ask_one(r, what.buf, json_get(q, "commit"), a);
+		sb_release(&what);
+		return asks;
+	}
+	ask_split_fixup(r, 0, a);
+	return true;
 }
 
 bool ask_move_req(struct repo *r, const struct json_obj *q, struct strbuf *a)

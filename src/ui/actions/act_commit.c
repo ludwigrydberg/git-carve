@@ -198,9 +198,11 @@ void act_abort(void)
 /* t moves the selection, or what is staged, into an older commit. */
 void act_fixup(void)
 {
+	struct strbuf scope = STRBUF_INIT, t = STRBUF_INIT;
 	struct dpane *dp = active_dp();
 	bool was_clean = true;
 	char *c, *subj = NULL;
+	size_t lines = 0;
 	int rc;
 
 	if (ui.series.op != OP_NONE ||
@@ -231,7 +233,8 @@ void act_fixup(void)
 		size_t a, b;
 
 		row_range(dp, &a, &b);
-		if (!mark_rows(dp, a, b)) {
+		lines = mark_rows(dp, a, b);
+		if (!lines) {
 			set_msg(true, "no changed line here");
 			return;
 		}
@@ -239,6 +242,8 @@ void act_fixup(void)
 		set_msg(true, "no file selected");
 		return;
 	}
+	/* what moves, in the list, the question and the result */
+	move_scope(&scope, !was_clean, lines, !lines, ui.path, 1);
 	if (ui.split.active) {
 		/* the one commit a change can go into during a split */
 		struct strbuf ask = STRBUF_INIT;
@@ -246,14 +251,16 @@ void act_fixup(void)
 		ask_split_fixup(ui.r, ui.head_abbrev, &ask);
 		c = ask_yes(&ask) ? repo_rev(ui.r, "HEAD") : NULL;
 	} else {
-		c = pick_commit_sel("Move the change into which commit?",
-				    "HEAD", NULL, true);
+		sb_addf(&t, "Move %s into which commit?", scope.buf);
+		c = pick_commit_sel(t.buf, "HEAD", NULL, true);
+		sb_reset(&t);
+		sb_addf(&t, "Move %s into", scope.buf);
 	}
-	if (!c)
-		return;
-	if (!ui.split.active &&
-	    !ask_rewrite(REWRITE_FIXUP, (const char *const *)&c, 1)) {
+	if (!c || (!ui.split.active &&
+		   !ask_rewrite(t.buf, (const char *const *)&c, 1))) {
 		free(c);
+		sb_release(&scope);
+		sb_release(&t);
 		return;
 	}
 	/* the index before the staging, which a failed fixup takes back */
@@ -269,12 +276,15 @@ void act_fixup(void)
 	if (rc == 1)
 		msg_repo_err();
 	else
-		set_msg(false, "moved into \"%s\"", subj ? subj : c);
+		set_msg(false, "moved %s into \"%s\"", scope.buf,
+			subj ? subj : c);
 	show_warnings();
 	if (dp)
 		dp->ranging = false;
 	free(c);
 	free(subj);
+	sb_release(&scope);
+	sb_release(&t);
 	reload();
 	return;
 err:
@@ -282,6 +292,8 @@ err:
 	msg_repo_err();
 	free(c);
 	free(subj);
+	sb_release(&scope);
+	sb_release(&t);
 	reload();
 }
 

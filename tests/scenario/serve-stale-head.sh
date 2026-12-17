@@ -30,7 +30,7 @@ req="{\"op\":\"fixup-to\",\"commit\":\"$two\",\"paths\":[\"a\"],\"sels\":[\"o3,n
 ask_at() {
 	printf '%s\n%s}\n' "$hello" "$req" | "$SERVE" 2>"$tmp/err" |
 		sed 1d >"$tmp/out" || fail "git-carve-serve: $(cat "$tmp/err")"
-	has 1 '"ask":"Move the change into '
+	has 1 '"ask":"Move 2 lines of a into '
 	has 1 "? $1 commits get new ids\""
 	asked_at=$(sed -n 's/.*"again":{"yes":true,"head":"\([0-9a-f]*\)"}.*/\1/p' "$tmp/out")
 	assert_eq "$asked_at" "$(git rev-parse HEAD)"

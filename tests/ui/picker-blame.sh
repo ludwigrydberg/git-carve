@@ -53,13 +53,13 @@ until active_title | grep -q '^Files'; do
 done
 wait_screen "M c.c"
 keys t
-wait_screen "Move the change into which commit?"
+wait_screen "Move all changes of c.c into which commit?"
 picked "fixup! drv: add b"
 keys b
 picked "drv: add c"
 keys Enter
 answer_rewrite
-wait_screen 'moved into "drv: add c"'
+wait_screen 'moved all changes of c.c into "drv: add c"'
 [ "$(git show HEAD~2:c.c)" = C ] || fail "t content: $(git log --stat)"
 [ "$(git log -1 --format=%s HEAD~2)" = "drv: add c" ] || fail "t target"
 [ -z "$(git status --porcelain)" ] || fail "left: $(git status --porcelain)"

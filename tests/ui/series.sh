@@ -65,10 +65,13 @@ keys G
 tui_focus "Unstaged: a.c"
 wait_active "Unstaged: a.c"
 keys : o 2 Enter v j t
-wait_screen "Move the change into which commit?"
+wait_screen "Move 2 lines of a.c into which commit?"
 keys j j j Enter
-answer_rewrite
-wait_screen 'moved into "C2: add a and b"'
+wait_screen 'new ids'
+screen | tail -n 1 | grep -q '^Move 2 lines of a.c into [0-9a-f]*' ||
+	fail "question: $(screen | tail -n 1)"
+keys y
+wait_screen 'moved 2 lines of a.c into "C2: add a and b"'
 git show HEAD~3:a.c | grep -q '^return;$' || fail "fix not in C2a"
 [ -z "$(short_status)" ] || fail "status after f: $(short_status)"
 [ "$(git rev-list --count HEAD)" = 5 ] || fail "count after f"

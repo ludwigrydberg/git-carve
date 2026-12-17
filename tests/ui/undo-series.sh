@@ -158,10 +158,13 @@ tui_start
 wait_active Series
 files_to 'M f.c'
 keys t
-wait_screen "Move the change into which commit?"
+wait_screen "Move all changes of f.c into which commit?"
 keys j Enter
-answer_rewrite
-wait_screen 'moved into "C1: base"'
+wait_screen 'new id'
+screen | tail -n 1 | grep -q '^Move all changes of f.c into [0-9a-f]*' ||
+	fail "question: $(screen | tail -n 1)"
+keys y
+wait_screen 'moved all changes of f.c into "C1: base"'
 [ "$(git show HEAD~1:f.c)" = "$(printf 'f1 x\nf2')" ] ||
 	fail "t content: $(git show HEAD~1:f.c)"
 step_keys u
