@@ -955,6 +955,9 @@ trailer asks for HEAD too. An amend, and any other change to HEAD alone
 (its lines or its message), goes straight through, unless a remote branch
 that carve.rewritableRemote names has HEAD: then it asks once, naming
 the branch, which needs a force push after.
+A yes holds for the series the question showed: when a commit or rebase
+from elsewhere moved HEAD while it was open, nothing is done and the
+status line says so.
 .SH UNDO
 Every action that changes the index or HEAD records an undo entry. That
 covers staging and unstaging, commit, amend, split, moving lines,

@@ -33,7 +33,7 @@ short=$(git log -1 --format=%h)
 serve_asking '{"op":"split"}'
 has 1 '"ok":false'
 has 1 "\"ask\":\"Split HEAD $short \\\"P4\\\"?\""
-has 1 '"again":{"yes":true}'
+has 1 "\"again\":{\"yes\":true,\"head\":\"$head\"}"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "split before the answer"
 # an editor that does not ask is not asked
 printf '{"op":"split"}\n{"op":"split-abort"}\n' | "$SERVE" >"$tmp/out" 2>"$tmp/err"
@@ -168,7 +168,7 @@ has 1 ' HEAD shows how). {abort} goes back to the series before it, {keep} keeps
 for n in 2 3; do
 	has $n '"ok":false'
 	has $n '"ask":"keep HEAD as you resolved it, though the series differs from what it should make in f.c?"'
-	has $n '"again":{"yes":true}'
+	has $n "\"again\":{\"yes\":true,\"head\":\"$stopped\"}"
 	has $n '"declined":"not kept: {abort} goes back to the series before it"'
 done
 carve status | grep -q '^FIXUP-TO' || fail "keep: stopped no more: $(carve status)"

@@ -45,6 +45,11 @@ struct repo {
 	int lock_taken; /* how often it was taken, nesting not counted */
 	int lock_fd; /* the lock file while lock_depth, its fcntl lock held */
 	/*
+	 * HEAD as a question before the operation showed it, or NULL: the
+	 * next carve_lock refuses unless HEAD is still that (carvelock.h)
+	 */
+	char *expect_head;
+	/*
 	 * The undo entry of an operation from its transaction (change/txn.h):
 	 * txn_expect the index's stamp when undo looked before it, txn_before
 	 * the tree of the index the transaction started from, txn_after and

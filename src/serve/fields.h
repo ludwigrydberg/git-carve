@@ -16,6 +16,12 @@ const char *need_str(struct repo *r, const struct json_obj *q, const char *key);
  */
 const char *need_path(struct repo *r, const struct json_obj *q,
 		      const char *key);
+/*
+ * The HEAD an answer holds for, the "head" of again (repo_expect_head):
+ * 0 with *head NULL without one, 0 with it set to a full commit id, -1
+ * with the message for anything else.
+ */
+int want_head(struct repo *r, const struct json_obj *q, const char **head);
 /* The same for the list field key, with at least one path. */
 const struct argv *need_paths(struct repo *r, const struct json_obj *q,
 			      const char *key);

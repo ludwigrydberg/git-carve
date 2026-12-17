@@ -341,6 +341,12 @@ struct ui {
 	 * is part of it, and no key stops it (keys typed ahead wait for it)
 	 */
 	bool in_action;
+	/*
+	 * The action's rewrite question answered no, or its yes refused:
+	 * nothing done, so no undo entry, though a git from elsewhere may
+	 * have changed the repository while it was open
+	 */
+	bool declined;
 	struct status_line st; /* split or series op in progress */
 	struct split_state split;
 	/*

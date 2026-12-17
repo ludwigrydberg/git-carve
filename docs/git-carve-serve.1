@@ -59,6 +59,17 @@ false,
 (the fields to send the request again with on yes) and
 .B declined
 (what to say on no).
+The fields of
+.B again
+include
+.BR head ,
+the commit HEAD was when the question was asked: a request with
+.B head
+does nothing when HEAD moved since, as a commit from elsewhere while the
+question was open would have the operation change other commits than the
+question named, and
+.B head
+must be a full commit id.
 After a refusal the answer may ask too: undo when things moved on since
 and a split abort that needs to force (again with force), and a move that
 stopped on a conflict with a later commit, with

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* The question before a rewrite of commits, with what it rewrites. */
 #include "ui/actions/rewrite.h"
+#include "base/carvelock.h"
+#include "base/catfile.h"
 #include "ui/ui_int.h"
 #include "ui/view/sview.h"
 #include "ui/base/msg.h"
@@ -19,6 +21,31 @@ static long commit_index(const char *id)
 	return (long)(row - (ui.sv.own ? 1 : 0));
 }
 
+/*
+ * The answer to q, asked about the series on the screen: 1 yes, 0 no.
+ * The action holds the lock of git carve from before the question
+ * (handle_action), so a yes is refused (-1, with the message) only when
+ * a git from elsewhere moved HEAD while q was open, which the refresh
+ * while waiting for the key may already show.
+ */
+static int ask_for_head(struct strbuf *q)
+{
+	char *at = ui.head_oid ? xstrdup(ui.head_oid) : NULL, *now;
+	int yes = ask_yes(q);
+
+	if (yes && at) {
+		now = repo_rev(ui.r, "HEAD");
+		if (!now || strcmp(now, at)) {
+			set_msg(true, STALE_HEAD_MSG);
+			yes = -1;
+		}
+		free(now);
+	}
+	free(at);
+	ui.declined = yes != 1;
+	return yes;
+}
+
 bool ask_amend(const char *what)
 {
 	struct strbuf q = STRBUF_INIT;
@@ -27,9 +54,15 @@ bool ask_amend(const char *what)
 		sb_release(&q);
 		return true;
 	}
-	if (ask_yes(&q))
+	switch (ask_for_head(&q)) {
+	case 1:
 		return true;
-	set_msg(false, "nothing rewritten");
+	case 0:
+		set_msg(false, "nothing rewritten");
+		break;
+	default:
+		break;
+	}
 	return false;
 }
 
@@ -85,7 +118,7 @@ bool ask_rewrite_w(const struct rewrite *w)
 	long count = sv_rewritten(w), k;
 	struct strbuf q = STRBUF_INIT;
 	const char *subj = NULL;
-	bool yes;
+	int yes;
 
 	if (count < 0)
 		return false;
@@ -98,8 +131,8 @@ bool ask_rewrite_w(const struct rewrite *w)
 		subj = subj ? subj + 1 : ui.sv.lines[k];
 	}
 	ask_rewrite_text(w->what, w->ids[0], subj, w->n, count, &q);
-	yes = ask_yes(&q);
+	yes = ask_for_head(&q);
 	if (!yes)
 		set_msg(false, "nothing rewritten");
-	return yes;
+	return yes == 1;
 }

@@ -582,6 +582,7 @@ int ui_main(struct repo *r, const char *range)
 		if (!handle_key(c))
 			break;
 		ui.cur_act = ACT_NONE;
+		ui.declined = false;
 	}
 	endwin();
 	cleanup();

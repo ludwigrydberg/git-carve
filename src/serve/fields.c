@@ -47,6 +47,25 @@ static bool inside(const char *p)
 	return true;
 }
 
+int want_head(struct repo *r, const struct json_obj *q, const char **head)
+{
+	size_t i, n;
+
+	*head = NULL;
+	for (i = 0; i < q->n && strcmp(q->f[i].key, "head"); i++)
+		;
+	if (i == q->n)
+		return 0;
+	*head = q->f[i].is_list ? NULL : q->f[i].str;
+	n = *head ? strlen(*head) : 0;
+	/* SHA-1 or SHA-256, as git gave it */
+	if ((n == 40 || n == 64) && strspn(*head, "0123456789abcdef") == n)
+		return 0;
+	*head = NULL;
+	return repo_err(r, "\"head\" takes the full id of a commit, as "
+			   "again has it");
+}
+
 const char *need_path(struct repo *r, const struct json_obj *q, const char *key)
 {
 	const char *p = need_str(r, q, key);

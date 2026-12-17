@@ -152,7 +152,8 @@ rewrite a branch you pushed for CI, name it, for example
 `git config carve.rewritableRemote 'origin/ci/*'`. Every rewrite of
 commits below HEAD asks first, saying how many commits get new ids, and
 so does a sign-off or trailer on HEAD. An amend asks only when such a CI
-branch has HEAD.
+branch has HEAD. When something else moved HEAD while a question was
+open, the yes does nothing.
 A `!` marks a commit without your Signed-off-by (when the others have
 it) or with a broken trailer block, and the status line says what is
 wrong. To choose a base for a session, run `git carve origin/main..`

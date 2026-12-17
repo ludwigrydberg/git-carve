@@ -18,6 +18,20 @@ int carve_lock(struct repo *r, const char *op);
 void carve_unlock(struct repo *r);
 
 /*
+ * The HEAD that a question before an operation showed (NULL: none). The
+ * next carve_lock that takes the lock refuses with STALE_HEAD_MSG, and
+ * nothing done, unless HEAD is still that, and forgets it either way.
+ * git-carve-serve sets it from the head an answer brings back, so that a
+ * commit or rebase from elsewhere while the question was open never has
+ * the rewrite go on with other commits than the question named. The TUI
+ * asks with the lock held and looks at HEAD itself after the yes.
+ */
+void repo_expect_head(struct repo *r, const char *oid);
+#define STALE_HEAD_MSG                                                      \
+	"HEAD moved while the question was open: nothing done, look again " \
+	"and ask again"
+
+/*
  * An index.lock git carve made itself, at lock, noted by its device,
  * inode, change time and size in the state directory until
  * index_lock_done. Noted again whenever it writes to it. A git carve

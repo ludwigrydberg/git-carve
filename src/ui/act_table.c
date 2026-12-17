@@ -804,7 +804,7 @@ bool handle_action(enum action act, int c)
 	if (op) {
 		bool st = status_still();
 
-		if (undo_txn_take(ui.r, &ub))
+		if (!ui.declined && undo_txn_take(ui.r, &ub))
 			undo_end(ui.r, &ub, op, what);
 		else
 			undo_state_release(&ub);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The lock that lets one operation of git carve run at a time. */
 #include "base/carvelock.h"
+#include "base/catfile.h"
 #include "base/testpoint.h"
 
 #include <errno.h>
@@ -259,7 +260,25 @@ int carve_lock(struct repo *r, const char *op)
 	}
 	r->lock_taken++;
 	test_point("lock:held");
+	if (r->expect_head) {
+		char *want = r->expect_head, *now;
+
+		r->expect_head = NULL;
+		now = repo_rev(r, "HEAD");
+		if (!now || strcmp(now, want)) {
+			carve_unlock(r);
+			rc = repo_err(r, STALE_HEAD_MSG);
+		}
+		free(now);
+		free(want);
+	}
 	return rc;
+}
+
+void repo_expect_head(struct repo *r, const char *oid)
+{
+	free(r->expect_head);
+	r->expect_head = oid ? xstrdup(oid) : NULL;
 }
 
 void carve_unlock(struct repo *r)

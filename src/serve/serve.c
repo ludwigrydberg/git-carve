@@ -9,8 +9,10 @@
 #include "read/untracked.h"
 #include "change/conflictview.h"
 #include "serve/requests.h"
+#include "serve/fields.h"
 #include "ops/undo.h"
 #include "base/carvelock.h"
+#include "base/catfile.h"
 #include "base/config.h"
 #include "shared/message.h"
 #include "ops/gc.h"
@@ -250,7 +252,19 @@ static bool asked(struct repo *r, const struct op *op, const struct json_obj *q,
 	bool yes = false;
 
 	if (op->ask && !json_get_bool(q, "yes") && op->ask(r, q, &a)) {
-		add_ask(fields, &a, "{\"yes\":true}", NULL, NULL, op->declined);
+		struct strbuf again = STRBUF_INIT;
+		char *head = repo_rev(r, "HEAD");
+
+		/* yes holds for the HEAD asked at (repo_expect_head) */
+		sb_adds(&again, "{\"yes\":true");
+		if (head) {
+			sb_adds(&again, ",\"head\":");
+			json_add_str(&again, head, strlen(head));
+		}
+		sb_adds(&again, "}");
+		add_ask(fields, &a, again.buf, NULL, NULL, op->declined);
+		sb_release(&again);
+		free(head);
 		yes = true;
 	}
 	sb_release(&a);
@@ -478,6 +492,23 @@ static bool next_request(struct repo *r, int fd, struct strbuf *in,
 	}
 }
 
+/* An op for the HEAD the request names, the one its question showed. */
+static int run_at_head(struct repo *r, const struct op *op,
+		       struct conflict_numbers *nums, const struct json_obj *q,
+		       struct strbuf *out)
+{
+	const char *head;
+	int rc;
+
+	if (want_head(r, q, &head))
+		return -1;
+	repo_expect_head(r, head);
+	rc = !strcmp(op->name, "resolve") ? run_resolve(r, op, nums, q, out) :
+					    run_op(r, op, q, out);
+	repo_expect_head(r, NULL);
+	return rc;
+}
+
 int serve(struct repo *r, FILE *in, FILE *out)
 {
 	struct strbuf reply = STRBUF_INIT, fields = STRBUF_INIT;
@@ -518,10 +549,8 @@ int serve(struct repo *r, FILE *in, FILE *out)
 				      name);
 		else if (asks && asked(r, op, &q, &fields))
 			rc = ASKED;
-		else if (!strcmp(name, "resolve"))
-			rc = run_resolve(r, op, &nums, &q, &fields);
 		else
-			rc = run_op(r, op, &q, &fields);
+			rc = run_at_head(r, op, &nums, &q, &fields);
 		/*
 		 * the tracked files are out, the untracked ones come later:
 		 * scan says whether their scan started
