@@ -55,6 +55,11 @@ struct repo {
 	 */
 	char *expect_head;
 	/*
+	 * What the operation since undo_begin does, in words for its undo
+	 * entry in place of the caller's (the scope of a move), or empty
+	 */
+	struct strbuf undo_what;
+	/*
 	 * The undo entry of an operation from its transaction (change/txn.h):
 	 * txn_expect the index's stamp when undo looked before it, txn_before
 	 * the tree of the index the transaction started from, txn_after and

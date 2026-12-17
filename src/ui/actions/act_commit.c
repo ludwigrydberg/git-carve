@@ -269,6 +269,8 @@ void act_fixup(void)
 		goto err;
 	/* the id changes when the commit is rewritten, the subject stays */
 	subj = repo_commit_subject(ui.r, c);
+	/* the undo entry says it as the result does, also at a stop */
+	sb_addf(&ui.r->undo_what, "%s into \"%s\"", scope.buf, subj ? subj : c);
 	rc = fixup_to(ui.r, c, was_clean);
 	repo_txn_unkeep(ui.r);
 	if (rc < 0)
@@ -477,10 +479,15 @@ void act_undo(void)
 			return;
 		}
 	}
-	if (rc)
+	if (rc) {
 		msg_repo_err();
-	else
-		set_msg(false, "undid %s", done.buf);
+	} else {
+		struct strbuf said = STRBUF_INIT;
+
+		undo_words(sb_str(&done), &said);
+		set_msg(false, "undid %s", said.buf);
+		sb_release(&said);
+	}
 	/* a line or file of the file shown was staged or unstaged, that file */
 	if (!rc && ui.path && undid_index_of(sb_str(&done), ui.path))
 		reload_path(ui.path);

@@ -65,5 +65,10 @@ int undo_parse(const char *commit_obj, size_t len, struct undo_entry *e);
 void undo_entry_release(struct undo_entry *e);
 /* Free n entries, as undo_list gives them. */
 void undo_list_free(struct undo_entry *e, size_t n);
+/*
+ * What undo_last took back (done, "op what") in words for its message:
+ * a move as "the move of 2 lines of a.c into ...", the rest as it is.
+ */
+void undo_words(const char *done, struct strbuf *out);
 
 #endif

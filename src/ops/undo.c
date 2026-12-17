@@ -1122,6 +1122,7 @@ int undo_begin(struct repo *r, struct undo_state *before, const char *op)
 	/* what an operation before this one owned is no part of it */
 	repo_txn_forget(r);
 	r->recorded = false;
+	sb_reset(&r->undo_what);
 	/* a patch from a command before this one is no part of it */
 	sb_reset(&r->last_patch);
 	free(r->last_patch_from);
@@ -1233,7 +1234,11 @@ out:
 void undo_end(struct repo *r, struct undo_state *before, const char *op,
 	      const char *what)
 {
-	bool deferred = defer(r, before, op, what);
+	bool deferred;
+
+	/* the operation's own words, the scope of a move */
+	what = r->undo_what.len ? r->undo_what.buf : what;
+	deferred = defer(r, before, op, what);
 
 	/* the list undo_begin read is not good beyond this command */
 	if (!deferred && record(r, before, op, what))

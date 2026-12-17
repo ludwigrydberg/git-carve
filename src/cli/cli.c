@@ -139,13 +139,13 @@ static int cmd_version(struct repo *r, int argc, char **argv)
 
 static int cmd_undo(struct repo *r, int argc, char **argv)
 {
+	struct strbuf done = STRBUF_INIT, said = STRBUF_INIT;
 	bool force = false, list = false;
 	const struct opt opts[] = {
 		{ "--force", NULL, NULL, &force },
 		{ "--list", NULL, NULL, &list },
 		{ NULL, NULL, NULL, NULL },
 	};
-	struct strbuf done = STRBUF_INIT;
 	int np;
 
 	np = parse_args(r, argc, argv, opts, NULL, 0,
@@ -176,7 +176,10 @@ static int cmd_undo(struct repo *r, int argc, char **argv)
 		sb_release(&done);
 		return -1;
 	}
-	printf("undid %s\n", done.buf);
+	sb_adds(&said, "undid ");
+	undo_words(sb_str(&done), &said);
+	printf("%s\n", said.buf);
+	sb_release(&said);
 	sb_release(&done);
 	return 0;
 }

@@ -68,6 +68,7 @@ int undo_conflict_begin(struct repo *r, struct undo_state *before,
 			const char *path);
 void undo_conflict_end(struct repo *r, struct undo_state *before,
 		       const char *path);
+/* With r->undo_what set by the operation, that stands for what. */
 void undo_end(struct repo *r, struct undo_state *before, const char *op,
 	      const char *what);
 

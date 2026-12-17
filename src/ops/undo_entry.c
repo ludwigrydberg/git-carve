@@ -215,3 +215,11 @@ void undo_list_free(struct undo_entry *e, size_t n)
 		undo_entry_release(&e[i]);
 	free(e);
 }
+
+void undo_words(const char *done, struct strbuf *out)
+{
+	if (starts_with(done, "fixup-to "))
+		sb_addf(out, "the move of %s", done + strlen("fixup-to "));
+	else
+		sb_adds(out, done);
+}

@@ -138,7 +138,8 @@ static void add_msg_undid(struct strbuf *out, const struct strbuf *done)
 {
 	struct strbuf m = STRBUF_INIT;
 
-	sb_addf(&m, "undid %s", sb_str(done));
+	sb_adds(&m, "undid ");
+	undo_words(sb_str(done), &m);
 	add_msg(out, m.buf);
 	sb_release(&m);
 }
@@ -175,6 +176,9 @@ int req_fixup_to(struct repo *r, const struct json_obj *q, struct strbuf *out)
 		return -1;
 	/* the id changes when the commit is rewritten, the subject stays */
 	subj = repo_commit_subject(r, c);
+	/* the undo entry says it as the result does, also at a stop */
+	request_scope(q, &r->undo_what);
+	sb_addf(&r->undo_what, " into \"%s\"", subj ? subj : c);
 	if (json_get_bool(q, "cached")) {
 		rc = fixup_to_staged(r, c, json_get(q, "expect"));
 	} else {

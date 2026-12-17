@@ -68,7 +68,7 @@ screen | grep -q 'moved 4 lines of 2 files into .*  u: undo' ||
 [ "$(git show HEAD~1:b.c | sed -n 2p)" = 'Q!' ] || fail "b.c not in ~1: $(git show HEAD~1:b.c)"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "left over: $(git --no-optional-locks status --porcelain)"
 keys u
-wait_screen "undid fixup-to"
+wait_screen "undid the move of 4 lines of 2 files into"
 [ "$(git rev-parse HEAD)" = "$head" ] || fail "u left the rewrite"
 [ "$(git --no-optional-locks diff --name-only | tr '\n' ' ')" = "a.c b.c " ] ||
 	fail "u did not bring both back: $(git --no-optional-locks status --porcelain)"

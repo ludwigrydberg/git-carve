@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # After an operation that undo takes back, its result names the key: a
-# move, as bound (U here). A question declined, a refusal and a move
+# move, as bound (U here). Undo says what it took back in the move's
+# words. A question declined, a refusal and a move
 # stopped on a conflict, where undo waits for its end, name none.
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
@@ -40,7 +41,7 @@ wait_screen 'new ids'
 keys y
 wait_screen 'moved 1 line of a.c into "drv: two"  U: undo'
 keys U
-wait_screen "undid"
+wait_screen 'undid the move of 1 line of a.c into "drv: two"'
 screen | tail -n 1 | grep -q 'U: undo' && fail "undo: $(screen | tail -n 1)"
 
 # a change of SIX into drv: two, which has 6 there: stopped, no hint

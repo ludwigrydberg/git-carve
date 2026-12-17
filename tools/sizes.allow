@@ -7,7 +7,7 @@ src/ops/fixup.c 928
 src/ops/move.c 1303
 src/ops/movefast.c 632
 src/ops/split.c 1244
-src/ops/undo.c 1610
+src/ops/undo.c 1613
 src/shared/rebase.c 606
 src/ui/act_table.c 665
 src/ui/view/state.c 611

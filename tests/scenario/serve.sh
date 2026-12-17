@@ -131,7 +131,7 @@ line 1 | grep -qF '"ok":true' || fail "fixup-to: $(line 1)"
 [ "$(git show HEAD~1:g)" = X2 ] || fail "g not moved: $(git show HEAD~1:g)"
 [ -z "$(git status --porcelain)" ] || fail "left over: $(git status --porcelain)"
 serve '{"op":"undo"}'
-line 1 | grep -qF '"msg":"undid fixup-to' || fail "undo: $(line 1)"
+line 1 | grep -qF '"msg":"undid the move of 4 lines of 2 files into' || fail "undo: $(line 1)"
 [ "$(git rev-parse HEAD)" = "$head_before" ] || fail "undo left HEAD moved"
 [ "$(git diff --name-only | tr '\n' ' ')" = "f g " ] ||
 	fail "undo did not bring both back: $(git status --porcelain)"
