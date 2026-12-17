@@ -125,12 +125,16 @@ bool ask_rewrite_w(const struct rewrite *w)
 	/* HEAD alone, as amend, asks only on a branch for CI */
 	if (count == 1 && !w->head_asks)
 		return ask_amend(w->what);
-	k = w->n == 1 ? commit_index(w->ids[0]) : -1;
-	if (k >= 0) {
-		subj = strchr(ui.sv.lines[k], ' ');
-		subj = subj ? subj + 1 : ui.sv.lines[k];
+	/* not loaded in the pane: git says its subject and the count */
+	if (count || !ask_rewrite_commits(ui.r, w, &q)) {
+		sb_reset(&q);
+		k = w->n == 1 ? commit_index(w->ids[0]) : -1;
+		if (k >= 0) {
+			subj = strchr(ui.sv.lines[k], ' ');
+			subj = subj ? subj + 1 : ui.sv.lines[k];
+		}
+		ask_rewrite_text(w->what, w->ids[0], subj, w->n, count, &q);
 	}
-	ask_rewrite_text(w->what, w->ids[0], subj, w->n, count, &q);
 	yes = ask_for_head(&q);
 	if (!yes)
 		set_msg(false, "nothing rewritten");

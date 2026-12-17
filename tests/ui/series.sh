@@ -68,7 +68,9 @@ keys : o 2 Enter v j t
 wait_screen "Move 2 lines of a.c into which commit?"
 keys j j j Enter
 wait_screen 'new ids'
-screen | tail -n 1 | grep -q '^Move 2 lines of a.c into [0-9a-f]*' ||
+# the commit is past the rows loaded in the Series pane: git says its
+# subject and how many commits get new ids
+screen | tail -n 1 | grep -q '^Move 2 lines of a.c into [0-9a-f]* "C2: add a and b"? 4 commits get new ids \[y/N\]' ||
 	fail "question: $(screen | tail -n 1)"
 keys y
 wait_screen 'moved 2 lines of a.c into "C2: add a and b"'
