@@ -183,4 +183,29 @@ has 1 'kept as you chose'
 [ "$(git rev-parse HEAD)" = "$stopped" ] || fail "keep: HEAD moved"
 carve status | grep -q 'nothing in progress' || fail "keep: $(carve status)"
 git show HEAD:f.c | grep -q '^L3 other$' || fail "keep: not kept: $(git show HEAD:f.c)"
+
+# two commits of one subject are told apart by their ids
+echo s1 >s.c
+git add s.c
+git commit -q -m "drv: same"
+echo s2 >>s.c
+git commit -q -a -m "drv: same"
+s1=$(git rev-parse HEAD~1)
+s2=$(git rev-parse HEAD)
+serve_asking "{\"op\":\"signoff\",\"commits\":[\"$s1\",\"$s2\"]}"
+has 1 "\"ask\":\"Add your Signed-off-by to 2 commits (\\\"drv: same\\\" $(git rev-parse --short=7 "$s1"), \\\"drv: same\\\" $(git rev-parse --short=7 "$s2"))? 2 commits get new ids\""
+# more than three: counted, then a row for each commit that gets a new
+# id, those chosen marked
+for n in 3 4 5; do
+	echo "s$n" >>s.c
+	git commit -q -a -m "drv: s$n"
+done
+full_id() {
+	git rev-parse "$1"
+}
+short_id() {
+	git rev-parse --short=7 "$1"
+}
+serve_asking "{\"op\":\"signoff\",\"commits\":[\"$(full_id HEAD)\",\"$(full_id HEAD~1)\",\"$(full_id HEAD~3)\",\"$(full_id HEAD~4)\"]}"
+has 1 "\"ask\":\"Add your Signed-off-by to 4 commits? 5 commits get new ids\\n* $(short_id HEAD) drv: s5\\n* $(short_id HEAD~1) drv: s4\\n  $(short_id HEAD~2) drv: s3  (only a new id)\\n* $(short_id HEAD~3) drv: same\\n* $(short_id HEAD~4) drv: same\""
 exit 0

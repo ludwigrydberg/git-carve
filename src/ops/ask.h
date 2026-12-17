@@ -103,15 +103,22 @@ void move_scope(struct strbuf *out, bool staged, size_t lines, size_t whole,
 #define REWRITE_TRAILER "Add the trailer to"
 #define REWRITE_AMEND "Amend"
 
+/*
+ * A row of the list under a rewrite question about more commits than it
+ * names: the commit of line ("<id> <subject>"), marked * when chosen,
+ * else "(only a new id)".
+ */
+void ask_rewrite_row(const char *line, bool chosen, struct strbuf *out);
 /* The most commits a rewrite question names by their subjects. */
 #define REWRITE_NAMED 3
 /*
- * The question before a rewrite: what the commit id or n commits, with
- * their subjects subjs (n of them, NULL or one NULL for unknown) when
- * there are at most REWRITE_NAMED, and how many get new ids (count, 0
- * if unknown).
+ * The question before a rewrite: what the commit ids[0] or n commits,
+ * with their subjects subjs (n of them, NULL or one NULL for unknown)
+ * when there are at most REWRITE_NAMED, and how many get new ids (count,
+ * 0 if unknown). Each of ids starts with the commit's id, and a subject
+ * two commits share comes with it.
  */
-void ask_rewrite_text(const char *what, const char *id,
+void ask_rewrite_text(const char *what, const char *const *ids,
 		      const char *const *subjs, size_t n, long count,
 		      struct strbuf *q);
 /*
@@ -138,7 +145,8 @@ struct rewrite {
 /*
  * ask_rewrite_text for w, with one git log. False, and no question,
  * when only HEAD changes or an id is not of the series, which the
- * rewrite refuses itself.
+ * rewrite refuses itself. For more commits than it names, a line of
+ * ask_rewrite_row follows for each commit that gets a new id.
  */
 bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 			 struct strbuf *q);

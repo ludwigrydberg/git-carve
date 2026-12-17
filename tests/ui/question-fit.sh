@@ -74,7 +74,7 @@ assert_eq "$(git rev-parse HEAD)" "$tip"
 tui_quit
 
 # two marked commits: named by their subjects where three lines hold
-# them, else counted
+# them, else counted over a list of them (rewrite-list.sh)
 git commit -q --amend -m "drv: on top, with a subject long enough to take a line"
 tip=$(git rev-parse HEAD)
 TUI_W=80 TUI_H=24 tui_start
@@ -90,10 +90,15 @@ wait_screen "nothing rewritten"
 tui_resize 40 24
 wait_idle
 keys g t
-wait_screen "[y/N]"
-question_bottom 3 | grep -q -E 'to 2 commits\? 2 commits get new ids \[y/N\]' ||
-	fail "40x24 marked: $(screen | tail -n 3)"
-keys n
+wait_screen "Enter: yes"
+# the question whole over three lines of the box
+screen | awk '!c && (c = index($0, "x Add your")) { n = 3 }
+	n-- > 0 { printf "%s ", substr($0, c + 2, 28) }' | tr -s ' ' ' ' |
+	grep -q -F 'to 2 commits? 2 commits get new ids ' ||
+	fail "40x24 marked: $(screen)"
+screen | grep -q -E 'x \* [0-9a-f]{7} drv: a subj' ||
+	fail "40x24 marked, no row: $(screen)"
+keys Escape
 wait_screen "nothing rewritten"
 assert_eq "$(git rev-parse HEAD)" "$tip"
 tui_quit

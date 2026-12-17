@@ -207,13 +207,63 @@ static bool run_hook(const struct ov_hook *hook, size_t *cur, size_t n,
 	return k == OV_AGAIN;
 }
 
+/*
+ * The title of a list w columns wide in out, keys as bound, whole on up
+ * to three lines, else cut on one. Returns the number of lines.
+ */
+static int title_lines(const char *title, int w, struct strbuf *out)
+{
+	struct strbuf t = STRBUF_INIT;
+	int n;
+
+	keys_subst(&ui.keys, title, &t, false);
+	n = w >= 20 ? fit_question(t.buf, w - 4, 3, out) : 0;
+	if (!n) {
+		sb_reset(out);
+		sb_add(out, t.buf, t.len);
+		n = 1;
+	}
+	sb_release(&t);
+	return n;
+}
+
+/* How many lines title takes in a list w columns wide. */
+static int title_height(const char *title, int w)
+{
+	struct strbuf t = STRBUF_INIT;
+	int n = title_lines(title, w, &t);
+
+	sb_release(&t);
+	return n;
+}
+
+/* The title of a list w columns wide from row y down, in bold. */
+static void draw_title(const char *title, int y, int x, int w)
+{
+	struct strbuf t = STRBUF_INIT;
+	const char *p;
+	size_t len;
+	char *one;
+
+	title_lines(title, w, &t);
+	attron(A_BOLD);
+	for (p = t.buf; *p; p += len + (p[len] ? 1 : 0)) {
+		len = strcspn(p, "\n");
+		one = xstrndup(p, len);
+		puts_at(y++, x + 2, w - 4, one);
+		free(one);
+	}
+	attroff(A_BOLD);
+	sb_release(&t);
+}
+
 static long list_overlay(const char *title, char *const *lines, size_t n,
 			 size_t cur, enum ov_mode mode, const char *verb,
 			 line_paint_fn paint, const struct ov_hook *hook)
 {
 	bool viewer = mode != OV_PICK; /* without a cursor the lines scroll */
 	char foot[200], note[160] = "", zoom_key[32];
-	int h, w, y0, x0, c;
+	int h, w, y0, x0, c, tn;
 	size_t top = 0, i;
 
 	if (!n)
@@ -240,11 +290,13 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 			w = COLS;
 			h = LINES;
 		}
-		if ((int)n + 4 < h)
-			h = (int)n + 4;
-		if (w < 20 || h < 5)
+		/* the title on up to three lines */
+		tn = title_height(title, w);
+		if ((int)n + 3 + tn < h)
+			h = (int)n + 3 + tn;
+		if (w < 20 || h < 4 + tn)
 			return -1;
-		rows = h - 4;
+		rows = h - 3 - tn;
 		y0 = (LINES - h) / 2;
 		x0 = (COLS - w) / 2;
 		/* a viewer has no cursor, and cur is the first row shown */
@@ -262,11 +314,9 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 		draw_under();
 		for (i = 0; i < (size_t)h; i++)
 			fill_line(y0 + (int)i, x0, w);
-		attron(A_BOLD);
-		puts_keys(y0 + 1, x0 + 2, w - 4, title);
-		attroff(A_BOLD);
+		draw_title(title, y0 + 1, x0, w);
 		for (i = 0; i < (size_t)rows; i++) {
-			int y = y0 + 2 + (int)i;
+			int y = y0 + 1 + tn + (int)i;
 			size_t k = top + i;
 
 			if (k >= n)

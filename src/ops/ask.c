@@ -229,7 +229,26 @@ size_t sel_lines(const char *spec)
 	return n;
 }
 
-void ask_rewrite_text(const char *what, const char *id,
+void ask_rewrite_row(const char *line, bool chosen, struct strbuf *out)
+{
+	const char *subj = strchr(line, ' ');
+
+	sb_addf(out, "%c %.7s %s%s", chosen ? '*' : ' ', line,
+		subj ? subj + 1 : "", chosen ? "" : "  (only a new id)");
+}
+
+/* Whether another of the n subjects is subjs[i]. */
+static bool subject_twice(const char *const *subjs, size_t n, size_t i)
+{
+	size_t j;
+
+	for (j = 0; j < n; j++)
+		if (j != i && !strcmp(subjs[j], subjs[i]))
+			return true;
+	return false;
+}
+
+void ask_rewrite_text(const char *what, const char *const *ids,
 		      const char *const *subjs, size_t n, long count,
 		      struct strbuf *q)
 {
@@ -238,13 +257,17 @@ void ask_rewrite_text(const char *what, const char *id,
 	for (i = 0; subjs && n <= REWRITE_NAMED && i < n; i++)
 		known += subjs[i] != NULL;
 	if (n == 1 && known) {
-		sb_addf(q, "%s %.7s \"%s\"? ", what, id, subjs[0]);
+		sb_addf(q, "%s %.7s \"%s\"? ", what, ids[0], subjs[0]);
 	} else if (n == 1) {
-		sb_addf(q, "%s %.7s? ", what, id);
+		sb_addf(q, "%s %.7s? ", what, ids[0]);
 	} else if (known == n) {
 		sb_addf(q, "%s %zu commits (", what, n);
-		for (i = 0; i < n; i++)
+		for (i = 0; i < n; i++) {
 			sb_addf(q, "%s\"%s\"", i ? ", " : "", subjs[i]);
+			/* the same subject twice: told apart by id */
+			if (subject_twice(subjs, n, i))
+				sb_addf(q, " %.7s", ids[i]);
+		}
 		sb_adds(q, ")? ");
 	} else {
 		sb_addf(q, "%s %zu commits? ", what, n);
@@ -281,19 +304,19 @@ static long line_of(struct repo *r, const struct argv *l, const char *id)
 }
 
 /*
- * How many commits w gives new ids among the lines of l, 0 if unknown,
- * -1 if one is past the series (published: the rewrite says so).
+ * How many commits w gives new ids among nl lines, with at the line of
+ * each of its commits and of also. 0 if unknown, -1 if one is past the
+ * series (published: the rewrite says so).
  */
-static long rewritten(struct repo *r, const struct rewrite *w,
-		      const struct argv *l)
+static long rewritten(const struct rewrite *w, const long *at, size_t nl)
 {
 	long count = 0, k;
 	size_t i;
 
 	for (i = 0; i < w->n + (w->also ? 1 : 0); i++) {
-		k = line_of(r, l, i < w->n ? w->ids[i] : w->also);
+		k = at[i];
 		if (k < 0)
-			return l->n < SERIES_MAX ? -1 : 0;
+			return nl < SERIES_MAX ? -1 : 0;
 		/* a new commit after also leaves also as it is */
 		k += i < w->n || !w->kept ? 1 : 0;
 		if (k > count)
@@ -318,12 +341,14 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 			 struct strbuf *q)
 {
 	struct strbuf out = STRBUF_INIT, one = STRBUF_INIT;
-	const char *subjs[REWRITE_NAMED] = { NULL }, *first = NULL;
+	const char *subjs[REWRITE_NAMED] = { NULL };
+	const char *ids[REWRITE_NAMED] = { NULL };
 	struct argv a = ARGV_INIT, l = ARGV_INIT;
 	const char *p, *line;
 	bool ask = false;
-	size_t len, i;
+	long *at = NULL;
 	long count, k;
+	size_t len, i;
 	char num[16];
 
 	snprintf(num, sizeof(num), "-n%d", SERIES_MAX);
@@ -338,7 +363,11 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 		sb_add(&one, line, len);
 		argv_push(&l, one.buf);
 	}
-	count = rewritten(r, w, &l);
+	/* the line of each commit, one look each */
+	at = xcalloc(w->n + 1, sizeof(*at));
+	for (i = 0; i < w->n + (w->also ? 1 : 0); i++)
+		at[i] = line_of(r, &l, i < w->n ? w->ids[i] : w->also);
+	count = rewritten(w, at, l.n);
 	/* HEAD alone as amend, asked only on a branch for CI */
 	if (count == 1 && !w->head_asks)
 		ask = ask_rewrite_head(r, w->what, q);
@@ -346,17 +375,26 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 	if (count < 0 || (count == 1 && !w->head_asks))
 		goto out;
 	/* the subjects of the few named, after the id of each line */
+	ids[0] = w->ids[0];
 	for (i = 0; w->n <= REWRITE_NAMED && i < w->n; i++) {
-		k = line_of(r, &l, w->ids[i]);
+		k = at[i] >= 0 && (size_t)at[i] < l.n ? at[i] : -1;
 		line = k >= 0 ? strchr(l.v[k], ' ') : NULL;
 		subjs[i] = line ? line + 1 : NULL;
-		if (!i && k >= 0)
-			first = l.v[k];
+		ids[i] = k >= 0 ? l.v[k] : w->ids[i];
 	}
-	ask_rewrite_text(w->what, first ? first : w->ids[0], subjs, w->n, count,
-			 q);
+	ask_rewrite_text(w->what, ids, subjs, w->n, count, q);
+	/* more than it names: every commit that gets a new id below it */
+	for (k = 0; w->n > REWRITE_NAMED && k < count && (size_t)k < l.n; k++) {
+		bool chosen = false;
+
+		for (i = 0; i < w->n && !chosen; i++)
+			chosen = at[i] == k;
+		sb_addch(q, '\n');
+		ask_rewrite_row(l.v[k], chosen, q);
+	}
 	ask = true;
 out:
+	free(at);
 	argv_clear(&a);
 	argv_clear(&l);
 	sb_release(&out);
