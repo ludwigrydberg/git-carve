@@ -7,9 +7,63 @@
 # test (TEST_SHARD=k/n, the test shares its work out by it). Tests run in
 # parallel, JOBS at a time (by default the number of CPUs), the slowest of
 # the last run first (tests/.times), and every test has its own
-# repository, HOME and tmux server.
+# repository, HOME and tmux server. A test still running after
+# CARVE_TEST_TIMEOUT seconds (3600) fails: its processes are listed in its
+# log and killed.
 top=$(cd "$(dirname "$0")/.." && pwd)
-times=$top/tests/.times
+times=${CARVE_TEST_TIMES:-$top/tests/.times}
+
+# proc_tree <pid>...: the processes under the pids, each line "pid ppid
+# elapsed args", indented by depth
+proc_tree() {
+	ps -A -o pid= -o ppid= -o etime= -o args= | awk -v roots="$*" '
+	{ pid = $1; pp[pid] = $2; line[pid] = $0; kids[$2] = kids[$2] " " pid }
+	function show(p, d,   n, k, i) {
+		printf "%*s%s\n", 2 * d, "", line[p]
+		n = split(kids[p], k, " ")
+		for (i = 1; i <= n; i++) show(k[i], d + 1)
+	}
+	END { n = split(roots, r, " "); for (i = 1; i <= n; i++) if (r[i] in line) show(r[i], 0) }'
+}
+
+# timed_out <pid> <log> <secs>: list the processes of the test pid, with
+# its tmux servers (named after it, they leave its tree), into its log,
+# and kill them all, waiting until each is gone
+timed_out() {
+	_servers=
+	for _s in "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/carve-test-$1-"*; do
+		[ -S "$_s" ] || continue
+		_p=$(tmux -L "${_s##*/}" display-message -p '#{pid}' 2>/dev/null) &&
+			_servers="$_servers $_p"
+	done
+	{
+		echo "TIMEOUT: still running after $3 s, its processes:"
+		proc_tree "$1$_servers"
+	} >>"$2"
+	_all=$(proc_tree "$1$_servers" | awk '{ print $1 }')
+	# shellcheck disable=SC2086
+	kill -TERM $_all 2>/dev/null
+	sleep 1
+	# shellcheck disable=SC2086
+	kill -KILL $_all 2>/dev/null
+	for _p in $_all; do
+		while kill -0 "$_p" 2>/dev/null; do sleep 0.1; done
+	done
+}
+
+# watchdog <pid> <log> <secs> <mark>: after secs, unless killed first,
+# the test pid timed out
+watchdog() {
+	trap 'kill "$_sl" 2>/dev/null; exit 0' TERM
+	sleep "$3" &
+	_sl=$!
+	wait "$_sl"
+	# from here it ends what it started, killed or not
+	trap '' TERM
+	: >"$4"
+	timed_out "$1" "$2" "$3"
+}
+
 if [ "$1" = --one ]; then
 	# --one <logdir> <suite:test@shard>: run one test, record how it went
 	logdir=$2 spec=$3
@@ -21,10 +75,20 @@ if [ "$1" = --one ]; then
 	log=$logdir/$key.log
 	t0=$(date +%s)
 	case $t in
-	*.sh) TEST_SHARD=$shard sh "$t" >"$log" 2>&1 ;;
-	*) TEST_SHARD=$shard "$t" >"$log" 2>&1 ;;
+	*.sh) TEST_SHARD=$shard sh "$t" >"$log" 2>&1 </dev/null & ;;
+	*) TEST_SHARD=$shard "$t" >"$log" 2>&1 </dev/null & ;;
 	esac
+	pid=$!
+	# away from the runner's output, which a pipe may be waiting on
+	watchdog $pid "$log" "${CARVE_TEST_TIMEOUT:-3600}" "$logdir/$key.timeout" \
+		</dev/null >/dev/null 2>&1 &
+	dog=$!
+	# without the shell's notice of a job it killed
+	wait $pid 2>/dev/null
 	rc=$?
+	[ -e "$logdir/$key.timeout" ] || kill $dog 2>/dev/null
+	wait $dog
+	[ -e "$logdir/$key.timeout" ] && rc=124
 	secs=$(($(date +%s) - t0))
 	echo $rc >"$logdir/$key.rc"
 	echo "$suite/$name $secs" >"$logdir/$key.time"
@@ -32,6 +96,8 @@ if [ "$1" = --one ]; then
 	0) printf '  PASS  %s/%s (%ds)\n' "$suite" "$name" $secs ;;
 	77) printf '  SKIP  %s/%s: %s\n' "$suite" "$name" \
 		"$(tail -n 1 "$log")" ;;
+	124) printf '  FAIL  %s/%s (timed out after %ds)\n' "$suite" "$name" \
+		$secs ;;
 	*) printf '  FAIL  %s/%s (exit %d, %ds)\n' "$suite" "$name" $rc \
 		$secs ;;
 	esac

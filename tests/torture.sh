@@ -16,6 +16,10 @@ jobs=$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)
 # sanitizers, and actions.sh would hold their times to the baselines.
 kernel=$ACTIONS_KERNEL
 unset ACTIONS_KERNEL
+# the long fuzz and every crash point take longer than make check's,
+# which gives each test an hour (crash.sh up to 30 min on a loaded Mac)
+CARVE_TEST_TIMEOUT=${CARVE_TEST_TIMEOUT:-7200}
+export CARVE_TEST_TIMEOUT
 step() {
 	echo "== $1"
 }

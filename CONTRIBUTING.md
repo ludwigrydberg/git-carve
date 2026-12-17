@@ -375,7 +375,10 @@ which the crash test uses for the crashes between its own steps.
 SANITIZE=1`. It runs every test side by side in one run
 (`tests/run.sh`), the slowest of the last run first (`tests/.times`),
 and long tests in parts (`<test>@<k>/<n>`, the test reads
-`TEST_SHARD`). It runs 200 fuzz iterations, 8 random crashes, the kills
+`TEST_SHARD`). A test still running after an hour (two under
+`make torture`, `CARVE_TEST_TIMEOUT` in seconds) fails, with its
+processes and those of its tmux servers listed in its log, and the run
+goes on. It runs 200 fuzz iterations, 8 random crashes, the kills
 before each git and at each test point. `make torture` runs 5,000, 200
 and the kills while a git runs too. Run it whenever a change needs more than `make
 check`. CI runs it on `release-*` branches and once a week, and it must
