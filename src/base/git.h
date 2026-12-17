@@ -33,6 +33,11 @@ struct repo {
 	 */
 	bool untouched;
 	/*
+	 * The operation since undo_begin wrote its undo entry or kept it
+	 * back for undo_flush: what undo takes back next is new.
+	 */
+	bool recorded;
+	/*
 	 * Set by an operation that changed commits and refs, and of the
 	 * index, the work tree and the tree of HEAD only what status_paths
 	 * says (nothing when empty), so that a frontend asks the status of

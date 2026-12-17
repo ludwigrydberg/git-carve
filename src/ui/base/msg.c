@@ -103,3 +103,16 @@ void msg_repo_err(void)
 	sb_reset(&ui.r->err);
 	sb_reset(&ui.r->err_detail);
 }
+
+void msg_undo_hint(void)
+{
+	size_t len = strlen(ui.msg.text);
+	char key[32];
+
+	if (!len || !ui.r->recorded || ui.msg.err || ui.msg.box ||
+	    ui.split.active || ui.series.op != OP_NONE ||
+	    !keymap_key(&ui.keys, ACT_UNDO, key, sizeof(key)))
+		return;
+	snprintf(ui.msg.text + len, sizeof(ui.msg.text) - len, "  %s: undo",
+		 key);
+}

@@ -664,6 +664,7 @@ static int write_entry(struct repo *r, const char *op, const char *what,
 			sb_addf(tx, "delete %s\n", e->ref);
 	}
 	rc = git_in(r, tx->buf, tx->len, NULL, "update-ref", "--stdin", NULL);
+	r->recorded = r->recorded || !rc;
 	return rc;
 }
 
@@ -717,6 +718,7 @@ static struct undo_queued *queue_push(struct repo *r, const char *op,
 	q->op = xstrdup(op);
 	q->what = xstrdup(what);
 	q->before = *before;
+	r->recorded = true;
 	return q;
 }
 
@@ -1119,6 +1121,7 @@ int undo_begin(struct repo *r, struct undo_state *before, const char *op)
 {
 	/* what an operation before this one owned is no part of it */
 	repo_txn_forget(r);
+	r->recorded = false;
 	/* a patch from a command before this one is no part of it */
 	sb_reset(&r->last_patch);
 	free(r->last_patch_from);

@@ -808,6 +808,7 @@ bool handle_action(enum action act, int c)
 			undo_end(ui.r, &ub, op, what);
 		else
 			undo_state_release(&ub);
+		msg_undo_hint();
 		repo_txn_forget(ui.r);
 		free(what);
 		show_warnings();

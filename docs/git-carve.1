@@ -635,7 +635,10 @@ Everything is as it was.
 .B u
 Undo the last change to the index or HEAD (see
 .BR UNDO ).
-It asks before forcing when things changed since.
+It asks before forcing when things changed since. The result of an
+operation it takes back names the key, as in
+"moved 2 lines of a.c into ... u: undo", unless something is still in
+progress.
 .TP
 .B r
 A new message in the editor for the commit shown in the Commit section,

@@ -34,7 +34,11 @@ when there are any,
 .B stopped
 (true when an operation stopped on a conflict, which
 .BR continue " or " abort
-end), and the fields of the operation.
+end),
+.B undoable
+(true when the request left an undo entry, which
+.B undo
+takes back), and the fields of the operation.
 Fields are only ever added to requests and answers.
 .B hello
 gives the version of the protocol, which changes only when an answer

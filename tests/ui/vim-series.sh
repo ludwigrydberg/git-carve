@@ -61,6 +61,9 @@ wait_screen "Move 4 lines of 2 files into which commit?"
 keys j Enter
 answer_rewrite
 wait_screen "moved 4 lines of 2 files into"
+# the result names the key that takes it back
+screen | grep -q 'moved 4 lines of 2 files into .*  u: undo' ||
+	fail "no undo hint: $(screen | tail -n 1)"
 [ "$(git show HEAD~1:a.c | sed -n 2p)" = 'TWO!' ] || fail "a.c not in ~1: $(git show HEAD~1:a.c)"
 [ "$(git show HEAD~1:b.c | sed -n 2p)" = 'Q!' ] || fail "b.c not in ~1: $(git show HEAD~1:b.c)"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "left over: $(git --no-optional-locks status --porcelain)"

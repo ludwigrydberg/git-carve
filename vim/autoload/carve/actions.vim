@@ -44,6 +44,7 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
   var err = ''
   var asked = ''
   var warn = ''
+  var undoable = false
   for req in reqs
     var a = Answered(req)
     if !a.ok
@@ -59,6 +60,7 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
     endif
     warn ..= get(a, 'warn', '')
     said = get(a, 'msg', said)
+    undoable = undoable || get(a, 'undoable', false)
   endfor
   pane.Refresh()
   redraw
@@ -72,8 +74,11 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
     # after the redraw, which would wipe it, and in place of the message
     state.Warn(warn)
   else
-    # the first line, more would ask for Enter
-    state.Say(msg != '' ? msg : get(split(said, "\n"), 0, ''))
+    # the first line, more would ask for Enter, and the key that takes
+    # it back while nothing is in progress, as the TUI says
+    var line = msg != '' ? msg : get(split(said, "\n"), 0, '')
+    state.Say(line .. (line != '' && undoable && !state.InProgress()
+      && keymap.KeyOf('undo') != '' ? '  {undo}: undo' : ''))
   endif
   return ok
 enddef

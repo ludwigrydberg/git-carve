@@ -503,9 +503,13 @@ static int run_at_head(struct repo *r, const struct op *op,
 	if (want_head(r, q, &head))
 		return -1;
 	repo_expect_head(r, head);
+	r->recorded = false;
 	rc = !strcmp(op->name, "resolve") ? run_resolve(r, op, nums, q, out) :
 					    run_op(r, op, q, out);
 	repo_expect_head(r, NULL);
+	/* undo takes it back, for the client to say */
+	if (!rc && r->recorded)
+		sb_adds(out, ",\"undoable\":true");
 	return rc;
 }
 
