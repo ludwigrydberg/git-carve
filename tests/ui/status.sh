@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # The status line of an operation in progress puts the keys first and
 # shortens the commit subject with an ellipsis to fit, at 80 and 100
-# columns. The keys are never cut.
+# columns. The keys are never cut. Without UTF-8 the ellipsis is ~.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -58,5 +58,12 @@ TUI_LOCALE=C.UTF-8 TUI_W=100 tui_start
 wait_screen "HEAD $dash $id"
 status_row | grep -q "^ HEAD $dash $id \"drivers: fdrv: .*$ell\"" ||
 	fail "commit: $(status_row)"
+tui_quit
+
+# without UTF-8 the dash is - and the ellipsis ~
+TUI_LOCALE=C TUI_W=100 tui_start
+wait_screen "HEAD - $id"
+status_row | grep -q "^ HEAD - $id \"drivers: fdrv: [a-z ]*~\"$" ||
+	fail "C locale: $(status_row)"
 tui_quit
 exit 0

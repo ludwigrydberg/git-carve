@@ -110,10 +110,14 @@ static int put_text_how(int y, int x, int maxw, const char *s, size_t len,
 			i++;
 			continue;
 		}
-		/* our own em dashes, in a terminal that cannot show them */
+		/*
+		 * our own em dashes and ellipses, in a terminal that cannot
+		 * show them
+		 */
 		if (!ui.cfg.utf8 && len - i >= 3 &&
-		    !memcmp(s + i, "\xe2\x80\x94", 3)) {
-			PUT('-');
+		    (!memcmp(s + i, "\xe2\x80\x94", 3) ||
+		     !memcmp(s + i, "\xe2\x80\xa6", 3))) {
+			PUT(s[i + 2] == '\x94' ? '-' : '~');
 			i += 3;
 			continue;
 		}
