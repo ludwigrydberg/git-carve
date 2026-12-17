@@ -112,10 +112,22 @@ jobs=${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)}
 logdir=$(mktemp -d "${TMPDIR:-/tmp}/carve-log.XXXXXX")
 # every test as suite:test, the slowest of the last run first and a test
 # not timed yet before them
+# not a test (a name without tests/, say): an error before any runs
 for t in "$@"; do
 	case $t in *:*) ;; *) t=$default:$t ;; esac
-	[ -e "$(echo "${t#*:}" | sed 's/@.*//')" ] && printf '%s\n' "$t"
+	f=$(echo "${t#*:}" | sed 's/@.*//')
+	if [ ! -e "$f" ]; then
+		echo "tests/run.sh: no test $f" >&2
+		rm -rf "$logdir"
+		exit 2
+	fi
+	printf '%s\n' "$t"
 done >"$logdir/specs"
+if [ ! -s "$logdir/specs" ]; then
+	echo "tests/run.sh: no tests given" >&2
+	rm -rf "$logdir"
+	exit 2
+fi
 awk -v times="$times" '
 BEGIN { while ((getline l <times) > 0) { split(l, f, " "); s[f[1]] = f[2] } }
 {
