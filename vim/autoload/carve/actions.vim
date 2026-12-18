@@ -889,6 +889,16 @@ def Scope(sel: list<list<string>>): string
   return 'the changes of ' .. of
 enddef
 
+# Whether the series has a commit to move into, else an error as the
+# TUI's (NO_SERIES_TARGET_MSG).
+def HasTarget(): bool
+  if empty(state.S().series.commits)
+    Err("no commit to move into: all of HEAD's history is published")
+    return false
+  endif
+  return true
+enddef
+
 # t: move the unstaged lines (or the files, or what is staged) into an
 # older commit, all of them in one rewrite. On a commit's lines: into
 # another commit, or a new one.
@@ -900,6 +910,9 @@ export def FixupTo(visual: bool)
   endif
   if (Pane() == 'files' && st.cur.kind == 'staged') || (Pane() == 'diff' && st.dkind == 'staged')
     # what is staged as it is now, which must still be so when moved
+    if !HasTarget()
+      return
+    endif
     var shown = state.Ask({op: 'diff', cached: true, all: true})
     if !shown.ok
       return
@@ -925,6 +938,8 @@ export def FixupTo(visual: bool)
   if st.splitting && !empty(st.series.commits)
     # the one commit a change can go into during a split, after asking
     Run([extend(copy(req), {commit: st.series.commits[0].id})])
+    return
+  elseif !HasTarget()
     return
   endif
   PickCommit('Move ' .. Scope(sel) .. ' into which commit?', (id) => {

@@ -523,10 +523,13 @@ commits are named from it
 .B t
 Fixup-to ("to"). Move the selected lines (Unstaged pane), everything
 staged (Staged pane) or the selected file into an older commit chosen
-from a list, at once. The commits above are replayed. The list, the
-question and the result say what moves: how many lines of which file,
-all changes of a file, or what is staged. The list opens on the commit
-that last touched the lines where git blame names one, and
+from a list, at once. The list offers the commits of the series, those
+the Series pane shows above its divider, and with none a message says
+that all of HEAD's history is published. The commits above are
+replayed. The list, the question and the result say what moves: how
+many lines of which file, all changes of a file, or what is staged.
+The list opens on the commit that last touched the lines where git
+blame names one, and
 .B b
 goes there again (see
 .BR f ).

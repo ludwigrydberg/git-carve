@@ -252,7 +252,7 @@ void act_fixup(void)
 		c = ask_yes(&ask) ? repo_rev(ui.r, "HEAD") : NULL;
 	} else {
 		sb_addf(&t, "Move %s into which commit?", scope.buf);
-		c = pick_commit_sel(t.buf, "HEAD", NULL, true);
+		c = pick_series_commit(t.buf);
 		sb_reset(&t);
 		sb_addf(&t, "Move %s into", scope.buf);
 	}

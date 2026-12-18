@@ -11,6 +11,16 @@ bool prompt_live(const char *label, char *buf, size_t sz,
 		 void (*changed)(const char *text));
 char *pick_commit_sel(const char *title, const char *rev, const char *sel,
 		      bool blame);
+/* When the series has no commit to move into. */
+#define NO_SERIES_TARGET_MSG \
+	"no commit to move into: all of HEAD's history is published"
+/*
+ * A commit of the series chosen from a list for t, as pick_commit_sel
+ * with blame: only those the Series pane shows above its end, where it
+ * shows HEAD's series and has loaded all of it (no git), else HEAD's
+ * history. NULL with a message when the series has none.
+ */
+char *pick_series_commit(const char *title);
 void view_lines_paint(const char *title, char *const *lines, size_t n,
 		      line_paint_fn paint);
 /*

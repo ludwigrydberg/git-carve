@@ -512,6 +512,33 @@ static bool blame_start(const struct blame_pick *bp, long *k, char *note,
 }
 
 /*
+ * One of ids chosen from a list of lines ("abc1234 subject"), the cursor
+ * on sel when it is listed, else with blame on the commit the lines of
+ * the change come from (blame_start). Returns its id, or NULL on Esc.
+ */
+static char *pick_listed(const char *title, char *const *ids,
+			 char *const *lines, size_t n, const char *sel,
+			 bool blame)
+{
+	struct ov_hook hook = { 'b', "b: blame", blame_key, NULL, NULL };
+	struct blame_pick bp = { (char **)ids, n };
+	char first[96] = "";
+	long k = 0;
+	size_t i;
+
+	for (i = 0; sel && i < n; i++)
+		if (!strcmp(ids[i], sel))
+			k = (long)i;
+	hook.ctx = &bp;
+	/* on the commit the lines come from, where blame names one */
+	if (blame && !sel && blame_start(&bp, &k, first, sizeof(first)))
+		hook.note = first;
+	k = list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL, NULL,
+			 blame ? &hook : NULL);
+	return k >= 0 && (size_t)k < n ? xstrdup(ids[k]) : NULL;
+}
+
+/*
  * A commit of rev's history chosen from a list, the cursor on sel (a full
  * id) when it is listed. With blame, b finds the commit of the lines of
  * the change (blame_suggest). Returns its id, or NULL on Esc.
@@ -519,14 +546,10 @@ static bool blame_start(const struct blame_pick *bp, long *k, char *note,
 char *pick_commit_sel(const char *title, const char *rev, const char *sel,
 		      bool blame)
 {
-	struct ov_hook hook = { 'b', "b: blame", blame_key, NULL, NULL };
-	char **ids = NULL, **lines = NULL, *res = NULL;
 	size_t n = 0, alloc = 0, alloc2 = 0, len, i;
+	char **ids = NULL, **lines = NULL, *res;
 	struct strbuf out = STRBUF_INIT;
 	const char *pos, *end, *l;
-	struct blame_pick bp;
-	char first[96] = "";
-	long k;
 
 	if (repo_recent_commits(ui.r, rev, SERIES_MAX, &out) || !out.len) {
 		msg_repo_err();
@@ -547,19 +570,7 @@ char *pick_commit_sel(const char *title, const char *rev, const char *sel,
 		n++;
 	}
 	sb_release(&out);
-	for (i = 0, k = 0; sel && i < n; i++)
-		if (!strcmp(ids[i], sel))
-			k = (long)i;
-	bp.ids = ids;
-	bp.n = n;
-	hook.ctx = &bp;
-	/* on the commit the lines come from, where blame names one */
-	if (blame && !sel && blame_start(&bp, &k, first, sizeof(first)))
-		hook.note = first;
-	k = list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL, NULL,
-			 blame ? &hook : NULL);
-	if (k >= 0 && (size_t)k < n)
-		res = xstrdup(ids[k]);
+	res = pick_listed(title, ids, lines, n, sel, blame);
 	for (i = 0; i < n; i++) {
 		free(ids[i]);
 		free(lines[i]);
@@ -567,4 +578,18 @@ char *pick_commit_sel(const char *title, const char *rev, const char *sel,
 	free(ids);
 	free(lines);
 	return res;
+}
+
+char *pick_series_commit(const char *title)
+{
+	const struct sview *s = &ui.sv;
+
+	/* HEAD's own series, its end known and all of it loaded */
+	if (!s->own || !s->bounded || !s->tip || s->n < s->inrange)
+		return pick_commit_sel(title, "HEAD", NULL, true);
+	if (!s->inrange) {
+		set_msg(true, NO_SERIES_TARGET_MSG);
+		return NULL;
+	}
+	return pick_listed(title, s->ids, s->lines, s->inrange, NULL, true);
 }
