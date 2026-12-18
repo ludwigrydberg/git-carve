@@ -2,24 +2,24 @@
 #ifndef CARVE_CMDS_CHANGES_H
 #define CARVE_CMDS_CHANGES_H
 
-#include "base/git.h"
+#include "cli/cmds/cmd.h"
 
 /* Commands on lines and files. */
 
-int cmd_diff(struct repo *r, int argc, char **argv);
-int cmd_stage(struct repo *r, int argc, char **argv);
-int cmd_unstage(struct repo *r, int argc, char **argv);
-int cmd_stage_file(struct repo *r, int argc, char **argv);
-int cmd_unstage_file(struct repo *r, int argc, char **argv);
-int cmd_substitute(struct repo *r, int argc, char **argv);
-int cmd_discard(struct repo *r, int argc, char **argv);
-int cmd_remove(struct repo *r, int argc, char **argv);
-int cmd_ignore(struct repo *r, int argc, char **argv);
-int cmd_discard_file(struct repo *r, int argc, char **argv);
-int cmd_resolve(struct repo *r, int argc, char **argv);
-int cmd_renames(struct repo *r, int argc, char **argv);
-int cmd_stage_move(struct repo *r, int argc, char **argv);
-int cmd_unstage_move(struct repo *r, int argc, char **argv);
-int cmd_set_staged(struct repo *r, int argc, char **argv);
+cmd_fn cmd_diff;
+cmd_fn cmd_stage;
+cmd_fn cmd_unstage;
+cmd_fn cmd_stage_file;
+cmd_fn cmd_unstage_file;
+cmd_fn cmd_substitute;
+cmd_fn cmd_discard;
+cmd_fn cmd_remove;
+cmd_fn cmd_ignore;
+cmd_fn cmd_discard_file;
+cmd_fn cmd_resolve;
+cmd_fn cmd_renames;
+cmd_fn cmd_stage_move;
+cmd_fn cmd_unstage_move;
+cmd_fn cmd_set_staged;
 
 #endif

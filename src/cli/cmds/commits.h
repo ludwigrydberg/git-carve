@@ -2,19 +2,19 @@
 #ifndef CARVE_CMDS_COMMITS_H
 #define CARVE_CMDS_COMMITS_H
 
-#include "base/git.h"
+#include "cli/cmds/cmd.h"
 
 /* Commands that make, split and show commits. */
 
-int cmd_prefix(struct repo *r, int argc, char **argv);
+cmd_fn cmd_prefix;
 /*
  * The commit message being written (the TUI's message pane): printed,
  * set from a file (- for stdin), cleared, or the text it starts from.
  */
-int cmd_message(struct repo *r, int argc, char **argv);
-int cmd_commit(struct repo *r, int argc, char **argv);
-int cmd_split(struct repo *r, int argc, char **argv);
-int cmd_place(struct repo *r, int argc, char **argv);
-int cmd_show(struct repo *r, int argc, char **argv);
+cmd_fn cmd_message;
+cmd_fn cmd_commit;
+cmd_fn cmd_split;
+cmd_fn cmd_place;
+cmd_fn cmd_show;
 
 #endif

@@ -15,6 +15,7 @@
 #include "cli/cmds/changes.h"
 #include "cli/cmds/commits.h"
 #include "cli/cmds/history.h"
+#include "cli/cmds/trailers.h"
 #include "ops/ops.h"
 
 static const char usage_text[] =
