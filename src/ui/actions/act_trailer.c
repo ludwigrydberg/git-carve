@@ -92,17 +92,20 @@ static char *ask_person(const char *kind)
 	return res;
 }
 
-/* A commit for Fixes: typed, else chosen from HEAD's history. */
+/*
+ * A commit for Fixes: typed, else chosen from HEAD's history. Without
+ * commits there is no list to offer, and only typing.
+ */
 static char *ask_fixes(const char *kind)
 {
 	char q[160], buf[256] = "";
 
-	snprintf(q, sizeof(q),
-		 "%s: a commit (Enter: choose from a list): ", kind);
+	snprintf(q, sizeof(q), "%s: a commit%s: ", kind,
+		 ui.head_oid ? " (Enter: choose from a list)" : "");
 	if (!prompt(q, buf, sizeof(buf)))
 		return NULL;
-	if (*buf)
-		return xstrdup(buf);
+	if (*buf || !ui.head_oid)
+		return *buf ? xstrdup(buf) : NULL;
 	snprintf(q, sizeof(q), "%s: which commit?", kind);
 	return pick_commit_sel(q, "HEAD", NULL, false);
 }

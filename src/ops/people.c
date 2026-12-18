@@ -4,6 +4,7 @@
  * offer: one git log of the recent commits' trailer blocks.
  */
 #include "ops/people.h"
+#include "base/revs.h"
 #include "base/config.h"
 #include "ops/trailer.h"
 
@@ -87,8 +88,14 @@ int trailer_people(struct repo *r, size_t count, struct argv *out, bool *you)
 	if (git_out(r, &log, "log", "--no-color", num,
 		    "--format=%(trailers:unfold,separator=%x1e)", "HEAD", "--",
 		    NULL)) {
-		free(me);
-		return -1;
+		/* an unborn HEAD has no history yet, and only you to offer */
+		if (have_head(r)) {
+			free(me);
+			sb_release(&log);
+			return -1;
+		}
+		sb_reset(&r->err);
+		sb_reset(&log);
 	}
 	s = sb_str(&log);
 	end = s + log.len;

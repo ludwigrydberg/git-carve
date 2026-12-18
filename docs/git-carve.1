@@ -740,8 +740,10 @@ most frequent first.
 .B /
 filters the list, and its last row, always shown, takes someone else
 typed as "Name <email>". With nobody to list it asks for that at once.
-Fixes takes
-a commit, typed or chosen from a list, and writes it as
+A repository without commits has an empty history, with you alone to
+list. Fixes takes
+a commit, typed or chosen from a list (typed only without commits),
+and writes it as
 .BR "Fixes: <12 hex> (\(dqsubject\(dq)" .
 Co-developed-by goes right before that person's Signed-off-by, or adds
 both. A trailer already there is not added again. New trailers go at

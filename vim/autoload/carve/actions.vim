@@ -1123,12 +1123,15 @@ def TrailerValue(k: dict<any>, people: list<string>, you: bool, ids: list<string
     edit.PickFiltered(k.token .. ': who?', rows,
       (n) => n <= len(people) ? AddTrailer(k.token, people[n - 1], ids) : TypePerson(k.token, ids), true)
   elseif k.value == 'commit'
-    var t = input(k.token .. ': a commit (Enter: choose from a list): ')
+    # without commits only typing, with no list to offer
+    var all = model.SeriesAll(state.S().series)
+    var t = input(k.token .. ': a commit' .. (empty(all) ? '' : ' (Enter: choose from a list)') .. ': ')
     if t != ''
       AddTrailer(k.token, t, ids)
       return
+    elseif empty(all)
+      return
     endif
-    var all = model.SeriesAll(state.S().series)
     edit.Pick(k.token .. ': which commit?',
       mapnew(copy(all), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject)), 1,
       (n) => AddTrailer(k.token, all[n - 1].id, ids))
