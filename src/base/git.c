@@ -374,8 +374,6 @@ void repo_release(struct repo *r)
 	free(r->prefix);
 	free(r->carve_dir);
 	free(r->empty_tree);
-	free(r->expect_head);
-	r->expect_head = NULL;
 	sb_release(&r->undo_what);
 	sb_release(&r->last_patch);
 	free(r->last_patch_from);

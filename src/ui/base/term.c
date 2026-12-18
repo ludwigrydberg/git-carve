@@ -5,6 +5,7 @@
 #include <poll.h>
 #include "ops/undo.h"
 #include "ui/base/text.h"
+#include "ui/base/guard.h"
 #include "ui/base/msg.h"
 #include "ui/base/input.h"
 
@@ -13,7 +14,7 @@ bool ask_yes(struct strbuf *q)
 	bool yes;
 
 	sb_adds(q, " [y/N] ");
-	yes = confirm(q->buf);
+	yes = guard_yes(confirm(q->buf));
 	sb_release(q);
 	return yes;
 }

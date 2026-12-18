@@ -246,6 +246,36 @@ static const struct op *find_op(const char *name)
 /* A request that asks its question first (op's ask, without yes). */
 #define ASKED 2
 
+/*
+ * The fields of again that hold the yes to the repository the question
+ * was asked about: HEAD, its branch ("" detached) and the index stamp,
+ * each where git says it.
+ */
+static void add_expect(struct repo *r, struct strbuf *again)
+{
+	char *head = repo_rev(r, "HEAD"), *branch, *index;
+	bool known;
+
+	if (head) {
+		sb_adds(again, ",\"head\":");
+		json_add_str(again, head, strlen(head));
+	}
+	branch = repo_head_branch(r, &known);
+	if (known) {
+		sb_adds(again, ",\"branch\":");
+		json_add_str(again, branch ? branch : "",
+			     branch ? strlen(branch) : 0);
+	}
+	index = repo_index_stamp(r);
+	if (index) {
+		sb_adds(again, ",\"index\":");
+		json_add_str(again, index, strlen(index));
+	}
+	free(head);
+	free(branch);
+	free(index);
+}
+
 static bool asked(struct repo *r, const struct op *op, const struct json_obj *q,
 		  struct strbuf *fields)
 {
@@ -254,18 +284,13 @@ static bool asked(struct repo *r, const struct op *op, const struct json_obj *q,
 
 	if (op->ask && !json_get_bool(q, "yes") && op->ask(r, q, &a)) {
 		struct strbuf again = STRBUF_INIT;
-		char *head = repo_rev(r, "HEAD");
 
-		/* yes holds for the HEAD asked at (repo_expect_head) */
+		/* yes holds for the repository asked about (repo_expect) */
 		sb_adds(&again, "{\"yes\":true");
-		if (head) {
-			sb_adds(&again, ",\"head\":");
-			json_add_str(&again, head, strlen(head));
-		}
+		add_expect(r, &again);
 		sb_adds(&again, "}");
 		add_ask(fields, &a, again.buf, NULL, NULL, op->declined);
 		sb_release(&again);
-		free(head);
 		yes = true;
 	}
 	sb_release(&a);
@@ -498,16 +523,17 @@ static int run_at_head(struct repo *r, const struct op *op,
 		       struct conflict_numbers *nums, const struct json_obj *q,
 		       struct strbuf *out)
 {
-	const char *head;
+	const char *head, *branch, *index;
 	int rc;
 
-	if (want_head(r, q, &head))
+	if (want_head(r, q, &head) || want_branch(r, q, &branch) ||
+	    want_index(r, q, &index))
 		return -1;
-	repo_expect_head(r, head);
+	repo_expect(r, head, branch, index);
 	r->recorded = false;
 	rc = !strcmp(op->name, "resolve") ? run_resolve(r, op, nums, q, out) :
 					    run_op(r, op, q, out);
-	repo_expect_head(r, NULL);
+	repo_expect(r, NULL, NULL, NULL);
 	/* undo takes it back, for the client to say */
 	if (!rc && r->recorded)
 		sb_adds(out, ",\"undoable\":true");

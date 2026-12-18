@@ -50,10 +50,11 @@ struct repo {
 	int lock_taken; /* how often it was taken, nesting not counted */
 	int lock_fd; /* the lock file while lock_depth, its fcntl lock held */
 	/*
-	 * HEAD as a question before the operation showed it, or NULL: the
-	 * next carve_lock refuses unless HEAD is still that (carvelock.h)
+	 * HEAD, its branch and the index as a question before the operation
+	 * showed them, or NULL: the next carve_lock refuses unless they are
+	 * still that (repo_expect)
 	 */
-	char *expect_head;
+	char *expect_head, *expect_branch, *expect_index;
 	/*
 	 * What the operation since undo_begin does, in words for its undo
 	 * entry in place of the caller's (the scope of a move), or empty

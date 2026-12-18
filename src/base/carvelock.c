@@ -208,8 +208,11 @@ out:
 	sb_release(&s);
 }
 
+static const char *expect_broken(struct repo *r);
+
 int carve_lock(struct repo *r, const char *op)
 {
+	const char *why;
 	int i, rc = -1;
 	char *path;
 
@@ -260,25 +263,64 @@ int carve_lock(struct repo *r, const char *op)
 	}
 	r->lock_taken++;
 	test_point("lock:held");
-	if (r->expect_head) {
-		char *want = r->expect_head, *now;
-
-		r->expect_head = NULL;
-		now = repo_rev(r, "HEAD");
-		if (!now || strcmp(now, want)) {
-			carve_unlock(r);
-			rc = repo_err(r, STALE_HEAD_MSG);
-		}
-		free(now);
-		free(want);
+	why = expect_broken(r);
+	repo_expect(r, NULL, NULL, NULL);
+	if (why) {
+		carve_unlock(r);
+		rc = repo_err(r, "%s", why);
 	}
 	return rc;
 }
 
-void repo_expect_head(struct repo *r, const char *oid)
+/* What is no longer as repo_expect said, or NULL. */
+static const char *expect_broken(struct repo *r)
 {
-	free(r->expect_head);
-	r->expect_head = oid ? xstrdup(oid) : NULL;
+	const char *why = NULL;
+	bool known;
+	char *now;
+
+	if (r->expect_head) {
+		now = repo_rev(r, "HEAD");
+		if (!now || strcmp(now, r->expect_head))
+			why = STALE_HEAD_MSG;
+		free(now);
+	}
+	if (!why && r->expect_branch) {
+		now = repo_head_branch(r, &known);
+		if (known && strcmp(now ? now : "", r->expect_branch))
+			why = BRANCH_CHANGED_MSG;
+		free(now);
+	}
+	if (!why && r->expect_index) {
+		now = repo_index_stamp(r);
+		if (!now || strcmp(now, r->expect_index))
+			why = INDEX_CHANGED_Q_MSG;
+		free(now);
+	}
+	return why;
+}
+
+static void set_or_clear(char **at, const char *s)
+{
+	free(*at);
+	*at = s ? xstrdup(s) : NULL;
+}
+
+static void expect_release(struct repo *r)
+{
+	set_or_clear(&r->expect_head, NULL);
+	set_or_clear(&r->expect_branch, NULL);
+	set_or_clear(&r->expect_index, NULL);
+}
+
+void repo_expect(struct repo *r, const char *oid, const char *branch,
+		 const char *index)
+{
+	set_or_clear(&r->expect_head, oid);
+	set_or_clear(&r->expect_branch, branch);
+	set_or_clear(&r->expect_index, index);
+	if (oid || branch || index)
+		repo_on_release(r, expect_release);
 }
 
 void carve_unlock(struct repo *r)

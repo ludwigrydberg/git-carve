@@ -370,28 +370,6 @@ out:
 }
 
 /*
- * What the caller staged for the fixup (was_clean, always in a kept
- * transaction, txn_keep) unstaged again, as if nothing had happened: the
- * transaction taken back while the index is what it left.
- */
-static void unstage_ours(struct repo *r)
-{
-	struct strbuf keep = STRBUF_INIT;
-
-	if (!r->txn_keep)
-		return;
-	sb_add(&keep, sb_str(&r->err), r->err.len);
-	if (txn_revert(r))
-		repo_warn(r, "warning: the lines stay staged: %s\n",
-			  sb_str(&r->err));
-	else
-		r->untouched = true;
-	sb_reset(&r->err);
-	sb_add(&r->err, sb_str(&keep), keep.len);
-	sb_release(&keep);
-}
-
-/*
  * HEAD and its tree as the rewrite ended, read before the cleanup of
  * fixup_finish (whose hooks may change the index or make HEAD unreadable
  * for a moment), for the undo entry (op_head, op_index): fixup_finish
@@ -508,7 +486,7 @@ run:
 out:
 	/* what the caller staged for it goes back */
 	if (rc)
-		unstage_ours(r);
+		txn_unstage_ours(r);
 	if (path)
 		unlink(path);
 	argv_clear(&a);
@@ -577,7 +555,7 @@ static void refused(struct repo *r)
 {
 	bool owned = r->txn_keep;
 
-	unstage_ours(r);
+	txn_unstage_ours(r);
 	if (!owned)
 		r->untouched = true;
 }
@@ -701,7 +679,7 @@ static int into_split_base(struct repo *r, const char *commit)
 	if (below && !still_made(r)) {
 		free(t);
 		repo_err(r, INDEX_CHANGED_MSG);
-		unstage_ours(r);
+		txn_unstage_ours(r);
 		return -1;
 	}
 	/* the commit asked for, which must still be HEAD */
@@ -714,7 +692,7 @@ static int into_split_base(struct repo *r, const char *commit)
 		repo_err(r, "while splitting, a change can only go into "
 			    "the commit below the split (HEAD); finish "
 			    "the split first");
-	unstage_ours(r);
+	txn_unstage_ours(r);
 	return -1;
 }
 
@@ -1101,16 +1079,8 @@ int fixup_to_lines(struct repo *r, const char *commit, const struct line_sel *v,
 	/* the index before the lines, to take back if the fixup fails */
 	r->txn_keep = true;
 	rc = stage_batch(r, v, n, PATCH_STAGE);
-	/*
-	 * staged onto another index than the one checked: what another git
-	 * staged would go into the commit with the lines
-	 */
-	if (!rc && (r->txn_had_index != clean.exists ||
-		    r->txn_was.len != clean.data.len ||
-		    memcmp(r->txn_was.buf, clean.data.buf, clean.data.len))) {
-		rc = repo_err(r, INDEX_CHANGED_MSG);
-		unstage_ours(r);
-	}
+	if (!rc)
+		rc = txn_check_staged(r, &clean);
 	index_copy_release(&clean);
 	test_point("fixup:staged");
 	if (!rc)

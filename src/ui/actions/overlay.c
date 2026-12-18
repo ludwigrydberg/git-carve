@@ -13,6 +13,7 @@
 #include "base/revs.h"
 #include "ui/base/text.h"
 #include "ui/draw/frame.h"
+#include "ui/base/guard.h"
 #include "ui/base/msg.h"
 #include "read/selection.h"
 #include "ui/base/input.h"
@@ -115,10 +116,19 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 			 size_t cur, enum ov_mode mode, const char *verb,
 			 line_paint_fn paint, const struct ov_hook *hook);
 
+/* A choice cancelled declines the action, as a no does (guard.h). */
+static long picked(long k)
+{
+	if (k < 0)
+		ui.declined = true;
+	return k;
+}
+
 long pick_list(const char *title, char *const *lines, size_t n, size_t cur,
 	       line_paint_fn paint)
 {
-	return list_overlay(title, lines, n, cur, OV_PICK, NULL, paint, NULL);
+	return picked(
+		list_overlay(title, lines, n, cur, OV_PICK, NULL, paint, NULL));
 }
 
 /* / in pick_filtered: the filter typed, the list built again. */
@@ -164,7 +174,7 @@ long pick_filtered(const char *title, char *const *lines, size_t n,
 		k = list_overlay(t.buf, shown, m, 0, OV_PICK, NULL, NULL,
 				 &hook);
 	} while (k == OV_AGAIN);
-	k = k >= 0 && (size_t)k < m ? (long)at[k] : -1;
+	k = picked(k >= 0 && (size_t)k < m ? (long)at[k] : -1);
 	free(shown);
 	free(at);
 	sb_release(&t);
@@ -188,8 +198,8 @@ void view_lines_paint(const char *title, char *const *lines, size_t n,
 bool confirm_list(const char *title, char *const *lines, size_t n,
 		  const char *verb, line_paint_fn paint)
 {
-	return list_overlay(title, lines, n, 0, OV_CONFIRM, verb, paint,
-			    NULL) == 0;
+	return guard_yes(list_overlay(title, lines, n, 0, OV_CONFIRM, verb,
+				      paint, NULL) == 0);
 }
 
 /*
@@ -533,8 +543,8 @@ static char *pick_listed(const char *title, char *const *ids,
 	/* on the commit the lines come from, where blame names one */
 	if (blame && !sel && blame_start(&bp, &k, first, sizeof(first)))
 		hook.note = first;
-	k = list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL, NULL,
-			 blame ? &hook : NULL);
+	k = picked(list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL, NULL,
+				blame ? &hook : NULL));
 	return k >= 0 && (size_t)k < n ? xstrdup(ids[k]) : NULL;
 }
 

@@ -982,9 +982,13 @@ trailer asks for HEAD too. An amend, and any other change to HEAD alone
 (its lines or its message), goes straight through, unless a remote branch
 that carve.rewritableRemote names has HEAD: then it asks once, naming
 the branch, which needs a force push after.
-A yes holds for the series the question showed: when a commit or rebase
-from elsewhere moved HEAD while it was open, nothing is done and the
-status line says so.
+A yes holds for the repository as the screen showed it when the key was
+pressed: when a git from elsewhere moved HEAD, switched it to another
+branch or changed the index while the question was open, nothing is done
+and a box says so. A no, or Esc in a question or a list, leaves no undo
+entry, whatever another git did meanwhile, so
+.B u
+never takes back a commit made elsewhere.
 .PP
 A question always shows its answer keys. On a narrow terminal the
 subject it names is shortened first, then the question takes up to three

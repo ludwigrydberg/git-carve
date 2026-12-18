@@ -27,6 +27,7 @@
 #include "ui/draw/msgbox.h"
 #include "ui/actions/act_search.h"
 #include "ui/base/msg.h"
+#include "ui/base/guard.h"
 #include "ui/act_table.h"
 #include "ui/view/conflictview.h"
 #include "ui/view/dpload.h"
@@ -574,6 +575,8 @@ int ui_main(struct repo *r, const char *range)
 		/* while too small, only quitting and resizing make sense */
 		if (too_small() && key_action(&ui.keys, c) != ACT_QUIT)
 			continue;
+		/* what the screen shows as the key is pressed (guard.h) */
+		guard_arm();
 		if (!handle_key(c))
 			break;
 		ui.cur_act = ACT_NONE;

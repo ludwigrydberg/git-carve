@@ -500,3 +500,34 @@ char *txn_start_tree(struct repo *r, const struct txn *t)
 		tree = index_tree_cached(r, &t->start);
 	return tree ? tree : copy_tree(r);
 }
+
+void txn_unstage_ours(struct repo *r)
+{
+	struct strbuf keep = STRBUF_INIT;
+
+	if (!r->txn_keep)
+		return;
+	sb_add(&keep, sb_str(&r->err), r->err.len);
+	if (txn_revert(r))
+		repo_warn(r, "warning: the lines stay staged: %s\n",
+			  sb_str(&r->err));
+	else
+		r->untouched = true;
+	sb_reset(&r->err);
+	sb_add(&r->err, sb_str(&keep), keep.len);
+	sb_release(&keep);
+}
+
+int txn_check_staged(struct repo *r, const struct index_copy *clean)
+{
+	/*
+	 * staged onto another index than the one checked: what another git
+	 * staged would go into the commit with the lines
+	 */
+	if (r->txn_had_index == clean->exists &&
+	    r->txn_was.len == clean->data.len &&
+	    !memcmp(r->txn_was.buf, clean->data.buf, clean->data.len))
+		return 0;
+	txn_unstage_ours(r);
+	return repo_err(r, INDEX_CHANGED_MSG);
+}

@@ -11,6 +11,8 @@
 #include <strings.h>
 
 /* a path field outside the work tree */
+/* The longest name of a branch that again can bring back. */
+#define BRANCH_MAX 1024
 #define NOT_A_PATH_MSG "'%s' is no path in the work tree"
 
 const char *need_str(struct repo *r, const struct json_obj *q, const char *key)
@@ -63,6 +65,62 @@ int want_head(struct repo *r, const struct json_obj *q, const char **head)
 		return 0;
 	*head = NULL;
 	return repo_err(r, "\"head\" takes the full id of a commit, as "
+			   "again has it");
+}
+
+/* The string of key, 0 with *s NULL without it, -1 when it is a list. */
+static int want_str(struct repo *r, const struct json_obj *q, const char *key,
+		    const char **s)
+{
+	size_t i;
+
+	*s = NULL;
+	for (i = 0; i < q->n && strcmp(q->f[i].key, key); i++)
+		;
+	if (i == q->n)
+		return 0;
+	if (q->f[i].is_list)
+		return repo_err(r, "\"%s\" takes a string, as again has it",
+				key);
+	*s = q->f[i].str;
+	return 0;
+}
+
+int want_branch(struct repo *r, const struct json_obj *q, const char **branch)
+{
+	const unsigned char *p;
+
+	if (want_str(r, q, "branch", branch))
+		return -1;
+	if (!*branch)
+		return 0;
+	for (p = (const unsigned char *)*branch; *p && *p >= ' ' && *p != 127;
+	     p++)
+		;
+	if (!*p && p - (const unsigned char *)*branch <= BRANCH_MAX)
+		return 0;
+	*branch = NULL;
+	return repo_err(r, "\"branch\" takes the name of a branch, as again "
+			   "has it");
+}
+
+int want_index(struct repo *r, const struct json_obj *q, const char **index)
+{
+	const char *s;
+	size_t dig;
+
+	if (want_str(r, q, "index", index))
+		return -1;
+	s = *index;
+	if (!s)
+		return 0;
+	/* 40 hex digits of the index's checksum, a dash and its size */
+	dig = strlen(s) > 41 ? strspn(s + 41, "0123456789") : 0;
+	if (strspn(s, "0123456789abcdef") == 40 && s[40] == '-' && dig &&
+	    dig <= 20 && !s[41 + dig])
+		return 0;
+	*index = NULL;
+	return repo_err(r, "\"index\" takes the stamp of the index, as "
 			   "again has it");
 }
 

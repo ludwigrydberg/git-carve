@@ -348,6 +348,11 @@ struct ui {
 	 * have changed the repository while it was open
 	 */
 	bool declined;
+	/* the screen's repository for the action's question (guard.h) */
+	struct {
+		bool armed, refused, branch_known;
+		char *oid, *branch, *stamp;
+	} guard;
 	struct status_line st; /* split or series op in progress */
 	struct split_state split;
 	/*

@@ -18,18 +18,27 @@ int carve_lock(struct repo *r, const char *op);
 void carve_unlock(struct repo *r);
 
 /*
- * The HEAD that a question before an operation showed (NULL: none). The
- * next carve_lock that takes the lock refuses with STALE_HEAD_MSG, and
- * nothing done, unless HEAD is still that, and forgets it either way.
- * git-carve-serve sets it from the head an answer brings back, so that a
- * commit or rebase from elsewhere while the question was open never has
- * the rewrite go on with other commits than the question named. The TUI
- * asks with the lock held and looks at HEAD itself after the yes.
+ * The repository as a question before an operation showed it: HEAD oid,
+ * its branch (empty for a detached HEAD) and the index stamp
+ * (repo_index_stamp), each NULL for not asked. The next carve_lock that
+ * takes the lock refuses with the message of the first that changed, and
+ * nothing done, and forgets them either way. git-carve-serve sets them
+ * from what an answer brings back, so that a commit, a switch of branch
+ * or a staging from elsewhere while the question was open never has the
+ * operation go on with something else than the question named. The TUI
+ * asks with the lock held and looks itself after the yes (ui/base/guard.h).
  */
-void repo_expect_head(struct repo *r, const char *oid);
+void repo_expect(struct repo *r, const char *oid, const char *branch,
+		 const char *index);
 #define STALE_HEAD_MSG                                                      \
 	"HEAD moved while the question was open: nothing done, look again " \
 	"and ask again"
+#define BRANCH_CHANGED_MSG                                                  \
+	"HEAD went to another branch while the question was open: nothing " \
+	"done, look again and ask again"
+#define INDEX_CHANGED_Q_MSG                                             \
+	"the index changed while the question was open: nothing done, " \
+	"look again and ask again"
 
 /*
  * An index.lock git carve made itself, at lock, noted by its device,

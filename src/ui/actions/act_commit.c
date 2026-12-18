@@ -18,6 +18,7 @@
 #include "base/catfile.h"
 #include "base/revs.h"
 #include "ops/fixup.h"
+#include "change/txn.h"
 #include "ops/squash.h"
 #include "ui/actions/act_stage.h"
 #include "ui/base/msg.h"
@@ -78,6 +79,8 @@ static int keep_asked(void)
 	if (!ask_keep(ui.r, &q))
 		return 0;
 	if (!ask_yes(&q)) {
+		if (ui.guard.refused)
+			return -1;
 		keys_subst(&ui.keys, KEEP_DECLINED, &t, false);
 		set_msg(false, "%s", t.buf);
 		sb_release(&t);
@@ -195,6 +198,28 @@ void act_abort(void)
 	reload();
 }
 
+/*
+ * The lines to move staged on a clean index, in a kept transaction that
+ * a failed move takes back, and only onto the index the screen showed:
+ * what another git staged meanwhile would go into the commit with them,
+ * so that takes them back and declines.
+ */
+static int stage_checked(struct dpane *dp)
+{
+	struct index_copy clean = INDEX_COPY_INIT;
+	int rc = index_save(ui.r, &clean);
+
+	ui.r->txn_keep = true;
+	if (!rc)
+		rc = stage_here(dp);
+	if (!rc && txn_check_staged(ui.r, &clean)) {
+		ui.declined = true;
+		rc = -1;
+	}
+	index_copy_release(&clean);
+	return rc;
+}
+
 /* t moves the selection, or what is staged, into an older commit. */
 void act_fixup(void)
 {
@@ -263,9 +288,7 @@ void act_fixup(void)
 		sb_release(&t);
 		return;
 	}
-	/* the index before the staging, which a failed fixup takes back */
-	ui.r->txn_keep = was_clean;
-	if (was_clean && stage_here(dp))
+	if (was_clean && stage_checked(dp))
 		goto err;
 	/* the id changes when the commit is rewritten, the subject stays */
 	subj = repo_commit_subject(ui.r, c);

@@ -24,30 +24,17 @@ static long commit_index(const char *id)
 }
 
 /*
- * The answer to q, asked about the series on the screen: 1 yes, 0 no.
- * The action holds the lock of git carve from before the question
- * (handle_action), so a yes is refused (-1, with the message) only when
- * a git from elsewhere moved HEAD while q was open, which the refresh
- * while waiting for the key may already show. With rows, q heads a list
- * of them that can be scrolled, and Enter says yes.
+ * The answer to q, asked about the series on the screen: 1 yes, 0 no,
+ * -1 a yes refused with the message, as HEAD, its branch or the index
+ * changed while q was open (guard.h). With rows, q heads a list of them
+ * that can be scrolled, and Enter says yes.
  */
 static int ask_for_head(struct strbuf *q, const struct argv *rows)
 {
-	char *at = ui.head_oid ? xstrdup(ui.head_oid) : NULL, *now;
-	int yes = rows ? confirm_list(q->buf, rows->v, rows->n, "yes", NULL) :
-			 ask_yes(q);
+	bool yes = rows ? confirm_list(q->buf, rows->v, rows->n, "yes", NULL) :
+			  ask_yes(q);
 
-	if (yes && at) {
-		now = repo_rev(ui.r, "HEAD");
-		if (!now || strcmp(now, at)) {
-			set_msg(true, STALE_HEAD_MSG);
-			yes = -1;
-		}
-		free(now);
-	}
-	free(at);
-	ui.declined = yes != 1;
-	return yes;
+	return yes ? 1 : ui.guard.refused ? -1 : 0;
 }
 
 bool ask_amend(const char *what)

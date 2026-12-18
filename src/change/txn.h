@@ -40,6 +40,19 @@ void txn_abort(struct repo *r, struct txn *t);
  */
 int txn_revert(struct repo *r);
 /*
+ * What the caller staged in a kept transaction (txn_keep) unstaged again,
+ * as if nothing had happened: the transaction taken back while the index
+ * is what it left. r->err stays as it was, a failure is a warning.
+ */
+void txn_unstage_ours(struct repo *r);
+/*
+ * After the caller staged lines in a kept transaction: 0 when they went
+ * onto clean, the index it checked, else they are unstaged again and it
+ * fails, as another git staged something meanwhile that would go into a
+ * commit with them.
+ */
+int txn_check_staged(struct repo *r, const struct index_copy *clean);
+/*
  * The tree of the index the last kept transaction published, from a copy
  * of it: the index itself is not written (a write-tree there would change
  * its bytes). NULL without one.
