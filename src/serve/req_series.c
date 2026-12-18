@@ -268,18 +268,21 @@ int req_signoff(struct repo *r, const struct json_obj *q, struct strbuf *out)
 
 /*
  * trailer-menu: the kinds of the trailer menu, each with what its value
- * is (person, commit, text), and people, those of the trailers in
- * the history, the most frequent first, after you where you is true.
+ * is (person, commit, text), and people for a trailer on commits (none
+ * for the message being written): you where you is true, their authors,
+ * then those of the trailers in the history, the most frequent first.
  */
 int req_trailer_menu(struct repo *r, const struct json_obj *q,
 		     struct strbuf *out)
 {
 	static const char *const what[] = { "person", "commit", "text" };
+	const struct argv *on = json_get_list(q, "commits");
 	struct argv people = ARGV_INIT;
 	bool you;
 	size_t i;
 
-	if (trailer_people(r, TRAILER_PEOPLE_COMMITS, &people, &you))
+	if (trailer_people(r, TRAILER_PEOPLE_COMMITS, on ? on->v : NULL,
+			   on ? on->n : 0, &people, &you))
 		return -1;
 	sb_adds(out, ",\"kinds\":[");
 	for (i = 0; i < ntrailer_kinds; i++) {

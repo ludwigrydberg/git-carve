@@ -34,6 +34,7 @@ squash-into-plan gits 4 reads 0 scans 0
 squash-into gits 12 reads 0 scans 0 # as squash, with the target resolved
 signoff gits 9 reads 0 scans 0 # the commits chosen, without a rebase on every git (shared/treeseq.c, no merge): rev-list of the commits up to HEAD, cat-file for the messages and trees, var for the committer and date, one fast-import for every commit, update-ref of the branch; undo (for-each-ref, commit-tree, update-ref)
 trailer-menu gits 1 reads 0 scans 0
+trailer-menu-commit gits 1 reads 0 scans 0 # the log of the trailers, the author from the cat-file worker
 trailer gits 10 reads 0 scans 0 # as signoff, for the commits chosen: merge-base for the oldest of several (none for one), rev-list from it to HEAD, var, fast-import, update-ref; undo (for-each-ref, commit-tree, update-ref)
 trailer-tidy gits 10 reads 0 scans 0 # as trailer, the blocks tidied instead of a line added
 absorb-plan gits 6 reads 2 scans 1 # diff-index, rev-parse, rev-list, diff, blame per file, log of the targets

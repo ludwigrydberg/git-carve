@@ -1073,7 +1073,8 @@ export def Trailers()
   if empty(ids) && !MessageFree()
     return
   endif
-  var menu = state.Ask({op: 'trailer-menu'})
+  # the people with the authors of the commits it goes on
+  var menu = state.Ask({op: 'trailer-menu', commits: ids})
   if !menu.ok
     return
   endif

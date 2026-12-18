@@ -738,8 +738,9 @@ else on the commit under the cursor. A menu offers Signed-off-by,
 Reviewed-by, Tested-by, Acked-by, Reported-by, Suggested-by,
 Co-developed-by, Fixes, Link and Closes. A person, Signed-off-by too, is
 chosen from a list: you first (user.name and user.email, marked
-"(you)"), then the people in the trailers of the last 2000 commits, the
-most frequent first.
+"(you)"), then the authors of the commits it goes on, then the people
+in the trailers of the last 2000 commits, the most frequent first, each
+once by email.
 .B /
 filters the list, and its last row, always shown, takes someone else
 typed as "Name <email>". With nobody to list it asks for that at once.

@@ -302,11 +302,12 @@ prints the new blocks of the commits that would change and changes
 nothing. The commits change as with
 .BR trailer .
 .TP
-.BI "trailer-people " "\fR[\fB\-n \fIcount\fR]"
-You, marked "(you)" where your name and email are set, then the people
-in the trailers of HEAD's last
+.BI "trailer-people " "\fR[\fB\-n \fIcount\fR] [\fIcommit\fR...]"
+You, marked "(you)" where your name and email are set, then the authors
+of the commits given, then the people in the trailers of HEAD's last
 .I count
-commits (2000), "Name <email>", the most frequent first.
+commits (2000), "Name <email>", the most frequent first. Each person
+comes once by email.
 .TP
 .BI "fixup-to " "commit path sel" ", fixup-to \-\-cached " commit
 Move the selected unstaged lines (or everything staged) into an older

@@ -214,6 +214,7 @@ run() {
 	act_req squash-into "{\"op\":\"squash-into\",\"target\":\"$(c 1)\",\"commits\":[\"$(c 3)\"]}"
 	act_req signoff "{\"op\":\"signoff\",\"commits\":[\"$(c 1)\"]}"
 	act_req trailer-menu '{"op":"trailer-menu"}'
+	act_req trailer-menu-commit '{"op":"trailer-menu","commits":["HEAD"]}'
 	act_req trailer "{\"op\":\"trailer\",\"kind\":\"Reviewed-by\",\"value\":\"R <r@r>\",\"commits\":[\"$(c 1)\",\"$(c 2)\"]}"
 	act_req trailer-tidy "{\"op\":\"trailer-tidy\",\"yes\":true,\"commits\":[\"$(c 1)\",\"$(c 2)\"]}"
 	printf 'c2 absorbed\nd2\nx2\ne2\n' >s2.c

@@ -48,12 +48,12 @@ static void targets(struct argv *ids, char *what, size_t sz)
 #define TYPE_ROW "Someone else: type Name <email>"
 
 /*
- * A person for kind, chosen from a list: you first (marked on the screen
- * only), the people of the history's trailers, and last a row to type
- * someone else as Name <email>, which comes at once with nobody to list.
- * NULL when given up.
+ * A person for kind on the commits ids, chosen from a list: you first
+ * (marked on the screen only), their authors, the people of the
+ * history's trailers, and last a row to type someone else as Name
+ * <email>, which comes at once with nobody to list. NULL when given up.
  */
-static char *ask_person(const char *kind)
+static char *ask_person(const char *kind, const struct argv *ids)
 {
 	struct argv people = ARGV_INIT, rows = ARGV_INIT;
 	char q[160], buf[256] = "", title[200];
@@ -63,7 +63,8 @@ static char *ask_person(const char *kind)
 	size_t i;
 	long k;
 
-	if (trailer_people(ui.r, TRAILER_PEOPLE_COMMITS, &people, &you)) {
+	if (trailer_people(ui.r, TRAILER_PEOPLE_COMMITS, ids->v, ids->n,
+			   &people, &you)) {
 		msg_repo_err();
 		return NULL;
 	}
@@ -241,7 +242,7 @@ void act_trailers(void)
 	if (pick < 0 || pick == (long)ntrailer_kinds)
 		goto out;
 	k = &trailer_kinds[pick];
-	value = k->value == TV_PERSON ? ask_person(k->token) :
+	value = k->value == TV_PERSON ? ask_person(k->token, &ids) :
 		k->value == TV_COMMIT ? ask_fixes(k->token) :
 					ask_text(k->token);
 	if (!value)

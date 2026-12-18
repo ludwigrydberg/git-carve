@@ -6,6 +6,7 @@
 #include "ops/people.h"
 #include "base/revs.h"
 #include "base/config.h"
+#include "base/catfile.h"
 #include "ops/trailer.h"
 
 #include <stdio.h>
@@ -74,7 +75,50 @@ static bool same_email(const char *a, const char *b)
 	return na && na == nb && !strncasecmp(ea, eb, na);
 }
 
-int trailer_people(struct repo *r, size_t count, struct argv *out, bool *you)
+/* Whether out has someone with the email of who. */
+static bool person_listed(const struct argv *out, const char *who)
+{
+	size_t i;
+
+	for (i = 0; i < out->n; i++)
+		if (same_email(out->v[i], who))
+			return true;
+	return false;
+}
+
+/* The author of a commit object, "Name <email>", added to ctx (an argv). */
+static bool add_author(void *ctx, size_t i, const char *data, size_t len)
+{
+	const char *end, *l = data, *nl, *gt;
+	struct argv *out = ctx;
+	char *who;
+
+	(void)i;
+	/* no such commit */
+	if (!data)
+		return true;
+	end = data + len;
+	/* the headers end at the first empty line */
+	for (; l < end && *l != '\n'; l = nl + 1) {
+		nl = memchr(l, '\n', (size_t)(end - l));
+		if (!nl)
+			nl = end;
+		if ((size_t)(nl - l) < 8 || memcmp(l, "author ", 7))
+			continue;
+		gt = memchr(l, '>', (size_t)(nl - l));
+		if (!gt)
+			break;
+		who = xstrndup(l + 7, (size_t)(gt + 1 - l - 7));
+		if (!person_listed(out, who))
+			argv_push(out, who);
+		free(who);
+		break;
+	}
+	return true;
+}
+
+int trailer_people(struct repo *r, size_t count, char *const *commits,
+		   size_t ncommits, struct argv *out, bool *you)
 {
 	char *me = repo_committer_set(r);
 	struct strbuf log = STRBUF_INIT;
@@ -119,8 +163,11 @@ int trailer_people(struct repo *r, size_t count, struct argv *out, bool *you)
 		argv_push(out, me);
 		*you = true;
 	}
+	/* the authors of the commits it goes on, from the cat-file worker */
+	if (ncommits && repo_cat_each(r, commits, ncommits, add_author, out))
+		sb_reset(&r->err);
 	for (i = 0; i < n; i++) {
-		if (!me || !same_email(p[i].who, me))
+		if (!person_listed(out, p[i].who))
 			argv_push(out, p[i].who);
 		free(p[i].who);
 	}
