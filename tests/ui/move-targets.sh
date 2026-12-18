@@ -37,6 +37,8 @@ wait_screen "M a.c"
 tui_focus "Files"
 keys t
 wait_screen "no commit to move into: all of HEAD's history is published"
+# the box says what could not be done in the words of the key
+wait_screen "Can't move"
 screen | grep -q "which commit?" && fail "a list opened: $(screen)"
 tui_quit
 exit 0

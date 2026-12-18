@@ -11,6 +11,18 @@
 
 enum msg_kind { MSG_INFO, MSG_MISS, MSG_REFUSE, MSG_WARN };
 
+/*
+ * What a refusal box says could not be done, where the action's name
+ * says it badly ("Can't fixup to"). The others take their name.
+ */
+static const char *const refuse_what[NACTIONS] = {
+	[ACT_FIXUP] = "move",
+	[ACT_FIXUP_COMMIT] = "make a fixup! commit",
+	[ACT_AMEND_COMMIT] = "make an amend! commit",
+	[ACT_SIGNOFF_SERIES] = "sign off",
+	[ACT_TRAILERS] = "add a trailer",
+};
+
 static void vset_msg(enum msg_kind kind, const char *fmt, va_list ap)
 {
 	struct strbuf f = STRBUF_INIT;
@@ -29,11 +41,12 @@ static void vset_msg(enum msg_kind kind, const char *fmt, va_list ap)
 		snprintf(ui.msg.title, sizeof(ui.msg.title), "Warning");
 	} else if (kind == MSG_REFUSE && ui.cur_act != ACT_NONE &&
 		   *actions[ui.cur_act].name) {
+		const char *what = refuse_what[ui.cur_act];
 		char *p;
 
-		/* "Can't split", "Can't stage file" */
+		/* "Can't split", "Can't stage file", "Can't move" */
 		snprintf(ui.msg.title, sizeof(ui.msg.title), "Can't %s",
-			 actions[ui.cur_act].name);
+			 what ? what : actions[ui.cur_act].name);
 		for (p = ui.msg.title; *p; p++)
 			if (*p == '-')
 				*p = ' ';
