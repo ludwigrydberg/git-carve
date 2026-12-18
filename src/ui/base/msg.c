@@ -34,6 +34,7 @@ static void vset_msg(enum msg_kind kind, const char *fmt, va_list ap)
 	vsnprintf(ui.msg.text, sizeof(ui.msg.text), sb_str(&f), ap);
 #pragma GCC diagnostic pop
 	sb_release(&f);
+	ui.msg.hint[0] = '\0';
 	ui.msg.err = kind != MSG_INFO;
 	ui.msg.box = ui.msg.text[0] && (kind == MSG_REFUSE || kind == MSG_WARN);
 	ui.msg.top = 0;
@@ -85,6 +86,7 @@ void set_warn(const char *fmt, ...)
 void msg_clear(void)
 {
 	ui.msg.text[0] = '\0';
+	ui.msg.hint[0] = '\0';
 	ui.msg.err = false;
 	ui.msg.box = false;
 }
@@ -119,13 +121,11 @@ void msg_repo_err(void)
 
 void msg_undo_hint(void)
 {
-	size_t len = strlen(ui.msg.text);
-	char key[32];
+	char key[24];
 
-	if (!len || !ui.r->recorded || ui.msg.err || ui.msg.box ||
+	if (!ui.msg.text[0] || !ui.r->recorded || ui.msg.err || ui.msg.box ||
 	    ui.split.active || ui.series.op != OP_NONE ||
 	    !keymap_key(&ui.keys, ACT_UNDO, key, sizeof(key)))
 		return;
-	snprintf(ui.msg.text + len, sizeof(ui.msg.text) - len, "  %s: undo",
-		 key);
+	snprintf(ui.msg.hint, sizeof(ui.msg.hint), "  %s: undo", key);
 }

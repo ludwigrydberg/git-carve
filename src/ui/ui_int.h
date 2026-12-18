@@ -213,6 +213,8 @@ struct sview {
 /* The message line, or a box mid-screen (box). */
 struct ui_msg {
 	char text[16384];
+	/* "  u: undo" after it, drawn whole at its end (msg_undo_hint) */
+	char hint[32];
 	bool err;
 	/*
 	 * A refusal or a warning, in a box mid-screen that the next key

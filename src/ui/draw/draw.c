@@ -72,6 +72,27 @@ static void diff_titles(char pth[2][TITLE_LEN])
 	}
 }
 
+/*
+ * The message on the last line, its undo hint whole at its end: the
+ * message is cut before it, with a mark.
+ */
+static void draw_msg_line(void)
+{
+	int hw = ui.msg.hint[0] ? (int)text_cols(ui.msg.hint) : 0;
+	int w, n;
+
+	if (hw > COLS / 2)
+		hw = 0;
+	w = COLS - hw;
+	if (ui.msg.err)
+		attron(role_attr(C_ERR) | A_BOLD);
+	n = puts_at(LINES - 1, 0, w, ui.msg.text);
+	mark_more_right(LINES - 1, 0, w, (int)text_cols(ui.msg.text));
+	attroff(role_attr(C_ERR) | A_BOLD);
+	if (hw)
+		puts_at(LINES - 1, n, hw, ui.msg.hint);
+}
+
 void draw(void)
 {
 	int i;
@@ -172,10 +193,7 @@ void draw(void)
 	if (ui.msg.box) {
 		draw_msg_box();
 	} else if (ui.msg.text[0]) {
-		if (ui.msg.err)
-			attron(role_attr(C_ERR) | A_BOLD);
-		puts_at(LINES - 1, 0, COLS, ui.msg.text);
-		attroff(role_attr(C_ERR) | A_BOLD);
+		draw_msg_line();
 	}
 	if (!draw_held)
 		refresh();
