@@ -3,7 +3,9 @@
 # tests/run.sh fails a test that runs past CARVE_TEST_TIMEOUT instead of
 # waiting for it: its log lists its processes, the tmux server it started
 # among them, every one of them is gone afterwards, the other tests still
-# run, and the run fails.
+# run, and the run fails. Where ps lists nothing the test and its tmux
+# server are killed all the same, and a tmux that does not answer holds
+# up nothing.
 top=$(cd "$(dirname "$0")/../.." && pwd)
 . "$(dirname "$0")/../lib.sh"
 new_repo
@@ -36,4 +38,35 @@ if command -v tmux >/dev/null 2>&1; then
 		fail "the tmux server's process not listed: $(cat "$tmp/out")"
 fi
 assert_eq "$(pgrep -f "sleep $mark" | wc -l | tr -d ' ')" 0
+
+# ps that fails and tmux that hangs: the test still ends, by its pid
+mkdir "$tmp/bin"
+printf '#!/bin/sh\nexit 1\n' >"$tmp/bin/ps"
+real_tmux=$(command -v tmux || echo tmux)
+cat >"$tmp/bin/tmux" <<EOF
+#!/bin/sh
+case "\$*" in *display-message*) exec sleep ${mark}3 ;; esac
+exec "$real_tmux" "\$@"
+EOF
+chmod +x "$tmp/bin/ps" "$tmp/bin/tmux"
+echo "exec sleep ${mark}4" >"$tmp/alone.sh"
+PATH="$tmp/bin:$PATH" CARVE_TEST_TIMEOUT=2 CARVE_TEST_TIMES="$tmp/times" \
+	JOBS=1 sh "$top/tests/run.sh" t "$tmp/alone.sh" >"$tmp/out" 2>&1 &&
+	fail "the run without ps passed: $(cat "$tmp/out")"
+grep -q 'FAIL  t/alone.sh (timed out after' "$tmp/out" ||
+	fail "no timeout without ps: $(cat "$tmp/out")"
+assert_eq "$(pgrep -f "sleep ${mark}4" | wc -l | tr -d ' ')" 0
+if command -v tmux >/dev/null 2>&1; then
+	cat >"$tmp/alone.sh" <<EOF
+"$real_tmux" -L carve-test-\$\$-1 -f /dev/null new-session -d "sleep ${mark}5"
+exec sleep ${mark}4
+EOF
+	PATH="$tmp/bin:$PATH" CARVE_TEST_TIMEOUT=2 \
+		CARVE_TEST_TIMES="$tmp/times" JOBS=1 \
+		sh "$top/tests/run.sh" t "$tmp/alone.sh" >"$tmp/out" 2>&1 &&
+		fail "the run with a hanging tmux passed: $(cat "$tmp/out")"
+	grep -q 'FAIL  t/alone.sh (timed out after' "$tmp/out" ||
+		fail "no timeout with a hanging tmux: $(cat "$tmp/out")"
+	assert_eq "$(pgrep -f "sleep ${mark}[345]" | wc -l | tr -d ' ')" 0
+fi
 exit 0

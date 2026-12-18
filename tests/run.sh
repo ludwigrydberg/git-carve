@@ -26,28 +26,58 @@ proc_tree() {
 	END { n = split(roots, r, " "); for (i = 1; i <= n; i++) if (r[i] in line) show(r[i], 0) }'
 }
 
+# bounded <out> <cmd>...: cmd with its output in out, killed after 3 s,
+# for a tmux that does not answer
+bounded() {
+	_out=$1
+	shift
+	"$@" >"$_out" 2>/dev/null </dev/null &
+	_q=$!
+	_n=30
+	while kill -0 "$_q" 2>/dev/null && [ "$_n" -gt 0 ]; do
+		sleep 0.1
+		_n=$((_n - 1))
+	done
+	kill -KILL "$_q" 2>/dev/null
+	wait "$_q" 2>/dev/null
+}
+
 # timed_out <pid> <log> <secs>: list the processes of the test pid, with
 # its tmux servers (named after it, they leave its tree), into its log,
-# and kill them all, waiting until each is gone
+# and kill them all, the pid and the servers also where ps lists nothing,
+# waiting a while until each is gone
 timed_out() {
 	_servers=
+	_socks=
 	for _s in "${TMUX_TMPDIR:-/tmp}/tmux-$(id -u)/carve-test-$1-"*; do
 		[ -S "$_s" ] || continue
-		_p=$(tmux -L "${_s##*/}" display-message -p '#{pid}' 2>/dev/null) &&
-			_servers="$_servers $_p"
+		_socks="$_socks ${_s##*/}"
+		bounded "$2.server" tmux -L "${_s##*/}" display-message -p '#{pid}'
+		_p=$(cat "$2.server")
+		case $_p in '' | *[!0-9]*) ;; *) _servers="$_servers $_p" ;; esac
 	done
+	rm -f "$2.server"
 	{
 		echo "TIMEOUT: still running after $3 s, its processes:"
 		proc_tree "$1$_servers"
 	} >>"$2"
-	_all=$(proc_tree "$1$_servers" | awk '{ print $1 }')
+	_all="$1$_servers $(proc_tree "$1$_servers" | awk '{ print $1 }')"
 	# shellcheck disable=SC2086
 	kill -TERM $_all 2>/dev/null
 	sleep 1
 	# shellcheck disable=SC2086
 	kill -KILL $_all 2>/dev/null
+	# a server whose pid tmux did not say
+	for _s in $_socks; do
+		bounded /dev/null tmux -L "$_s" kill-server
+	done
 	for _p in $_all; do
-		while kill -0 "$_p" 2>/dev/null; do sleep 0.1; done
+		_n=50
+		while kill -0 "$_p" 2>/dev/null && [ "$_n" -gt 0 ]; do
+			sleep 0.1
+			_n=$((_n - 1))
+		done
+		kill -0 "$_p" 2>/dev/null && echo "TIMEOUT: $_p is still there" >>"$2"
 	done
 }
 
