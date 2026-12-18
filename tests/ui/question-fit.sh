@@ -104,7 +104,7 @@ assert_eq "$(git rev-parse HEAD)" "$tip"
 tui_quit
 
 # wide characters, cut whole, and an ellipsis in UTF-8
-git commit -q --amend --allow-empty -s -m "drv: 日本語の件名はとても長いのでこの質問には入りません"
+git commit -q --amend --allow-empty -m "drv: 日本語の件名はとても長いのでこの質問には入りません"
 tip=$(git rev-parse HEAD)
 head=$(git log -1 --format=%h)
 git config carve.signoff true

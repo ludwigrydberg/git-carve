@@ -152,7 +152,8 @@ count, so a branch you started from a release tag ends at the tag. To
 rewrite a branch you pushed for CI, name it, for example
 `git config carve.rewritableRemote 'origin/ci/*'`. Every rewrite of
 commits below HEAD asks first, saying how many commits get new ids, and
-so does a sign-off or trailer on HEAD. An amend asks only when such a CI
+so does a sign-off or trailer on HEAD, naming only the commits that lack
+it. An amend asks only when such a CI
 branch has HEAD. When something else moved HEAD while a question was
 open, the yes does nothing. A question always shows its answer keys,
 on a narrow terminal over up to three lines with the subject shortened.

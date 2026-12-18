@@ -190,15 +190,37 @@ out:
 	sb_release(&q);
 }
 
+/*
+ * The question before lines go on commits names those whose message
+ * changes: 1 asked yes (or none to ask about, *want empty), 0 no, -1 an
+ * error with the message.
+ */
+static int ask_add(const struct argv *ids, const struct argv *lines,
+		   struct argv *want)
+{
+	if (commits_lines_wanted(ui.r, (const char *const *)ids->v, ids->n,
+				 lines, want)) {
+		msg_repo_err();
+		return -1;
+	}
+	return !want->n ||
+	       ask_rewrite_messages(REWRITE_TRAILER,
+				    (const char *const *)want->v, want->n);
+}
+
 static void add(const struct argv *ids, const struct argv *lines)
 {
 	struct strbuf done = STRBUF_INIT;
+	struct argv want = ARGV_INIT;
 	int rc;
 
-	if (ids->n &&
-	    !ask_rewrite_messages(REWRITE_TRAILER, (const char *const *)ids->v,
-				  ids->n))
+	if (ids->n && ask_add(ids, lines, &want) != 1) {
+		argv_clear(&want);
 		return;
+	}
+	/* none that changes: commits_add_lines says they have it */
+	if (ids->n && want.n)
+		ids = &want;
 	rc = ids->n ? commits_add_lines(ui.r, (const char *const *)ids->v,
 					ids->n, lines, &done) :
 		      draft_add_lines(ui.r, lines, &done);
@@ -215,6 +237,7 @@ static void add(const struct argv *ids, const struct argv *lines)
 		reload();
 	else
 		load_draft();
+	argv_clear(&want);
 }
 
 void act_trailers(void)

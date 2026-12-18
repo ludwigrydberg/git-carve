@@ -606,6 +606,41 @@ static void said_signed(const struct strbuf *m, const char *none,
 		sb_adds(msg, none);
 }
 
+int commits_lines_wanted(struct repo *r, const char *const *ids, size_t n,
+			 const struct argv *lines, struct argv *out)
+{
+	struct strbuf m = STRBUF_INIT;
+	struct msg_edit e;
+	struct cmeta c;
+	int rc = 0;
+	size_t i;
+
+	edit_init(r, &e, lines, NULL);
+	for (i = 0; i < n && !rc; i++) {
+		rc = cmeta_read(r, ids[i], &c);
+		sb_reset(&m);
+		if (!rc && apply_edit(&e, c.msg, strlen(c.msg), &m))
+			argv_push(out, ids[i]);
+		if (!rc)
+			cmeta_release(&c);
+	}
+	free(e.me);
+	sb_release(&m);
+	return rc ? -1 : 0;
+}
+
+int commits_signoff_wanted(struct repo *r, const char *const *ids, size_t n,
+			   struct argv *out)
+{
+	struct argv lines = ARGV_INIT;
+	int rc = trailer_lines(r, SOB, NULL, &lines) ?
+			 -1 :
+			 commits_lines_wanted(r, ids, n, &lines, out);
+
+	argv_clear(&lines);
+	return rc;
+}
+
 int commits_signoff(struct repo *r, const char *const *ids, size_t n,
 		    struct strbuf *msg)
 {

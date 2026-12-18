@@ -226,6 +226,7 @@ out:
 void act_signoff_series(void)
 {
 	struct strbuf done = STRBUF_INIT;
+	struct argv want = ARGV_INIT;
 	size_t n = 0, oldest = 0;
 	const char **ids;
 	int rc;
@@ -245,8 +246,16 @@ void act_signoff_series(void)
 		     "{signoff-series} signs them off");
 	if (!ids)
 		return;
-	if (ask_rewrite_messages(REWRITE_SIGNOFF, ids, n)) {
-		rc = commits_signoff(ui.r, ids, n, &done);
+	/* the question names those that get it, not those that have it */
+	if (commits_signoff_wanted(ui.r, ids, n, &want)) {
+		msg_repo_err();
+	} else if (!want.n) {
+		set_msg(false,
+			n == 1 ? "it is signed off" : "they are signed off");
+	} else if (ask_rewrite_messages(REWRITE_SIGNOFF,
+					(const char *const *)want.v, want.n)) {
+		rc = commits_signoff(ui.r, (const char *const *)want.v, want.n,
+				     &done);
 		if (rc) {
 			msg_repo_err();
 		} else {
@@ -255,6 +264,7 @@ void act_signoff_series(void)
 		}
 		reload();
 	}
+	argv_clear(&want);
 	free(ids);
 	sb_release(&done);
 }

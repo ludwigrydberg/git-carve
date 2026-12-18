@@ -6,7 +6,8 @@
 # someone else typed as Name <email>. On a commit of the Series pane the
 # trailer goes on it, on the marked commits on each, and on the work tree
 # row into the message being written, Fixes with a commit chosen from a
-# list. u undoes it on commits.
+# list. u undoes it on commits. The question names only the commits that
+# do not have the trailer yet.
 # The last entry tidies the block, on commits after showing it. Two
 # Change-Ids in a block are a problem the Series pane shows.
 . "$(dirname "$0")/../lib-tmux.sh"
@@ -95,6 +96,25 @@ wait_screen "added to 2 commits: Acked-by: Bo <bo@x>"
 	fail "marked: $(git log --format=%B -3)"
 git log -1 --format=%B HEAD~2 | grep -q Acked-by && fail "~2 got it"
 wait_screen "out of order now"
+
+# the three newest marked, Acked-by Bo again: the question names only
+# ~2, the one without it
+keys g g j m m m
+wait_screen "3 commits marked"
+keys T
+wait_screen "Add a trailer to the 3 marked commits"
+keys j j j Enter
+wait_screen "Acked-by: who?"
+keys G Enter
+wait_screen "Acked-by: Name <email>:"
+keys "Bo <bo@x>" Enter
+wait_screen "Add the trailer to $(git rev-parse --short=7 HEAD~2) \"drv: b\"? 3 commits get new ids"
+acked=$(git rev-parse HEAD)
+keys Escape
+wait_screen "nothing rewritten"
+[ "$(git rev-parse HEAD)" = "$acked" ] || fail "rewritten after Esc"
+keys Escape
+wait_screen "marks cleared"
 
 # tidy HEAD from the menu's last entry: its new block first, Enter tidies
 keys g g j T

@@ -224,7 +224,7 @@ squash			S	squash the fixup!, amend! and squash! commits
 signoff-series		gt	your Signed-off-by on the commit under the
 				cursor in the Series pane (else the commit
 				shown) or the marked commits, after a
-				question
+				question that names those without it
 trailers		gT	a trailer from a menu for the commit shown,
 				the marked commits or the message being
 				written: a person from a list, you first,

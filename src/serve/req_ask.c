@@ -188,28 +188,52 @@ bool ask_squash_into_req(struct repo *r, const struct json_obj *q,
 	return ask;
 }
 
-/* Before a trailer or a sign-off on commits. None: the draft. */
+/*
+ * Before lines (NULL: your Signed-off-by) go on commits, about those whose
+ * message changes. None, or none that changes: no question, the request
+ * says so. An error is for the request to tell.
+ */
 static bool ask_commits(struct repo *r, const char *what,
-			const struct json_obj *q, struct strbuf *a)
+			const struct argv *lines, const struct json_obj *q,
+			struct strbuf *a)
 {
 	struct rewrite w = { what, NULL, 0, NULL, false, true };
 	const struct argv *ids = json_get_list(q, "commits");
+	struct argv want = ARGV_INIT;
+	bool ask = false;
+	int rc;
 
 	if (!ids || !ids->n)
 		return false;
-	w.ids = (const char *const *)ids->v;
-	w.n = ids->n;
-	return ask_rewrite_commits(r, &w, a);
+	rc = lines ? commits_lines_wanted(r, (const char *const *)ids->v,
+					  ids->n, lines, &want) :
+		     commits_signoff_wanted(r, (const char *const *)ids->v,
+					    ids->n, &want);
+	if (!rc && want.n) {
+		w.ids = (const char *const *)want.v;
+		w.n = want.n;
+		ask = ask_rewrite_commits(r, &w, a);
+	}
+	sb_reset(&r->err);
+	argv_clear(&want);
+	return ask;
 }
 
 bool ask_trailer_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
-	return ask_commits(r, REWRITE_TRAILER, q, a);
+	struct argv lines = ARGV_INIT;
+	bool ask = !trailer_lines(r, json_get(q, "kind"), json_get(q, "value"),
+				  &lines) &&
+		   ask_commits(r, REWRITE_TRAILER, &lines, q, a);
+
+	sb_reset(&r->err);
+	argv_clear(&lines);
+	return ask;
 }
 
 bool ask_signoff_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 {
-	return ask_commits(r, REWRITE_SIGNOFF, q, a);
+	return ask_commits(r, REWRITE_SIGNOFF, NULL, q, a);
 }
 
 bool ask_stage_file_req(struct repo *r, const struct json_obj *q,

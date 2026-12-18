@@ -978,7 +978,8 @@ A rewrite of commits that are not published asks first when it changes
 more than HEAD: the question names the commit, or how many were chosen,
 and how many commits get new ids. Only the commit under the cursor or
 the marked commits are chosen, never a guess at more. A sign-off or a
-trailer asks for HEAD too. An amend, and any other change to HEAD alone
+trailer asks for HEAD too, and names only the chosen commits that do not
+have it yet: with all of them there is no question, only a note. An amend, and any other change to HEAD alone
 (its lines or its message), goes straight through, unless a remote branch
 that carve.rewritableRemote names has HEAD: then it asks once, naming
 the branch, which needs a force push after.

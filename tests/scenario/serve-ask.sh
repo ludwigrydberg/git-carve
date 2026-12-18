@@ -208,4 +208,22 @@ short_id() {
 }
 serve_asking "{\"op\":\"signoff\",\"commits\":[\"$(full_id HEAD)\",\"$(full_id HEAD~1)\",\"$(full_id HEAD~3)\",\"$(full_id HEAD~4)\"]}"
 has 1 "\"ask\":\"Add your Signed-off-by to 4 commits? 5 commits get new ids\\n* $(short_id HEAD) drv: s5\\n* $(short_id HEAD~1) drv: s4\\n  $(short_id HEAD~2) drv: s3  (only a new id)\\n* $(short_id HEAD~3) drv: same\\n* $(short_id HEAD~4) drv: same\""
+# a commit that has the lines already is not named, and with none
+# that changes there is no question: the request says so
+git commit -q --amend -s --no-edit
+signed=$(git rev-parse HEAD)
+serve_asking "{\"op\":\"signoff\",\"commits\":[\"$(full_id HEAD)\",\"$(full_id HEAD~1)\"]}" \
+	"{\"op\":\"signoff\",\"commits\":[\"$(full_id HEAD)\"]}"
+has 1 "\"ask\":\"Add your Signed-off-by to $(short_id HEAD~1) \\\"drv: s4\\\"? 2 commits get new ids\""
+has 2 '"ok":true'
+[ "$(git rev-parse HEAD)" = "$signed" ] || fail "a signed commit rewritten"
+# without git commit --trailer, which git 2.32 brought
+{ git log -1 --format=%B; echo "Acked-by: A <a@a>"; } |
+	git commit -q --amend -F -
+acked=$(git rev-parse HEAD)
+serve_asking "{\"op\":\"trailer\",\"kind\":\"Acked-by\",\"value\":\"A <a@a>\",\"commits\":[\"$(full_id HEAD)\",\"$(full_id HEAD~2)\"]}" \
+	"{\"op\":\"trailer\",\"kind\":\"Acked-by\",\"value\":\"A <a@a>\",\"commits\":[\"$(full_id HEAD)\"]}"
+has 1 "\"ask\":\"Add the trailer to $(short_id HEAD~2) \\\"drv: s3\\\"? 3 commits get new ids\""
+has 2 '"ok":true'
+[ "$(git rev-parse HEAD)" = "$acked" ] || fail "an acked commit rewritten"
 exit 0

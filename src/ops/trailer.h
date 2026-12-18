@@ -79,6 +79,16 @@ int series_signoff(struct repo *r, const char *base, struct strbuf *msg);
  */
 int commits_signoff(struct repo *r, const char *const *ids, size_t n,
 		    struct strbuf *msg);
+/*
+ * Of the n commits ids, those whose message adding lines changes, as
+ * commits_add_lines would, into out in their order: what a question
+ * before it names. A commit that has them already is left out.
+ */
+int commits_lines_wanted(struct repo *r, const char *const *ids, size_t n,
+			 const struct argv *lines, struct argv *out);
+/* The same for your Signed-off-by, as commits_signoff adds it. */
+int commits_signoff_wanted(struct repo *r, const char *const *ids, size_t n,
+			   struct argv *out);
 
 /*
  * The trailer blocks tidied (trailers_tidy, in the order of
