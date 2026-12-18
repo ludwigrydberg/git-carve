@@ -273,7 +273,7 @@ budget space_unstage "tui Space unstage" 6 "as tui Space"
 budget enter "tui Enter" 9 "git add, two diffs; its undo entry keeps the index tree: after line keys (patches) the history and write-tree, write-tree after; 3 per pause"
 budget undo "tui u" 9 "for-each-ref, diff-tree + update-index, update-ref; the file reloaded"
 budget enter_new "tui Enter (new file)" 8 "as tui Enter; not git ls-tree -r of HEAD"
-budget refresh "tui F5" 10 "everything again, as asked: status, config, upstream, scan, diffs"
+budget refresh "tui F5" 10 "everything again, as asked: status, config, upstream, the series and its published end, scan, diffs"
 budget commit "tui c" 9 "prefix (staged names, their log), git commit, status, the undo entry (list, commit-tree, update-ref; the index tree is HEAD's), the untracked file's diff, the unstaged side of the diff cache; nothing staged, title and series from the status and the cat-file worker"
 budget series_move "tui J" 3
 budget cli_commit_undo "cli undo" 8 "list, cat-file, diff-tree + update-index, update-ref"

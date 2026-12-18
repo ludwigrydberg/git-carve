@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # The commits t offers: the series only, as the Series pane shows it
 # above its divider, not the published commits below it. With every
-# commit published a message says so instead of an empty choice.
+# commit published a message says so instead of an empty choice. F5
+# reads the published end again.
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
@@ -29,12 +30,10 @@ row "drv: base" && fail "the published base offered: $(screen)"
 keys Escape
 wait_gone "which commit?"
 
-# all published: no list, a message
-tui_quit
+# all published, which F5 reads again: no list, a message
 git tag v1
-tui_start
-wait_screen "M a.c"
-tui_focus "Files"
+keys F5
+wait_screen "-- v1 --"
 keys t
 wait_screen "no commit to move into: all of HEAD's history is published"
 # the box says what could not be done in the words of the key

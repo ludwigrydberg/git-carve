@@ -484,19 +484,15 @@ void sv_refresh(bool full)
 		return;
 	}
 	if (full) {
-		/* the upstream may have been set or changed outside */
-		char *up = upstream_of_head(ui.r);
-
-		if (ui.upstream && !strcmp(up, ui.upstream) &&
-		    same_str(ui.upstream_for, ui.branch)) {
-			free(up);
-			full = false; /* as it was, the pane stays */
-		} else {
-			free(ui.upstream);
-			free(ui.upstream_for);
-			ui.upstream = up;
-			ui.upstream_for = ui.branch ? xstrdup(ui.branch) : NULL;
-		}
+		/*
+		 * the upstream may have been set or changed outside, and a
+		 * tag or a push may have moved the published end: the series
+		 * again, the row kept
+		 */
+		free(ui.upstream);
+		free(ui.upstream_for);
+		ui.upstream = upstream_of_head(ui.r);
+		ui.upstream_for = ui.branch ? xstrdup(ui.branch) : NULL;
 	}
 	sb_addf(&spec, "%s^{commit}", s->right);
 	tip = repo_rev(ui.r, spec.buf);
@@ -515,6 +511,9 @@ void sv_refresh(bool full)
 	sv_release();
 	if (sv_open(ui.r, range))
 		msg_repo_err();
+	/* on F5 the row shown stays, loaded again where it is past the rest */
+	if (full && sel >= sv_rows())
+		sv_load(sel + 1 - sv_rows());
 	s->sel = sel < sv_rows() ? sel : sv_rows() ? sv_rows() - 1 : 0;
 	s->follow = follow;
 	free(range);
