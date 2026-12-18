@@ -63,20 +63,26 @@ wait_screen "Commit HEAD: d.c  [all files]"
 keys J
 wait_screen "Commit ~1: "
 
-# the view of one file: a dim row for the next file, which j opens
+# the view of one file: a row for the next file names } and its place,
+# the first file's row before it names the last (wrap). j stays in the
+# file and only } and { leave it
 keys g D
 wait_screen "one file"
 # a commit shown again starts at its first file
 tui_focus "Commit ~1: a.c  file 1/3"
 wait_active "Commit ~1: a.c  file 1/3"
-wait_screen "next: b.c (2/3)"
-screen | grep -q 'previous:' && fail "a row before the first file: $(screen)"
+wait_screen "v }  2/3  b.c"
+wait_screen "^ {  3/3  c.c  (wrap)"
 keys G j
-wait_active "Commit ~1: b.c  file 2/3"
-wait_screen "previous: a.c (1/3)"
-wait_screen "next: c.c (3/3)"
-# k at its first row goes back to the end of a.c
-keys g g k
+wait_screen "the end of the file: } opens the next one"
 wait_active "Commit ~1: a.c  file 1/3"
-wait_cursor 'a line 9'
+keys '}'
+wait_active "Commit ~1: b.c  file 2/3"
+wait_screen "^ {  1/3  a.c"
+wait_screen "v }  3/3  c.c"
+keys g g k
+wait_screen "the start of the file: { opens the one before"
+wait_active "Commit ~1: b.c  file 2/3"
+keys '{'
+wait_active "Commit ~1: a.c  file 1/3"
 tui_quit

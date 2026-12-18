@@ -6,6 +6,7 @@
 #include "ui/view/state.h"
 #include "read/linemap.h"
 #include "ui/base/text.h"
+#include "ui/base/keys.h"
 #include "ui/actions/nav.h"
 #include "ui/view/dpload.h"
 #include "ui/view/items.h"
@@ -351,25 +352,45 @@ static void draw_all_files(struct dpane *dp, long k, bool active)
 	draw_following(dp, k, dp->lead + used);
 }
 
-/*
- * In the view of one file, a dim row that names the file before or after
- * it in its section, which k or j at the edge of the diff opens.
- */
-static void draw_neighbour(int y, const struct dpane *dp, long k, int dir)
+/* The entry at the far end of k's section in direction dir, or k. */
+static long far_entry(long k, int dir)
 {
+	long n;
+
+	while ((n = next_entry(k, dir)) >= 0)
+		k = n;
+	return k;
+}
+
+/*
+ * In the view of one file, a row that names the file before or after it
+ * in its section and the key that opens it, past the last file the first
+ * (wrap). It is no row of the diff: the cursor stays in the file.
+ */
+static void draw_neighbour(int y, const struct dpane *dp, long k, int dir,
+			   bool wrap)
+{
+	bool arrows = ui.cfg.utf8 && !ui.cfg.ascii_lines;
+	attr_t a = ui.cfg.color ? A_DIM : A_REVERSE;
+	struct strbuf key = STRBUF_INIT;
 	char buf[1100];
 	size_t at, of;
 	int i;
 
 	file_place(ui.items[k].sec, &at, &of);
-	snprintf(buf, sizeof(buf), " %s: %s (%zu/%zu) ",
-		 dir > 0 ? "next" : "previous", item_path((size_t)k),
-		 at + (dir > 0 ? 1 : 0) - (dir < 0 ? 1 : 0), of);
-	attron(A_DIM);
+	keys_subst(&ui.keys, dir > 0 ? "{next-file}" : "{prev-file}", &key,
+		   false);
+	snprintf(buf, sizeof(buf), " %s %s  %zu/%zu  %s%s ",
+		 dir > 0 ? (arrows ? "\xe2\x96\xbc" : "v") :
+			   (arrows ? "\xe2\x96\xb2" : "^"),
+		 key.buf, wrap ? (dir > 0 ? 1 : of) : at + (size_t)dir, of,
+		 item_path((size_t)k), wrap ? "  (wrap)" : "");
+	sb_release(&key);
+	attron(a);
 	for (i = 0; i < dp->w; i++)
 		mvaddch(y, dp->x + i, line_ch(ACS_HLINE, '-'));
 	puts_at(y, dp->x + 2, dp->w - 4, buf);
-	attroff(A_DIM);
+	attroff(a);
 }
 
 void draw_diff(struct dpane *dp, bool active)
@@ -379,6 +400,7 @@ void draw_diff(struct dpane *dp, bool active)
 					 SEC_UNSTAGED;
 	long k = section_entry(sec), prev, next;
 	int y = dp->y, h = dp->h, used;
+	bool wrap_prev = false, wrap_next = false;
 
 	if (dp->h <= 0)
 		return;
@@ -389,15 +411,24 @@ void draw_diff(struct dpane *dp, bool active)
 	dp->lead = 0;
 	prev = k >= 0 ? next_entry(k, -1) : -1;
 	next = k >= 0 ? next_entry(k, 1) : -1;
+	/* { and } go round: the first file's previous is the last one */
+	if (k >= 0 && prev < 0 && far_entry(k, 1) != k) {
+		prev = far_entry(k, 1);
+		wrap_prev = true;
+	}
+	if (k >= 0 && next < 0 && far_entry(k, -1) != k) {
+		next = far_entry(k, -1);
+		wrap_next = true;
+	}
 	/* the row of the file before while the view is at the top */
 	if (prev >= 0 && h > 2 && dp->top == 0 && dp->cur + 2 < (size_t)h) {
-		draw_neighbour(y++, dp, prev, -1);
+		draw_neighbour(y++, dp, prev, -1, wrap_prev);
 		h--;
 	}
 	follow_cursor(dp, h, next >= 0);
 	used = draw_rows(dp, y, h, active);
 	if (next >= 0 && used < h)
-		draw_neighbour(y + used, dp, next, 1);
+		draw_neighbour(y + used, dp, next, 1, wrap_next);
 }
 
 bool cursor_has_pair(void)

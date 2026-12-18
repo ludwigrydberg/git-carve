@@ -1,0 +1,119 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# One file at a time: no motion leaves the file, a burst of j or k
+# included. Only } and { open the next and the previous file and go
+# round, and the rows at the file's real ends say so, with the key and
+# the place, (wrap) past the last file. The middle of a long file has
+# none, a short file both, an only file none. All files (gD) still go on
+# from file to file. At 80x24, 120x40 and 60x20, with arrows in UTF-8,
+# ^ and v without it or with carve.asciiLines, and reverse without
+# colours.
+. "$(dirname "$0")/../lib-tmux.sh"
+CARVE_TEST_LAYOUT=default
+new_repo
+
+echo a >a.c
+i=1
+while [ $i -le 80 ]; do echo "b $i"; i=$((i + 1)); done >b.c
+echo c >c.c
+commit_all base
+git config carve.allFiles false
+echo a2 >>a.c
+sed 's/^b /B /' b.c >b.new && mv b.new b.c
+echo c2 >>c.c
+state0=$(state)
+
+# onefile_burst <key> <n>: n keys sent at once, queued before the first
+# is read, as a held key
+onefile_burst() {
+	_s=
+	_i=0
+	while [ $_i -lt "$2" ]; do _s=$_s$1; _i=$((_i + 1)); done
+	tmux -L "$TMUX_SOCK" send-keys -t t -l "$_s"
+	wait_idle
+}
+
+for size in 80x24 120x40 60x20; do
+	TUI_W=${size%x*}
+	TUI_H=${size#*x}
+	tui_start
+	wait_screen "Series: work tree"
+	keys 3
+	wait_active "a.c"
+	# a short file: both rows, the one before it the last file (wrap)
+	wait_screen "v }  2/3  b.c"
+	wait_screen "^ {  3/3  c.c  (wrap)"
+	onefile_burst j 30
+	wait_active "a.c"
+	wait_screen "the end of the file: } opens the next one"
+	onefile_burst k 30
+	wait_active "a.c"
+	# the long file: the row before it at its top only
+	keys '}'
+	wait_active "b.c"
+	wait_screen "^ {  1/3  a.c"
+	screen | grep -q 'v }  3/3' && fail "$size: next row at the top: $(screen)"
+	keys C-d C-d
+	wait_idle
+	screen | grep -q -E '\^ \{|v \}' && fail "$size: a row in the middle: $(screen)"
+	# held j, PgDn and G stay in it, the next row at its bottom
+	onefile_burst j 200
+	wait_active "b.c"
+	wait_screen "v }  3/3  c.c"
+	keys NPage G
+	wait_active "b.c"
+	keys g g PPage
+	wait_active "b.c"
+	# the last file: the row after it is the first (wrap)
+	keys '}'
+	wait_active "c.c"
+	wait_screen "v }  1/3  a.c  (wrap)"
+	keys '}'
+	wait_active "a.c"
+	wait_screen "from the first file"
+	keys '{'
+	wait_active "c.c"
+	[ "$(state)" = "$state0" ] || fail "$size: navigation changed something"
+	# all files: j at the end goes on into the next file as before
+	keys g D
+	wait_screen "[all files]"
+	keys '{' G j
+	wait_active "c.c"
+	keys g D
+	wait_gone "[all files]"
+	tui_quit
+done
+
+# arrows in UTF-8, ^ and v with carve.asciiLines, reverse without colours
+TUI_W=80
+TUI_H=24
+TUI_LOCALE=C.UTF-8
+tui_start
+keys 3
+wait_screen "▼ }  2/3  b.c"
+wait_screen "▲ {  3/3  c.c  (wrap)"
+tui_quit
+git config carve.asciiLines true
+tui_start
+keys 3
+wait_screen "v }  2/3  b.c"
+tui_quit
+git config --unset carve.asciiLines
+TUI_LOCALE=C
+TUI_TERM=vt100
+tui_start
+keys 3
+wait_screen "v }  2/3  b.c"
+tmux -L "$TMUX_SOCK" capture-pane -p -e -t t | grep -F 'v }  2/3' |
+	grep -q "$(printf '\033')\\[[0-9;]*7m" || fail "not in reverse without colours"
+tui_quit
+TUI_TERM=screen
+
+# an only file: no rows
+git checkout -q -- b.c c.c
+tui_start
+keys 3
+wait_active "a.c"
+screen | grep -q -E '\^ \{|v \}' && fail "rows for an only file: $(screen)"
+tui_quit
+exit 0

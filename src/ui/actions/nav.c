@@ -61,9 +61,16 @@ void move_cursor(long delta)
 	if (!dp->nrows)
 		return;
 	c = (long)dp->cur + delta;
+	/* one file at a time: only { and } leave it (all files: on into it) */
 	if (labs(delta) < TO_END && (c < 0 || c >= (long)dp->nrows) &&
-	    cross_file(c < 0 ? -1 : 1))
+	    ui.all_files && cross_file(c < 0 ? -1 : 1))
 		return;
+	if (labs(delta) < TO_END &&
+	    dp->cur == (size_t)(c < 0 ? 0 : (long)dp->nrows - 1))
+		set_msg(false, c < 0 ? "the start of the file: {prev-file} "
+				       "opens the one before" :
+				       "the end of the file: {next-file} opens "
+				       "the next one");
 	if (c < 0)
 		c = 0;
 	if (c >= (long)dp->nrows)
@@ -352,7 +359,8 @@ static void place_crossed(struct dpane *dp, int dir, int row)
 /*
  * With all files shown, moving past the end of a file goes on into the
  * next one, and past its start into the end of the one before. Returns
- * false when the cursor stays in the file.
+ * false when the cursor stays in the file. One file at a time it never
+ * crosses (move_cursor).
  */
 static bool cross_file(int dir)
 {

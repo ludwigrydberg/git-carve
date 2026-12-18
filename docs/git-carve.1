@@ -582,11 +582,20 @@ a section or of the commit shown one after another again, as at the
 start
 .RB ( carve.allFiles ).
 A commit's diffs come from one git for the whole commit.
-With one file shown, a dim row above and below the diff names the file
-before and after it, and
-.BR j " and " k
-past the edge of the diff open it.
-Each file starts with a bar with its status,
+With one file shown, no motion leaves the file: the cursor stops at its
+first and last line, and only
+.BR } " and " {
+open the next and the previous file, going round after the last. A row
+at the real ends of the file names the file there, the key and its
+place, as "\(da }  5/12  irq.c", with (wrap) where
+.B }
+or
+.B {
+goes round. The middle of a long file has no such row, an only file
+none. With ASCII lines or without UTF-8 the arrows are ^ and v, and
+without colours the row is in reverse video. The rows are no lines of
+the diff: the cursor never stands on one.
+With all files shown, each file starts with a bar with its status,
 path and how many lines it adds and removes. Moving past the end of a
 file goes on into the next one and the Files cursor follows, and the
 keys act on the file the cursor is in.
