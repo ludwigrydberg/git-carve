@@ -108,6 +108,7 @@ struct ov_hook {
 	const char *foot; /* what the footer says it does */
 	long (*fn)(void *ctx, size_t cur, char *note, size_t sz);
 	void *ctx;
+	const char *note; /* the footer's note when the list opens, or NULL */
 };
 
 static long list_overlay(const char *title, char *const *lines, size_t n,
@@ -133,7 +134,7 @@ static long filter_typed(void *ctx, size_t cur, char *note, size_t sz)
 long pick_filtered(const char *title, char *const *lines, size_t n,
 		   bool keep_last)
 {
-	struct ov_hook hook = { '/', "/: filter", filter_typed, NULL };
+	struct ov_hook hook = { '/', "/: filter", filter_typed, NULL, NULL };
 	char **shown = xcalloc(n + 1, sizeof(*shown));
 	size_t *at = xcalloc(n + 1, sizeof(*at));
 	char filter[256] = "", was[256] = "";
@@ -257,6 +258,22 @@ static void draw_title(const char *title, int y, int x, int w)
 	sb_release(&t);
 }
 
+/* The zoom key as bound ("o"), for the footer. */
+static void zoom_key_name(char *buf, size_t sz)
+{
+	struct strbuf zk = STRBUF_INIT;
+
+	keys_subst(&ui.keys, "{zoom}", &zk, false);
+	snprintf(buf, sz, "%s", sb_str(&zk));
+	sb_release(&zk);
+}
+
+/* The footer's note when a list opens: the hook's, if any. */
+static void open_note(const struct ov_hook *hook, char *note, size_t sz)
+{
+	snprintf(note, sz, "%s", hook && hook->note ? hook->note : "");
+}
+
 static long list_overlay(const char *title, char *const *lines, size_t n,
 			 size_t cur, enum ov_mode mode, const char *verb,
 			 line_paint_fn paint, const struct ov_hook *hook)
@@ -268,16 +285,10 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 
 	if (!n)
 		return -1;
-	{
-		struct strbuf zk = STRBUF_INIT;
-
-		/* the zoom key as bound ("o") */
-		keys_subst(&ui.keys, "{zoom}", &zk, false);
-		snprintf(zoom_key, sizeof(zoom_key), "%s", sb_str(&zk));
-		sb_release(&zk);
-	}
+	zoom_key_name(zoom_key, sizeof(zoom_key));
 	if (cur >= n)
 		cur = n - 1;
+	open_note(hook, note, sizeof(note));
 	for (;;) {
 		enum action act;
 		int rows;
@@ -416,7 +427,7 @@ static int blame_suggest(struct blame_count **v, size_t *n, int *total)
 				ui.path ? ui.path : "the file");
 	if (dp != active_dp() || dp == &ui.dp[1])
 		sel_clear(dp->fd);
-	return blame_change(ui.r, dp->fd, v, n, total);
+	return blame_change(ui.r, dp->fd, true, v, n, total);
 }
 
 /*
@@ -449,7 +460,9 @@ static long blame_key(void *ctx, size_t cur, char *note, size_t sz)
 				res = (long)k;
 				break;
 			}
-	if (res < 0)
+	if (res < 0 && n && !strcmp(v[0].id, BLAME_PUBLISHED))
+		snprintf(note, sz, "b: the lines come from published history");
+	else if (res < 0)
 		snprintf(note, sz,
 			 "b: the lines come from %.7s, not in this "
 			 "list",
@@ -467,6 +480,35 @@ static long blame_key(void *ctx, size_t cur, char *note, size_t sz)
 }
 
 /*
+ * Where the f and t pickers of bp open: on the commit of the list that
+ * all the lines come from, true with *k its row and a note saying so.
+ * False, quietly, when git blame names none of the list, or several.
+ */
+static bool blame_start(const struct blame_pick *bp, long *k, char *note,
+			size_t sz)
+{
+	struct blame_count *v = NULL;
+	bool found = false;
+	size_t n = 0, i;
+	int total = 0;
+
+	if (blame_suggest(&v, &n, &total)) {
+		sb_reset(&ui.r->err);
+		return false;
+	}
+	for (i = 0; n == 1 && !found && i < bp->n; i++)
+		found = !strcmp(bp->ids[i], v[0].id);
+	if (found) {
+		*k = (long)i - 1;
+		snprintf(note, sz,
+			 "b: %s from this commit  Enter: choose  Esc: cancel",
+			 total == 1 ? "the line comes" : "the lines come");
+	}
+	blame_counts_free(v, n);
+	return found;
+}
+
+/*
  * A commit of rev's history chosen from a list, the cursor on sel (a full
  * id) when it is listed. With blame, b finds the commit of the lines of
  * the change (blame_suggest). Returns its id, or NULL on Esc.
@@ -474,12 +516,13 @@ static long blame_key(void *ctx, size_t cur, char *note, size_t sz)
 char *pick_commit_sel(const char *title, const char *rev, const char *sel,
 		      bool blame)
 {
+	struct ov_hook hook = { 'b', "b: blame", blame_key, NULL, NULL };
 	char **ids = NULL, **lines = NULL, *res = NULL;
 	size_t n = 0, alloc = 0, alloc2 = 0, len, i;
 	struct strbuf out = STRBUF_INIT;
 	const char *pos, *end, *l;
 	struct blame_pick bp;
-	struct ov_hook hook = { 'b', "b: blame", blame_key, &bp };
+	char first[96] = "";
 	long k;
 
 	if (repo_recent_commits(ui.r, rev, SERIES_MAX, &out) || !out.len) {
@@ -506,6 +549,10 @@ char *pick_commit_sel(const char *title, const char *rev, const char *sel,
 			k = (long)i;
 	bp.ids = ids;
 	bp.n = n;
+	hook.ctx = &bp;
+	/* on the commit the lines come from, where blame names one */
+	if (blame && !sel && blame_start(&bp, &k, first, sizeof(first)))
+		hook.note = first;
 	k = list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL, NULL,
 			 blame ? &hook : NULL);
 	if (k >= 0 && (size_t)k < n)

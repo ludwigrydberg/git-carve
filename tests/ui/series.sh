@@ -66,7 +66,11 @@ tui_focus "Unstaged: a.c"
 wait_active "Unstaged: a.c"
 keys : o 2 Enter v j t
 wait_screen "Move 2 lines of a.c into which commit?"
-keys j j j Enter
+# it opens on the commit that added the line they change
+wait_screen "b: the line comes from this commit"
+screen | grep -q -E '>[0-9a-f]{7,} C2: add a and b' ||
+	fail "picker not on C2: $(screen)"
+keys Enter
 wait_screen 'new ids'
 # the commit is past the rows loaded in the Series pane: git says its
 # subject and how many commits get new ids

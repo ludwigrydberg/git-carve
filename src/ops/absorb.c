@@ -207,7 +207,7 @@ static void plan_file(struct repo *r, const struct fdiff *fd, const char *path,
 
 	for (h = 0; h < fd->nhunks; h++)
 		hunk_range(&fd->hunks[h], nlines, &br[h], &why[h]);
-	failed = blame_file(r, path, br, fd->nhunks, NULL, NULL) != 0;
+	failed = blame_file(r, path, br, fd->nhunks, false, NULL, NULL) != 0;
 	for (h = 0; h < fd->nhunks; h++) {
 		const struct hunk *hk = &fd->hunks[h];
 		struct absorb_hunk *ah;

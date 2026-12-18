@@ -1,8 +1,11 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# b in the commit pickers of f and t moves the cursor to the commit that
-# last touched the lines of the change (for an added line, the lines it
-# replaces), and the footer says what it found. Enter takes it.
+# The commit pickers of f and t open on the commit that last touched the
+# lines of the change (for an added line, the lines it replaces) where
+# git blame names one commit of the list, and the footer says so. b
+# moves the cursor there again. Lines of published history name none:
+# the picker opens on HEAD, and b says where they come from. Enter takes
+# the commit.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -33,11 +36,13 @@ wait_screen "M b.c"
 tui_focus "Unstaged:"
 keys : o1 Enter v j f
 wait_screen "A fixup! commit for which commit?"
-wait_screen "b: blame"
-picked "drv: add d"
+picked "drv: add b"
+wait_screen "b: the line comes from this commit  Enter: choose  Esc: cancel"
+# b after a move finds it again
+keys k
+picked "drv: add c"
 keys b
 picked "drv: add b"
-wait_screen "b: the line comes from this commit"
 keys Enter
 wait_screen 'fixup! commit for "drv: add b" made'
 [ "$(git log -1 --format=%s)" = "fixup! drv: add b" ] ||
@@ -54,13 +59,26 @@ done
 wait_screen "M c.c"
 keys t
 wait_screen "Move all changes of c.c into which commit?"
-picked "fixup! drv: add b"
-keys b
 picked "drv: add c"
+wait_screen "b: the line comes from this commit"
 keys Enter
 answer_rewrite
 wait_screen 'moved all changes of c.c into "drv: add c"'
 [ "$(git show HEAD~2:c.c)" = C ] || fail "t content: $(git log --stat)"
 [ "$(git log -1 --format=%s HEAD~2)" = "drv: add c" ] || fail "t target"
 [ -z "$(git status --porcelain)" ] || fail "left: $(git status --porcelain)"
+
+# a line of published history: on HEAD, and b says so
+git tag v0 "$(git rev-list --max-parents=0 HEAD)"
+printf 'A\n' >a.c
+keys r
+wait_screen "M a.c"
+keys t
+wait_screen "Move all changes of a.c into which commit?"
+picked "fixup! drv: add b"
+keys b
+wait_screen "b: the lines come from published history"
+picked "fixup! drv: add b"
+keys Escape
+wait_gone "which commit?"
 tui_quit

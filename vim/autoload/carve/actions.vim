@@ -824,18 +824,32 @@ export def Abort()
   endif
 enddef
 
-# The commits of the series in a menu, the shown one first under the
-# cursor. Done gets the id chosen.
-def PickCommit(title: string, Done: func)
+# The commits of the series in a menu, under the cursor the commit at
+# (the one the lines come from) where given, else the shown one. Done
+# gets the id chosen.
+def PickCommit(title: string, Done: func, at = '')
   var st = state.S()
   var cs = st.series.commits
   if empty(cs)
     Err('no commits in the series')
     return
   endif
-  var cur = max([index(mapnew(copy(cs), (_, c) => c.id), st.commit) + 1, 1])
-  edit.Pick(title, mapnew(copy(cs), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject)),
+  var ids = mapnew(copy(cs), (_, c) => c.id)
+  var cur = max([index(ids, index(ids, at) >= 0 ? at : st.commit) + 1, 1])
+  edit.Pick(title, mapnew(copy(cs), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject)
+      .. (c.id == at ? '  (the lines come from it)' : '')),
     cur, (n) => Done(cs[n - 1].id))
+enddef
+
+# The commit the unstaged lines of sel ([[path, sel]], one file) come
+# from where git blame names one, as the TUI's t and f pickers open on
+# it, else ''.
+def Blamed(sel: list<list<string>>): string
+  if len(sel) != 1
+    return ''
+  endif
+  var a = state.Quiet({op: 'blame', path: sel[0][0], sel: sel[0][1]})
+  return a.ok && len(get(a, 'commits', [])) == 1 ? a.commits[0].id : ''
 enddef
 
 # How many changed lines a selection (n12,o7,n20-22) names, counted as
@@ -915,7 +929,7 @@ export def FixupTo(visual: bool)
   endif
   PickCommit('Move ' .. Scope(sel) .. ' into which commit?', (id) => {
     Run([extend(copy(req), {commit: id})])
-  })
+  }, Blamed(sel))
 enddef
 
 # t on a commit's lines: into another commit of the series, or a new one
@@ -962,6 +976,7 @@ export def Fixup(visual: bool)
   var st = state.S()
   var staged = !empty(filter(copy(st.rows), (_, r) => r.kind == 'staged' && has_key(r, 'path')))
   var first: list<dict<any>> = []
+  var at = ''
   if !staged
     if Pane() != 'diff' || st.dkind != 'unstaged'
       Err('f makes a fixup! commit of what is staged, or of unstaged lines')
@@ -972,10 +987,11 @@ export def Fixup(visual: bool)
       return
     endif
     first = [Lines('stage', sel)]
+    at = Blamed(sel)
   endif
   PickCommit('A fixup! commit for', (id) => {
     Run(first + [{op: 'fixup', commit: id}])
-  })
+  }, at)
 enddef
 
 # F: an amend! commit with a new message for a commit, written in the

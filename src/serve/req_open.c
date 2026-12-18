@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MIT
 /*
- * What E opens from a commit: where one of its lines is in the work tree,
- * for Vim to open with :edit +N.
+ * Where things open. E from a commit: where one of its lines is in the
+ * work tree, for Vim to open with :edit +N. The t and f pickers: on the
+ * commit the lines come from.
  */
 #include "serve/requests.h"
 #include "read/diffload.h"
 #include "read/linemap.h"
+#include "read/selection.h"
 #include "shared/cdiff.h"
+#include "ops/blame.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -61,5 +64,48 @@ int req_place(struct repo *r, const struct json_obj *q, struct strbuf *out)
 		fdiff_free(fd);
 	free(fd);
 	sb_release(&note);
+	return rc;
+}
+
+/*
+ * blame: the commits the unstaged lines sel of path come from, as the t
+ * and f pickers open on them, most lines first: commits, each with id and
+ * lines, and total. The blame stops at published history, whose lines
+ * have the id "published".
+ */
+int req_blame(struct repo *r, const struct json_obj *q, struct strbuf *out)
+{
+	const char *path = need_path(r, q, "path"), *sel = json_get(q, "sel");
+	struct strbuf err = STRBUF_INIT;
+	struct blame_count *v = NULL;
+	struct fdiff *fd = NULL;
+	int total = 0, rc = -1;
+	size_t n = 0, i;
+
+	if (!path || load_diff(r, path, false, &fd))
+		goto out;
+	if (!fd) {
+		repo_err(r, "%s: no changes", path);
+		goto out;
+	}
+	if (sel && *sel && sel_apply(fd, sel, &err) < 0) {
+		repo_err(r, "%s", err.buf);
+		goto out;
+	}
+	if (blame_change(r, fd, true, &v, &n, &total))
+		goto out;
+	sb_adds(out, ",\"commits\":[");
+	for (i = 0; i < n; i++) {
+		sb_adds(out, i ? ",{\"id\":" : "{\"id\":");
+		json_add_str(out, v[i].id, strlen(v[i].id));
+		sb_addf(out, ",\"lines\":%d}", v[i].n);
+	}
+	sb_addf(out, "],\"total\":%d", total);
+	rc = 0;
+out:
+	blame_counts_free(v, n);
+	fdiff_free(fd);
+	free(fd);
+	sb_release(&err);
 	return rc;
 }

@@ -15,7 +15,7 @@ serve_fn req_files, req_status, req_series, req_commit_files, req_diff,
 void add_files(struct strbuf *out, const struct file_status *fs, size_t n);
 
 /* req_open.c, what E opens */
-serve_fn req_place;
+serve_fn req_place, req_blame;
 
 /* req_ask.c, the questions before an operation (ops/ask.h) */
 typedef bool ask_fn(struct repo *r, const struct json_obj *q, struct strbuf *a);

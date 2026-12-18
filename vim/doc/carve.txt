@@ -111,7 +111,9 @@ lines of a commit are edited one file at a time, in a buffer. The
 server asks what the TUI asks, with its words (before a split, gi, Enter
 on more than 100 files, O and T on a whole file, t during a split, u when
 things moved on since, and after a move that conflicts with a commit
-of the series), and the plugin puts the questions to you. Before a
+of the series), and the plugin puts the questions to you. The menus
+of t and f open on the commit the lines of one file come from where
+git blame names one, its row marked "(the lines come from it)". Before a
 rewrite of more than three marked commits, a line under the question
 for each commit that gets a new id marks those chosen with *.
 

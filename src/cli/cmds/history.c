@@ -291,7 +291,7 @@ int cmd_blame(struct repo *r, int argc, char **argv)
 		repo_err(r, "%s", err.buf);
 		goto out;
 	}
-	if (blame_change(r, fd, &v, &n, &total))
+	if (blame_change(r, fd, false, &v, &n, &total))
 		goto out;
 	ids = xcalloc(n + 1, sizeof(*ids));
 	for (i = 0; i < n; i++)

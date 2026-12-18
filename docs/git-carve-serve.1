@@ -312,6 +312,25 @@ and
 first line the commit changes, without a commit the first line the
 work tree changes.
 .TP
+.B blame
+The commits the unstaged lines
+.B sel
+of
+.B path
+come from (all its changed lines without
+.BR sel ),
+as the pickers of t and f open on them, answered as
+.B commits
+(each with
+.B id
+and
+.BR lines ,
+most lines first) and
+.BR total .
+For an added line it takes the removed lines of its block. The blame
+stops at published history, whose lines have the id
+.BR published .
+.TP
 .B show
 .BR files :
 the diff of

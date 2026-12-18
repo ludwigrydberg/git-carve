@@ -7,6 +7,7 @@
 #include "read/diff.h"
 #include "base/spawn.h"
 #include "base/config.h"
+#include "shared/publish.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -39,11 +40,33 @@ static void count_commit(struct blame_count **v, size_t *n, size_t *alloc,
 	(*v)[(*n)++].n = 1;
 }
 
-int blame_file(struct repo *r, const char *path, struct blame_range *v,
-	       size_t n, struct blame_count **cnt, size_t *ncnt)
+/*
+ * The commits of git blame --porcelain output out that are boundaries, in
+ * bnd. "boundary" follows the first header of such a commit only.
+ */
+static void boundaries(const struct strbuf *out, struct argv *bnd)
 {
+	const char *pos = sb_str(out), *end = pos + out->len, *l;
+	char id[41] = "";
+	size_t len;
+
+	while ((l = next_line(&pos, end, &len))) {
+		/* a header is "<40 hex> <orig> <final> ..." */
+		if (len > 40 && l[40] == ' ' &&
+		    strspn(l, "0123456789abcdef") == 40) {
+			memcpy(id, l, 40);
+			id[40] = '\0';
+		} else if (len == 8 && !memcmp(l, "boundary", 8) && *id) {
+			argv_push(bnd, id);
+		}
+	}
+}
+
+int blame_file(struct repo *r, const char *path, struct blame_range *v,
+	       size_t n, bool series, struct blame_count **cnt, size_t *ncnt)
+{
+	struct argv a = ARGV_INIT, bnd = ARGV_INIT;
 	struct strbuf out = STRBUF_INIT;
-	struct argv a = ARGV_INIT;
 	const char *pos, *end, *l;
 	size_t len, i, any = 0;
 	size_t calloc_ = 0;
@@ -65,9 +88,16 @@ int blame_file(struct repo *r, const char *path, struct blame_range *v,
 		argv_clear(&a);
 		return 0;
 	}
-	argv_pushl(&a, "HEAD", "--", path, NULL);
+	argv_push(&a, "HEAD");
+	if (series) {
+		argv_push(&a, "--not");
+		publish_args(r, &a);
+	}
+	argv_pushl(&a, "--", path, NULL);
 	rc = run_git(&a, NULL, &out, NULL);
 	argv_clear(&a);
+	if (series && !rc)
+		boundaries(&out, &bnd);
 	pos = sb_str(&out);
 	end = pos + out.len;
 	while (!rc && (l = next_line(&pos, end, &len))) {
@@ -90,6 +120,10 @@ int blame_file(struct repo *r, const char *path, struct blame_range *v,
 			continue;
 		memcpy(id, l, 40);
 		id[40] = '\0';
+		/* a line of published history, from its first commit or older */
+		for (k = 0; k < bnd.n; k++)
+			if (!strcmp(bnd.v[k], id))
+				snprintf(id, sizeof(id), "%s", BLAME_PUBLISHED);
 		for (i = 0; i < n; i++)
 			if (v[i].a && final >= v[i].a && final <= v[i].b)
 				add_commit(&v[i], id);
@@ -97,6 +131,7 @@ int blame_file(struct repo *r, const char *path, struct blame_range *v,
 			count_commit(cnt, ncnt, &calloc_, id);
 	}
 	sb_release(&out);
+	argv_clear(&bnd);
 	return rc ? -1 : 0;
 }
 
@@ -118,7 +153,7 @@ static int by_lines(const void *a, const void *b)
 	return strcmp(x->id, y->id);
 }
 
-int blame_change(struct repo *r, const struct fdiff *fd,
+int blame_change(struct repo *r, const struct fdiff *fd, bool series,
 		 struct blame_count **out, size_t *nout, int *nlines)
 {
 	bool *rm = NULL, *near = NULL, *use, any_sel = false;
@@ -220,7 +255,7 @@ int blame_change(struct repo *r, const struct fdiff *fd,
 		repo_err(r, "no lines around the change to blame");
 		goto out;
 	}
-	if (blame_file(r, fd->old_path, br, nbr, out, nout)) {
+	if (blame_file(r, fd->old_path, br, nbr, series, out, nout)) {
 		blame_counts_free(*out, *nout);
 		*out = NULL;
 		*nout = 0;

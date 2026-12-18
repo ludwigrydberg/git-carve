@@ -525,9 +525,10 @@ Fixup-to ("to"). Move the selected lines (Unstaged pane), everything
 staged (Staged pane) or the selected file into an older commit chosen
 from a list, at once. The commits above are replayed. The list, the
 question and the result say what moves: how many lines of which file,
-all changes of a file, or what is staged. In the list,
+all changes of a file, or what is staged. The list opens on the commit
+that last touched the lines where git blame names one, and
 .B b
-goes to the commit that last touched the lines (see
+goes there again (see
 .BR f ).
 .TP
 .B o
@@ -653,7 +654,9 @@ or for HEAD when none is shown. The commits above it are replayed.
 Make a
 .B fixup!
 commit for a commit chosen from a list. The list starts on the commit
-shown in the Series pane. The fixup holds what is staged. With nothing
+the lines of the change come from where git blame names one commit of
+it, the footer saying so, else on the commit shown in the Series pane.
+The fixup holds what is staged. With nothing
 staged it takes the selected lines (Unstaged pane) or the selected file
 (Files pane), staged once the commit is chosen. Nothing is rewritten.
 The fixups are squashed into their commits later
@@ -664,9 +667,10 @@ In the list,
 and says how many of them come from it. It runs
 .B "git blame \-M"
 of HEAD once, on the removed lines, the lines an added line replaces, or
-the lines around an insertion. It blames the selected lines of the file
-shown, else its whole change, or with something staged the file's
-staged change.
+the lines around an insertion, and stops at published history, whose
+lines it names as such. It blames the selected lines of the file shown,
+else its whole change, or with something staged the file's staged
+change.
 .TP
 .B F
 Make an
