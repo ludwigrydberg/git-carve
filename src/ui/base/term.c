@@ -39,7 +39,8 @@ static void draw_question(const struct strbuf *fit, int n)
 }
 
 /*
- * The question at the bottom of the screen, and the key that answers it.
+ * The question at the bottom of the screen, and the key that answers it,
+ * over the screen drawn again so that no list it follows stays in view.
  * A resize draws the screen and the question again and waits on. While
  * the terminal is too narrow for the question, its words whole and its
  * answer keys, only Esc, a no, answers.
@@ -51,6 +52,8 @@ static int ask_key(const char *question)
 	int c, n;
 
 	keys_subst(&ui.keys, question, &q, false);
+	if (ui.redraw)
+		ui.redraw();
 	for (;;) {
 		n = fit_question(sb_str(&q), COLS, QUESTION_LINES, &fit);
 		shown = n > 0 && n < LINES;
