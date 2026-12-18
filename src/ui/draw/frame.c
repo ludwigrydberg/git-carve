@@ -236,8 +236,11 @@ struct bar_key {
 		ACT_NONE, NULL \
 	}
 
-/* Series on the work tree, and on a commit */
-static const struct bar_key bar_tree[] = { { ACT_PANE_DIFF, "diff" },
+/*
+ * Series on the work tree, and on a commit. From the work tree row a key
+ * takes all changes of the file, so the bar says how to choose lines.
+ */
+static const struct bar_key bar_tree[] = { { ACT_PANE_DIFF, "select lines" },
 					   { ACT_PANE_FILES, "files" },
 					   { ACT_COMMIT, "commit" },
 					   { ACT_UNDO, "undo" },

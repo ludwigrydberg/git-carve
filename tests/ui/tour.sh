@@ -34,7 +34,7 @@ tour() {
 	wait_screen "Series: work tree"
 	wait_screen "+    if (raw < 0) return -1;"
 	wait_screen "+    /* Convert tenths to degrees. */"
-	wait_screen " 3: diff  4: files"
+	wait_screen " 3: select lines  4: files"
 
 	# the diff, the cursor on the guard
 	keys 3

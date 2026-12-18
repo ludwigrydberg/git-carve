@@ -38,7 +38,7 @@ for size in 80x24 120x40; do
 	tui_start
 	wait_screen "Series"
 	focus_bar 1 "Series: work tree" \
-		"3: diff  4: files  c: commit  u: undo  ?: keys"
+		"3: select lines  4: files  c: commit  u: undo  ?: keys"
 	focus_bar 4 "Files" \
 		"Enter: stage file  d: discard file  3: diff  u: undo  ?: keys"
 	keys k
@@ -90,6 +90,6 @@ git config carve.keys.focus-diff F3
 TUI_W=80 TUI_H=24 tui_start
 wait_screen "Series"
 focus_bar 1 "Series: work tree" \
-	"F3: diff  4: files  c: commit  U: undo  ?: keys"
+	"F3: select lines  4: files  c: commit  U: undo  ?: keys"
 tui_quit
 exit 0
