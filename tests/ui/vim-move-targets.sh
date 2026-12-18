@@ -26,7 +26,7 @@ trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 
 # vim_targets: Vim with the plugin, t on a.c in the Files pane
 vim_targets() {
-	tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+	tmux_sock
 	tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 		"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 		--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
