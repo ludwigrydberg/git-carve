@@ -374,7 +374,11 @@ index_setup() {
 	split) git config core.splitIndex true &&
 		git update-index --split-index ;;
 	skiphash) git config index.skipHash true &&
-		git read-tree HEAD ;;
+		git read-tree HEAD &&
+		# a git before 2.40 writes the checksum all the same
+		[ "$(tail -c 20 "$(git rev-parse --git-path index)" |
+			od -An -tx1 | tr -d ' \n')" = \
+			0000000000000000000000000000000000000000 ] ;;
 	sparse) shift
 		git config advice.sparseIndexExpanded false
 		git sparse-checkout set --cone --sparse-index "$@" \
