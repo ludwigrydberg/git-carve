@@ -8,7 +8,7 @@
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"
 #include "ui/view/state.h"
-#include "ops/absorb.h"
+#include "ops/blame.h"
 #include "shared/rebase.h"
 #include "base/revs.h"
 #include "ui/base/text.h"

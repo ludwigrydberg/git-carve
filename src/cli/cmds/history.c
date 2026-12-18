@@ -2,6 +2,7 @@
 /* The commands that change older commits of the series. */
 #include "cli/cmds/history.h"
 #include "ops/absorb.h"
+#include "ops/blame.h"
 #include "read/diff.h"
 #include "base/git.h"
 #include "change/index.h"

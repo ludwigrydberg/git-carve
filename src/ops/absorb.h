@@ -45,22 +45,4 @@ void absorb_describe(struct repo *r, const struct absorb_hunk *v, size_t n,
 int absorb_apply_plan(struct repo *r, const char *range,
 		      const struct absorb_hunk *plan, size_t n, int *moved);
 
-/* A commit and how many of the blamed lines it last touched. */
-struct blame_count {
-	char *id;
-	int n;
-};
-
-/*
- * The commits that last touched the lines of HEAD that a change of fd, a
- * diff against HEAD, is about. Those are the removed lines among the
- * selected ones (all when none is selected), for an added line the removed
- * ones of its block, and else the lines around the added ones, all from
- * one git blame -M of HEAD. Most lines first, and *nlines gets the number
- * of lines blamed. This is b in the f and t pickers.
- */
-int blame_change(struct repo *r, const struct fdiff *fd,
-		 struct blame_count **out, size_t *n, int *nlines);
-void blame_counts_free(struct blame_count *v, size_t n);
-
 #endif
