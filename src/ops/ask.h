@@ -5,13 +5,18 @@
  * The questions git carve asks before an operation that is not lightly
  * taken back, and what it says when the answer is no. Every frontend asks
  * these (the TUI in its status line, git-carve-serve in its answer for
- * the editor to ask), so that they ask the same at the same time. Keys
- * are named as {undo}, for the frontend to put its own keys in.
+ * the editor to ask), so that they ask the same at the same time. A
+ * question names a key only in ASK_UNDOES, at its end, as {undo} for the
+ * frontend to put its own key in. The rest is shown as it is, since a
+ * path or a subject in it may hold {undo} too.
  */
 #include "base/git.h"
 #include "ops/squash.h"
 
 #include <stdbool.h>
+
+/* The end of a question about what undo takes back. */
+#define ASK_UNDOES " ({undo} undoes it)"
 
 /* More files than this are staged or unstaged only after asking. */
 #define BULK_ASK 100

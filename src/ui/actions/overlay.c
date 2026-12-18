@@ -219,22 +219,20 @@ static bool run_hook(const struct ov_hook *hook, size_t *cur, size_t n,
 }
 
 /*
- * The title of a list w columns wide in out, keys as bound, whole on up
- * to three lines, else cut on one. Returns the number of lines.
+ * The title of a list w columns wide in out, as it is (a subject in it
+ * may hold {undo}), whole on up to three lines, else cut on one. Returns
+ * the number of lines.
  */
 static int title_lines(const char *title, int w, struct strbuf *out)
 {
-	struct strbuf t = STRBUF_INIT;
 	int n;
 
-	keys_subst(&ui.keys, title, &t, false);
-	n = w >= 20 ? fit_question(t.buf, w - 4, 3, out) : 0;
+	n = w >= 20 ? fit_question(title, w - 4, 3, out) : 0;
 	if (!n) {
 		sb_reset(out);
-		sb_add(out, t.buf, t.len);
+		sb_adds(out, title);
 		n = 1;
 	}
-	sb_release(&t);
 	return n;
 }
 

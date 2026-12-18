@@ -3,6 +3,7 @@
 #include "ui/base/term.h"
 #include <fcntl.h>
 #include <poll.h>
+#include "ops/ask.h"
 #include "ops/undo.h"
 #include "ui/base/text.h"
 #include "ui/base/guard.h"
@@ -11,8 +12,15 @@
 
 bool ask_yes(struct strbuf *q)
 {
+	size_t n = strlen(ASK_UNDOES);
 	bool yes;
 
+	/* the key in its end only (ask.h), never in a path or a subject */
+	if (q->len >= n && !strcmp(q->buf + q->len - n, ASK_UNDOES)) {
+		q->len -= n;
+		q->buf[q->len] = '\0';
+		keys_subst(&ui.keys, ASK_UNDOES, q, false);
+	}
 	sb_adds(q, " [y/N] ");
 	yes = guard_yes(confirm(q->buf));
 	sb_release(q);
@@ -44,19 +52,18 @@ static void draw_question(const struct strbuf *fit, int n)
  * over the screen drawn again so that no list it follows stays in view.
  * A resize draws the screen and the question again and waits on. While
  * the terminal is too narrow for the question, its words whole and its
- * answer keys, only Esc, a no, answers.
+ * answer keys, only Esc, a no, answers. The question is shown as it is.
  */
 static int ask_key(const char *question)
 {
-	struct strbuf q = STRBUF_INIT, fit = STRBUF_INIT;
+	struct strbuf fit = STRBUF_INIT;
 	bool shown;
 	int c, n;
 
-	keys_subst(&ui.keys, question, &q, false);
 	if (ui.redraw)
 		ui.redraw();
 	for (;;) {
-		n = fit_question(sb_str(&q), COLS, QUESTION_LINES, &fit);
+		n = fit_question(question, COLS, QUESTION_LINES, &fit);
 		shown = n > 0 && n < LINES;
 		/* the message over the lines it needs, else cut */
 		if (!shown) {
@@ -79,7 +86,6 @@ static int ask_key(const char *question)
 		if (shown || c == 27)
 			break;
 	}
-	sb_release(&q);
 	sb_release(&fit);
 	msg_clear();
 	return c;

@@ -85,9 +85,7 @@ bool ask_bulk(size_t n, bool unstage, bool filtered, struct strbuf *q)
 
 void ask_discard_lines(size_t n, struct strbuf *q)
 {
-	sb_addf(q,
-		"Discard %zu changed line%s from the work tree? ({undo} undoes "
-		"it)",
+	sb_addf(q, "Discard %zu changed line%s from the work tree?" ASK_UNDOES,
 		n, n == 1 ? "" : "s");
 }
 
@@ -96,21 +94,19 @@ void ask_discard_file(const char *path, const char *from, bool untracked,
 {
 	if (from)
 		sb_addf(q,
-			"Discard the rename %.200s -> %.200s? (the new file is "
-			"deleted, the old one back; {undo} undoes it)",
+			"Discard the rename %.200s -> %.200s? The new file is "
+			"deleted, the old one back" ASK_UNDOES,
 			from, path);
 	else
 		sb_addf(q,
-			"Discard all unstaged changes of %.200s%s? ({undo} "
-			"undoes it)",
+			"Discard all unstaged changes of %.200s%s?" ASK_UNDOES,
 			path,
 			untracked ? " (an untracked file: it is deleted)" : "");
 }
 
 void ask_remove(const char *path, struct strbuf *q)
 {
-	sb_addf(q, "Delete %.200s and stage its deletion? ({undo} undoes it)",
-		path);
+	sb_addf(q, "Delete %.200s and stage its deletion?" ASK_UNDOES, path);
 }
 
 void ask_ignore(const char *path, struct strbuf *q)
@@ -132,10 +128,10 @@ void ask_take_side(bool theirs, const char *path, struct strbuf *q)
 
 void ask_drop(bool one, struct strbuf *q)
 {
-	sb_adds(q, one ? "Drop the line from the commit (and the work tree)? "
-			 "({undo} undoes it)" :
+	sb_adds(q, one ? "Drop the line from the commit (and the work "
+			 "tree)?" ASK_UNDOES :
 			 "Drop the selected lines (or the file) from the "
-			 "commit and the work tree? ({undo} undoes it)");
+			 "commit and the work tree?" ASK_UNDOES);
 }
 
 bool ask_keep(struct repo *r, struct strbuf *q)

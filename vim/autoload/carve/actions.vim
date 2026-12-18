@@ -83,6 +83,16 @@ def Run(reqs: list<dict<any>>, msg: string = ''): bool
   return ok
 enddef
 
+# A question of the server with the key in its end, the only one it
+# names: a path or a subject in the rest may hold {undo} too.
+def Question(q: string): string
+  const undoes = ' ({undo} undoes it)'
+  if q[-len(undoes) :] ==# undoes
+    return q[: -len(undoes) - 1] .. keymap.Expand(undoes)
+  endif
+  return q
+enddef
+
 # The answer to req, with the server's questions asked (git-carve-serve
 # asks what the TUI asks): on yes the request again with the fields of
 # again, on no what declined says. A question after the request stopped
@@ -91,7 +101,7 @@ enddef
 def Answered(req: dict<any>): dict<any>
   var a = state.Quiet(req)
   while !a.ok && has_key(a, 'ask')
-    var yes = edit.Ask(keymap.Expand(a.ask))
+    var yes = edit.Ask(Question(a.ask))
     if has_key(a, 'again')
       if !yes
         return {ok: false, said: get(a, 'declined', '')}
