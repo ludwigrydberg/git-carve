@@ -266,7 +266,7 @@ static void add_expect(struct repo *r, struct strbuf *again)
 		json_add_str(again, branch ? branch : "",
 			     branch ? strlen(branch) : 0);
 	}
-	index = repo_index_stamp(r);
+	index = repo_index_mark(r);
 	if (index) {
 		sb_adds(again, ",\"index\":");
 		json_add_str(again, index, strlen(index));

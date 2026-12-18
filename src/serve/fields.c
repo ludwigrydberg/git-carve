@@ -119,6 +119,10 @@ int want_index(struct repo *r, const struct json_obj *q, const char **index)
 	if (strspn(s, "0123456789abcdef") == 40 && s[40] == '-' && dig &&
 	    dig <= 20 && !s[41 + dig])
 		return 0;
+	/* or, without a checksum, what stat says of the file */
+	if (!strncmp(s, "file:", 5) && strlen(s) < 160 &&
+	    strspn(s + 5, "0123456789.-") == strlen(s + 5))
+		return 0;
 	*index = NULL;
 	return repo_err(r, "\"index\" takes the stamp of the index, as "
 			   "again has it");

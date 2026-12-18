@@ -19,8 +19,8 @@ void carve_unlock(struct repo *r);
 
 /*
  * The repository as a question before an operation showed it: HEAD oid,
- * its branch (empty for a detached HEAD) and the index stamp
- * (repo_index_stamp), each NULL for not asked. The next carve_lock that
+ * its branch (empty for a detached HEAD) and the index mark
+ * (repo_index_mark), each NULL for not asked. The next carve_lock that
  * takes the lock refuses with the message of the first that changed, and
  * nothing done, and forgets them either way. git-carve-serve sets them
  * from what an answer brings back, so that a commit, a switch of branch
@@ -30,6 +30,14 @@ void carve_unlock(struct repo *r);
  */
 void repo_expect(struct repo *r, const char *oid, const char *branch,
 		 const char *index);
+/*
+ * What tells whether the index file changed, without git: its stamp
+ * (repo_index_stamp), or for an index without its checksum
+ * (index.skipHash) "file:" with the inode, device, times and size of the
+ * file, which git writes anew through index.lock every time. NULL
+ * without an index file.
+ */
+char *repo_index_mark(struct repo *r);
 #define STALE_HEAD_MSG                                                      \
 	"HEAD moved while the question was open: nothing done, look again " \
 	"and ask again"

@@ -31,7 +31,7 @@ void guard_arm(void)
 	ui.guard.oid = ui.head_oid ? xstrdup(ui.head_oid) : NULL;
 	/* read as at the yes, from the files, without git */
 	ui.guard.branch = repo_head_branch(ui.r, &ui.guard.branch_known);
-	ui.guard.stamp = repo_index_stamp(ui.r);
+	ui.guard.stamp = repo_index_mark(ui.r);
 }
 
 /* What changed since guard_arm, or NULL. */
@@ -53,7 +53,7 @@ static const char *changed(void)
 	free(now);
 	if (why || !ui.guard.stamp)
 		return why;
-	now = repo_index_stamp(ui.r);
+	now = repo_index_mark(ui.r);
 	if (!same_or_none(now, ui.guard.stamp))
 		why = INDEX_CHANGED_Q_MSG;
 	free(now);

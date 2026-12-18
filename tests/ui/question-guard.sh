@@ -7,7 +7,8 @@
 # meanwhile, and the commits stay on the branch they were on. A no or a
 # cancelled list leaves no undo entry, so u cannot take back the commit
 # another git made. Each case checks the branches, the index, the work
-# tree and the undo entries.
+# tree and the undo entries. The move also with an index without its
+# checksum (index.skipHash), which only the file itself tells changed.
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
@@ -32,41 +33,48 @@ guard_tips() {
 }
 
 # 1. the move of one line: another git stages a file while the question
-# is open, and the yes is refused with that file still staged
-guard_fixture move
-tui_start
-wait_screen "Series: work tree"
-keys 3 t
-wait_screen "which commit?"
-keys Enter
-wait_screen "y/N"
-echo unrelated >unrelated
-git add unrelated
-staged=$(git write-tree)
-tips=$(guard_tips)
-undo0=$(guard_undo)
-keys y
-wait_screen "the index changed while the question was open"
-[ "$(guard_tips)" = "$tips" ] || fail "move: the branches changed"
-[ "$(git write-tree)" = "$staged" ] || fail "move: the index changed"
-[ "$(git diff --stat | tail -n 1)" = " 1 file changed, 2 insertions(+)" ] ||
-	fail "move: the work tree changed: $(git diff --stat)"
-[ "$(guard_undo)" = "$undo0" ] || fail "move: an undo entry: $(guard_undo)"
-# the same staged while the list is open, before the question
-git reset -q unrelated
-guard_close
-keys t
-wait_screen "which commit?"
-git add unrelated
-staged=$(git write-tree)
-keys Enter
-wait_screen "y/N"
-keys y
-wait_screen "the index changed while the question was open"
-[ "$(git write-tree)" = "$staged" ] || fail "move after the list: the index"
-[ "$(guard_tips)" = "$tips" ] || fail "move after the list: the branches"
-[ "$(guard_undo)" = "$undo0" ] || fail "move after the list: an undo entry"
-tui_quit
+# is open, and the yes is refused with that file still staged, with the
+# index as git writes it and without its checksum
+for setup in default skiphash; do
+	guard_fixture "move-$setup"
+	if [ $setup != default ] && ! index_setup $setup; then
+		echo "$setup: not in $(git version)"
+		continue
+	fi
+	tui_start
+	wait_screen "Series: work tree"
+	keys 3 t
+	wait_screen "which commit?"
+	keys Enter
+	wait_screen "y/N"
+	echo unrelated >unrelated
+	git add unrelated
+	staged=$(git write-tree)
+	tips=$(guard_tips)
+	undo0=$(guard_undo)
+	keys y
+	wait_screen "the index changed while the question was open"
+	[ "$(guard_tips)" = "$tips" ] || fail "move $setup: the branches changed"
+	[ "$(git write-tree)" = "$staged" ] || fail "move $setup: the index changed"
+	[ "$(git diff --stat | tail -n 1)" = " 1 file changed, 2 insertions(+)" ] ||
+		fail "move $setup: the work tree changed: $(git diff --stat)"
+	[ "$(guard_undo)" = "$undo0" ] || fail "move $setup: an undo entry: $(guard_undo)"
+	# the same staged while the list is open, before the question
+	git reset -q unrelated
+	guard_close
+	keys t
+	wait_screen "which commit?"
+	git add unrelated
+	staged=$(git write-tree)
+	keys Enter
+	wait_screen "y/N"
+	keys y
+	wait_screen "the index changed while the question was open"
+	[ "$(git write-tree)" = "$staged" ] || fail "move $setup after the list: the index"
+	[ "$(guard_tips)" = "$tips" ] || fail "move $setup after the list: the branches"
+	[ "$(guard_undo)" = "$undo0" ] || fail "move $setup after the list: an undo entry"
+	tui_quit
+done
 
 # what is staged moved: another git stages more, the yes is refused
 guard_fixture staged

@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: MIT
 # The Vim plugin's yes to a move, as the TUI's: refused with nothing done
 # when HEAD went to another branch or the index changed while the
-# question was open (the server's again holds them).
+# question was open (the server's again holds them), also with an index
+# without its checksum.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -58,4 +59,22 @@ wait_screen "the index changed while the question was open"
 [ "$(git rev-parse HEAD)" = 0119864fadb56408e3fae0d8be6a09bce3693c58 ] ||
 	fail "index: HEAD moved"
 [ -z "$(carve undo --list 2>&1)" ] || fail "index: an undo entry"
+
+# the same with an index without its checksum
+git rm -q --cached unrelated
+rm unrelated
+if index_setup skiphash; then
+	vguard_ask
+	echo u >unrelated
+	git add unrelated
+	staged=$(git write-tree)
+	keys y
+	wait_screen "the index changed while the question was open"
+	[ "$(git write-tree)" = "$staged" ] || fail "skiphash: the index changed"
+	[ "$(git rev-parse HEAD)" = 0119864fadb56408e3fae0d8be6a09bce3693c58 ] ||
+		fail "skiphash: HEAD moved"
+	[ -z "$(carve undo --list 2>&1)" ] || fail "skiphash: an undo entry"
+else
+	echo "skiphash: not in $(git version)"
+fi
 exit 0

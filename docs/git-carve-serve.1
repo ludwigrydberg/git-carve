@@ -76,7 +76,9 @@ the commit HEAD was when the question was asked,
 its branch (empty for a detached HEAD), and
 .BR index ,
 a stamp of the index file (40 hex digits of its checksum, a dash and its
-size). A request with them does nothing when HEAD moved, went to another
+size, or for an index without its checksum, index.skipHash,
+.B file:
+with what stat says of it). A request with them does nothing when HEAD moved, went to another
 branch or the index changed since, as a commit, a switch or a staging
 from elsewhere while the question was open would have the operation do
 something else than the question named.

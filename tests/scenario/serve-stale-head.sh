@@ -6,7 +6,8 @@
 # nothing done when one changed since: a commit, a switch of branch or a
 # staging from elsewhere while the question was open would otherwise have
 # the rewrite go on with something the question never named. With all as
-# they were the yes goes ahead as before.
+# they were the yes goes ahead as before. An index without its checksum
+# (index.skipHash) is told by the file itself.
 . "$(dirname "$0")/../lib.sh"
 SERVE=$TESTS_DIR/../git-carve-serve
 [ -x "$SERVE" ] || fail "build git-carve-serve first"
@@ -37,7 +38,7 @@ ask_at() {
 	asked_at=$(echo "$again" | sed -n 's/.*"head":"\([0-9a-f]*\)".*/\1/p')
 	assert_eq "$asked_at" "$(git rev-parse HEAD)"
 	branch=$(git symbolic-ref -q --short HEAD || :)
-	stamp=$(echo "$again" | sed -n 's/.*"index":"\([0-9a-f]*-[0-9]*\)".*/\1/p')
+	stamp=$(echo "$again" | sed -n 's/.*"index":"\([^"]*\)".*/\1/p')
 	assert_eq "$again" "\"yes\":true,\"head\":\"$asked_at\",\"branch\":\"$branch\",\"index\":\"$stamp\""
 }
 # answer_yes [<field>]: the request with the fields of again, or with
@@ -110,6 +111,23 @@ assert_eq "$(state)" "$before"
 assert_eq "$(undo_count)" "$undos"
 git rm -q --cached unrelated
 rm unrelated
+
+# the same with an index without its checksum, where this git writes one
+if index_setup skiphash; then
+	ask_at 3
+	case $stamp in file:*) ;; *) fail "the index without a checksum: $stamp" ;; esac
+	echo u >unrelated
+	git add unrelated
+	before=$(state)
+	answer_yes
+	has 1 '"err":"the index changed while the question was open: nothing done, look again and ask again"'
+	assert_eq "$(state)" "$before"
+	assert_eq "$(undo_count)" "$undos"
+	git rm -q --cached unrelated
+	rm unrelated
+else
+	echo "skiphash: not in $(git version)"
+fi
 
 # a detached HEAD is asked about as such, and a branch then refuses
 git switch -q --detach

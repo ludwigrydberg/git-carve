@@ -292,7 +292,7 @@ static const char *expect_broken(struct repo *r)
 		free(now);
 	}
 	if (!why && r->expect_index) {
-		now = repo_index_stamp(r);
+		now = repo_index_mark(r);
 		if (!now || strcmp(now, r->expect_index))
 			why = INDEX_CHANGED_Q_MSG;
 		free(now);
@@ -311,6 +311,25 @@ static void expect_release(struct repo *r)
 	set_or_clear(&r->expect_head, NULL);
 	set_or_clear(&r->expect_branch, NULL);
 	set_or_clear(&r->expect_index, NULL);
+}
+
+char *repo_index_mark(struct repo *r)
+{
+	char *stamp = repo_index_stamp(r), *path;
+	struct strbuf sb = STRBUF_INIT;
+	struct stat st;
+
+	if (stamp)
+		return stamp;
+	path = repo_index_path(r);
+	if (path && !stat(path, &st))
+		sb_addf(&sb, "file:%llu.%llu.%lld.%ld.%lld.%ld-%lld",
+			(unsigned long long)st.st_ino,
+			(unsigned long long)st.st_dev, (long long)st.st_mtime,
+			(long)ST_MTIME_NSEC(st), (long long)st.st_ctime,
+			(long)ST_CTIME_NSEC(st), (long long)st.st_size);
+	free(path);
+	return sb.len ? sb_detach(&sb) : NULL;
 }
 
 void repo_expect(struct repo *r, const char *oid, const char *branch,
