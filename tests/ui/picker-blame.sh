@@ -37,7 +37,7 @@ tui_focus "Unstaged:"
 keys : o1 Enter v j f
 wait_screen "A fixup! commit for which commit?"
 picked "drv: add b"
-wait_screen "b: the line comes from this commit  Enter: choose  Esc: cancel"
+wait_screen "b: git blame names this commit  Enter: choose  Esc: cancel"
 # b after a move finds it again
 keys k
 picked "drv: add c"
@@ -60,7 +60,7 @@ wait_screen "M c.c"
 keys t
 wait_screen "Move all changes of c.c into which commit?"
 picked "drv: add c"
-wait_screen "b: the line comes from this commit"
+wait_screen "b: git blame names this commit"
 keys Enter
 answer_rewrite
 wait_screen 'moved all changes of c.c into "drv: add c"'
@@ -77,7 +77,7 @@ keys t
 wait_screen "Move all changes of a.c into which commit?"
 picked "fixup! drv: add b"
 keys b
-wait_screen "b: the lines come from published history"
+wait_screen "b: the lines come from published history  Enter: choose  Esc: cancel"
 picked "fixup! drv: add b"
 keys Escape
 wait_gone "which commit?"

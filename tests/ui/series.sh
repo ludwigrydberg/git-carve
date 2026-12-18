@@ -67,7 +67,7 @@ wait_active "Unstaged: a.c"
 keys : o 2 Enter v j t
 wait_screen "Move 2 lines of a.c into which commit?"
 # it opens on the commit that added the line they change
-wait_screen "b: the line comes from this commit"
+wait_screen "b: git blame names this commit"
 screen | grep -q -E '>[0-9a-f]{7,} C2: add a and b' ||
 	fail "picker not on C2: $(screen)"
 keys Enter

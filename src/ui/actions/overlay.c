@@ -404,6 +404,10 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 	}
 }
 
+/* The footer of a picker on the one commit git blame names. */
+#define BLAME_NAMED_NOTE \
+	"b: git blame names this commit  Enter: choose  Esc: cancel"
+
 struct blame_pick {
 	char **ids;
 	size_t n;
@@ -461,15 +465,16 @@ static long blame_key(void *ctx, size_t cur, char *note, size_t sz)
 				break;
 			}
 	if (res < 0 && n && !strcmp(v[0].id, BLAME_PUBLISHED))
-		snprintf(note, sz, "b: the lines come from published history");
+		snprintf(note, sz,
+			 "b: the lines come from published history  Enter: "
+			 "choose  Esc: cancel");
 	else if (res < 0)
 		snprintf(note, sz,
 			 "b: the lines come from %.7s, not in this "
 			 "list",
 			 n ? v[0].id : "?");
 	else if (n == 1)
-		snprintf(note, sz, "b: %s from this commit",
-			 total == 1 ? "the line comes" : "the lines come");
+		snprintf(note, sz, "%s", BLAME_NAMED_NOTE);
 	else
 		snprintf(note, sz,
 			 "b: %d of %d lines from this commit (they "
@@ -500,9 +505,7 @@ static bool blame_start(const struct blame_pick *bp, long *k, char *note,
 		found = !strcmp(bp->ids[i], v[0].id);
 	if (found) {
 		*k = (long)i - 1;
-		snprintf(note, sz,
-			 "b: %s from this commit  Enter: choose  Esc: cancel",
-			 total == 1 ? "the line comes" : "the lines come");
+		snprintf(note, sz, "%s", BLAME_NAMED_NOTE);
 	}
 	blame_counts_free(v, n);
 	return found;

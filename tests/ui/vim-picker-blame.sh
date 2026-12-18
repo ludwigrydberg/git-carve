@@ -40,7 +40,7 @@ vim_focus diff
 wait_screen "Diff (unstaged): b.c"
 keys gg '/-one$' Enter V j t
 wait_screen "Move 2 lines of b.c into which commit?"
-wait_screen "drv: add b  (the lines come from it)"
+wait_screen "drv: add b  (git blame names it)"
 keys Enter
 answer_rewrite
 wait_screen 'moved 2 lines of b.c into "drv: add b"'
@@ -55,7 +55,7 @@ vim_focus files
 wait_screen "M c.c"
 keys gg '/M c.c' Enter t
 wait_screen "Move all changes of c.c into which commit?"
-wait_screen "drv: add c  (the lines come from it)"
+wait_screen "drv: add c  (git blame names it)"
 keys Escape
 wait_gone "which commit?"
 git checkout -q c.c
@@ -68,7 +68,7 @@ vim_focus diff
 wait_screen "Diff (unstaged): a.c"
 keys gg '/+A$' Enter t
 wait_screen "Move 1 line of a.c into which commit?"
-screen | grep -q "the lines come from it" && fail "a commit named: $(screen)"
+screen | grep -q "git blame names it" && fail "a commit named: $(screen)"
 keys Escape
 wait_gone "which commit?"
 exit 0

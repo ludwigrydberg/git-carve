@@ -837,7 +837,7 @@ def PickCommit(title: string, Done: func, at = '')
   var ids = mapnew(copy(cs), (_, c) => c.id)
   var cur = max([index(ids, index(ids, at) >= 0 ? at : st.commit) + 1, 1])
   edit.Pick(title, mapnew(copy(cs), (_, c) => printf('%-5s %s %s', c.label, c.short, c.subject)
-      .. (c.id == at ? '  (the lines come from it)' : '')),
+      .. (c.id == at ? '  (git blame names it)' : '')),
     cur, (n) => Done(cs[n - 1].id))
 enddef
 
