@@ -93,14 +93,16 @@ carve status | grep -q '^MOVE ' || fail "no stop: $(cat "$tmp/must_fail.out")"
 carve abort >/dev/null 2>&1 || fail "abort move after continue"
 assert_eq "$(state)" "$before"
 undo_kept "$list"
-# an undo at that stop takes back the step of continue alone, and abort
-# still takes back all of the move
+# an undo at that stop takes nothing back: the step of continue alone
+# would leave the move half done, and abort takes back all of it
 must_fail carve move HEAD~3 a.c o30,n30 --out
 awk '!/^(<<<<<<<|=======|>>>>>>>)/ && $0 != "l 30" { print }' a.c >a.tmp &&
 	mv a.tmp a.c
 git add a.c
 must_fail carve continue
-carve undo >/dev/null || fail "undo inside the move"
+must_fail carve undo
+grep -q 'abort.* takes all of it back' "$tmp/must_fail.out" ||
+	fail "undo inside the move: $(cat "$tmp/must_fail.out")"
 carve status | grep -q '^MOVE ' || fail "move ended: $(carve status)"
 carve abort >/dev/null 2>&1 || fail "abort move after undo"
 assert_eq "$(state)" "$before"

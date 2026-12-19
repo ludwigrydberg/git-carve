@@ -160,6 +160,23 @@ carve continue >/dev/null || fail "continue the move"
 carve undo >/dev/null || fail "undo the continued move"
 [ "$(git rev-parse HEAD)" = "$top" ] || fail "undo continued move"
 
+# at the check after continue undo takes nothing back alone: abort does
+must_fail carve move-commit HEAD HEAD~2
+printf 'A\n' >f.c
+git add f.c
+must_fail carve continue
+printf 'A\nb\nX\n' >f.c # not the tip as it was
+git add f.c
+must_fail carve continue
+grep -q 'differs from what it should make' "$tmp/must_fail.out" ||
+	fail "check: $(cat "$tmp/must_fail.out")"
+must_fail carve undo
+grep -q 'abort.* takes all of it back' "$tmp/must_fail.out" ||
+	fail "undo at the check: $(cat "$tmp/must_fail.out")"
+carve abort >/dev/null || fail "abort at the check"
+[ "$(state)" = "$before" ] || fail "abort at the check: not as before"
+[ "$(undo_count)" = "$n0" ] || fail "abort at the check recorded"
+
 # move up with a conflict, then a resolution that changes the tip: refused
 must_fail carve move-commit HEAD~1 HEAD
 carve abort >/dev/null || fail "abort the move up"

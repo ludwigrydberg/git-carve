@@ -1827,6 +1827,17 @@ static int revert_newest(struct repo *r, bool force, struct strbuf *done)
 		goto out;
 	}
 	e = &v[n - 1];
+	/*
+	 * a step of the operation in progress (its continue) taken back
+	 * alone leaves it half done, unseen: abort takes all of it back
+	 */
+	if (have_pending && !strcmp(e->op, "continue")) {
+		repo_err(r,
+			 "the %s in progress goes on from this step: {abort} "
+			 "takes all of it back, {finish} goes on",
+			 pending.op);
+		goto out;
+	}
 	/* the commits it would take back, pushed since */
 	if (strcmp(e->before.head, e->after.head) &&
 	    publish_refuse(r,
