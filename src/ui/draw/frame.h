@@ -26,7 +26,8 @@ const char *commit_title(void);
 void draw_pane_frame(int pane, const char *label, const char *path);
 /*
  * The same with the first of n titles, longest first, that fits the
- * frame, else the last cut.
+ * frame, else the last cut. A tab in the last marks where it is cut, so
+ * that what follows the tab stays whole.
  */
 void draw_pane_frame_fit(int pane, const char *const *titles, int n);
 /*

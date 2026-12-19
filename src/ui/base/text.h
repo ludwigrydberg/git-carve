@@ -49,6 +49,7 @@ void draw_ws_errors(int y, int x, int maxw, const struct dline *d, int skip);
  * that which of h and l brings it into view.
  */
 const char *more_left(void);
+const char *more_right(void);
 int max_int(int a, int b);
 /* Mark the last column of a row whose text goes on past it. */
 void mark_more_right(int y, int x, int w, int text_w);

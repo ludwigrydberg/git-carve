@@ -132,7 +132,7 @@ TUI_TERM=screen
 
 # the title has the place, the counts and the keys, and a narrow pane
 # drops the key names, then the keys, then the label and the folders,
-# then the counts
+# then the counts, and at last cuts the name
 mkdir -p aa/drivers/net
 echo d >aa/drivers/net/ethernet_driver_main.c
 git add aa
@@ -142,7 +142,8 @@ for want in "120 Diff (unstaged): b.c  2/4  +80 -80  { prev  } next" \
 	"120 Diff (unstaged): $long  4/4  +1 -0  {}" \
 	"80 Diff (unstaged): $long  4/4  +1 -0  {}" \
 	"60 Unstaged  ethernet_driver_main.c  4/4  +1 -0 q" \
-	"44 U  ethernet_driver_main.c  4/4 q"; do
+	"44 U  ethernet_driver_main.c  4/4 q" \
+	"44 U  ethernet_driver>  4/4  [1 marked] q"; do
 	TUI_W=${want%% *}
 	TUI_H=24
 	tui_start
@@ -150,6 +151,10 @@ for want in "120 Diff (unstaged): b.c  2/4  +80 -80  { prev  } next" \
 	case $want in
 	*b.c*) keys '}' ;;
 	*) keys '{' ;;
+	esac
+	# the name is cut and the marks stay
+	case $want in
+	*marked*) keys : n 2 Enter m ;;
 	esac
 	wait_screen "${want#* }"
 	tui_quit

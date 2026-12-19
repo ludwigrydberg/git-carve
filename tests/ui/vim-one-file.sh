@@ -4,7 +4,8 @@
 # rows at the ends of the diff name the files before and after it with
 # the key and the place, (wrap) where } or { goes round, and are no lines
 # the cursor can stand on. The title has the place, the counts and the
-# keys, shorter in a narrow window. j stays in the file.
+# keys, shorter in a narrow window, at last with the name cut. j stays
+# in the file.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -65,6 +66,22 @@ vof_start 70 C.UTF-8
 wait_screen "Unstaged  a.c  1/3  +1 -0" 150
 wait_screen "▼ }  2/3  b.c"
 vof_stop
+
+# a long name is cut so that the place and the view options stay
+mkdir -p aa/drivers/net
+echo d >aa/drivers/net/ethernet_driver_main.c
+git add aa
+echo d2 >>aa/drivers/net/ethernet_driver_main.c
+vof_start 80 C
+wait_screen "a.c  1/4" 150
+vim_focus diff
+keys '}' w
+wait_screen "2/4  [-w: view only]"
+screen | grep -q 'U  ethernet_[a-z_]*>  2/4  \[-w: view only\]' ||
+	fail "long name not cut: $(screen)"
+vof_stop
+git reset -q
+rm -r aa
 
 # an only file: no rows
 git checkout -q -- b.c c.c

@@ -98,7 +98,7 @@ static void diff_frame(int k, const char *label, const char *shrt,
 		 extra);
 	snprintf(t[3], TITLE_LEN, "%s  %s%s%s%s", shrt, base, place, counts,
 		 extra);
-	snprintf(t[4], TITLE_LEN, "%s  %s%s%s", letter, base, place, extra);
+	snprintf(t[4], TITLE_LEN, "%s  %s\t%s%s", letter, base, place, extra);
 	draw_pane_frame_fit(k ? P_STAGED : P_UNSTAGED, v, 5);
 	sb_release(&keys);
 	sb_release(&few);

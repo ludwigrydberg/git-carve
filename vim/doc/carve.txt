@@ -85,7 +85,8 @@ name the file there with the key and its place, as "v }  5/12  irq.c",
 with (wrap) where } or { goes round (arrows where 'encoding' is utf-8).
 They are no lines of the buffer. The status line of the diff has the
 place, the lines the file adds and removes and the keys, shorter where
-the window is narrow, never shorter for the focus or the cursor line.
+the window is narrow, at last with the name cut, never shorter for the
+focus or the cursor line. The place and the view options always stay.
 Each line has its old and new line number in front. The Files filter (g/) leaves only its files in the diff.
 The diff cursor stays close to the lines you work on, as in the TUI.
 After <Space>, an edit in another tab, <F5> or more or less context it

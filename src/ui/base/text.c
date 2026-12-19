@@ -284,7 +284,7 @@ const char *more_left(void)
 	return ui.cfg.utf8 ? "\xe2\x80\xb9" : "<";
 }
 
-static const char *more_right(void)
+const char *more_right(void)
 {
 	return ui.cfg.utf8 ? "\xe2\x80\xba" : ">";
 }

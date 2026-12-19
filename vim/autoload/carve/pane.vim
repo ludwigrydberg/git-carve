@@ -125,6 +125,8 @@ enddef
 # they changed.
 var diff_titles: list<string> = ['']
 var titles_gen = 0
+# the shortest title in two, the name and what follows it
+var diff_cut: list<string> = ['', '']
 
 # The longest title of the diff window that fits beside its key bar at
 # its widest, else the longest without the keys to the next files that
@@ -145,7 +147,16 @@ export def DiffTitle(gen: number): string
       return t
     endif
   endfor
-  return diff_titles[-1]
+  # the name cut, so that the place and the view options stay whole
+  var head = diff_cut[0]
+  var keep = w - strdisplaywidth(diff_cut[1]) - 1
+  if keep < 4
+    return diff_titles[-1]
+  endif
+  while strdisplaywidth(head) > keep
+    head = strcharpart(head, 0, strchars(head) - 1)
+  endwhile
+  return head .. (&encoding == 'utf-8' ? "\u203a" : '>') .. diff_cut[1]
 enddef
 
 export def Bar(name: string): string
@@ -788,6 +799,7 @@ export def StatusLines()
     dname .. ': ' .. st.cur.path .. place .. counts .. dall .. flags,
     dshort .. '  ' .. base .. place .. counts .. dall .. flags,
     (st.dkind == 'commit' ? dshort : dshort[0]) .. '  ' .. base .. place .. dall .. flags]
+  diff_cut = [(st.dkind == 'commit' ? dshort : dshort[0]) .. '  ' .. base, place .. dall .. flags]
   titles_gen += diff_titles != was ? 1 : 0
   var titles = {
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,

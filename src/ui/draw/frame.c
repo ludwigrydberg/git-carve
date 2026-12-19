@@ -151,6 +151,42 @@ void draw_pane_frame(int pane, const char *label, const char *path)
 	draw_pane_frame_fit(pane, &t, 1);
 }
 
+/* The bytes of the first characters of s that take at most cols. */
+static int prefix_fits(const char *s, int len, int cols)
+{
+	int b, best = 0;
+
+	for (b = 0; b <= len; b++) {
+		if (b < len && ((unsigned char)s[b] & 0xc0) == 0x80)
+			continue;
+		if (text_col(s, (size_t)len, (size_t)b) > cols)
+			break;
+		best = b;
+	}
+	return best;
+}
+
+/*
+ * " t " in buf. Where it is wider than room and has a tab, the text
+ * before the tab is cut with a mark to leave room for the rest.
+ */
+static void title_of(char *buf, size_t size, const char *t, int room)
+{
+	const char *tab = strchr(t, '\t');
+	int keep, hw;
+
+	if (!tab) {
+		snprintf(buf, size, " %s ", t);
+		return;
+	}
+	snprintf(buf, size, " %.*s%s ", (int)(tab - t), t, tab + 1);
+	keep = (int)text_cols(tab + 1) + 3;
+	if ((int)text_cols(buf) <= room || room - keep < 4)
+		return;
+	hw = prefix_fits(t, (int)(tab - t), room - keep);
+	snprintf(buf, size, " %.*s%s%s ", hw, t, more_right(), tab + 1);
+}
+
 void draw_pane_frame_fit(int pane, const char *const *titles, int n)
 {
 	const struct box *b = &ui.lay.box[pane];
@@ -199,7 +235,7 @@ void draw_pane_frame_fit(int pane, const char *const *titles, int n)
 	/* the longest title that fits, else the shortest cut */
 	*title = '\0';
 	for (i = 0; i < n; i++) {
-		snprintf(title, sizeof(title), " %s ", titles[i]);
+		title_of(title, sizeof(title), titles[i], room);
 		if ((int)text_cols(title) <= room)
 			break;
 	}
