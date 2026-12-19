@@ -1,0 +1,42 @@
+name: retry
+
+# A run of ci that failed for want of a runner or on the rate limit of
+# Docker Hub runs its failed jobs once more: a macOS job that never got
+# a runner is cancelled with no step done, a job that met the limit says
+# 429 or toomanyrequests in its log. Any other failure stays. Only the
+# file on the default branch reacts to the runs (workflow_run).
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: >-
+      github.event.workflow_run.run_attempt == 1 &&
+      contains(fromJSON('["failure", "cancelled", "startup_failure", "timed_out"]'),
+        github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Rerun the jobs that failed without a fault of the code
+        run: |
+          gh api "repos/$REPO/actions/runs/$RUN/jobs" --paginate --jq \
+            '.jobs[] | select(.conclusion == "startup_failure" or
+              (.conclusion == "cancelled" and
+               ([.steps[] | select(.conclusion == "success")] | length) == 0))
+              | .name' >no-runner
+          gh run view "$RUN" -R "$REPO" --log-failed 2>/dev/null |
+            grep -E -m 1 '429 Too Many Requests|toomanyrequests' >limit || :
+          if [ -s no-runner ] || [ -s limit ]; then
+            cat no-runner limit
+            gh run rerun "$RUN" -R "$REPO" --failed
+          else
+            echo "no job failed for want of a runner or on a rate limit"
+          fi
