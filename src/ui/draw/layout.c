@@ -54,6 +54,9 @@ static void layout_stacked(int body)
 		list = 3;
 	if (rows - list < 6 && rows >= 9)
 		list = rows - 6;
+	/* the Message pane read gets rows of the lists too */
+	if (ui.active == P_MESSAGE && ui.lay.msg_on && list > rows / 3)
+		list = rows / 3 > 3 ? rows / 3 : 3;
 	if (ui.lay.want_list_h)
 		list = clamp(ui.lay.want_list_h, 3, rows - 6);
 	/*

@@ -79,6 +79,10 @@ tui_focus Message
 wait_screen "No message yet."
 d2=$(msz_row "3 Diff (")
 [ "$d2" -gt "$d" ] || fail "80x24: no room with the focus: $(screen)"
+# a commit's message gets rows of the lists too, to read most of it
+keys 1 j 2
+wait_screen "Message of HEAD"
+wait_screen "Reviewed-by: T"
 tui_quit
 
 # the first row of the diff stays from commit to commit, one diff or two,
