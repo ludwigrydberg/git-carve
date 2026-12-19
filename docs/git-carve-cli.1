@@ -275,6 +275,38 @@ refused. The series ends in the same tree as before, staged and unstaged
 changes stay, and a conflict stops as for
 .BR squash .
 .TP
+.BI "drop-commit " "\fR[\fB\-\-plan\fR] \fIcommit"
+Take
+.IR commit ,
+a commit of the series, out of it, as a todo without its line does. The
+commits after it are made again. Its files change in the index and the
+work tree, so changes of yours to them are refused; other changes stay.
+A later commit that needs it stops on a conflict: resolve, stage, and
+.B continue
+or
+.BR abort .
+That rebase needs a clean work tree. A commit the replay leaves empty
+goes too, and the result says so. With
+.B \-\-plan
+it prints the series as it would be, newest first, the dropped commit
+last after a "\-", and changes nothing.
+.TP
+.BI "move-commit " "\fR[\fB\-\-plan\fR] \fIcommit onto"
+Move
+.I commit
+of the series on top of
+.IR onto ,
+another commit of the series or the one below its start. The commits
+from the lower of the two places on are made again, and the series ends
+in the same tree as before, else nothing is changed. Staged and unstaged
+changes stay. A conflict stops as for
+.BR squash .
+On top of itself or of the commit below it, it is where it is, and
+nothing happens. With
+.B \-\-plan
+it prints the series as it would be, newest first, the moved commit
+marked with "*".
+.TP
 .BI "trailer " "\fR[\fB\-v \fIvalue\fR] (\fB\-\-draft \fIkind\fR | \fIkind commit\fR...)"
 Add a trailer of
 .I kind

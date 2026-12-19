@@ -44,7 +44,26 @@ int squash_run(struct repo *r, struct squash_plan *p);
 
 void squash_plan_release(struct squash_plan *p);
 
+/*
+ * The commits of the series into p (base..HEAD, or the Series pane's range
+ * with base NULL), oldest first, with p->tip. One git.
+ */
+int squash_list(struct repo *r, const char *base, struct squash_plan *p);
+
+/* The index of the commit id (whole) in p, or -1. */
+long squash_index(const struct squash_plan *p, const char *id);
+
 #define NOT_IN_SERIES "%.7s is not a commit of the series"
+/*
+ * Rebase the series from commit first with todo, after the operation has
+ * written its state (op, target, tip and expect-tree for a tree kept).
+ * flags are rebase_start's. The work tree is saved and put back. A stop
+ * says what stopped.
+ * Returns as squash_run.
+ */
+int todo_rebase(struct repo *r, const char *first, const struct strbuf *todo,
+		unsigned int flags, const char *what);
+
 /*
  * The plan as lines for people: each fixup and the commit it goes into,
  * and those that stay.

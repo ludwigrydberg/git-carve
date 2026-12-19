@@ -19,6 +19,8 @@ cmd_fn cmd_blame;
 cmd_fn cmd_fixup;
 cmd_fn cmd_squash;
 cmd_fn cmd_squash_into;
+cmd_fn cmd_drop_commit;
+cmd_fn cmd_move_commit;
 cmd_fn cmd_fixup_to;
 cmd_fn cmd_defer;
 cmd_fn cmd_continue;

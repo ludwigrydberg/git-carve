@@ -253,6 +253,16 @@ out:
 	return tree;
 }
 
+/*
+ * A squash, or a drop or move of a whole commit: the index stays as it
+ * was, with what you staged, over the new commits.
+ */
+static bool keeps_staged(const char *op)
+{
+	return op && (!strcmp(op, "squash") || !strcmp(op, "drop-commit") ||
+		      !strcmp(op, "move-commit"));
+}
+
 int fixup_finish(struct repo *r)
 {
 	char *target = state_str(r, "target"), *fixup = state_str(r, "fixup");
@@ -273,9 +283,10 @@ int fixup_finish(struct repo *r)
 			 * Undo.
 			 */
 			char *op = state_str(r, "op");
-			bool squash;
+			bool squash, moved;
 
-			squash = op && !strcmp(op, "squash");
+			squash = keeps_staged(op);
+			moved = op && !strcmp(op, "move-commit");
 
 			free(op);
 			/* abort finishes a rollback that fails half way */
@@ -291,9 +302,11 @@ int fixup_finish(struct repo *r)
 			}
 			state_remove(r);
 			if (squash) {
-				rc = repo_err(r, "the squash changed the "
-						 "content of the series; "
-						 "nothing was changed");
+				rc = repo_err(r,
+					      "the %s changed the "
+					      "content of the series; "
+					      "nothing was changed",
+					      moved ? "move" : "squash");
 				goto out;
 			}
 			rc = repo_err(r,
@@ -322,7 +335,7 @@ int fixup_finish(struct repo *r)
 		bool squash;
 		int put;
 
-		squash = op && !strcmp(op, "squash");
+		squash = keeps_staged(op);
 
 		free(op);
 		/*

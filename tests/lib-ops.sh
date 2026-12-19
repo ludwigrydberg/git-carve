@@ -127,9 +127,12 @@ Acked-by: T <t@t>"' _c="carve trailer-tidy HEAD" ;;
 	37) _o="message" _p='echo "drv: a draft" >draft.txt'
 	    _c="carve message --set draft.txt" ;;
 	38) _o="gc" _p=":" _c="carve gc --force" ;;
+	# whole commits: C1 out of the series, then on top of it
+	39) _o="drop-commit" _p=":" _c="carve drop-commit HEAD~2" ;;
+	40) _o="move-commit" _p="$STAGED" _c="carve move-commit HEAD~2 HEAD" ;;
 	esac
 }
-OPS=39
+OPS=41
 
 # without <fields> <state>: the state without its index (2) or its work
 # tree (3) or both ("2 3"), for an operation that says it left them as

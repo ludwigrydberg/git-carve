@@ -22,18 +22,6 @@
 #include "shared/rewrite.h"
 #include "shared/treeedit.h"
 
-/*
- * Land a change made on trees: HEAD moves from head to new_tip, and the
- * files paths, the only ones that differ between them, are restored from
- * new_tip into the index and, but for how "out", the work tree. Refused
- * (1) where your changes touch them. A cut off one is finished or undone
- * by move_fast_recover. how is "out", "drop" or "edit". Returns as
- * move_fast.
- */
-static int move_fast_land(struct repo *r, const char *how, const char *head,
-			  const char *new_tip, const char *const *paths,
-			  size_t npaths);
-
 #define NOT_EXPECTED "the tip would not be what the move should make"
 
 /*
@@ -185,9 +173,8 @@ static void note_made(struct repo *r, const struct index_copy *pre,
 	index_copy_release(&post);
 }
 
-static int move_fast_land(struct repo *r, const char *how, const char *head,
-			  const char *new_tip, const char *const *paths,
-			  size_t npaths)
+int move_fast_land(struct repo *r, const char *how, const char *head,
+		   const char *new_tip, const char *const *paths, size_t npaths)
 {
 	struct strbuf list = STRBUF_INIT, e = STRBUF_INIT, src = STRBUF_INIT;
 	struct index_copy pre = INDEX_COPY_INIT;

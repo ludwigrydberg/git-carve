@@ -68,6 +68,18 @@ int reword_fast(struct repo *r, const char *head, const char *commit,
 int fixup_fast(struct repo *r, const char *head, const char *target,
 	       const char *tree, const char *want, struct strbuf *new_tip);
 
+/*
+ * Land a change made on trees: HEAD moves from head to new_tip, and the
+ * files paths, the only ones that differ between them, are restored from
+ * new_tip into the index and, but for how "out", the work tree. Refused
+ * (1) where your changes touch them. A cut off one is finished or undone
+ * by move_fast_recover. how is "out", "drop" or "edit". Returns as
+ * move_fast.
+ */
+int move_fast_land(struct repo *r, const char *how, const char *head,
+		   const char *new_tip, const char *const *paths,
+		   size_t npaths);
+
 /* Whether a move_fast was cut off, its state left behind. */
 bool move_fast_pending(struct repo *r);
 /*

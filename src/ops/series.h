@@ -13,7 +13,15 @@
  * TUI.
  */
 
-enum series_op { OP_NONE, OP_FIXUP, OP_DEFER, OP_MOVE, OP_SQUASH };
+enum series_op {
+	OP_NONE,
+	OP_FIXUP,
+	OP_DEFER,
+	OP_MOVE,
+	OP_SQUASH,
+	OP_DROP_COMMIT,
+	OP_MOVE_COMMIT,
+};
 
 struct series_state {
 	enum series_op op;

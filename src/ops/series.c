@@ -44,6 +44,10 @@ int series_state_load(struct repo *r, struct series_state *st)
 		st->op = OP_MOVE;
 	else if (op && !strcmp(op, "squash"))
 		st->op = OP_SQUASH;
+	else if (op && !strcmp(op, "drop-commit"))
+		st->op = OP_DROP_COMMIT;
+	else if (op && !strcmp(op, "move-commit"))
+		st->op = OP_MOVE_COMMIT;
 	free(op);
 	if (st->op != OP_NONE) {
 		st->target = state_str(r, "target");
@@ -72,10 +76,12 @@ void series_status_line(const struct series_state *st, struct strbuf *out)
 	if (st->op == OP_NONE)
 		return;
 	sb_addf(out, "%s %.7s \"%s\"",
-		st->op == OP_FIXUP  ? "FIXUP-TO" :
-		st->op == OP_MOVE   ? "MOVE" :
-		st->op == OP_SQUASH ? "SQUASH" :
-				      "DEFER",
+		st->op == OP_FIXUP	 ? "FIXUP-TO" :
+		st->op == OP_MOVE	 ? "MOVE" :
+		st->op == OP_SQUASH	 ? "SQUASH" :
+		st->op == OP_DROP_COMMIT ? "DROP" :
+		st->op == OP_MOVE_COMMIT ? "MOVE COMMIT" :
+					   "DEFER",
 		st->target ? st->target : "?", st->subject ? st->subject : "");
 	if (st->conflicts)
 		sb_addf(out,
@@ -108,7 +114,8 @@ int series_abort(struct repo *r)
 		free(tip);
 		tip = NULL;
 	}
-	if (!rc && (st.op == OP_FIXUP || st.op == OP_SQUASH)) {
+	if (!rc && (st.op == OP_FIXUP || st.op == OP_SQUASH ||
+		    st.op == OP_DROP_COMMIT || st.op == OP_MOVE_COMMIT)) {
 		/*
 		 * Back to the original tip (dropping a fixup commit made on
 		 * top of it), with the change unstaged in the work tree, or

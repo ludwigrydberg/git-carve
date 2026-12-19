@@ -17,6 +17,7 @@
 #include "ops/fixup.h"
 #include "ops/defer.h"
 #include "ops/squash.h"
+#include "ops/reorder.h"
 #include "read/diffload.h"
 #include "read/selection.h"
 #include "cli/args.h"
@@ -552,4 +553,69 @@ int cmd_abort(struct repo *r, int argc, char **argv)
 	if (!rc)
 		printf("aborted\n");
 	return rc;
+}
+
+/*
+ * drop-commit and move-commit: the plan with --plan, else the rewrite.
+ * onto NULL for a drop.
+ */
+static int reorder_cmd(struct repo *r, const char *id, const char *onto,
+		       bool plan)
+{
+	struct strbuf text = STRBUF_INIT;
+	struct reorder p;
+	int rc;
+
+	rc = reorder_plan(r, id, onto, &p);
+	if (rc == 2) {
+		printf("%s\n", sb_str(&r->err));
+		sb_reset(&r->err);
+		return 0;
+	}
+	if (rc)
+		return -1;
+	if (plan) {
+		reorder_describe(&p, &text);
+		fputs(text.buf, stdout);
+	} else {
+		rc = reorder_run(r, &p, &text);
+		if (!rc)
+			printf("%s\n", text.buf);
+	}
+	reorder_release(&p);
+	sb_release(&text);
+	return rc ? -1 : 0;
+}
+
+/* The arguments of drop-commit (n 1) and move-commit (n 2), usage u. */
+static int reorder_args(struct repo *r, int argc, char **argv, int n,
+			const char *u)
+{
+	const char *pos[2] = { NULL, NULL };
+	bool plan = false;
+	const struct opt opts[] = {
+		{ "--plan", NULL, NULL, &plan },
+		{ NULL, NULL, NULL, NULL },
+	};
+	int np;
+
+	np = parse_args(r, argc, argv, opts, pos, n, u);
+	if (np < 0)
+		return -1;
+	if (np != n)
+		return usage_err(r, u);
+	return reorder_cmd(r, pos[0], pos[1], plan);
+}
+
+/* drop-commit: the commit out of the series. */
+int cmd_drop_commit(struct repo *r, int argc, char **argv)
+{
+	return reorder_args(r, argc, argv, 1, "drop-commit [--plan] <commit>");
+}
+
+/* move-commit: the commit on top of another of the series. */
+int cmd_move_commit(struct repo *r, int argc, char **argv)
+{
+	return reorder_args(r, argc, argv, 2,
+			    "move-commit [--plan] <commit> <onto>");
 }

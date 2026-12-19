@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 #include "cli/cli.h"
+#include "ops/reorder.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -81,6 +82,9 @@ static const char usage_text[] =
 	"   move <commit> <path> [<sel>] --out|--into <c>|--new-after <c>|--new-before <c>\n"
 	"                                    lines of any commit: out, into another, new\n"
 	"   drop <commit> <path> [<sel>]     take lines out of a commit (and the files)\n"
+	"   drop-commit [--plan] <commit>    take a whole commit out of the series\n"
+	"   move-commit [--plan] <commit> <onto>\n"
+	"                                    a whole commit on top of another one\n"
 	"   edit <commit> <path> <sel> <file> the lines of a commit as file has them\n"
 	"   reword <commit> [-m <msg>]       a new message for any commit\n"
 	"   absorb [--apply] [<range>]       move each change to the commit it fixes\n"
@@ -192,7 +196,8 @@ struct cmd {
 	/*
 	 * The paths among its arguments, for undo of a command that changes
 	 * the work tree (undo_kind): f the first positional, a all of them,
-	 * s the second (a commit comes first)
+	 * s the second (a commit comes first), c the files of the commit
+	 * that is the first
 	 */
 	char files;
 	enum op_id op; /* OPER_NONE for a command that changes nothing */
@@ -216,6 +221,8 @@ static const struct cmd cmds[] = {
 	{ "gc", cmd_gc, 0, OPER_NONE },
 	{ "move", cmd_move, 0, OPER_MOVE },
 	{ "drop", cmd_drop, 's', OPER_DROP },
+	{ "drop-commit", cmd_drop_commit, 'c', OPER_DROP_COMMIT },
+	{ "move-commit", cmd_move_commit, 0, OPER_MOVE_COMMIT },
 	{ "reword", cmd_reword, 0, OPER_REWORD },
 	{ "edit", cmd_edit, 0, OPER_EDIT },
 	{ "place", cmd_place, 0, OPER_NONE },
@@ -271,6 +278,9 @@ static int undo_files(struct repo *r, const struct cmd *c, int argc,
 	for (i = 1; i < argc; i++) {
 		char *p;
 
+		if (c->files == 'c' && !(argv[i][0] == '-' && argv[i][1]))
+			return commit_paths(r, argv[i], paths);
+
 		if (argv[i][0] == '-' && argv[i][1])
 			continue;
 		/*
@@ -292,14 +302,16 @@ static int undo_files(struct repo *r, const struct cmd *c, int argc,
 
 /*
  * A mode of an undoable command that changes nothing, such as split
- * --status.
+ * --status or drop-commit --plan.
  */
 static bool read_only(const struct cmd *c, int argc, char **argv)
 {
 	int i;
 
-	for (i = 1; i < argc && !strcmp(c->name, "split"); i++)
-		if (!strcmp(argv[i], "--status"))
+	for (i = 1; i < argc; i++)
+		if ((!strcmp(c->name, "split") &&
+		     !strcmp(argv[i], "--status")) ||
+		    (strstr(c->name, "-commit") && !strcmp(argv[i], "--plan")))
 			return true;
 	return false;
 }

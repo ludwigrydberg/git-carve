@@ -201,6 +201,10 @@ measure() {
 	git stash -q
 	cli cli_drop_clean drop "$(s1)" s1.c n1
 	[ -z "$(git show "$(s1):s1.c")" ] || fail "drop: s1.c keeps its lines"
+	# a whole commit moved under the one below it, then dropped, each
+	# without a rebase
+	cli cli_move_commit move-commit HEAD HEAD~2
+	cli cli_drop_commit drop-commit "$(s1)"
 
 	# typing: the second key once the first is done, and still one write
 	# of the undo entries after both. The test holds the pause, so that
@@ -237,7 +241,7 @@ all() {
 		typing space_unstage undo refresh enter enter_new commit \
 		series_move \
 		cli_commit_undo cli_commit cli_fixup cli_squash cli_drop \
-		cli_drop_clean; do
+		cli_drop_clean cli_move_commit cli_drop_commit; do
 		eval "printf '%s=%s ' $k \$c_$k"
 	done
 }
@@ -281,6 +285,8 @@ budget cli_commit "cli commit" 10 "git commit; $undo_cli"
 budget cli_fixup "cli fixup" 11 "rev-list (the commit in the series), git commit; $undo_cli; open, cat-file workers; nothing staged: diff-index only after git commit failed"
 budget cli_drop_clean "cli drop (clean)" 25 "the commit and its diff (rev-list, diff, diff-files), status, the expected tree (apply into a copy of the index, write-tree), the rebase and its continue, at the break apply, commit --amend and rev-parse (the commit not left empty); $undo_cli with the work-tree file saved (hash-object, mktree, commit-tree); open, cat-file workers. Measured on the kernel in PLAN-1.3.md 0.2"
 budget cli_drop "cli drop" 34 "as cli drop (clean) (only unstaged changes: the expected tree from a copy of the index too), with stash create, update-ref and reset --hard before the rebase, and after it the staged diff, diff-tree and restore of the paths that differ, reset, write-tree, update-ref -d, and apply of the lines to your files"
+budget cli_move_commit "cli move-commit" 14 "as cli squash: the series (upstream, config, log), rev-list for whether it is published, merge-tree, var, fast-import, update-ref; $undo_cli; open, cat-file workers"
+budget cli_drop_commit "cli drop-commit" 23 "as cli move-commit, with the files of the commit saved for undo (diff-tree, hash-object, mktree, commit-tree), and to land the new tip the files it changes (diff-tree), whether you changed them (status), restore of them, update-ref of HEAD, update-ref -d of the sequence ref"
 budget cli_squash "cli squash" 14 "upstream, one log of the series, config for whether it can go without a rebase, one rev-list for whether the oldest commit it rewrites is published (shared/publish.c), merge-tree, var for the committer, fast-import, update-ref (shared/treeseq.c); $undo_cli; open, cat-file workers"
 
 measure 1000 8 12

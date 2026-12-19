@@ -68,6 +68,16 @@ static int squash_continue(struct repo *r)
 	return rebase_continue_as(r, "the squash");
 }
 
+static int drop_commit_continue(struct repo *r)
+{
+	return rebase_continue_as(r, "the drop");
+}
+
+static int move_commit_continue(struct repo *r)
+{
+	return rebase_continue_as(r, "the move of the commit");
+}
+
 static int defer_continue(struct repo *r)
 {
 	if (conflicts_left(r))
@@ -80,6 +90,8 @@ static const struct op_kind op_kinds[] = {
 	{ "squash", squash_continue, series_abort },
 	{ "defer", defer_continue, series_abort },
 	{ "move", move_continue, move_abort },
+	{ "drop-commit", drop_commit_continue, series_abort },
+	{ "move-commit", move_commit_continue, series_abort },
 };
 
 /* Whether a split is in progress. */

@@ -23,26 +23,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-/*
- * The commits of the series into p (base..HEAD, or the Series pane's range
- * with base NULL), oldest first, with p->tip. One git.
- */
-static int squash_list(struct repo *r, const char *base, struct squash_plan *p);
-
-/* The index of the commit id (whole) in p, or -1. */
-static long squash_index(const struct squash_plan *p, const char *id);
-
-/*
- * Rebase the series from commit first with todo, after the operation has
- * written its state (op, target, tip and expect-tree for a tree kept).
- * flags are rebase_start's. The work tree is saved and put back. A stop
- * says what stopped.
- * Returns as squash_run.
- */
-static int todo_rebase(struct repo *r, const char *first,
-		       const struct strbuf *todo, unsigned int flags,
-		       const char *what);
-
 /* The todo line that gives the commit before it a message from a file. */
 #define AMEND_EXEC "exec git commit -q --amend --no-verify --allow-empty -F "
 
@@ -165,7 +145,7 @@ static void keep_target_id(const struct squash_plan *p, long t, char **msg)
 	*msg = sb_detach(&out);
 }
 
-static int squash_list(struct repo *r, const char *base, struct squash_plan *p)
+int squash_list(struct repo *r, const char *base, struct squash_plan *p)
 {
 	struct strbuf out = STRBUF_INIT, range = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
@@ -432,9 +412,8 @@ static void give_up(struct repo *r)
  * state of the operation is written: the work tree saved and cleaned, and
  * put back when the rebase is done. Returns as squash_run.
  */
-static int todo_rebase(struct repo *r, const char *first,
-		       const struct strbuf *todo, unsigned int flags,
-		       const char *what)
+int todo_rebase(struct repo *r, const char *first, const struct strbuf *todo,
+		unsigned int flags, const char *what)
 {
 	struct strbuf seq = STRBUF_INIT;
 	char *path = NULL;
@@ -610,7 +589,7 @@ static void free_ids(char **v, size_t n)
 	free(v);
 }
 
-static long squash_index(const struct squash_plan *p, const char *id)
+long squash_index(const struct squash_plan *p, const char *id)
 {
 	size_t i;
 
