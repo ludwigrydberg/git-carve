@@ -1,9 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# The Message pane grows with the message up to a third of the rows, at
-# most 12 lines. With more than it shows, a thumb on the right line of its
-# frame says how much there is and where the view is. With all of it
-# shown there is none.
+# With more than the Message pane shows, a thumb on the right line of its
+# frame says how much there is and where the view is, in its preview of
+# one line and with the focus. With all of it shown there is none.
 CARVE_TEST_LAYOUT=default
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
@@ -19,8 +18,8 @@ frame_at() {
 }
 
 tui_start
-wait_screen "No message yet."
-frame_at "No message yet." || fail "a thumb with no message: $(screen)"
+wait_screen "No message yet"
+frame_at "No message yet" || fail "a thumb with no message: $(screen)"
 tui_quit
 
 draft=$(git rev-parse --git-path CARVE_MESSAGE)
@@ -32,15 +31,19 @@ draft=$(git rev-parse --git-path CARVE_MESSAGE)
 } >"$draft"
 tui_start
 wait_screen "a: the subject"
-# 12 lines at 40 rows
-wait_screen "body line 10"
-screen | grep -q "body line 11" && fail "more than 12 lines: $(screen)"
-frame_at "a: the subject" && fail "no thumb at the top: $(screen)"
-frame_at "body line 10" || fail "the thumb is too long: $(screen)"
+# the preview has the subject alone, the thumb says more follows
+screen | grep -q "body line 1" && fail "more than the subject: $(screen)"
+frame_at "a: the subject" && fail "no thumb in the preview: $(screen)"
 
-# at the end the thumb is at the bottom
+# with the focus 14 lines at 40 rows, the thumb at the top
 tui_focus Message
 wait_active "Message"
+wait_screen "body line 12"
+screen | grep -q "body line 13" && fail "more than 14 lines: $(screen)"
+frame_at "a: the subject" && fail "no thumb at the top: $(screen)"
+frame_at "body line 12" || fail "the thumb is too long: $(screen)"
+
+# at the end the thumb is at the bottom
 step_keys G
 wait_screen "body line 30"
 frame_at "body line 30" && fail "no thumb at the bottom: $(screen)"

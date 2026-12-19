@@ -12,9 +12,28 @@
 #include <string.h>
 #include <wchar.h>
 
+/*
+ * The pane as its title line alone: the title and the subject, the first
+ * line that is no comment.
+ */
+static void draw_title_row(const char *title, const char *p, const char *end)
+{
+	char cc = commit_comment_char(ui.r), buf[300];
+	const char *l;
+	size_t len;
+
+	while ((l = next_line(&p, end, &len)) && (!len || l[0] == cc))
+		;
+	if (l)
+		snprintf(buf, sizeof(buf), "%s: %.*s", title, (int)len, l);
+	else
+		snprintf(buf, sizeof(buf), "%s", title);
+	draw_pane_frame(P_MESSAGE, buf, NULL);
+}
+
 void draw_message(void)
 {
-	int x = ui.dp[0].x, w = ui.dp[0].w, y = ui.lay.msg_y, i;
+	int x = ui.lay.msg_x + 1, w = ui.lay.msg_w - 2, y = ui.lay.msg_y, i;
 	const struct strbuf *m = pane_message();
 	const char *p = sb_str(m), *end = p + m->len, *l;
 	static const char *const empty[] = {
@@ -32,6 +51,11 @@ void draw_message(void)
 		sv_label(ui.cpos, lab, sizeof(lab));
 		snprintf(title, sizeof(title), "Message of %s", lab);
 	}
+	/* one row, the title line with the subject */
+	if (!ui.lay.msg_h) {
+		draw_title_row(title, p, end);
+		return;
+	}
 	draw_pane_frame(P_MESSAGE, title, NULL);
 	draw_scroll_thumb(P_MESSAGE, ui.draft_top, (size_t)ui.lay.msg_h,
 			  count_lines(p, m->len));
@@ -39,7 +63,14 @@ void draw_message(void)
 		fill_line(y + i, x, w);
 	if (!m->len) {
 		attron(A_DIM);
-		for (i = 0; i < 3 && i < ui.lay.msg_h; i++)
+		/* a preview of one line, a hint how to get to it */
+		if (ui.lay.msg_h == 1)
+			puts_keys(y, x + 2, w - 2,
+				  ui.active == P_MESSAGE ?
+					  "No message yet: {edit} writes it." :
+					  "No message yet: {focus-message} "
+					  "goes to it.");
+		for (i = 0; i < 3 && ui.lay.msg_h > 1 && i < ui.lay.msg_h; i++)
 			puts_keys(y + i, x + 2, w - 2, empty[i]);
 		attroff(A_DIM);
 		return;

@@ -92,6 +92,12 @@ struct dpane {
 	bool edges;
 	bool above_hidden;
 	/*
+	 * The top the view is meant to have (follow_cursor), counted as
+	 * dview_vtop counts, the top it was drawn with and the rows then.
+	 */
+	bool view_ok;
+	size_t view_vtop, drawn_vtop, view_n;
+	/*
 	 * not loaded, being too big (carve.diffLimit, carve.maxFileSize)
 	 * or skipped (carve.skipDiff), which allows only whole-file
 	 * operations
@@ -268,7 +274,10 @@ struct ui_layout {
 	 */
 	bool one;
 	bool msg_on;	   /* the message pane shown (gc, carve.messagePane) */
+	int msg_box;	   /* its rows with the frame, 0 where it has none */
 	int msg_y, msg_h;  /* its first row and rows (title not counted) */
+	int msg_x, msg_w;  /* the column and width of its frame */
+	int want_msg_h;	   /* its rows with focus, set with Ctrl-W */
 	int want_left_w;   /* columns of Series and Files (side by side) */
 	int subj_w;	   /* the widest Series row seen, it never narrows */
 	int want_series_h; /* rows of the Series pane */

@@ -192,7 +192,7 @@ void draw(void)
 	if (ui.lay.files_h > 0)
 		draw_files();
 	draw_series();
-	if (ui.lay.msg_h)
+	if (ui.lay.msg_box)
 		draw_message();
 	draw_diffs();
 

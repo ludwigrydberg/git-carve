@@ -197,18 +197,21 @@ void draw_pane_frame_fit(int pane, const char *const *titles, int n)
 	int i, room, tw, nw = 0, k, kw;
 	const char *key;
 
-	if (b->h < 2 || b->w < 4)
+	if (b->h < 1 || b->w < 4)
 		return;
 	key = pane_key(pane);
 	attron(line);
-	frame_ch(b->y, b->x, F_UL, active);
-	frame_ch(b->y, b->x + b->w - 1, F_UR, active);
-	frame_ch(b->y + b->h - 1, b->x, F_LL, active);
-	frame_ch(b->y + b->h - 1, b->x + b->w - 1, F_LR, active);
-	for (i = 1; i < b->w - 1; i++) {
+	/* a pane of one row is its title line alone */
+	frame_ch(b->y, b->x, b->h > 1 ? F_UL : F_H, active);
+	frame_ch(b->y, b->x + b->w - 1, b->h > 1 ? F_UR : F_H, active);
+	for (i = 1; i < b->w - 1; i++)
 		frame_ch(b->y, b->x + i, F_H, active);
-		frame_ch(b->y + b->h - 1, b->x + i, F_H, active);
-	}
+	for (i = 0; b->h > 1 && i < b->w; i++)
+		frame_ch(b->y + b->h - 1, b->x + i,
+			 i == 0	       ? F_LL :
+			 i == b->w - 1 ? F_LR :
+					 F_H,
+			 active);
 	for (i = 1; i < b->h - 1; i++) {
 		frame_ch(b->y + i, b->x, F_V, active);
 		frame_ch(b->y + i, b->x + b->w - 1, F_V, active);
@@ -260,7 +263,7 @@ void draw_scroll_thumb(int pane, size_t top, size_t shown, size_t total)
 	const struct box *b = &ui.lay.box[pane];
 	int track = b->h - 2, len, at, i;
 
-	if (track < 2 || total <= shown)
+	if (track < 1 || total <= shown)
 		return;
 	len = (int)((size_t)track * shown / total);
 	if (len < 1)

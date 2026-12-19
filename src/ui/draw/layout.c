@@ -80,6 +80,35 @@ static void layout_stacked(int body)
 }
 
 /*
+ * The rows of the Message pane with its frame in a diff area of rows, 0
+ * where it is hidden. A preview, by what it shows and never by the
+ * length of the message, so that the diff stays put from commit to
+ * commit: three rows for the draft, six for a commit, eight on a tall
+ * terminal. Where that leaves the diff fewer than ten rows, its title
+ * line alone. With the focus about two fifths of the terminal, or what
+ * Ctrl-W made it, and the diff keeps five rows.
+ */
+static int message_rows(int rows)
+{
+	int want;
+
+	if (!ui.lay.msg_on)
+		return 0;
+	if (ui.active == P_MESSAGE) {
+		want = ui.lay.want_msg_h ? ui.lay.want_msg_h : LINES * 2 / 5;
+		if (want > rows - 5)
+			want = rows - 5;
+		if (want < 3)
+			want = rows >= 4 ? 3 : 0;
+		return want;
+	}
+	want = !ui.ccommit ? 3 : LINES >= 48 ? 8 : 6;
+	if (rows - want < 10)
+		want = 1;
+	return rows - want >= 3 ? want : 0;
+}
+
+/*
  * The diff area as the layouts above left it, from dp[0]'s title row to
  * dp[1]'s last row. The message pane goes on top of it when shown, then
  * one diff (in layout one the one of the cursor's section) or both.
@@ -87,35 +116,13 @@ static void layout_stacked(int body)
 static void diff_area(void)
 {
 	int top = ui.dp[0].y - 1, bottom = ui.dp[1].y + ui.dp[1].h;
-	int rows = bottom - top, lines, k;
+	int rows = bottom - top, k;
 
-	ui.lay.msg_h = 0;
-	if (ui.lay.msg_on) {
-		const struct strbuf *m = pane_message();
-
-		/* at most a third of the rows, from 8 to 12 lines */
-		int most = rows / 3;
-
-		if (most < 8)
-			most = 8;
-		if (most > 12)
-			most = 12;
-		lines = (int)count_lines(sb_str(m), m->len);
-		if (lines < 3)
-			lines = 3;
-		if (lines > most)
-			lines = most;
-		/* and the bottom line of its frame */
-		ui.lay.msg_h = lines + 1;
-		/* the diff keeps six rows at least */
-		if (rows - ui.lay.msg_h - 1 < 7)
-			ui.lay.msg_h = rows - 8;
-		if (ui.lay.msg_h < 3)
-			ui.lay.msg_h = 0;
-	}
+	ui.lay.msg_box = message_rows(rows);
+	ui.lay.msg_x = ui.dp[0].x;
+	ui.lay.msg_w = ui.dp[0].w;
 	ui.lay.msg_y = top + 1;
-	if (ui.lay.msg_h)
-		top += ui.lay.msg_h + 1;
+	top += ui.lay.msg_box;
 	rows = bottom - top;
 	if (!ui.lay.one) {
 		int h0 = ui.dp[0].h * (rows - 2) / (ui.dp[0].h + ui.dp[1].h);
@@ -196,12 +203,20 @@ zoom:
 	diff_area();
 	/* zoomed, the active pane alone on the whole screen */
 	if (ui.lay.zoom && ((ui.active == P_SERIES && !series_want()) ||
-			    ui.active == P_MESSAGE))
+			    (ui.active == P_MESSAGE && !ui.lay.msg_box)))
 		ui.lay.zoom = false;
 	if (!ui.lay.zoom)
 		return;
-	ui.lay.msg_h = 0;
+	ui.lay.msg_box = 0;
 	ui.dp[0].h = ui.dp[1].h = 0;
+	if (ui.active == P_MESSAGE) {
+		ui.lay.series_h = ui.lay.files_h = 0;
+		ui.lay.msg_y = 2;
+		ui.lay.msg_x = 0;
+		ui.lay.msg_w = COLS;
+		ui.lay.msg_box = body + 1;
+		return;
+	}
 	if (ui.active == P_UNSTAGED || ui.active == P_STAGED) {
 		struct dpane *z = &ui.dp[ui.active == P_STAGED];
 
@@ -247,11 +262,10 @@ static void frame_panes(void)
 	}
 	l->list_x = 1;
 	l->files_w = lw - 2;
-	if (l->msg_h > 0) {
-		l->box[P_MESSAGE] = (struct box){ l->msg_y - 1, ui.dp[0].x,
-						  l->msg_h + 1, ui.dp[0].w };
-		l->msg_h--;
-	}
+	l->msg_h = l->msg_box >= 3 ? l->msg_box - 2 : 0;
+	if (l->msg_box)
+		l->box[P_MESSAGE] = (struct box){ l->msg_y - 1, l->msg_x,
+						  l->msg_box, l->msg_w };
 	for (k = 0; k < 2; k++) {
 		struct dpane *dp = &ui.dp[k];
 

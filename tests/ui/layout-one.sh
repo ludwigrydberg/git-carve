@@ -32,7 +32,7 @@ export GIT_EDITOR="$tmp/editor"
 tui_start
 wait_screen "M a.c"
 wait_screen "Message"
-wait_screen "No message yet."
+wait_screen "No message yet"
 # it starts in Series with the unstaged diff, of the unstaged a.c
 wait_active "Series"
 wait_screen "Diff (unstaged): a.c  +1 -1  [all files]"
@@ -69,7 +69,7 @@ wait_screen "committed"
 	fail "subject: $(git log -1 --format=%s)"
 [ "$(git log -1 --format=%b)" = "Why it changes." ] || fail "body"
 [ -f .git/CARVE_MESSAGE ] && fail "message not emptied"
-wait_screen "No message yet."
+wait_screen "No message yet"
 # a commit shown shows its message, J for HEAD, then the one below
 keys J
 wait_screen "Message of HEAD"
@@ -78,18 +78,18 @@ keys J
 wait_screen "Message of ~1"
 wait_gone "Why it changes."
 keys K K
-wait_screen "No message yet."
+wait_screen "No message yet"
 # gc hides the pane and shows it again
 keys g c
-wait_gone "No message yet."
+wait_gone "No message yet"
 wait_screen "message pane hidden"
 keys g c
-wait_screen "No message yet."
+wait_screen "No message yet"
 tui_quit
 
 # when narrow, the Message pane is a pane of its own, and Tab reaches it
 TUI_W=80 TUI_H=30 tui_start
-wait_screen "No message yet."
+wait_screen "No message yet"
 tui_focus "Message"
 tui_quit
 

@@ -343,6 +343,7 @@ static bool resize_key(int c)
 	if (c == '=') {
 		ui.lay.want_left_w = ui.lay.want_series_h = 0;
 		ui.lay.want_list_h = ui.lay.want_top_h = 0;
+		ui.lay.want_msg_h = 0;
 		set_msg(false, "the default layout");
 		return true;
 	}
@@ -366,7 +367,12 @@ static bool resize_key(int c)
 		ui.lay.resizing = false;
 		return false;
 	}
-	if (!lists) {
+	if (ui.active == P_MESSAGE) {
+		/* its rows with focus, for the session */
+		ui.lay.want_msg_h = ui.lay.box[P_MESSAGE].h + d;
+		if (ui.lay.want_msg_h < 3)
+			ui.lay.want_msg_h = 3;
+	} else if (!lists) {
 		int top = ui.lay.box[P_UNSTAGED].h;
 
 		/* the rows below the frame's top line */

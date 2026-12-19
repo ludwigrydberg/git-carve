@@ -289,6 +289,11 @@ static void draw_following(const struct dpane *dp, long k, int used)
  * view leave the cursor where it is and are not undone here. With
  * nothing more below the view scrolls no further than the last row and
  * the after rows that follow it (the row of the next file) need.
+ *
+ * A view that only got smaller (the Message pane read, a smaller
+ * terminal) keeps the cursor in it, and the rows it had come back with
+ * the room: the top the view would have is kept until the cursor moves
+ * or a key scrolls or the diff changes.
  */
 static void follow_cursor(struct dpane *dp, int rows, bool more_below,
 			  size_t after)
@@ -300,6 +305,11 @@ static void follow_cursor(struct dpane *dp, int rows, bool more_below,
 	size_t h = rows > 0 ? (size_t)rows : 1;
 	size_t most, m;
 
+	/* nothing moved it since it was drawn: where it was meant to be */
+	if (dp->view_ok && !down && !up && top == dp->drawn_vtop &&
+	    dp->nrows == dp->view_n)
+		top = dp->view_vtop;
+	dp->view_vtop = top;
 	most = n + after > h ? n + after - h : 0;
 	m = h >= 9 ? h / 3 : (h - 1) / 2;
 	if (up && cur < top + m)
@@ -309,11 +319,16 @@ static void follow_cursor(struct dpane *dp, int rows, bool more_below,
 		if (!more_below && top > most)
 			top = most;
 	}
+	if (down || up)
+		dp->view_vtop = top;
 	if (cur < top)
 		top = cur;
 	if (cur >= top + h)
 		top = cur + 1 - h;
 	dview_set_vtop(dp, top);
+	dp->drawn_vtop = top;
+	dp->view_n = dp->nrows;
+	dp->view_ok = true;
 	dp->drawn_cur = dp->cur;
 	dp->land = false;
 }

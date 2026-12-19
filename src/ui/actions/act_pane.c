@@ -29,15 +29,19 @@ static void focus_diff(void)
 		ui.active = ui.last_diff;
 }
 
+/* 2: the Message pane, with the room to read it. */
 static void focus_message(void)
 {
+	int was = ui.active;
+
 	ui.lay.msg_on = true;
-	layout();
-	if (!ui.lay.msg_h) {
-		set_miss("no room for the Message pane");
-		return;
-	}
 	ui.active = P_MESSAGE;
+	layout();
+	if (!ui.lay.msg_box) {
+		ui.active = was;
+		layout();
+		set_miss("no room for the Message pane");
+	}
 }
 
 static void act_focus(enum action act)
@@ -137,6 +141,7 @@ bool message_pane_key(enum action act)
 	case ACT_PREV_COMMIT:
 	case ACT_SHOW_COMMIT:
 	case ACT_RESIZE:
+	case ACT_ZOOM:
 	case ACT_CLEAR:
 	case ACT_NONE:
 		return false;

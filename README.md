@@ -120,6 +120,11 @@ line shows the keys that act where you are, `gm` among them in the
 diff. Select the
 file under **Staged** to check the result, then press `c` to commit.
 
+The Message pane above the diff is a small preview of the message, the
+same size for every commit, so the diff stays put as you browse with
+`J` and `K`. Press `2` to read the whole message, `o` for the whole
+screen, and `3` to go back to the same lines of the diff.
+
 | Key | Action |
 |---|---|
 | `Tab` | next pane |

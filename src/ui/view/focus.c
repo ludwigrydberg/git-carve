@@ -37,7 +37,7 @@ static int pane_order(int order[NPANES])
 
 	if (series_mode() && !ui.series_hidden)
 		order[n++] = P_SERIES;
-	if (ui.lay.msg_on && ui.lay.msg_h)
+	if (ui.lay.msg_on && ui.lay.msg_box)
 		order[n++] = P_MESSAGE;
 	if (ui.lay.one) {
 		order[n++] = one_side() ? P_STAGED : P_UNSTAGED;

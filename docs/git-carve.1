@@ -97,9 +97,25 @@ puts the cursor on what the undo brought back, and more context or
 whole functions show the cursor's hunk whole where it fits.
 .PP
 The Message pane holds the commit message while you stage. It is
-read-only. It grows with the message up to a third of the screen, at
-most 12 lines, and a longer message shows a thumb on the right line of
-its frame, where the movement keys scroll it. In it
+read-only. While you work elsewhere it is a preview of a fixed size,
+whatever the length of the message, so that the diff below it stays
+put as you go from commit to commit: three rows for the draft and six
+for a commit, eight on a tall terminal. Where that leaves the diff
+fewer than ten rows, as at 80x24, it is its title line alone, with the
+subject. The focus gives it two fifths of the terminal to read,
+.B o
+the whole terminal, and
+.B Ctrl-W
+with
+.BR j " or " k
+sizes it for the session
+.RB ( Ctrl-W " " =
+puts it back). Back in the diff, it shows the rows it showed before,
+with the cursor and the marks, also where the terminal was smaller
+meanwhile. Where the diff changed meanwhile the cursor goes to the
+nearest line left and the marks are dropped, as after any reload. A
+message longer than the pane shows a thumb on the right line of its
+frame, where the movement keys scroll it. In it
 .B e
 opens your editor on the message. An empty one starts from what
 .B c
