@@ -21,19 +21,22 @@
 # (the Makefile, tools/, tests/lib*.sh), a file the map does not know,
 # or nothing chosen. --dry-run lists the paths, the tests and why.
 # --commit takes the change of that commit instead (check-commits), all
-# of make check for a merge.
+# of make check for a merge. --paths takes the paths of a file
+# (tools/check-fast-eval.sh).
 #
 #   tools/check-fast.sh [--dry-run] [--map <file>] [--commit <c> | <base>]
 top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top" || exit 1
 dry=
 commit=
+paths=
 map=${CARVE_TESTMAP:-$top/.testmap}
 while [ $# -gt 0 ]; do
 	case $1 in
 	--dry-run) dry=1; shift ;;
 	--map) map=$2; shift 2 ;;
 	--commit) commit=$2; shift 2 ;;
+	--paths) paths=$2; shift 2 ;;
 	-*) echo "usage: tools/check-fast.sh [--dry-run] [--map <file>] [--commit <c> | <base>]" >&2
 	    exit 2 ;;
 	*) break ;;
@@ -45,7 +48,9 @@ trap 'rm -rf "$tmp"' EXIT
 
 all=$(make -s print-check-tests)
 echo "$all" | tr ' ' '\n' >"$tmp/all"
-if [ -n "$commit" ]; then
+if [ -n "$paths" ]; then
+	sort -u "$paths" >"$tmp/paths"
+elif [ -n "$commit" ]; then
 	base=$commit
 	git diff-tree --no-commit-id --name-only -r --root "$commit" |
 		sort -u >"$tmp/paths"
