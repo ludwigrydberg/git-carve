@@ -183,6 +183,37 @@ def MakeMessage()
   autocmd BufWriteCmd <buffer> call carve#actions#MessageWrite()
   autocmd InsertLeave,BufLeave <buffer> call carve#pane#SaveDraft()
   autocmd BufEnter <buffer> call carve#pane#MessageEnter()
+  autocmd WinEnter <buffer> call carve#view#MessageGrow()
+  autocmd WinLeave <buffer> call carve#view#MessageShrink()
+enddef
+
+# The Message window with the focus: two fifths of the screen to read, or
+# the height Ctrl-W gave it before. The top line of the diff is kept to
+# be put back.
+export def MessageGrow()
+  var st = state.S()
+  if st.zoom != '' || !Shown('diff')
+    return
+  endif
+  st.diff_top = getwininfo(st.wins.diff)[0].topline
+  execute 'resize ' .. (st.msg_read > 0 ? st.msg_read : &lines * 2 / 5)
+  st.msg_set = winheight(0)
+enddef
+
+# Leaving it: a height set with Ctrl-W is kept for the next time, the
+# preview and the diff's top line come back.
+export def MessageShrink()
+  var st = state.S()
+  if st.zoom != '' || !Shown('diff') || st.diff_top == 0
+    return
+  endif
+  # a height Ctrl-W set is kept for the session
+  if winheight(0) != st.msg_set
+    st.msg_read = winheight(0)
+  endif
+  execute 'resize ' .. get(g:, 'carve_top_height', 6)
+  win_execute(st.wins.diff, 'winrestview({topline: ' .. st.diff_top .. '})')
+  st.diff_top = 0
 enddef
 
 # The lists as wide as g:carve_files_width, the top row a few lines.

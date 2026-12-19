@@ -101,7 +101,12 @@ text. It is kept as you write (the TUI and the next :Carve have it).
 With a commit shown it has that commit's message, and :w rewords the
 commit. A message being written stays until it is saved: when the commit
 moved on meanwhile (amended outside) and the reword is refused, the text
-is still there.
+is still there. Beside Series it is a preview of |g:carve_top_height|
+lines whatever the message, so the diff stays put from commit to
+commit. In it the window grows to two fifths of the screen, or to the
+height you gave it with CTRL-W or :resize there before, and leaving it
+puts the preview back and the diff on the lines it showed. o there
+opens a line as in any buffer, CTRL-W _ gives it the whole height.
 
 The work is done by git-carve-serve, one process per repository,
 which keeps the repository open between keys and stops when the last view
