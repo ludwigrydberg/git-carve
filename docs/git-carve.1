@@ -581,10 +581,11 @@ Hide the Series pane, or show it again
 still move through the commits).
 .TP
 .B gD
-Show one file at a time in the diff pane, or the diffs of all files of
-a section or of the commit shown one after another again, as at the
+Show the diffs of all files of a section or of the commit shown one
+after another in the diff pane, or one file at a time again, as at the
 start
 .RB ( carve.allFiles ).
+The file, the cursor line and the marks stay.
 A commit's diffs come from one git for the whole commit.
 With one file shown, no motion leaves the file: the cursor stops at its
 first and last line, and only
@@ -1242,7 +1243,7 @@ show starts in Files.
 .TP
 .B carve.allFiles
 Whether the diff pane shows the diffs of all files one after another at
-the start. The default is true, and
+the start. The default is false, one file at a time, and
 .B gD
 toggles it.
 .TP

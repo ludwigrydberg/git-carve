@@ -17,7 +17,7 @@ export def New(hello: dict<any>): dict<any>
     below: 0, step: get(hello, 'seriesStep', 5),
     commit: '', label: '', cfiles: [],
     diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
-    all: get(hello, 'allFiles', true), ctx: 3, fctx: false, ignore_ws: false,
+    all: get(hello, 'allFiles', false), ctx: 3, fctx: false, ignore_ws: false,
     signoff: get(hello, 'signoff', false),
     status: '', splitting: false, branch: '', marks: {}, smarks: {}, zoom: '',
     untracked: [], scan: 0, scanning: false,

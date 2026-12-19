@@ -8,6 +8,8 @@
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
+# written for all files shown at the start, no longer the default
+git config carve.allFiles true
 
 printf 'a\nb\nc\n' >a.c
 commit_all base

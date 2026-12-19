@@ -17,6 +17,8 @@ CARVE_TEST_LAYOUT=default
 SERVE=$TESTS_DIR/../git-carve-serve
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
 new_repo
+# written for all files shown at the start, no longer the default
+git config carve.allFiles true
 
 i=1; while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
 printf 'p\n' >b.c

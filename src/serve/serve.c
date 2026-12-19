@@ -133,7 +133,7 @@ static int hello(struct repo *r, const struct json_obj *q, bool *asks,
 	json_add_field(out, "version", CARVE_VERSION, strlen(CARVE_VERSION));
 	json_add_field(out, "top", r->top, strlen(r->top));
 	sb_addf(out, ",\"allFiles\":%s,\"signoff\":%s",
-		repo_config_bool(r, "carve.allFiles", true) ? "true" : "false",
+		repo_config_bool(r, "carve.allFiles", false) ? "true" : "false",
 		config_signoff(r) ? "true" : "false");
 	/* the view as the TUI starts it */
 	sb_addf(out, ",\"seriesPane\":%s,\"messagePane\":%s",

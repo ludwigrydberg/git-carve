@@ -17,6 +17,8 @@ vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
 CARVE_TEST_LAYOUT=default
 SERVE=$TESTS_DIR/../git-carve-serve
 new_repo
+# written for all files shown at the start, no longer the default
+git config carve.allFiles true
 
 i=1
 while [ $i -le 300 ]; do echo "line $i"; i=$((i + 1)); done >a.c

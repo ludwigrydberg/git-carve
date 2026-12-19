@@ -293,7 +293,7 @@ Set these with `git config [--global] carve.<name> <value>`.
 | `carve.narrowWidth` | `100` | below this many columns the panes stack (0 to 10000, `0` never) |
 | `carve.layout` | `one` | `one` shows one diff pane for the cursor's section, `two` shows the unstaged and the staged diff |
 | `carve.startPane` | `series` | the pane git carve starts in: `series`, `message`, `diff` or `files` |
-| `carve.allFiles` | `true` | show the diffs of all files in one view at the start (`gD` toggles it) |
+| `carve.allFiles` | `false` | show the diffs of all files in one view at the start (`gD` toggles it) |
 | `carve.messagePane` | `true` | show the commit message pane at the start (`gc` toggles it) |
 | `carve.seriesPane` | `true` | set to `false` to start with the Series pane hidden |
 | `carve.rewritableRemote` | none | remote branches git carve may rewrite, such as `origin/ci/*` (a pattern, more than one allowed); every other pushed or tagged commit is never rewritten |

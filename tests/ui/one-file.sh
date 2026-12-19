@@ -17,7 +17,6 @@ i=1
 while [ $i -le 80 ]; do echo "b $i"; i=$((i + 1)); done >b.c
 echo c >c.c
 commit_all base
-git config carve.allFiles false
 echo a2 >>a.c
 sed 's/^b /B /' b.c >b.new && mv b.new b.c
 echo c2 >>c.c
@@ -40,6 +39,8 @@ for size in 80x24 120x40 60x20; do
 	wait_screen "Series: work tree"
 	keys 3
 	wait_active "a.c"
+	# one file at a time by default
+	active_title | grep -q 'all files' && fail "$size: all files at the start"
 	# a short file: both rows, the one before it the last file (wrap)
 	wait_screen "v }  2/3  b.c"
 	wait_screen "^ {  3/3  c.c  (wrap)"
@@ -140,5 +141,28 @@ tui_start
 keys 3
 wait_active "a.c"
 screen | grep -q -E '\^ \{|v \}' && fail "rows for an only file: $(screen)"
+tui_quit
+
+# gD both ways keeps the file, the line and the marks
+sed -e 's/^b 10$/B 10/' -e 's/^b 20$/B 20/' b.c >b.new && mv b.new b.c
+TUI_W=100
+TUI_H=30
+tui_start
+keys 3 '}'
+wait_active "b.c"
+keys : n 2 0 Enter m
+wait_screen "[1 marked]"
+for view in all one; do
+	keys g D
+	if [ $view = all ]; then
+		wait_screen "[all files]"
+	else
+		wait_gone "[all files]"
+	fi
+	active_title | grep -q 'b.c .*\[1 marked\]' ||
+		fail "$view: file or marks lost: $(active_title)"
+	screen | grep -q '>    21    21  b 21' ||
+		fail "$view: line lost: $(screen)"
+done
 tui_quit
 exit 0

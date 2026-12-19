@@ -235,7 +235,7 @@ const struct help_action help_actions[] = {
 	  "{prev-file} jump to the next and previous file. {all-files} "
 	  "again shows one file, which no motion leaves: only "
 	  "{next-file} and {prev-file} open another, going round "
-	  "(carve.allFiles = false: one file from the start)",
+	  "(carve.allFiles = true: all files from the start)",
 	  "the diff of all files of the section, or of one",
 	  HELP_FILES | HELP_DIFF },
 	{ SEC_VIEW, "next-pane", "next pane",

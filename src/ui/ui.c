@@ -539,7 +539,7 @@ int ui_main(struct repo *r, const char *range)
 	ui.uscan = (struct untracked_scan)UNTRACKED_SCAN_INIT;
 	ui.series_hidden = !repo_config_bool(r, "carve.seriesPane", true);
 	ui.lay.msg_on = repo_config_bool(r, "carve.messagePane", true);
-	ui.all_files = repo_config_bool(r, "carve.allFiles", true);
+	ui.all_files = repo_config_bool(r, "carve.allFiles", false);
 	{
 		struct strbuf warn = STRBUF_INIT;
 

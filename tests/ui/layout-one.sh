@@ -10,6 +10,8 @@
 CARVE_TEST_LAYOUT=default
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
+# written for all files shown at the start, no longer the default
+git config carve.allFiles true
 
 i=1; while [ $i -le 30 ]; do echo "l $i"; i=$((i + 1)); done >a.c
 commit_all base
