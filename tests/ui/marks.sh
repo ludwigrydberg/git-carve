@@ -19,7 +19,7 @@ keys : 2 Enter m
 wait_screen "2 lines marked"
 [ "$(screen | cut -c34- | grep -c '^+')" = 2 ] || fail "mark markers"
 # the title counts them, and the cursor on a marked line shows both
-wait_screen "Unstaged: f.c  [2 marked]"
+wait_screen "[2 marked]"
 step_keys k
 screen | cut -c33- | grep -q '^>+' || fail "cursor and mark: $(screen)"
 keys Space

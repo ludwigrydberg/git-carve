@@ -109,7 +109,32 @@ tmux -L "$TMUX_SOCK" capture-pane -p -e -t t | grep -F 'v }  2/3' |
 tui_quit
 TUI_TERM=screen
 
-# an only file: no rows
+# the title has the place, the counts and the keys, and a narrow pane
+# drops the key names, then the label and the folders, then the counts
+mkdir -p aa/drivers/net
+echo d >aa/drivers/net/ethernet_driver_main.c
+git add aa
+echo d2 >>aa/drivers/net/ethernet_driver_main.c
+long=aa/drivers/net/ethernet_driver_main.c
+for want in "120 Diff (unstaged): b.c  2/4  +80 -80  { prev  } next" \
+	"120 Diff (unstaged): $long  4/4  +1 -0  {}" \
+	"80 Diff (unstaged): $long  4/4  +1 -0  {}" \
+	"60 Unstaged  ethernet_driver_main.c  4/4  +1 -0  {}" \
+	"44 U  ethernet_driver_main.c  4/4 q"; do
+	TUI_W=${want%% *}
+	TUI_H=24
+	tui_start
+	keys 3
+	case $want in
+	*b.c*) keys '}' ;;
+	*) keys '{' ;;
+	esac
+	wait_screen "${want#* }"
+	tui_quit
+done
+git reset -q
+rm -r aa
+
 git checkout -q -- b.c c.c
 tui_start
 keys 3

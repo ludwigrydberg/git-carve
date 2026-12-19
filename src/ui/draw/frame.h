@@ -25,6 +25,11 @@ const char *commit_title(void);
  */
 void draw_pane_frame(int pane, const char *label, const char *path);
 /*
+ * The same with the first of n titles, longest first, that fits the
+ * frame, else the last cut.
+ */
+void draw_pane_frame_fit(int pane, const char *const *titles, int n);
+/*
  * A thumb on the right line of a pane's frame when the pane shows rows
  * top to top + shown of total. Its length and place say how much there
  * is and where the view is.

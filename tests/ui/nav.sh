@@ -70,11 +70,11 @@ wait_screen "1       -z 1"
 # past the last file } goes on from the first, and { the other way
 keys '}'
 wait_screen "from the first file"
-wait_active "Unstaged: a.c  file 1/4"
+wait_active "Unstaged: a.c  1/4"
 wait_screen "+FIVE"
 keys '{'
 wait_screen "from the last file"
-wait_active "Unstaged: z.c  file 4/4"
+wait_active "Unstaged: z.c  4/4"
 keys '}'
 wait_active "Unstaged: a.c"
 wait_screen "+FIVE"

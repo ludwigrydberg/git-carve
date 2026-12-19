@@ -18,7 +18,8 @@ tui_focus "Unstaged:"
 wait_screen "x4();"
 keys - - -
 wait_screen "0 context lines"
-wait_active "Unstaged: f.c  [-U0]"
+wait_active "Unstaged: f.c"
+wait_screen "[-U0]"
 wait_gone "x4();"
 # stage the X6 line pair at zero context, the cursor on its first change
 wait_cursor "-  *x6();" || fail "not on x6: $(cursor_row)"

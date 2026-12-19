@@ -33,7 +33,7 @@ wait_screen "Message"
 wait_screen "No message yet."
 # it starts in Series with the unstaged diff, of the unstaged a.c
 wait_active "Series"
-wait_screen "Diff (unstaged): a.c  [all files]"
+wait_screen "Diff (unstaged): a.c  +1 -1  [all files]"
 wait_screen "+l 25 unstaged"
 screen | grep -q "Diff (staged)" && fail "two diffs shown"
 # the staged a.c (past the Unstaged row): its staged diff

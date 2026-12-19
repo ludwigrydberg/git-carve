@@ -28,7 +28,7 @@ wait_screen "one file"
 # the commit before HEAD, three files
 tui_focus "Series"
 keys J
-wait_screen "Commit ~1: a.c  file 1/3  [all files]"
+wait_screen "Commit ~1: a.c  1/3"
 wait_screen "M b.c"
 wait_screen "+b line SIX"
 tui_focus "Commit ~1"
@@ -37,29 +37,29 @@ tui_focus "Commit ~1"
 # none of it runs git: the commit's diff was loaded once
 n=$(wc -l <"$tmp/trace")
 keys j j j j j j j j j
-wait_active "Commit ~1: b.c  file 2/3  [all files]"
+wait_active "Commit ~1: b.c  2/3"
 keys j j j j j j j j j j j j j j j j j j
-wait_active "Commit ~1: c.c  file 3/3  [all files]"
+wait_active "Commit ~1: c.c  3/3"
 [ "$(wc -l <"$tmp/trace")" -eq "$n" ] ||
 	fail "moving through the commit ran git: $(tail -n +$((n + 1)) "$tmp/trace")"
 # j stops at the end of the commit's last file
 keys j j j j j j j j j j
 wait_screen "no next file with commit changes"
-wait_active "Commit ~1: c.c  file 3/3"
+wait_active "Commit ~1: c.c  3/3"
 
 # } after the last file goes on from the first, { the other way, never
 # into another commit
 keys '}'
 wait_screen "from the first file"
-wait_active "Commit ~1: a.c  file 1/3"
+wait_active "Commit ~1: a.c  1/3"
 keys '{'
 wait_screen "from the last file"
-wait_active "Commit ~1: c.c  file 3/3"
+wait_active "Commit ~1: c.c  3/3"
 
 # K and J go on to another commit, here one file without a place in the
 # title
 keys K
-wait_screen "Commit HEAD: d.c  [all files]"
+wait_screen "Commit HEAD: d.c  +1 -1  [all files]"
 keys J
 wait_screen "Commit ~1: "
 
@@ -69,20 +69,20 @@ wait_screen "Commit ~1: "
 keys g D
 wait_screen "one file"
 # a commit shown again starts at its first file
-tui_focus "Commit ~1: a.c  file 1/3"
-wait_active "Commit ~1: a.c  file 1/3"
+tui_focus "Commit ~1: a.c  1/3"
+wait_active "Commit ~1: a.c  1/3"
 wait_screen "v }  2/3  b.c"
 wait_screen "^ {  3/3  c.c  (wrap)"
 keys G j
 wait_screen "the end of the file: } opens the next one"
-wait_active "Commit ~1: a.c  file 1/3"
+wait_active "Commit ~1: a.c  1/3"
 keys '}'
-wait_active "Commit ~1: b.c  file 2/3"
+wait_active "Commit ~1: b.c  2/3"
 wait_screen "^ {  1/3  a.c"
 wait_screen "v }  3/3  c.c"
 keys g g k
 wait_screen "the start of the file: { opens the one before"
-wait_active "Commit ~1: b.c  file 2/3"
+wait_active "Commit ~1: b.c  2/3"
 keys '{'
-wait_active "Commit ~1: a.c  file 1/3"
+wait_active "Commit ~1: a.c  1/3"
 tui_quit

@@ -25,8 +25,8 @@ git config carve.layout one
 TUI_ENV="$TUI_ENV GIT_CARVE_TRACE=$tmp/trace" tui_start
 wait_screen "M a.c"
 keys g D
-tui_focus "Diff (unstaged): a.c  file 1/3  [all files]"
-wait_active "Diff (unstaged): a.c  file 1/3  [all files]"
+tui_focus "Diff (unstaged): a.c  1/3"
+wait_active "Diff (unstaged): a.c  1/3"
 # a.c, then b.c and c.c below it from the cache
 wait_screen "b line SIX"
 wait_screen "c line SIX"
@@ -35,7 +35,7 @@ screen | grep -q ' M b\.c  *+1 -1' || fail "no bar of b.c: $(screen)"
 # down past the end of a.c into b.c, with no git
 : >"$tmp/trace"
 step_keys G j
-wait_active "Diff (unstaged): b.c  file 2/3  [all files]"
+wait_active "Diff (unstaged): b.c  2/3"
 wait_fcur 'b\.c'
 [ -s "$tmp/trace" ] && fail "git on the way into b.c: $(cat "$tmp/trace")"
 # the end of a.c stays above b.c
@@ -48,16 +48,16 @@ wait_index b.c 'b line 1\nb line 2\nb line 3\nb line 4\nb line 5\nb line SIX\nb 
 [ -z "$(git diff --cached --name-only -- a.c c.c)" ] || fail "staged elsewhere"
 
 # b.c has no unstaged changes left, and c.c, the next file, follows
-wait_active "Diff (unstaged): c.c  file 2/2  [all files]"
+wait_active "Diff (unstaged): c.c  2/2"
 wait_fcur 'c\.c'
 # up past the start of c.c into the end of a.c
 step_keys g g k
-wait_active "Diff (unstaged): a.c  file 1/2  [all files]"
+wait_active "Diff (unstaged): a.c  1/2"
 
 # a range stops at the end of a file
 step_keys G v j
 wait_screen "a range stays within one file"
-wait_active "Diff (unstaged): a.c  file 1/2  [all files]"
+wait_active "Diff (unstaged): a.c  1/2"
 step_keys Escape
 
 # gD again shows one file

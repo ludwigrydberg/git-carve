@@ -4,6 +4,7 @@
 #include "ui/ui_int.h"
 #include "base/spawn.h"
 #include "ui/base/text.h"
+#include "ui/base/keys.h"
 #include "ui/draw/frame.h"
 #include "ui/draw/layout.h"
 #include "ui/draw/msgbox.h"
@@ -25,50 +26,104 @@ static bool draw_held;
 /* The room for a diff pane's title. */
 #define TITLE_LEN 1024
 
+/* How many lines the diff fd adds and removes. */
+static void diff_counts(const struct fdiff *fd, int *add, int *del)
+{
+	size_t h, j;
+
+	*add = *del = 0;
+	for (h = 0; fd && h < fd->nhunks; h++)
+		for (j = 0; j < fd->hunks[h].nlines; j++) {
+			*add += fd->hunks[h].lines[j].op == '+';
+			*del += fd->hunks[h].lines[j].op == '-';
+		}
+}
+
 /*
- * The titles of the two diff panes after their names: the path ("old ->
- * new" for a rename), the view options when not the defaults, the marks,
- * and where the file is among those of its section.
+ * The frame of diff pane k (0 unstaged or a commit, 1 staged) with its
+ * title: label and path ("old -> new" for a rename), where the file is
+ * among those of its section, the lines it adds and removes, the view
+ * options when not the defaults, the marks, and the keys to the files
+ * before and after it. A narrow pane drops the key names, then the
+ * options and the counts and shortens the label and the path, down to
+ * "U  core.c  4/12".
  */
-static void diff_titles(char pth[2][TITLE_LEN])
+static void diff_frame(int k, const char *label, const char *shrt,
+		       const char *letter)
 {
 	const struct file_status *f = cur_fs();
-	char opt[64] = "";
-	int k, n = 0;
+	const char *from = !f ? NULL : k ? f->from_x : f->from_y;
+	enum sec sec = k	       ? SEC_STAGED :
+		       ui.dp[0].commit ? SEC_COMMIT :
+					 SEC_UNSTAGED;
+	struct strbuf keys = STRBUF_INIT, few = STRBUF_INIT;
+	char t[4][TITLE_LEN], place[48] = "", counts[48] = "";
+	char extra[160] = "", p[TITLE_LEN / 2];
+	const char *base, *v[4] = { t[0], t[1], t[2], t[3] };
+	int add, del, n = 0;
+	size_t at, of;
 
-	if (ui.dopts.context != 3)
-		n = snprintf(opt, sizeof(opt), " -U%d", ui.dopts.context);
-	snprintf(opt + n, sizeof(opt) - (size_t)n, "%s%s",
-		 ui.dopts.function_context ? " -W" : "",
-		 ui.dopts.ignore_ws ? " -w (view only)" : "");
-	for (k = 0; k < 2; k++) {
-		const char *from = !f ? NULL : k ? f->from_x : f->from_y;
-
-		snprintf(pth[k], TITLE_LEN, "%s%s%s%s%s%s", from ? from : "",
-			 from ? " -> " : "", ui.path ? ui.path : "",
-			 *opt ? "  [" : "", *opt ? opt + 1 : "",
-			 *opt ? "]" : "");
-		/* how many lines are marked, whatever is on screen */
-		if (ui.dp[k].nmarked) {
-			size_t l = strlen(pth[k]);
-
-			snprintf(pth[k] + l, TITLE_LEN - l, "  [%zu marked]",
-				 ui.dp[k].nmarked);
-		}
+	snprintf(p, sizeof(p), "%s%s%s", from ? from : "", from ? " -> " : "",
+		 ui.path);
+	base = strrchr(ui.path, '/') ? strrchr(ui.path, '/') + 1 : ui.path;
+	if (file_place(sec, &at, &of) && of > 1) {
+		snprintf(place, sizeof(place), "  %zu/%zu", at, of);
+		keys_subst(&ui.keys, "  {prev-file} prev  {next-file} next",
+			   &keys, false);
+		keys_subst(&ui.keys, "  {prev-file}{next-file}", &few, false);
 	}
-	for (k = 0; k < 2; k++) {
-		size_t l = strlen(pth[k]), at, of;
-		enum sec sec = k	       ? SEC_STAGED :
-			       ui.dp[0].commit ? SEC_COMMIT :
-						 SEC_UNSTAGED;
+	if (ui.dp[k].fd) {
+		diff_counts(ui.dp[k].fd, &add, &del);
+		snprintf(counts, sizeof(counts), "  +%d -%d", add, del);
+	}
+	if (ui.dopts.context != 3)
+		n = snprintf(extra, sizeof(extra), "  [-U%d]",
+			     ui.dopts.context);
+	snprintf(extra + n, sizeof(extra) - (size_t)n, "%s%s%s%s",
+		 ui.dopts.function_context ? "  [-W]" : "",
+		 ui.dopts.ignore_ws ? "  [-w (view only)]" : "",
+		 ui.all_files ? "  [all files]" : "",
+		 ui.lay.zoom ? "  [zoom]" : "");
+	/* how many lines are marked, whatever is on screen */
+	if (ui.dp[k].nmarked) {
+		n = (int)strlen(extra);
+		snprintf(extra + n, sizeof(extra) - (size_t)n, "  [%zu marked]",
+			 ui.dp[k].nmarked);
+	}
+	snprintf(t[0], TITLE_LEN, "%s: %s%s%s%s%s", label, p, place, counts,
+		 extra, sb_str(&keys));
+	snprintf(t[1], TITLE_LEN, "%s: %s%s%s%s%s", label, p, place, counts,
+		 extra, sb_str(&few));
+	snprintf(t[2], TITLE_LEN, "%s  %s%s%s%s", shrt, base, place, counts,
+		 sb_str(&few));
+	snprintf(t[3], TITLE_LEN, "%s  %s%s", letter, base, place);
+	draw_pane_frame_fit(k ? P_STAGED : P_UNSTAGED, v, 4);
+	sb_release(&keys);
+	sb_release(&few);
+}
 
-		/* where the file is among those of its section */
-		if (file_place(sec, &at, &of) && of > 1)
-			l += (size_t)snprintf(pth[k] + l, TITLE_LEN - l,
-					      "  file %zu/%zu", at, of);
-		snprintf(pth[k] + l, TITLE_LEN - l, "%s%s",
-			 ui.all_files ? "  [all files]" : "",
-			 ui.lay.zoom ? "  [zoom]" : "");
+/* The two diff panes with their frames. */
+static void draw_diffs(void)
+{
+	const char *st = ui.lay.one ? "Diff (staged)" : "Staged";
+	const char *c = ui.dp[0].commit ? commit_title() : NULL;
+	const char *u;
+
+	u = c ? c : ui.lay.one ? "Diff (unstaged)" : "Unstaged";
+	/* zoomed, only the active pane has any rows */
+	if (ui.dp[0].h > 0) {
+		if (!ui.path)
+			draw_pane_frame(P_UNSTAGED, u, NULL);
+		else
+			diff_frame(0, u, c ? c : "Unstaged", c ? c : "U");
+		draw_diff(&ui.dp[0], ui.active == P_UNSTAGED);
+	}
+	if (ui.dp[1].h > 0) {
+		if (!ui.path)
+			draw_pane_frame(P_STAGED, st, NULL);
+		else
+			diff_frame(1, st, "Staged", "S");
+		draw_diff(&ui.dp[1], ui.active == P_STAGED);
 	}
 }
 
@@ -135,28 +190,9 @@ void draw(void)
 	if (ui.lay.files_h > 0)
 		draw_files();
 	draw_series();
-	{
-		char pth[2][TITLE_LEN];
-
-		diff_titles(pth);
-		if (ui.lay.msg_h)
-			draw_message();
-		/* zoomed, only the active pane has any rows */
-		if (ui.dp[0].h > 0) {
-			draw_pane_frame(P_UNSTAGED,
-					ui.dp[0].commit ? commit_title() :
-					ui.lay.one	? "Diff (unstaged)" :
-							  "Unstaged",
-					ui.path ? pth[0] : NULL);
-			draw_diff(&ui.dp[0], ui.active == P_UNSTAGED);
-		}
-		if (ui.dp[1].h > 0) {
-			draw_pane_frame(P_STAGED,
-					ui.lay.one ? "Diff (staged)" : "Staged",
-					ui.path ? pth[1] : NULL);
-			draw_diff(&ui.dp[1], ui.active == P_STAGED);
-		}
-	}
+	if (ui.lay.msg_h)
+		draw_message();
+	draw_diffs();
 
 	attron(role_attr(C_STATUS));
 	fill_line(LINES - 2, 0, COLS);

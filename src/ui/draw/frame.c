@@ -143,6 +143,16 @@ static const char *pane_key(int pane)
 
 void draw_pane_frame(int pane, const char *label, const char *path)
 {
+	char title[1024];
+	const char *t = title;
+
+	snprintf(title, sizeof(title), "%s%s%s", label, path ? ": " : "",
+		 path ? path : "");
+	draw_pane_frame_fit(pane, &t, 1);
+}
+
+void draw_pane_frame_fit(int pane, const char *const *titles, int n)
+{
 	const struct box *b = &ui.lay.box[pane];
 	bool active = ui.active == pane;
 	attr_t line = role_attr(active ? C_FRAME_ACT : C_FRAME) |
@@ -172,8 +182,6 @@ void draw_pane_frame(int pane, const char *label, const char *path)
 		snprintf(next, sizeof(next), " %s %s %s ", key_label(k),
 			 ui.cfg.utf8 ? "\xe2\x86\x92" : "->",
 			 pane_name(pane_after(pane, 1)));
-	snprintf(title, sizeof(title), " %s%s%s ", label, path ? ": " : "",
-		 path ? path : "");
 	/* the key of the pane, dim before its title */
 	kw = *key ? (int)strlen(key) + 1 : 0;
 	room = b->w - 4 - kw;
@@ -187,6 +195,13 @@ void draw_pane_frame(int pane, const char *label, const char *path)
 	} else {
 		room += kw;
 		kw = 0;
+	}
+	/* the longest title that fits, else the shortest cut */
+	*title = '\0';
+	for (i = 0; i < n; i++) {
+		snprintf(title, sizeof(title), " %s ", titles[i]);
+		if ((int)text_cols(title) <= room)
+			break;
 	}
 	tw = (int)text_cols(title);
 	if (*next)

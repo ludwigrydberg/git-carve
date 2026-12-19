@@ -315,8 +315,12 @@ or of the commit shown,
 where you left it, the first time at its first change. After the last
 file it goes on from the first, and before the first from the last, and
 the status line says so. It never leaves the section or the commit. The
-pane's title says where the file is among them, as in
-.IR "file 3/7" .
+pane's title says where the file is among them and how many lines it
+adds and removes, with the keys, as in
+.IR "Diff (unstaged): drivers/irq.c  3/7  +12 -4  { prev  } next" .
+A narrow pane drops the key names first, then shortens the label and
+leaves the folders out of the path, then drops the counts, down to
+.IR "U  irq.c  3/7" .
 All motions
 extend a
 .B v
