@@ -400,6 +400,17 @@ bool undo_state_equal(const struct undo_state *a, const struct undo_state *b)
 }
 
 /*
+ * The same HEAD and index. An operation that ended where it began (an
+ * abort) has nothing to undo, also when its start saved files of the work
+ * tree, which the end does not.
+ */
+static bool same_place(const struct undo_state *a, const struct undo_state *b)
+{
+	return same(a->head, b->head) && same(a->index, b->index) &&
+	       (!(a->stages || b->stages) || same(a->stages, b->stages));
+}
+
+/*
  * All of refs/worktree/carve/, the entries oldest first and the pending
  * one, with their commits. One git for-each-ref lists them, and the
  * commits come through the running cat-file.
@@ -1079,10 +1090,17 @@ static int record(struct repo *r, const struct undo_state *before,
 			if (v[i].seq > pending.pending_seq + 1 ||
 			    (v[i].seq == pending.pending_seq + 1 &&
 			     (!after.index ||
-			      undo_state_equal(&pending.before, &after))))
+			      same_place(&pending.before, &after))))
 				sb_addf(&tx, "delete %s\n", v[i].ref);
 		sb_addf(&tx, "delete %s\n", UNDO_PENDING);
-		if (after.index && !undo_state_equal(&pending.before, &after))
+		/*
+		 * the files saved at the start, as the end leaves them, so
+		 * that undo puts them back (the end is a continue)
+		 */
+		if (after.index && pending.before.nfiles && !after.nfiles &&
+		    capture_after_files(r, &pending.before, &after))
+			sb_reset(&r->err);
+		if (after.index && !same_place(&pending.before, &after))
 			rc = write_entry(r, pending.op, pending.what,
 					 &pending.before, &after,
 					 pending.pending_seq + 1, &tx, v, n,
