@@ -61,6 +61,9 @@ for size in 80x24 120x40 60x20; do
 	onefile_burst j 200
 	wait_active "b.c"
 	wait_screen "v }  3/3  c.c"
+	# no empty rows below the row of the next file at the end
+	screen | grep -A1 -F 'v }  3/3  c.c' | tail -n 1 | grep -q '^m' ||
+		fail "$size: rows after the end: $(screen)"
 	keys NPage G
 	wait_active "b.c"
 	keys g g PPage

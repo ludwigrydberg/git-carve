@@ -286,14 +286,16 @@ static void draw_following(const struct dpane *dp, long k, int used)
  * to show what comes next, and one that moves up a third above it. One
  * that landed after Space or undo keeps both. Keys that only scroll the
  * view leave the cursor where it is and are not undone here. With
- * nothing more below the view scrolls no further than the last row needs.
+ * nothing more below the view scrolls no further than the last row and
+ * the after rows that follow it (the row of the next file) need.
  */
-static void follow_cursor(struct dpane *dp, int rows, bool more_below)
+static void follow_cursor(struct dpane *dp, int rows, bool more_below,
+			  size_t after)
 {
 	bool down = dp->land || dp->cur > dp->drawn_cur;
 	bool up = dp->land || dp->cur < dp->drawn_cur;
 	size_t h = rows > 0 ? (size_t)rows : 1;
-	size_t most = dp->nrows > h ? dp->nrows - h : 0;
+	size_t most = dp->nrows + after > h ? dp->nrows + after - h : 0;
 	size_t m = h >= 9 ? h / 3 : (h - 1) / 2;
 
 	if (up && dp->cur < dp->top + m)
@@ -338,7 +340,7 @@ static void draw_all_files(struct dpane *dp, long k, bool active)
 			dp->lead = room;
 	}
 	rows = dp->h - dp->lead;
-	follow_cursor(dp, rows, next_entry(k, 1) >= 0);
+	follow_cursor(dp, rows, next_entry(k, 1) >= 0, 0);
 	if (dp->lead) {
 		draw_file_bar(dp->y - 1, dp, (size_t)before, pv.fd);
 		pv.top = pv.nrows - (size_t)(dp->lead - 1);
@@ -425,7 +427,8 @@ void draw_diff(struct dpane *dp, bool active)
 		draw_neighbour(y++, dp, prev, -1, wrap_prev);
 		h--;
 	}
-	follow_cursor(dp, h, next >= 0);
+	/* one file: only the row of the next file follows its end */
+	follow_cursor(dp, h, false, next >= 0 ? 1 : 0);
 	used = draw_rows(dp, y, h, active);
 	if (next >= 0 && used < h)
 		draw_neighbour(y + used, dp, next, 1, wrap_next);
