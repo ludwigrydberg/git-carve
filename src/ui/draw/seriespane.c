@@ -71,6 +71,69 @@ static int draw_branches(int y, int x, int w, const char *refs)
 	return used;
 }
 
+/*
+ * The marker of where a commit goes (move-commit), at line y: a line,
+ * then what Enter does there.
+ */
+static void draw_place(int y, int x0, int w)
+{
+	size_t gap = ui.place.gap, row = ui.place.row;
+	const char *id = ui.sv.ids[row];
+	bool here = gap == row || gap == row + 1;
+	char t[96];
+
+	if (here)
+		snprintf(t, sizeof(t), "%.7s is here", id);
+	else
+		snprintf(t, sizeof(t), "Move %.7s here", id);
+	attron(A_REVERSE | A_BOLD);
+	fill_line(y, x0, w);
+	puts_at(y, x0, w, ">");
+	if (w > 16)
+		mvhline(y, x0 + 8, line_ch(ACS_HLINE, '-'), 7);
+	if (w > 17)
+		puts_at(y, x0 + 17, w - 17, t);
+	attroff(A_REVERSE | A_BOLD);
+}
+
+/*
+ * The top row of the Series pane of height h, so that the cursor shows,
+ * or while placing the marker, with the divider div between them.
+ */
+static void series_scroll(size_t off, size_t div, int h)
+{
+	/* the marker of a placing is the cursor, a line of its own */
+	if (ui.place.on) {
+		size_t at = ui.place.gap + off;
+
+		if (at < ui.stop)
+			ui.stop = at;
+		while (at + 1 + (div > ui.stop && div < at ? 1 : 0) >
+		       ui.stop + (size_t)h - 1)
+			ui.stop++;
+	}
+	if (ui.scur < ui.stop)
+		ui.stop = ui.scur;
+	/* the divider takes a line when it is between the top and the cursor */
+	while (!ui.place.on &&
+	       ui.scur + (div > ui.stop && div <= ui.scur ? 1 : 0) >=
+		       ui.stop + (size_t)h)
+		ui.stop++;
+}
+
+/*
+ * The mark of row k: > the cursor in the pane and * the row shown, also
+ * without colours, and while placing * the commit placed.
+ */
+static char row_mark(size_t k, size_t off)
+{
+	if (ui.place.on)
+		return k == ui.place.row + off ? '*' : ' ';
+	if (k != ui.scur)
+		return ' ';
+	return ui.active == P_SERIES ? '>' : '*';
+}
+
 static void draw_browse_series(int y0, int h, int w)
 {
 	const struct sview *s = &ui.sv;
@@ -89,14 +152,15 @@ static void draw_browse_series(int y0, int h, int w)
 		ui.shscroll_row = ui.scur;
 		ui.shscroll = 0;
 	}
-	if (ui.scur < ui.stop)
-		ui.stop = ui.scur;
-	/* the divider takes a line when it is between the top and the cursor */
-	while (ui.scur + (div > ui.stop && div <= ui.scur ? 1 : 0) >=
-	       ui.stop + (size_t)h)
-		ui.stop++;
+	series_scroll(off, div, h);
 	for (i = 0, k = ui.stop; i < h && k < n; i++, k++) {
 		char buf[512], l[32];
+
+		if (ui.place.on && k == ui.place.gap + off) {
+			draw_place(y0 + i, x0, w);
+			if (++i >= h)
+				break;
+		}
 
 		if (k == div && i + 1 < h) {
 			char d[256];
@@ -109,15 +173,9 @@ static void draw_browse_series(int y0, int h, int w)
 			attroff(A_DIM);
 			i++;
 		}
-		/*
-		 * > is the cursor in the pane and * the row shown, also
-		 * without colours
-		 */
-		char mark = k != ui.scur	  ? ' ' :
-			    ui.active == P_SERIES ? '>' :
-						    '*';
+		char mark = row_mark(k, off);
 
-		if (k == ui.scur)
+		if (k == ui.scur && !ui.place.on)
 			attron((ui.active == P_SERIES ? A_REVERSE :
 							A_UNDERLINE) |
 			       A_BOLD);
@@ -158,6 +216,9 @@ static void draw_browse_series(int y0, int h, int w)
 		}
 		attroff(A_REVERSE | A_UNDERLINE | A_BOLD);
 	}
+	/* below the last row: the start of the series */
+	if (ui.place.on && k == n && ui.place.gap + off == n && i < h)
+		draw_place(y0 + i++, x0, w);
 	ui.shscroll_max = smax;
 	if (ui.shscroll > smax)
 		ui.shscroll = smax;

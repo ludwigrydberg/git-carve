@@ -755,6 +755,38 @@ stay as they are. A conflict stops as fixup-to's does, and
 .B u
 undoes a finished squash.
 .TP
+.B gR
+In the Series pane, drop the commit under the cursor from the series:
+its changes leave the work tree too, and the commits above it are
+replayed. A question first says how many commits get new ids and shows
+the series as it will be, newest first, with the dropped commit last
+after a "\-". Enter or y drops, Esc or n keeps it. Changes of yours to
+the commit's files are refused. A later commit that needs the dropped
+one stops on a conflict: resolve it, stage, then
+.B ZZ
+to go on or
+.B X
+to give up; that needs a clean work tree. A commit the replay leaves
+empty goes too, and the result says so.
+.B u
+undoes the drop and puts the files back. The work tree row, commits
+below the series and marked commits are refused: one commit at a time,
+Esc clears the marks.
+.TP
+.B gp
+In the Series pane, move the commit under the cursor to another place in
+the series. The Series pane fills the screen and a marker shows where the
+commit goes, "\fIid\fR is here" at its own place and "Move \fIid\fR here"
+elsewhere; the movement keys move it and Enter places it there, on top
+of the commit right below it, or Esc gives up. A question then shows the
+series as it will be, the moved commit marked "*", and how many commits
+get new ids. The series ends in the same tree as before, else nothing is
+changed. Staged and unstaged changes stay. A conflict stops as for
+.BR gR ,
+and
+.B u
+undoes the move.
+.TP
 .B gt
 Add your Signed-off-by to the commit under the cursor in the Series
 pane, or to the marked commits, at the end of its trailer block as

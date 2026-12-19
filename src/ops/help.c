@@ -118,6 +118,18 @@ const struct help_action help_actions[] = {
 	  "first; keep its message or edit all of them (the commits above "
 	  "are replayed; {undo} undoes it)",
 	  NULL, HELP_SERIES },
+	{ SEC_COMMITTING, "drop-commit", "drop the commit from the series",
+	  "take the commit under the cursor out of the series, its changes "
+	  "out of the work tree too, after a question that shows the series "
+	  "as it will be (the commits above are replayed; a conflict stops "
+	  "for {finish} or {abort}; {undo} undoes it)",
+	  NULL, HELP_SERIES },
+	{ SEC_COMMITTING, "move-commit", "move the commit in the series",
+	  "move the commit under the cursor to another place in the series: "
+	  "a marker shows where, moved with the movement keys, Enter places "
+	  "it and Esc gives up; a question then shows the series as it will "
+	  "be (a conflict stops for {finish} or {abort}; {undo} undoes it)",
+	  NULL, HELP_SERIES },
 	{ SEC_COMMITTING, "signoff-series",
 	  "your Signed-off-by on a commit or the marked ones",
 	  "add your Signed-off-by to the commit under the cursor in the "

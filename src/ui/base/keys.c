@@ -103,6 +103,8 @@ const struct action_info actions[NACTIONS] = {
 	[ACT_SIGNOFF_SERIES] = { "signoff-series", "gt" },
 	[ACT_TRAILERS] = { "trailers", "gT" },
 	[ACT_SQUASH_INTO] = { "squash-into", "gs" },
+	[ACT_DROP_COMMIT] = { "drop-commit", "gR" },
+	[ACT_MOVE_COMMIT] = { "move-commit", "gp" },
 	[ACT_PREFIX] = { "", "" },
 };
 

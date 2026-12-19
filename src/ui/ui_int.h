@@ -446,6 +446,15 @@ struct ui {
 	/* the commits marked in the Series pane, by id, for squash-into */
 	char **smarks;
 	size_t nsmarks, asmarks;
+	/*
+	 * placing a commit (move-commit): the marker in the Series pane
+	 * above row gap of ids (gap n: below the last), and the row of the
+	 * commit it moves
+	 */
+	struct {
+		bool on;
+		size_t gap, row;
+	} place;
 	/* the commit message being written (CARVE_MESSAGE) */
 	struct strbuf draft;
 	size_t draft_top; /* the message pane's first line shown */

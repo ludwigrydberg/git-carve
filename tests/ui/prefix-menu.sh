@@ -50,7 +50,7 @@ for size in 80x24 120x40; do
 	menu_lacks gi
 	# by letter, lower case first
 	[ "$(screen | sed -n 's/^x \(g[a-zA-Z]\)  .*/\1/p' | tr '\n' ' ')" = \
-		"gg gs gS gt gT " ] || fail "order: $(screen | tail -n 10)"
+		"gg gp gR gs gS gt gT " ] || fail "order: $(screen | tail -n 10)"
 	keys Escape
 	wait_gone "Esc: close"
 

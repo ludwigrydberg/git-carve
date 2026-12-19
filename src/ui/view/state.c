@@ -202,10 +202,12 @@ static void build_status(struct status_line *s)
 			 "/ --abort");
 	} else if (ui.series.op != OP_NONE) {
 		snprintf(s->head, sizeof(s->head), "%s",
-			 ui.series.op == OP_FIXUP  ? "FIXUP-TO" :
-			 ui.series.op == OP_MOVE   ? "MOVE" :
-			 ui.series.op == OP_SQUASH ? "SQUASH" :
-						     "DEFER");
+			 ui.series.op == OP_FIXUP	? "FIXUP-TO" :
+			 ui.series.op == OP_MOVE	? "MOVE" :
+			 ui.series.op == OP_SQUASH	? "SQUASH" :
+			 ui.series.op == OP_DROP_COMMIT ? "DROP" :
+			 ui.series.op == OP_MOVE_COMMIT ? "MOVE COMMIT" :
+							  "DEFER");
 		snprintf(s->keys, sizeof(s->keys), "%s", OP_KEYS);
 		if (ui.series.conflicts)
 			snprintf(s->info, sizeof(s->info),

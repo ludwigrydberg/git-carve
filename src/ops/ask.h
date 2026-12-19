@@ -79,6 +79,13 @@ void ask_tidy(const struct strbuf *preview, struct strbuf *q);
 	"resolve the conflict, stage it, then {finish} goes on ({abort} gives up)"
 #define MOVE_CONFLICT_GIVEN_UP "given up: nothing changed"
 
+/* an operation waits for the one in progress */
+#define BUSY_FIRST \
+	"finish ({finish}) or abort ({abort}) what is in progress first"
+
+/* a commit of the Series pane below its divider */
+#define PUBLISHED_ROW "%.7s is published (%s): git carve does not rewrite it"
+
 /* Files left behind by an interrupted operation (ops/gc.h). */
 #define ASK_CLEAN_LEFTOVERS \
 	"An interrupted operation left files behind. Clean them up?"

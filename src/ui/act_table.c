@@ -18,6 +18,8 @@
 #include "ui/actions/act_edit.h"
 #include "ui/actions/act_open.h"
 #include "ui/actions/act_squash.h"
+#include "ui/actions/act_reorder.h"
+#include "ops/reorder.h"
 #include "ui/actions/act_trailer.h"
 #include "ui/view/sview.h"
 #include "ui/actions/act_commit.h"
@@ -174,6 +176,10 @@ static enum op_id undo_op(enum action act)
 		return OPER_SIGNOFF;
 	case ACT_SQUASH_INTO:
 		return OPER_SQUASH_INTO;
+	case ACT_DROP_COMMIT:
+		return OPER_DROP_COMMIT;
+	case ACT_MOVE_COMMIT:
+		return OPER_MOVE_COMMIT;
 	case ACT_REWORD:
 		return OPER_REWORD;
 	case ACT_ABORT:
@@ -181,6 +187,30 @@ static enum op_id undo_op(enum action act)
 	default:
 		return OPER_NONE;
 	}
+}
+
+/*
+ * The files an action that changes the work tree may change, saved for
+ * its undo: those of the commit a drop-commit takes, else the file shown.
+ */
+static int capture_files(enum op_id id, struct undo_state *ub)
+{
+	const struct file_status *f = cur_fs();
+	const char *p[2] = { ui.path, f ? f->from_y : NULL };
+	struct argv cp = ARGV_INIT;
+	int rc = 0;
+
+	if (id == OPER_DROP_COMMIT) {
+		if (ui.ccommit && !commit_paths(ui.r, ui.ccommit, &cp) && cp.n)
+			rc = undo_capture_files(ui.r, ub,
+						(const char *const *)cp.v, cp.n,
+						true);
+		argv_clear(&cp);
+		return rc;
+	}
+	if (!ui.path)
+		return 0;
+	return undo_capture_files(ui.r, ub, p, p[1] ? 2 : 1, true);
 }
 
 /*
@@ -587,6 +617,8 @@ static void (*const action_fn[NACTIONS])(void) = {
 	[ACT_SIGNOFF_SERIES] = act_signoff_series,
 	[ACT_TRAILERS] = act_trailers,
 	[ACT_SQUASH_INTO] = act_squash_into,
+	[ACT_DROP_COMMIT] = act_drop_commit,
+	[ACT_MOVE_COMMIT] = act_move_commit,
 	[ACT_NEXT_PANE] = do_pane,
 	[ACT_PANE_SERIES] = act_focus_key,
 	[ACT_PANE_MESSAGE] = act_focus_key,
@@ -757,19 +789,14 @@ bool handle_action(enum action act, int c)
 		undo_begin(ui.r, &ub, op);
 		what = xstrdup(ui.path ? ui.path : "");
 		/* it changes the work tree, save the file first */
-		if (op_table[id].undo == UNDO_WORKTREE && ui.path) {
-			const struct file_status *f = cur_fs();
-			const char *p[2] = { ui.path, f ? f->from_y : NULL };
-
-			if (undo_capture_files(ui.r, &ub, p, p[1] ? 2 : 1,
-					       true)) {
-				msg_repo_err();
-				undo_state_release(&ub);
-				free(what);
-				if (locked)
-					carve_unlock(ui.r);
-				return true;
-			}
+		if (op_table[id].undo == UNDO_WORKTREE &&
+		    capture_files(id, &ub)) {
+			msg_repo_err();
+			undo_state_release(&ub);
+			free(what);
+			if (locked)
+				carve_unlock(ui.r);
+			return true;
 		}
 		undo_txn_expect(ui.r, &ub, op);
 	}

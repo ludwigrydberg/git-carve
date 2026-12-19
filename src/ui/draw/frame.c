@@ -353,12 +353,21 @@ static const struct bar_key bar_cmsg[] = { { ACT_REWORD, "reword" },
 					   { ACT_UNDO, "undo" },
 					   BAR_END };
 
+/* placing a commit (move-commit): the marker's keys */
+static const struct bar_key bar_place[] = { { ACT_STAGE_FILE, "place" },
+					    { ACT_CLEAR, "cancel" },
+					    { ACT_DOWN, "marker down" },
+					    { ACT_UP, "marker up" },
+					    { ACT_NONE, NULL } };
+
 /* The keys of the bar for the pane in focus and what it shows. */
 static const struct bar_key *bar_keys(void)
 {
 	bool commit = ui.ccommit != NULL;
 	const struct fitem *it;
 
+	if (ui.place.on)
+		return bar_place;
 	switch (ui.active) {
 	case P_SERIES:
 		return commit ? bar_commit : bar_tree;

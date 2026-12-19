@@ -86,10 +86,7 @@ static long sv_rewritten(const struct rewrite *w)
 		k = commit_index(id);
 		/* below the divider: published */
 		if (k >= 0 && ui.sv.bounded && (size_t)k >= ui.sv.inrange) {
-			set_msg(true,
-				"%.7s is published (%s): git carve does not "
-				"rewrite it",
-				id,
+			set_msg(true, PUBLISHED_ROW, id,
 				ui.sv.base_name ? ui.sv.base_name :
 						  "below the series");
 			return -1;

@@ -157,8 +157,7 @@ static bool commit_ops_ok(void)
 	if (!ui.ccommit)
 		return false;
 	if (ui.split.active || ui.series.op != OP_NONE) {
-		set_msg(true, "finish ({finish}) or abort ({abort}) what is in "
-			      "progress first");
+		set_msg(true, BUSY_FIRST);
 		return false;
 	}
 	return true;
