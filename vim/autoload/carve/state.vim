@@ -19,7 +19,7 @@ export def New(hello: dict<any>): dict<any>
     diff: model.NoteRows([]), dkey: '', dkind: 'unstaged',
     all: get(hello, 'allFiles', false), ctx: 3, fctx: false, ignore_ws: false,
     signoff: get(hello, 'signoff', false),
-    status: '', splitting: false, branch: '', marks: {}, smarks: {}, zoom: '',
+    status: '', splitting: false, branch: '', marks: {}, smarks: {}, place: {}, zoom: '',
     # the Message window's height to read in, the diff's top line kept
     msg_read: 0, msg_set: 0, diff_top: 0,
     untracked: [], scan: 0, scanning: false,

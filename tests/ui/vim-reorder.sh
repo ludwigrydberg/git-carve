@@ -1,0 +1,84 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# In the Vim plugin as in the TUI (reorder.sh): gp shows a marker in the
+# Series window where the commit goes, j and k move it, Enter places it
+# and Esc gives up; the question shows the series as it will be. gR drops
+# the commit under the cursor, marks and the work tree row are refused,
+# and u undoes.
+CARVE_TEST_LAYOUT=default
+. "$(dirname "$0")/../lib-tmux.sh"
+command -v vim >/dev/null 2>&1 || skip "vim not installed"
+vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
+	skip "vim without Vim9 script"
+SERVE=$TESTS_DIR/../git-carve-serve
+new_repo
+
+i=1
+while [ $i -le 40 ]; do echo "l $i"; i=$((i + 1)); done >a.c
+commit_all base
+git branch -q up
+git branch -q --set-upstream-to=up
+edit "l 10" "l 10 A"
+commit_all "A: one"
+edit "l 20" "l 20 B"
+commit_all "B: two"
+edit "l 30" "l 30 C"
+commit_all "C: three"
+tip=$(git rev-parse HEAD)
+
+plugin=$(cd "$TESTS_DIR/../vim" && pwd)
+tmux_sock
+tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 120 -y 40 -s t \
+	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
+	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+	--cmd 'set ttimeout ttimeoutlen=50' \
+	-c 'runtime plugin/carve.vim' -c Carve" ||
+	fail "tmux new-session"
+trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
+wait_screen "Series: HEAD" 150
+
+vim_focus series
+# the work tree row and marks are refused
+keys 1G gR
+wait_screen 'the work tree is no commit'
+keys 2G m gR
+wait_screen '1 commit marked: drop-commit takes one commit'
+keys Escape
+wait_screen 'marks cleared'
+
+# gp: the marker where C is, then above A, Esc gives up
+keys 2G gp
+wait_match '^>  *-* [0-9a-f]* is here'
+keys j j
+wait_match '^>  *-* Move [0-9a-f]* here'
+# the cursor on the marker shows no commit, whose echo asked for Enter
+screen | grep -q 'Press ENTER' && fail "a prompt while placing: $(screen)"
+screen | grep -A1 'Move [0-9a-f]* here' | tail -n 1 | grep -q 'A: one' ||
+	fail "marker not above A: $(screen)"
+keys Escape
+wait_screen 'nothing moved'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc moved"
+screen | grep -q 'is here\|here$' && fail "the marker stays: $(screen)"
+
+# C on top of A, after the question with the series as it will be
+keys 2G gp j j Enter
+wait_match 'on top of [0-9a-f]* "A: one"? 2 commits get new ids'
+keys y
+wait_match 'moved [0-9a-f]* "C: three" on top of'
+[ "$(series_subjects)" = "B: two|C: three|A: one|" ] ||
+	fail "moved: $(series_subjects)"
+keys u
+wait_screen 'undid move-commit'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the move"
+
+# gR on B drops it, u brings it back
+vim_focus series
+keys 3G gR
+wait_match 'Drop [0-9a-f]* "B: two"? 1 commit gets a new id'
+keys y
+wait_match 'dropped [0-9a-f]* "B: two"'
+[ "$(series_subjects)" = "C: three|A: one|" ] || fail "dropped: $(series_subjects)"
+keys u
+wait_screen 'undid drop-commit'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the drop"
+exit 0

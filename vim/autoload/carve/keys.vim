@@ -43,6 +43,8 @@ const TABLE = [
   ['signoff-series', 'gt', 'fs', A .. 'SignoffSeries()', ''],
   ['trailers', 'gT', 'fds', A .. 'Trailers()', ''],
   ['squash-into', 'gs', 's', A .. 'SquashInto()', ''],
+  ['drop-commit', 'gR', 's', A .. 'DropCommit()', ''],
+  ['move-commit', 'gp', 's', A .. 'MoveCommit()', ''],
   ['absorb', 'ga', 'fds', A .. 'Absorb()', ''],
   ['reword', 'r', 'fds', A .. 'Reword()', ''],
   ['finish', 'ZZ', 'fds', A .. 'Finish()', ''],

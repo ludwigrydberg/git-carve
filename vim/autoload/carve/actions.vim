@@ -1514,3 +1514,113 @@ enddef
 export def Help()
   view.Help()
 enddef
+
+# --- a whole commit dropped or moved ---------------------------------------
+
+# The commit under the Series cursor for gR or gp, '' with the reason said,
+# as the TUI says it.
+def WholeCommit(name: string): string
+  var st = state.S()
+  if state.InProgress()
+    Err(keymap.Expand('finish ({finish}) or abort ({abort}) what is in progress first'))
+    return ''
+  endif
+  if !empty(st.smarks)
+    var n = len(st.smarks)
+    Err(keymap.Expand(printf('%d commit%s marked: %s takes one commit, {clear} clears the marks',
+      n, n == 1 ? '' : 's', name)))
+    return ''
+  endif
+  var id = SeriesCommit()
+  if id == ''
+    Err('the work tree is no commit: go to one with j and k')
+    return ''
+  endif
+  if index(mapnew(copy(st.series.commits), (_, c) => c.id), id) < 0
+    Err(id[: 6] .. ' is published (' .. (st.series.base != '' ? st.series.base
+      : 'below the series') .. '): git carve does not rewrite it')
+    return ''
+  endif
+  return id
+enddef
+
+# gR: the commit under the cursor out of the series, after the question
+# that shows the series as it will be.
+export def DropCommit()
+  var id = WholeCommit('drop-commit')
+  if id != ''
+    Run([{op: 'drop-commit', commit: id}])
+  endif
+enddef
+
+const PLACE_KEYS = ['j', 'k', '<Down>', '<Up>', 'gg', 'G', '<CR>', '<Esc>']
+
+# gp: a marker in the Series window where the commit goes, moved with j and
+# k, Enter places it and Esc gives up. The window shows the whole series
+# meanwhile, as the TUI shows the Series pane alone.
+export def MoveCommit()
+  var id = WholeCommit('move-commit')
+  if id == ''
+    return
+  endif
+  var st = state.S()
+  var row = index(mapnew(copy(st.series.commits), (_, c) => c.id), id)
+  st.place = {row: row, gap: row, height: winheight(0)}
+  for k in PLACE_KEYS
+    execute 'nnoremap <buffer> <silent> <nowait> ' .. k
+      .. ' <Cmd>call carve#actions#PlaceKey("' .. substitute(k, '<', '<lt>', '') .. '")<CR>'
+  endfor
+  execute 'resize ' .. min([len(st.series.commits) + 4, &lines - 8])
+  PlaceDraw()
+enddef
+
+def PlaceDraw()
+  var st = state.S()
+  pane.DrawSeries()
+  var c = st.series.commits[st.place.row]
+  if st.place.gap == st.place.row || st.place.gap == st.place.row + 1
+    state.Say(c.short .. ' is here: move the marker where it goes  Enter: place  Esc: cancel')
+  else
+    state.Say('Enter moves ' .. c.short .. ' to the marker  Esc: cancel')
+  endif
+enddef
+
+# A key while placing.
+export def PlaceKey(k: string)
+  var st = state.S()
+  var last = len(st.series.commits)
+  if k == 'j' || k == '<Down>'
+    st.place.gap = min([st.place.gap + 1, last])
+  elseif k == 'k' || k == '<Up>'
+    st.place.gap = max([st.place.gap - 1, 0])
+  elseif k == 'gg'
+    st.place.gap = 0
+  elseif k == 'G'
+    st.place.gap = last
+  else
+    var place = st.place
+    PlaceEnd()
+    if k == '<Esc>'
+      state.Say('nothing moved')
+      return
+    endif
+    var commits = st.series.commits
+    # on top of the commit below the marker, below the last its parent
+    var onto = place.gap < last ? commits[place.gap].id : commits[last - 1].id .. '^'
+    Run([{op: 'move-commit', commit: commits[place.row].id, onto: onto}])
+    return
+  endif
+  PlaceDraw()
+enddef
+
+def PlaceEnd()
+  var st = state.S()
+  var height = st.place.height
+  st.place = {}
+  for k in PLACE_KEYS
+    execute 'silent! nunmap <buffer> ' .. k
+  endfor
+  keymap.Install('s')
+  execute 'resize ' .. height
+  pane.DrawSeries()
+enddef

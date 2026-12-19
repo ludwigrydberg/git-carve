@@ -564,8 +564,18 @@ enddef
 
 export def DrawSeries()
   var st = state.S()
-  SetLines(Buf('series'), model.SeriesRows(st.series, st.commit, st.smarks))
+  var rows = model.SeriesRows(st.series, st.commit, st.smarks)
   var n = max([index(model.SeriesIds(st.series), st.commit) + 1, 1])
+  # placing a commit: the marker above row gap of the series, the cursor
+  var place = get(st, 'place', {})
+  if !empty(place)
+    var c = st.series.commits[place.row]
+    var here = place.gap == place.row || place.gap == place.row + 1
+    insert(rows, '>       ------- ' .. (here ? c.short .. ' is here'
+      : 'Move ' .. c.short .. ' here'), place.gap + 1)
+    n = place.gap + 2
+  endif
+  SetLines(Buf('series'), rows)
   following = true
   InWin('series', 'call cursor(' .. n .. ', 1)')
   following = false
@@ -575,7 +585,8 @@ var series_timer = 0
 
 # The Series cursor moved: its commit is shown, once the cursor rests.
 export def SeriesMoved()
-  if following
+  # while placing a commit (gp) the cursor is the marker, no commit
+  if following || !empty(state.S().place)
     return
   endif
   timer_stop(series_timer)

@@ -63,7 +63,7 @@ menu_row gt "your Signed-off-by on a commit or the marked ones"
 screen | grep -q -F "gm  mark" && fail "gm in Series: $(screen | tail -n 14)"
 # by letter, lower case first, without Vim's own gg
 [ "$(screen | sed -n 's/^[^a-zA-Z]*\(g[a-zA-Z]\)  .*/\1/p' | tr '\n' ' ')" = \
-	"gs gS gt gT " ] || fail "order: $(screen | tail -n 10)"
+	"gp gR gs gS gt gT " ] || fail "order: $(screen | tail -n 10)"
 keys Escape
 wait_gone "after g"
 

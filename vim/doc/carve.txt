@@ -251,6 +251,14 @@ squash-into		gs	Series: the marked commits (or the one under
 				menu, its message kept or all of them edited
 				in the Message pane, where :w squashes and
 				<Esc> gives up
+drop-commit		gR	Series: the commit under the cursor out of
+				the series, its changes out of the work tree
+				too, after a question that shows the series
+				as it will be
+move-commit		gp	Series: a marker in the Series window where
+				the commit goes, j and k move it, <CR> places
+				it and <Esc> gives up; then the question with
+				the series as it will be
 absorb			ga	move every unstaged change block into the
 				commit that last touched its lines, a plan
 				first
