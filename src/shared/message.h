@@ -67,6 +67,11 @@ int draft_read(struct repo *r, struct strbuf *out);
 int draft_write(struct repo *r, const char *text, size_t len);
 void draft_remove(struct repo *r);
 /*
+ * After the commit rev is undone, its message as the one being written,
+ * to commit with again, unless another one is being written.
+ */
+void draft_keep(struct repo *r, const char *rev);
+/*
  * msg as git commit --cleanup=strip leaves it, without comment lines
  * (comment character c), without anything from a scissors line on, and
  * without trailing blank lines.

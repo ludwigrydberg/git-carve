@@ -1061,7 +1061,9 @@ are refused: its lines and files move from the Diff and Files panes.
 reverts the newest entry, and HEAD and the index go back to what they
 were before it. Undoing a commit is
 .BR "git reset \-\-soft" ,
-and its changes are staged again. The work tree is only touched to undo
+and its changes are staged again, and its message is the one being
+written again in the Message pane, unless you write another meanwhile.
+The work tree is only touched to undo
 a discard or a side taken in a conflict. The files are saved in the
 entry first, and undo asks before it overwrites a file that changed
 since.

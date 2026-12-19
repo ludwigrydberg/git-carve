@@ -71,6 +71,7 @@ static struct undo_cache *uc(struct repo *r)
 #include "base/catfile.h"
 #include "base/testpoint.h"
 #include "base/revs.h"
+#include "shared/message.h"
 #include "change/txn.h"
 
 /* the files of a command could not be saved, so it did not run */
@@ -1825,6 +1826,8 @@ static int revert_newest(struct repo *r, bool force, struct strbuf *done)
 		goto out;
 	}
 	rc = undo_tree_entry(r, e, force, done);
+	if (!rc && !strcmp(e->op, "commit"))
+		draft_keep(r, e->after.head);
 out:
 	undo_list_free(v, n);
 	if (have_pending)

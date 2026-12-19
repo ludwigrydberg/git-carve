@@ -8,6 +8,7 @@
 #include "base/spawn.h"
 #include "base/config.h"
 #include "base/catfile.h"
+#include "base/revs.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -597,4 +598,15 @@ void message_strip(const char *msg, char c, struct strbuf *out)
 	}
 	if (out->len)
 		sb_addch(out, '\n');
+}
+
+void draft_keep(struct repo *r, const char *rev)
+{
+	struct strbuf now = STRBUF_INIT, msg = STRBUF_INIT;
+
+	if (!draft_read(r, &now) && !now.len &&
+	    !repo_commit_message(r, rev, &msg) && msg.len)
+		draft_write(r, msg.buf, msg.len);
+	sb_release(&now);
+	sb_release(&msg);
 }
