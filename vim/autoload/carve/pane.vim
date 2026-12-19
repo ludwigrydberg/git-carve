@@ -127,6 +127,8 @@ var diff_titles: list<string> = ['']
 var titles_gen = 0
 # the shortest title in two, the name and what follows it
 var diff_cut: list<string> = ['', '']
+# the width of the title of each window but the diff, beside its bar
+var title_w: dict<number> = {}
 
 # The longest title of the diff window that fits beside its key bar at
 # its widest, else the longest without the keys to the next files that
@@ -165,12 +167,25 @@ export def Bar(name: string): string
   if str2nr(get(g:, 'actual_curwin', '0')) != win_getid()
     return ''
   endif
-  return BarOf(name, false)
+  # whole keys that fit beside the title, ?: keys the last to go
+  var out = BarKeys(name, false)
+  var room = winwidth(0) - 2 - get(title_w, name, 0)
+    - (name == 'diff' ? strdisplaywidth(DiffTitle(titles_gen)) : 0)
+  while !empty(out) && strdisplaywidth(join(out, '  ') .. ' ') > room
+    remove(out, len(out) > 1 ? -2 : -1)
+  endwhile
+  return empty(out) ? '' : join(out, '  ') .. ' '
 enddef
 
 # The key bar of the window name, with every key it can have when widest
 # (the pair on any line).
 def BarOf(name: string, widest: bool): string
+  var out = BarKeys(name, widest)
+  return empty(out) ? '' : join(out, '  ') .. ' '
+enddef
+
+# The keys of that bar one by one, ?: keys the last.
+def BarKeys(name: string, widest: bool): list<string>
   var st = state.S()
   var head = st.cur.path == ''
   var keys: list<list<string>>
@@ -194,7 +209,7 @@ def BarOf(name: string, widest: bool): string
       : head ? [['stage-file', 'stage all'], ['undo', 'undo']]
       : [['stage-file', 'stage file'], ['discard', 'discard file'], ['undo', 'undo']]
   else
-    return ''
+    return []
   endif
   var out: list<string>
   for [action, what] in keys + [['help', 'keys']]
@@ -203,7 +218,7 @@ def BarOf(name: string, widest: bool): string
       add(out, KeyLabel(k) .. ': ' .. what)
     endif
   endfor
-  return join(out, '  ') .. ' '
+  return out
 enddef
 
 export def DrawFiles()
@@ -812,6 +827,7 @@ export def StatusLines()
       : ' Message of ' .. st.label .. '  (:w rewords the commit)',
   }
   for [name, title] in items(titles)
+    title_w[name] = strdisplaywidth(title)
     if Shown(name)
       setwinvar(Win(name), '&statusline', (name == 'diff' ? ' %{carve#pane#DiffTitle(' .. titles_gen .. ')}%<' : Esc(title))
         .. '%=%{carve#pane#Bar("' .. name .. '")}')

@@ -3,7 +3,8 @@
 # The Vim plugin, as the TUI's bar: the status line of the window in
 # focus ends with the keys that act there and what they do, the keys as
 # bound. The other windows show none. gm shows on a line with a pair
-# only.
+# only. Where the window is narrow whole keys go from the end, ?: keys
+# the last.
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa ||
@@ -58,4 +59,15 @@ keys j
 wait_screen "Series: HEAD"
 vim_bar series "Series: HEAD" "r: reword  s: split  E: open  U: undo  ?: keys"
 vim_bar diff "Commit HEAD" "Space: take out  t: move  d: drop  U: undo  ?: keys"
+
+# narrow: whole keys go from the end before ?: keys, none cut in a label
+tmux -L "$TMUX_SOCK" resize-window -t t -x 60
+vim_focus series
+wait_screen "Series: HEAD"
+line=$(screen | grep -F -- "Series: HEAD")
+case $line in
+*"E: open  ?: keys"*) ;;
+*) fail "narrow: not whole keys with ?: keys last: $line" ;;
+esac
+echo "$line" | grep -q -E '[<>]|U: undo' && fail "narrow: a label cut: $line"
 exit 0

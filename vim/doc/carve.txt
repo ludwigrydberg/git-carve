@@ -132,6 +132,7 @@ with its keys. A 'tabline' of your own is kept. The Files status line
 has what is in progress too, also when no tab line is shown. The status
 line of the window in focus ends with the keys that act there, as the
 TUI's bottom line has them, the keys as |g:carve_keys| binds them.
+Where the window is narrow whole keys go from the end, ?: keys the last.
 
 g and no second key within 'timeoutlen' opens a menu of the keys that
 follow g in the window in focus and what each does, as the TUI's. The
