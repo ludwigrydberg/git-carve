@@ -57,7 +57,39 @@ enddef
 
 export def Say(msg: string)
   redraw
-  echo trim(keys.Expand(msg))
+  echo Fit(trim(keys.Expand(msg)))
+enddef
+
+# The columns at the right of the command line that Vim keeps for
+# 'showcmd' and 'ruler': a message into them asks for Enter.
+def Reserved(): number
+  var status = &laststatus == 2 || (&laststatus == 1 && winnr('$') > 1)
+  var n = &ruler && !status ? 18 : 0
+  if &showcmd && (!exists('&showcmdloc') || &showcmdloc == 'last')
+    n += 10 + (!&ruler || status ? 1 : 0)
+  endif
+  return n
+enddef
+
+# A message of one line cut to the width, as the TUI cuts it: a line that
+# wraps asks for Enter, which takes the next key. The keys after its last
+# two spaces stay, and the cut shows as ~ without UTF-8.
+def Fit(m: string): string
+  var room = &columns - 1 - Reserved()
+  if m =~ "\n" || strdisplaywidth(m) <= room
+    return m
+  endif
+  var cut = strridx(m, '  ')
+  var tail = cut > 0 ? strpart(m, cut) : ''
+  var head = cut > 0 ? strpart(m, 0, cut) : m
+  var ell = &encoding == 'utf-8' ? "\u2026" : '~'
+  if strdisplaywidth(ell .. tail) >= room
+    [head, tail] = [m, '']
+  endif
+  while head != '' && strdisplaywidth(head .. ell .. tail) > room
+    head = strcharpart(head, 0, strchars(head) - 1)
+  endwhile
+  return head .. ell .. tail
 enddef
 
 # The answer to req without showing anything.

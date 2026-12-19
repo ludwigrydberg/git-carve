@@ -81,4 +81,12 @@ wait_match 'dropped [0-9a-f]* "B: two"'
 keys u
 wait_screen 'undid drop-commit'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the drop"
+
+# a result wider than the screen is cut to a line, its keys kept: a line
+# that wraps asks for Enter, which took the next key
+keys ":call carve#state#Say(repeat('x', 200) .. ' moved  u: undo')" Enter
+wait_match '^x*~  u: undo *$'
+[ "$(screen | grep '~  u: undo' | sed 's/ *$//' | awk '{ print length }')" -lt 109 ] ||
+	fail "into the columns of showcmd: $(screen | tail -n 2)"
+screen | grep -q 'Press ENTER' && fail "a long message asked for Enter: $(screen | tail -n 4)"
 exit 0
