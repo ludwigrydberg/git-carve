@@ -25,7 +25,7 @@ jobs:
             cc: clang
     env:
       CC: ${{ matrix.cc }}
-      # the quality job and git-versions run every one of them
+      # the quality job and the linux jobs run every one of them
       CARVE_SKIP_TOOLS: >-
         clang-format shellcheck codespell lizard cloc clang-tidy cppcheck
         gcc-analyzer
@@ -63,23 +63,44 @@ jobs:
           make check SANITIZE=1
 
   # The git of a release of Ubuntu or Debian, in a container
-  # (tests/linux/run.sh). Ubuntu 24.04 has git 2.43, without git replay,
-  # where every change of the series goes through the rebase. Debian 13
-  # has git 2.47, where squash and absorb still do. Ubuntu 26.04 has a git
-  # where all go without.
-  git-versions:
-    name: ${{ matrix.image }} git
+  # (tests/linux/run.sh), with gcc and clang, and gcc with the oldest git
+  # git carve takes: the seven of make check-linux. Ubuntu 24.04 has git
+  # 2.43, without git replay, where every change of the series goes
+  # through the rebase. Debian 13 has git 2.47, where squash and absorb
+  # still do. Ubuntu 26.04 has a git where all go without. The images
+  # come from the cache of GitHub Actions and their base images from
+  # mirror.gcr.io before Docker Hub, which meets CI with its rate limit.
+  linux:
+    name: ${{ matrix.image }} ${{ matrix.cc }}${{ matrix.git && format(' git {0}', matrix.git) || '' }}
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        image: ['ubuntu:24.04', 'debian:trixie', 'ubuntu:26.04']
+        include:
+          - { image: 'ubuntu:24.04', cc: gcc }
+          - { image: 'ubuntu:24.04', cc: clang }
+          - { image: 'debian:trixie', cc: gcc }
+          - { image: 'debian:trixie', cc: clang }
+          - { image: 'ubuntu:26.04', cc: gcc }
+          - { image: 'ubuntu:26.04', cc: clang }
+          - { image: 'ubuntu:24.04', cc: gcc, git: v2.26.0 }
+    env:
+      CARVE_DOCKER_MIRROR: mirror.gcr.io
+      CARVE_DOCKER_CACHE: gha
     steps:
       - uses: actions/checkout@v7
 
-      - name: make check with gcc and clang
-        run: sh tests/linux/run.sh -i ${{ matrix.image }} check
+      - uses: docker/setup-buildx-action@v3
+
+      # the token docker buildx needs for the cache of GitHub Actions
+      - uses: crazy-max/ghaction-github-runtime@v3
+
+      - name: make check
+        run: >-
+          sh tests/linux/run.sh -i ${{ matrix.image }} -c ${{ matrix.cc }}
+          ${{ matrix.git && format('-g {0}', matrix.git) || '' }} check
 
   quality:
     name: lint, analyze, coverage
@@ -114,8 +135,15 @@ jobs:
     name: instructions
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
+    env:
+      CARVE_DOCKER_MIRROR: mirror.gcr.io
+      CARVE_DOCKER_CACHE: gha
     steps:
       - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: crazy-max/ghaction-github-runtime@v3
 
       - name: make kpi-insn
         run: sh tests/linux/run.sh -i ubuntu:24.04 -c gcc kpi-insn
@@ -164,7 +192,7 @@ jobs:
       - name: make torture
         run: make torture
 
-  # make torture with the git of each Ubuntu release, as git-versions
+  # make torture with the git of each Ubuntu release, as the linux jobs
   torture-git-versions:
     name: torture ${{ matrix.image }} git
     if: >-
@@ -177,10 +205,17 @@ jobs:
       fail-fast: false
       matrix:
         image: ['ubuntu:24.04', 'debian:trixie', 'ubuntu:26.04']
+    env:
+      CARVE_DOCKER_MIRROR: mirror.gcr.io
+      CARVE_DOCKER_CACHE: gha
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: crazy-max/ghaction-github-runtime@v3
 
       - name: make torture
         run: sh tests/linux/run.sh -i ${{ matrix.image }} -c gcc torture
