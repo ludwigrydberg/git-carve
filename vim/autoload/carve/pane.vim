@@ -121,12 +121,45 @@ enddef
 
 # The keys that act in pane name and what they do there, as the TUI's bar
 # has them, at the right of the status line of the window in focus only.
+# The titles of the diff window, longest first (Titles), and how often
+# they changed.
+var diff_titles: list<string> = ['']
+var titles_gen = 0
+
+# The longest title of the diff window that fits beside its key bar at
+# its widest, else the longest without the keys to the next files that
+# fits the window and cuts the bar, else the shortest. Neither the focus
+# nor the cursor line changes it. It is drawn in the status line of the
+# window, which gen changes when the titles do and Vim then draws it
+# again.
+export def DiffTitle(gen: number): string
+  var w = winwidth(0) - 2
+  var room = w - 1 - strdisplaywidth(BarOf('diff', true))
+  for t in diff_titles
+    if strdisplaywidth(t) <= room
+      return t
+    endif
+  endfor
+  for t in diff_titles[2 :]
+    if strdisplaywidth(t) <= w
+      return t
+    endif
+  endfor
+  return diff_titles[-1]
+enddef
+
 export def Bar(name: string): string
   # while a status line is drawn its window is the current one, and
   # actual_curwin (a string) the one in focus
   if str2nr(get(g:, 'actual_curwin', '0')) != win_getid()
     return ''
   endif
+  return BarOf(name, false)
+enddef
+
+# The key bar of the window name, with every key it can have when widest
+# (the pair on any line).
+def BarOf(name: string, widest: bool): string
   var st = state.S()
   var head = st.cur.path == ''
   var keys: list<list<string>>
@@ -140,7 +173,7 @@ export def Bar(name: string): string
       : st.dkind == 'staged'
       ? [['stage', 'unstage line'], ['fixup-to', 'move'], ['undo', 'undo']]
       : [['stage', 'stage line']]
-        + (model.PairOf(st.diff, line('.')) != 0 ? [['mark-pair', 'pair']] : [])
+        + (widest || model.PairOf(st.diff, line('.')) != 0 ? [['mark-pair', 'pair']] : [])
         + [['fixup-to', 'move'], ['undo', 'undo']]
   elseif name == 'files'
     keys = st.cur.kind == 'commit'
@@ -317,6 +350,7 @@ export def DrawDiff(path: string = '')
   SetLines(Buf('diff'), st.diff.lines)
   RowSyntax(st.diff.width)
   DrawMarks()
+  DrawEdges()
   shown = st.diff
   shown_of = of
   GoTo(want, same ? a : get(views, of .. "\n" .. want, {}))
@@ -466,6 +500,38 @@ export def DrawMarks()
       prop_add(l, 1, {type: 'carveMark', bufnr: b, length: max([len(st.diff.lines[l - 1]), 1])})
     endif
   endfor
+enddef
+
+# The paths of the files of the section shown, in their order.
+def FilesOf(st: dict<any>): list<string>
+  return st.rows->copy()->filter((_, r) => get(r, 'path', '') != '' && r.kind == st.dkind)->map((_, r) => r.path)
+enddef
+
+# One file at a time the rows at the ends of the diff name the files
+# before and after it with the key and their place, (wrap) where } or {
+# goes round. They are virtual text and the cursor never stands on one.
+export def DrawEdges()
+  var st = state.S()
+  var b = Buf('diff')
+  if empty(prop_type_get('carveEdge'))
+    prop_type_add('carveEdge', {highlight: 'carveEdge'})
+  endif
+  prop_remove({type: 'carveEdge', bufnr: b, all: true})
+  var paths = FilesOf(st)
+  var at = index(paths, st.cur.path)
+  var n = len(paths)
+  if st.all || at < 0 || n < 2 || empty(st.diff.lines) || st.diff.paths[0] == ''
+    return
+  endif
+  var utf = &encoding == 'utf-8'
+  var Row = (i: number, dir: number): string => {
+    var j = (i + n) % n
+    return printf(' %s %s  %d/%d  %s%s ', dir > 0 ? (utf ? '▼' : 'v') : (utf ? '▲' : '^'),
+      keymap.KeyOf(dir > 0 ? 'next-file' : 'prev-file'), j + 1, n, paths[j],
+      i < 0 || i >= n ? '  (wrap)' : '')
+  }
+  prop_add(1, 0, {type: 'carveEdge', bufnr: b, text: Row(at - 1, -1), text_align: 'above'})
+  prop_add(len(st.diff.lines), 0, {type: 'carveEdge', bufnr: b, text: Row(at + 1, 1), text_align: 'below'})
 enddef
 
 # --- Series --------------------------------------------------------------
@@ -697,13 +763,35 @@ export def StatusLines()
   var dname = st.dkind == 'commit' ? 'Commit ' .. st.label
     : st.dkind == 'staged' ? 'Diff (staged)' : 'Diff (unstaged)'
   var dall = st.all && st.dkind != 'untracked' && st.dkind != 'conflict' ? '  [all files]' : ''
-  # where the file is among those of its section, as the TUI
-  var ofkind = st.rows->copy()->filter((_, r) => get(r, 'path', '') != '' && r.kind == st.dkind)->map((_, r) => r.path)
+  # where the file is among those of its section with its counts and the
+  # keys, shorter in a narrow window, as the TUI
+  var ofkind = FilesOf(st)
   var at = index(ofkind, st.cur.path)
-  var place = at >= 0 && len(ofkind) > 1 ? printf('  file %d/%d', at + 1, len(ofkind)) : ''
+  var place = at >= 0 && len(ofkind) > 1 ? printf('  %d/%d', at + 1, len(ofkind)) : ''
+  var keys = place == '' ? '' : printf('  %s prev  %s next', keymap.KeyOf('prev-file'), keymap.KeyOf('next-file'))
+  var few = place == '' ? '' : '  ' .. keymap.KeyOf('prev-file') .. keymap.KeyOf('next-file')
+  var adds = 0
+  var dels = 0
+  for i in range(len(st.diff.rows))
+    if st.diff.paths[i] == st.cur.path
+      adds += get(st.diff.rows[i], 'op', '') == '+' ? 1 : 0
+      dels += get(st.diff.rows[i], 'op', '') == '-' ? 1 : 0
+    endif
+  endfor
+  var counts = st.cur.path == '' ? '' : printf('  +%d -%d', adds, dels)
+  var base = fnamemodify(st.cur.path, ':t')
+  var dshort = st.dkind == 'commit' ? 'Commit ' .. st.label : st.dkind == 'staged' ? 'Staged' : 'Unstaged'
+  # the view options always stay
+  var was = diff_titles
+  diff_titles = [dname .. ': ' .. st.cur.path .. place .. counts .. dall .. flags .. keys,
+    dname .. ': ' .. st.cur.path .. place .. counts .. dall .. flags .. few,
+    dname .. ': ' .. st.cur.path .. place .. counts .. dall .. flags,
+    dshort .. '  ' .. base .. place .. counts .. dall .. flags,
+    (st.dkind == 'commit' ? dshort : dshort[0]) .. '  ' .. base .. place .. dall .. flags]
+  titles_gen += diff_titles != was ? 1 : 0
   var titles = {
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
-    diff: ' ' .. dname .. ': ' .. st.cur.path .. place .. dall .. flags,
+    diff: '',
     series: ' Series: ' .. where .. (empty(bad) ? '' : '  ! ' .. bad[0].trailers),
     message: !empty(PendingOf()) ? ' ' .. PendingOf().title
       : getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
@@ -713,7 +801,8 @@ export def StatusLines()
   }
   for [name, title] in items(titles)
     if Shown(name)
-      setwinvar(Win(name), '&statusline', Esc(title) .. '%=%{carve#pane#Bar("' .. name .. '")}')
+      setwinvar(Win(name), '&statusline', (name == 'diff' ? ' %{carve#pane#DiffTitle(' .. titles_gen .. ')}%<' : Esc(title))
+        .. '%=%{carve#pane#Bar("' .. name .. '")}')
     endif
   endfor
   # the tab line has what is in progress

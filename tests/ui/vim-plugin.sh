@@ -31,7 +31,7 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 
 # the layout of the TUI: Series and Message, Files and all files' diff
-wait_screen "Diff (unstaged): f.c  [all files]" 150
+wait_screen "Diff (unstaged): f.c  +2 -1  [all files]" 150
 wait_screen "*  work tree"
 wait_screen "HEAD "
 wait_screen "Message  (c commits it"
@@ -75,7 +75,8 @@ git show --name-only --format= HEAD | grep -qx n.c || fail "n.c not in the commi
 keys J
 wait_screen "Series: HEAD"
 wait_screen "Commit HEAD (2)"
-wait_screen "Commit HEAD: f.c  file 1/2  [all files]"
+wait_screen "Commit HEAD: f.c  1/2  +"
+wait_screen "  [all files]"
 vim_focus diff
 keys gg '/+B$' Enter Space
 wait_screen "taken out of the commit:"

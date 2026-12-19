@@ -48,9 +48,9 @@ vim_bar series "Series: work tree" "c: commit  U: undo  ?: keys"
 # gm on a changed line with a pair only
 vim_focus diff
 keys gg
-vim_bar diff "Diff (unstaged): a.c" "Space: stage line  t: move  U: undo  ?: keys"
+vim_bar diff "Unstaged  a.c" "Space: stage line  t: move  U: undo  ?: keys"
 keys /-b Enter
-vim_bar diff "Diff (unstaged): a.c" \
+vim_bar diff "Unstaged  a.c" \
 	"Space: stage line  gm: pair  t: move  U: undo  ?: keys"
 vim_bar files " Files" "Enter: stage file  d: discard file  U: undo  ?: keys"
 vim_focus series

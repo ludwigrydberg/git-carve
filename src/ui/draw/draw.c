@@ -44,9 +44,9 @@ static void diff_counts(const struct fdiff *fd, int *add, int *del)
  * title: label and path ("old -> new" for a rename), where the file is
  * among those of its section, the lines it adds and removes, the view
  * options when not the defaults, the marks, and the keys to the files
- * before and after it. A narrow pane drops the key names, then the
- * options and the counts and shortens the label and the path, down to
- * "U  core.c  4/12".
+ * before and after it. A narrow pane drops the key names, then the keys,
+ * then shortens the label and the path, then drops the counts, down to
+ * "U  core.c  4/12". The options and the marks always stay.
  */
 static void diff_frame(int k, const char *label, const char *shrt,
 		       const char *letter)
@@ -57,9 +57,9 @@ static void diff_frame(int k, const char *label, const char *shrt,
 		       ui.dp[0].commit ? SEC_COMMIT :
 					 SEC_UNSTAGED;
 	struct strbuf keys = STRBUF_INIT, few = STRBUF_INIT;
-	char t[4][TITLE_LEN], place[48] = "", counts[48] = "";
+	char t[5][TITLE_LEN], place[48] = "", counts[48] = "";
 	char extra[160] = "", p[TITLE_LEN / 2];
-	const char *base, *v[4] = { t[0], t[1], t[2], t[3] };
+	const char *base, *v[5] = { t[0], t[1], t[2], t[3], t[4] };
 	int add, del, n = 0;
 	size_t at, of;
 
@@ -94,10 +94,12 @@ static void diff_frame(int k, const char *label, const char *shrt,
 		 extra, sb_str(&keys));
 	snprintf(t[1], TITLE_LEN, "%s: %s%s%s%s%s", label, p, place, counts,
 		 extra, sb_str(&few));
-	snprintf(t[2], TITLE_LEN, "%s  %s%s%s%s", shrt, base, place, counts,
-		 sb_str(&few));
-	snprintf(t[3], TITLE_LEN, "%s  %s%s", letter, base, place);
-	draw_pane_frame_fit(k ? P_STAGED : P_UNSTAGED, v, 4);
+	snprintf(t[2], TITLE_LEN, "%s: %s%s%s%s", label, p, place, counts,
+		 extra);
+	snprintf(t[3], TITLE_LEN, "%s  %s%s%s%s", shrt, base, place, counts,
+		 extra);
+	snprintf(t[4], TITLE_LEN, "%s  %s%s%s", letter, base, place, extra);
+	draw_pane_frame_fit(k ? P_STAGED : P_UNSTAGED, v, 5);
 	sb_release(&keys);
 	sb_release(&few);
 }

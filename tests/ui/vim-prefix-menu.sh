@@ -74,12 +74,12 @@ wait_screen "Keys in the diff after g"
 menu_row gm "mark a changed line and its pair"
 menu_row gF "one file at a time, or the diffs of all files"
 screen | grep -q -F "gD  " && fail "gD listed: $(screen | tail -n 14)"
-before=$(screen | grep -F "Diff (")
+before=$(screen | grep -E "Diff \(|Unstaged  ")
 keys F
 wait_gone "after g"
 n=0
-while [ "$(screen | grep -F "Diff (")" = "$before" ]; do
-	[ $n -lt 50 ] || fail "gF did not run: $(screen | grep -F "Diff (")"
+while [ "$(screen | grep -E "Diff \(|Unstaged  ")" = "$before" ]; do
+	[ $n -lt 50 ] || fail "gF did not run: $(screen | grep -E "Diff \(|Unstaged  ")"
 	sleep 0.1
 	n=$((n + 1))
 done

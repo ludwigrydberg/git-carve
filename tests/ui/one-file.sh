@@ -111,7 +111,8 @@ tui_quit
 TUI_TERM=screen
 
 # the title has the place, the counts and the keys, and a narrow pane
-# drops the key names, then the label and the folders, then the counts
+# drops the key names, then the keys, then the label and the folders,
+# then the counts
 mkdir -p aa/drivers/net
 echo d >aa/drivers/net/ethernet_driver_main.c
 git add aa
@@ -120,7 +121,7 @@ long=aa/drivers/net/ethernet_driver_main.c
 for want in "120 Diff (unstaged): b.c  2/4  +80 -80  { prev  } next" \
 	"120 Diff (unstaged): $long  4/4  +1 -0  {}" \
 	"80 Diff (unstaged): $long  4/4  +1 -0  {}" \
-	"60 Unstaged  ethernet_driver_main.c  4/4  +1 -0  {}" \
+	"60 Unstaged  ethernet_driver_main.c  4/4  +1 -0 q" \
 	"44 U  ethernet_driver_main.c  4/4 q"; do
 	TUI_W=${want%% *}
 	TUI_H=24

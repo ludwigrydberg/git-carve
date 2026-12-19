@@ -56,7 +56,7 @@ wait_screen "Series: work tree"
 wait_screen "   2 +TWO!"
 wait_screen "   2 +Q!"
 vim_focus diff
-wait_screen "Diff (unstaged): a.c"
+wait_screen "Unstaged  a.c  1/2"
 clear_msg
 keys gg '/+TWO!$' Enter gm '/+Q!$' Enter gm t
 wait_screen "Move 4 lines of 2 files into which commit?"

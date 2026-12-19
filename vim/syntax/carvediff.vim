@@ -23,4 +23,5 @@ highlight default carveHunk ctermfg=6 guifg=#0969da
 highlight default carveFile cterm=bold,underline gui=bold,underline
 highlight default link carveNote LineNr
 highlight default carveMark ctermfg=0 ctermbg=3 guifg=#000000 guibg=#d4a72c
+highlight default link carveEdge NonText
 b:current_syntax = 'carvediff'

@@ -37,7 +37,7 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 140 -y 40 -s t \
 	-c 'runtime plugin/carve.vim' -c Carve" ||
 	fail "tmux new-session"
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
-wait_screen "Diff (unstaged): a.c  file 1/2  [all files]" 150
+wait_screen "Unstaged  a.c  1/2  +10 -10  [all files]" 150
 
 # cur: the diff cursor as "<window row> <window height> <text>"
 cur() {
@@ -106,35 +106,36 @@ vim_on_cursor "+a.c changed 240"
 # b.c starts at its first change, a.c is where it was left
 vim_focus files
 keys j
-wait_screen "Diff (unstaged): b.c"
+wait_screen "Unstaged  b.c"
 vim_on_cursor " -line 30$"
 vim_focus files
 keys k
-wait_screen "Diff (unstaged): a.c"
+wait_screen "Unstaged  a.c"
 vim_on_cursor "+a.c changed 240"
 
 # } and { go to a file where it was left
 vim_focus diff
 keys '}'
-wait_screen "Diff (unstaged): b.c"
+wait_screen "Unstaged  b.c"
 vim_on_cursor " -line 30$"
 keys '{'
-wait_screen "Diff (unstaged): a.c"
+wait_screen "Unstaged  a.c"
 vim_on_cursor "+a.c changed 240"
 
 # past the first file { goes on from the last, and } the other way, as the
 # TUI, also in the view of one file
 keys '{'
 wait_screen "from the last file"
-wait_screen "Diff (unstaged): b.c  file 2/2  [all files]"
+wait_screen "Unstaged  b.c  2/2  +10 -10  [all files]"
 keys '}'
 wait_screen "from the first file"
-wait_screen "Diff (unstaged): a.c  file 1/2  [all files]"
+# a.c has a line more since its edit
+wait_screen "Unstaged  a.c  1/2  +11 -11  [all files]"
 keys g D
 wait_screen "one file"
 wait_gone "[all files]"
 keys '}'
-wait_screen "Diff (unstaged): b.c  file 2/2"
+wait_screen "Diff (unstaged): b.c  2/2  +10 -10"
 keys '}'
 wait_screen "from the first file"
-wait_screen "Diff (unstaged): a.c  file 1/2"
+wait_screen "Diff (unstaged): a.c  1/2  +11 -11"

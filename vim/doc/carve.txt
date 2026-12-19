@@ -79,8 +79,14 @@ in it picks what the other panes show: the work tree, or a commit.
 Files lists the changed files in sections (the commit shown, Conflicts,
 Staged, Unstaged, Untracked). The Diff pane shows the diff of the section
 the Files cursor is in, one file at a time (gD: all its files one after
-another), and the Files cursor follows the diff. Each line has its old and new line
-number in front. The Files filter (g/) leaves only its files in the diff.
+another), and the Files cursor follows the diff. One file at a time only
+} and { open another, going round, and the rows above and below the diff
+name the file there with the key and its place, as "v }  5/12  irq.c",
+with (wrap) where } or { goes round (arrows where 'encoding' is utf-8).
+They are no lines of the buffer. The status line of the diff has the
+place, the lines the file adds and removes and the keys, shorter where
+the window is narrow, never shorter for the focus or the cursor line.
+Each line has its old and new line number in front. The Files filter (g/) leaves only its files in the diff.
 The diff cursor stays close to the lines you work on, as in the TUI.
 After <Space>, an edit in another tab, <F5> or more or less context it
 is on the same line at the same height. A file seen for the first time
