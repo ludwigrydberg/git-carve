@@ -7,9 +7,6 @@
 . "$(dirname "$0")/../lib.sh"
 new_repo
 
-entries() {
-	carve undo --list | wc -l | tr -d ' '
-}
 
 printf 'a\nb\nc\n' >f.c
 commit_all base
@@ -24,7 +21,7 @@ carve stage f.c o1,n1 || fail stage
 s1=$(git write-tree)
 printf 'D\n' | carve set-staged f.c n4 - || fail set-staged
 carve stage f.c o4,n4 || fail stage2
-[ "$(entries)" = 3 ] || fail "3 entries: $(carve undo --list)"
+[ "$(undo_count)" = 3 ] || fail "3 entries: $(carve undo --list)"
 carve undo --list | sed -n 2p | grep -q '^2 .*  set-staged f.c n4 -$' ||
 	fail "list: $(carve undo --list)"
 carve undo >/dev/null || fail "undo stage2"
@@ -35,7 +32,7 @@ grep -q '^undid set-staged f.c n4 -$' "$tmp/out" || fail "undo message"
 carve undo >/dev/null || fail "undo stage"
 assert_index_text f.c 'a\nb\nc\n'
 [ "$(worktree_state)" = "$wt" ] || fail "work tree touched"
-[ "$(entries)" = 0 ] || fail "entries left"
+[ "$(undo_count)" = 0 ] || fail "entries left"
 carve stage-file f.c && carve unstage-file f.c && carve undo >/dev/null &&
 	assert_index_text f.c 'A\nb\nc\nd\n' || fail "unstage-file undo"
 carve undo >/dev/null && assert_index_text f.c 'a\nb\nc\n' ||
@@ -44,7 +41,7 @@ carve undo >/dev/null && assert_index_text f.c 'a\nb\nc\n' ||
 # when nothing changed nothing is recorded, also for failing commands
 carve unstage-file f.c >/dev/null 2>&1
 must_fail carve stage f.c n99
-[ "$(entries)" = 0 ] || fail "no-op recorded: $(carve undo --list)"
+[ "$(undo_count)" = 0 ] || fail "no-op recorded: $(carve undo --list)"
 
 # --- undo the last commit, a reset --soft
 # ---------------------------------
@@ -94,7 +91,7 @@ carve unstage-file f.c
 printf 'A\nb\nc\nd\n' >f.c
 carve stage-file f.c && carve commit -m big >/dev/null
 big=$(git rev-parse HEAD)
-n0=$(entries)
+n0=$(undo_count)
 carve split >/dev/null || fail split
 carve stage f.c o1,n1 && carve commit -m p1 >/dev/null
 carve undo >/dev/null && carve undo >/dev/null || fail "undo inside split"
@@ -104,7 +101,7 @@ grep -q "nothing to undo since the split in progress began; 'git-carve-cli abort
 carve stage f.c o1,n1 && carve commit -m p1 >/dev/null
 carve stage-file f.c && carve commit -m p2 >/dev/null
 carve split --finish >/dev/null || fail finish
-[ "$(entries)" = $((n0 + 1)) ] || fail "split not folded: $(carve undo --list)"
+[ "$(undo_count)" = $((n0 + 1)) ] || fail "split not folded: $(carve undo --list)"
 carve undo --list | head -1 | grep -q ' split$' || fail "split entry"
 carve undo >/dev/null || fail "undo split"
 [ "$(git rev-parse HEAD)" = "$big" ] || fail "HEAD after undo split"
@@ -114,7 +111,7 @@ git for-each-ref refs/worktree/carve/undo-pending | grep -q . &&
 # aborted, nothing is left behind
 carve split >/dev/null && carve stage-file f.c &&
 	carve commit -m x >/dev/null && carve abort >/dev/null || fail abort
-[ "$(entries)" = "$n0" ] || fail "abort left entries: $(carve undo --list)"
+[ "$(undo_count)" = "$n0" ] || fail "abort left entries: $(carve undo --list)"
 
 # --- split the root commit, then undo it ----------------------------------
 new_repo root
@@ -171,9 +168,9 @@ git config carve.undoLimit 3
 for i in 1 2 3 4 5; do
 	carve stage f.c "o$i,n$i" || fail "stage $i"
 done
-[ "$(entries)" = 3 ] || fail "limit: $(carve undo --list)"
+[ "$(undo_count)" = 3 ] || fail "limit: $(carve undo --list)"
 carve undo --list | tail -1 | grep -q 'stage f.c o3,n3$' || fail "oldest kept"
 git config carve.undoLimit 0
 carve stage-file f.c
-[ "$(entries)" = 3 ] || fail "undoLimit 0 still records"
+[ "$(undo_count)" = 3 ] || fail "undoLimit 0 still records"
 exit 0
