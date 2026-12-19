@@ -19,6 +19,15 @@
 # gcc and clang, and make runs check unless given its arguments, such as
 # "check SANITIZE=1" or torture. Every image and compiler runs, and the
 # exit status says whether all passed.
+#
+# CARVE_DOCKER_MIRROR names a registry that mirrors Docker Hub, such as
+# mirror.gcr.io, tried for the base image before Docker Hub, which CI
+# meets with its rate limit (429). A build that fails is tried once more
+# after a pause. CARVE_DOCKER_CACHE=gha takes the layers from the cache
+# of GitHub Actions and saves them there (docker buildx), a cache for
+# each image, git and architecture. The layers follow the base image and
+# the Dockerfile, so a new one of either builds again. The git of a -g
+# build is checked in the container on every run, also from the cache.
 set -e
 dir=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$dir/../.." && pwd)
@@ -75,20 +84,59 @@ pack() {
 		COPYFILE_DISABLE=1 tar -cf - -T -
 }
 
+# the version a -g build of a tag has, as git --version says it
+want_git=
+case $ref in
+v[0-9]*) want_git="git version ${ref#v}" ;;
+esac
+
+# build <tag> <base>: the image, from the cache of GitHub Actions with
+# CARVE_DOCKER_CACHE=gha
+build() {
+	if [ "$CARVE_DOCKER_CACHE" = gha ]; then
+		_scope=$(echo "$2" | tr ':/' '--')-$(uname -m)${commit:+-git-$commit}
+		docker buildx build -q --load -t "$1" --build-arg BASE="$2" \
+			--build-arg GIT_COMMIT="$commit" \
+			--cache-from "type=gha,scope=$_scope" \
+			--cache-to "type=gha,mode=max,scope=$_scope" "$dir"
+	else
+		docker build -q -t "$1" --build-arg BASE="$2" \
+			--build-arg GIT_COMMIT="$commit" "$dir"
+	fi
+}
+
+# make_image <tag> <image>: build it from the mirror, else from Docker Hub,
+# which is tried again after a pause
+make_image() {
+	if [ -n "$CARVE_DOCKER_MIRROR" ] &&
+		build "$1" "$CARVE_DOCKER_MIRROR/library/$2" >/dev/null; then
+		return 0
+	fi
+	build "$1" "$2" >/dev/null && return 0
+	echo "linux: building $2 failed, once more in a minute" >&2
+	sleep 60
+	build "$1" "$2" >/dev/null
+}
+
 failed=
 for image in $images; do
 	tag=git-carve-linux:$(echo "$image" | tr ':/' '--')${commit:+-git-$commit}
-	docker build -q -t "$tag" --build-arg BASE="$image" \
-		--build-arg GIT_COMMIT="$commit" "$dir" >/dev/null
+	make_image "$tag" "$image"
 	for cc in $ccs; do
 		echo "== $image $cc: make $*"
 		# no kernel checkout there, and times unlike those of the
 		# baselines
 		if pack | docker run -i --rm -e CC="$cc" \
-			-e CARVE_SKIP_TOOLS=kernel -e KPI_TIMES=0 "$tag" sh -c '
+			-e CARVE_SKIP_TOOLS=kernel -e KPI_TIMES=0 \
+			-e WANT_GIT="$want_git" "$tag" sh -c '
 			mkdir w && cd w &&
 			tar -xf - --warning=no-unknown-keyword &&
 			git --version && "$CC" --version | head -1 &&
+			if [ -n "$WANT_GIT" ] &&
+				[ "$(git --version)" != "$WANT_GIT" ]; then
+				echo "linux: not $WANT_GIT" >&2
+				exit 1
+			fi &&
 			make -s "$@"' sh "$@"; then
 			echo "== $image $cc: passed"
 		else
