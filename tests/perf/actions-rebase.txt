@@ -43,6 +43,8 @@ move gits 17 reads 12+1c scans 5 # through the rebase: rev-list, diff, status, y
 drop gits 20 reads 11+1c scans 4 # as move, with the file saved for undo (hash-object, mktree, a second commit-tree)
 edit gits 19 reads 11+1c scans 4 # the lines of the commit (diff, cat-file, rev-list), the new tree (hash-object, mktree, diff), then as move through the rebase
 reword gits 12 reads 10+1c scans 4 # through the rebase: rev-list, status, write-tree, rebase -i to a break, ls-files of the conflicts, commit --amend, rebase --continue; undo (for-each-ref, commit-tree, update-ref)
+move-commit gits 10 reads 7+1c scans 1 # through the rebase, as squash into: the series, rev-list for whether it is published, the rebase with its todo and the tree checked after it; undo (for-each-ref, commit-tree, update-ref)
+drop-commit gits 15 reads 8+1c scans 2 # as move-commit, with the files of the commit saved for undo (diff-tree, hash-object, mktree, commit-tree) and whether the work tree is clean before the rebase
 fixup-to gits 25 reads 17+1c scans 4 # through the rebase: write-tree, rev-list, the diffs, the commit of the selection in a temporary index (read-tree, apply, write-tree, commit-tree), your files saved (stash create, update-ref, reset), rebase -i --autosquash, status and diff-tree of the result, reset, update-ref -d; undo (for-each-ref, commit-tree, update-ref)
 undo gits 4 reads 0 scans 0
 gc gits 4 reads 0 scans 0

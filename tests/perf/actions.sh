@@ -225,6 +225,13 @@ run() {
 	act_req drop "{\"op\":\"drop\",\"commit\":\"$(c 2)\",\"paths\":[\"s2.c\"],\"sels\":[\"n2\"]}"
 	act_req edit "{\"op\":\"edit\",\"commit\":\"$(c 2)\",\"path\":\"s2.c\",\"sel\":\"n1\",\"text\":\"c2 edited\\n\"}"
 	act_req reword "{\"op\":\"reword\",\"commit\":\"$(c 1)\",\"message\":\"s: commit 1\\n\\nreworded\"}"
+	# a commit of its own moved down the series, then dropped, so the
+	# steps after it meet the series as it was
+	echo extra >extra.c
+	git add extra.c
+	git commit -q -m "s: extra" -- extra.c
+	act_req move-commit "{\"op\":\"move-commit\",\"commit\":\"$(git rev-parse HEAD)\",\"onto\":\"$(c 1)\"}"
+	act_req drop-commit "{\"op\":\"drop-commit\",\"commit\":\"$(git log --format=%H --grep='^s: extra$' -1)\"}"
 	echo LINE 81 >>a.c
 	git add a.c
 	act_req fixup-to "{\"op\":\"fixup-to\",\"commit\":\"$(c 2)\",\"cached\":true}"

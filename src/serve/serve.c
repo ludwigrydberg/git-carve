@@ -17,6 +17,7 @@
 #include "shared/message.h"
 #include "ops/gc.h"
 #include "ops/ask.h"
+#include "ops/reorder.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,10 @@ struct op {
 	const char *name;
 	serve_fn *fn;
 	enum op_id id; /* the operation for undo, OPER_NONE for a read */
-	/* the field of the work-tree files it changes, saved for undo */
+	/*
+	 * the field of the work-tree files it changes, saved for undo, or
+	 * "commit" for the files of the commit in field commit
+	 */
 	const char *files;
 	/* the question before it (without yes), and what no says */
 	ask_fn *ask;
@@ -101,6 +105,10 @@ static const struct op ops[] = {
 	{ "move", req_move, OPER_MOVE, NULL, ask_move_req,
 	  "nothing rewritten" },
 	{ "drop", req_drop, OPER_DROP, "paths", ask_drop_req, "not dropped" },
+	{ "drop-commit", req_reorder, OPER_DROP_COMMIT, "commit",
+	  ask_reorder_req, "not dropped" },
+	{ "move-commit", req_reorder, OPER_MOVE_COMMIT, NULL, ask_reorder_req,
+	  "nothing moved" },
 	{ "edit", req_edit, OPER_EDIT, NULL, ask_edit_req,
 	  "nothing rewritten" },
 	{ "reword", req_reword, OPER_REWORD, NULL, ask_reword_req,
@@ -207,7 +215,12 @@ static int run_op(struct repo *r, const struct op *op, const struct json_obj *q,
 	int rc = 0;
 
 	/* the files are checked before undo reads them */
-	if (op->files && json_get_list(q, op->files)) {
+	if (op->files && !strcmp(op->files, "commit")) {
+		/* the files of the commit the request names */
+		const char *id = need_str(r, q, "commit");
+
+		rc = id ? commit_paths(r, id, &files) : -1;
+	} else if (op->files && json_get_list(q, op->files)) {
 		const struct argv *l = need_paths(r, q, op->files);
 		size_t i;
 

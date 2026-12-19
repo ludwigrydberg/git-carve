@@ -24,7 +24,7 @@ ask_fn ask_keep_req, ask_split_req, ask_split_abort_req, ask_abort_req,
 	ask_discard_req, ask_discard_file_req, ask_remove_req, ask_ignore_req,
 	ask_resolve_req, ask_drop_req, ask_squash_req, ask_gc_req, ask_tidy_req,
 	ask_move_req, ask_edit_req, ask_reword_req, ask_squash_into_req,
-	ask_trailer_req, ask_signoff_req, ask_commit_req;
+	ask_trailer_req, ask_signoff_req, ask_commit_req, ask_reorder_req;
 /*
  * A question in an answer: with again the fields to send the request
  * again with on yes, with no the request to send on no (and kept what to
@@ -49,5 +49,8 @@ serve_fn req_commit, req_split, req_split_finish, req_split_abort, req_continue,
 	req_abort, req_undo, req_fixup_to, req_fixup, req_squash, req_absorb,
 	req_move, req_drop, req_edit, req_reword, req_squash_into, req_gc,
 	req_signoff, req_trailer, req_trailer_menu, req_trailer_tidy;
+
+/* req_reorder.c, a whole commit dropped or moved */
+serve_fn req_reorder;
 
 #endif

@@ -378,3 +378,27 @@ void reorder_describe(const struct reorder *p, struct strbuf *out)
 		sb_addf(out, "  %.7s %s\n", p->s.c[p->first - 1].id,
 			p->s.c[p->first - 1].subject);
 }
+
+void reorder_question(const struct reorder *p, struct strbuf *q)
+{
+	const struct squash_commit *c = &p->s.c[p->at];
+
+	if (p->drop)
+		sb_addf(q, "Drop %.7s \"%s\"? ", c->id, c->subject);
+	else if (p->onto < 0)
+		sb_addf(q, "Move %.7s \"%s\" to the start of the series? ",
+			c->id, c->subject);
+	else
+		sb_addf(q, "Move %.7s \"%s\" on top of %.7s \"%s\"? ", c->id,
+			c->subject, p->s.c[p->onto].id,
+			p->s.c[p->onto].subject);
+	if (!p->norder)
+		sb_adds(q, "No other commit changes");
+	else if (p->norder == 1)
+		sb_adds(q, "1 commit gets a new id");
+	else
+		sb_addf(q, "%zu commits get new ids", p->norder);
+	sb_adds(q, ", the series then:\n");
+	reorder_describe(p, q);
+	sb_rtrim(q);
+}

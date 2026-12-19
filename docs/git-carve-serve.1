@@ -562,6 +562,19 @@ set to
 .BR squash ,
 else the target's own.
 .TP
+.BR drop-commit ", " move-commit
+.B commit
+out of the series, or with
+.B onto
+on top of that commit of the series (or the one below its start), as
+git-carve-cli drop-commit and move-commit do. The question says what
+happens, how many commits get new ids and the series as it will be, a
+line each, newest first: the moved commit marked "*", the dropped one
+last after "\-". A move to where the commit is answers so in
+.B msg
+with no question and nothing done. A drop saves the commit's files for
+undo.
+.TP
 .B signoff
 Your Signed-off-by on every commit of the series (or of
 .BR base ..HEAD)

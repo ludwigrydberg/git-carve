@@ -50,6 +50,12 @@ void reorder_release(struct reorder *p);
  */
 void reorder_describe(const struct reorder *p, struct strbuf *out);
 
+/*
+ * The question before the rewrite: what it does, how many commits get new
+ * ids, and the series as it will be (reorder_describe), which names them.
+ */
+void reorder_question(const struct reorder *p, struct strbuf *q);
+
 /* The files commit id changes, for undo of its drop. One git. */
 int commit_paths(struct repo *r, const char *id, struct argv *out);
 

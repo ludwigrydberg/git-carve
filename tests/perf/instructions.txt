@@ -43,9 +43,11 @@ move 1209021
 drop 1378306
 edit 1251221
 reword 1048709
+move-commit 1053027
+drop-commit 1170348
 fixup-to 2068732
 undo 1217445
-gc 819574
+gc 847791
 split 860444
 split-abort 1382608
 split-again 860444
@@ -59,7 +61,7 @@ continue-2 1237566
 continue-keep 986878
 fixup-to-conflict2 2373668
 abort 1158971
-move-into 1832330
+move-into 1887358
 unstage-move 1559549
 stage-move 1514853
 set-staged 1735363
