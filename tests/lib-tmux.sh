@@ -262,10 +262,13 @@ screen_row() {
 
 # active_title: the title of the active pane, as the top line of its frame
 # shows it ("Files: 1/3"). It is the one title in bold on a background.
+# A bar inside a pane (the file's bar with all files shown) starts after
+# the side line of the frame and is none.
 active_title() {
 	tmux -L "$TMUX_SOCK" capture-pane -e -p -t t | awk '
 	{
 		line = $0; bold = 0; bg = 0; title = ""; n = length(line)
+		prev = ""; skip = 0
 		for (i = 1; i <= n; i++) {
 			c = substr(line, i, 1)
 			if (c == "\033") {
@@ -287,10 +290,16 @@ active_title() {
 			}
 			if (c == "\016" || c == "\017")
 				continue
-			if (bold && bg)
+			if (bold && bg && title == "" && !skip &&
+			    index("x|#\202\203│┃", prev) && prev != "")
+				skip = 1
+			if (bold && bg && !skip)
 				title = title c
 			else if (title != "")
 				break
+			else if (!(bold && bg))
+				skip = 0
+			prev = c
 		}
 		sub(/^ +/, "", title)
 		sub(/ +$/, "", title)

@@ -51,10 +51,12 @@ same_cursor() {
 		fail "the cursor moved from '$1' to '$(at_cursor)': $(screen)"
 }
 
-# The rows of the Diff pane: from below its title to above its frame
+# The rows of the Diff pane: from below its title to above its frame,
+# the bottom line in the column of the pane, below frames beside it
 pane_rows() {
 	_t=$(screen_row "Diff (")
-	_b=$(screen | awk -v t="$_t" 'NR > t && /mqqq/ { print NR; exit }')
+	_b=$(screen | awk -v t="$_t" 'NR == t { c = index($0, "lq 3 Diff") }
+		NR > t && c && substr($0, c, 4) == "mqqq" { print NR; exit }')
 	echo "$_t $_b"
 }
 
