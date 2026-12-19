@@ -65,7 +65,7 @@ void move_cursor(long delta)
 	if (labs(delta) < TO_END && (c < 0 || c >= (long)dp->nrows) &&
 	    ui.all_files && cross_file(c < 0 ? -1 : 1))
 		return;
-	if (labs(delta) < TO_END &&
+	if (labs(delta) < TO_END && (c < 0 || c >= (long)dp->nrows) &&
 	    dp->cur == (size_t)(c < 0 ? 0 : (long)dp->nrows - 1))
 		set_msg(false, c < 0 ? "the start of the file: {prev-file} "
 				       "opens the one before" :

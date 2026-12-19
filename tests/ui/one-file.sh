@@ -79,6 +79,10 @@ for size in 80x24 120x40 60x20; do
 		fail "$size: rows after the end: $(screen)"
 	keys NPage G
 	wait_active "b.c"
+	# up from the last line is no end of the file
+	keys k
+	wait_idle
+	screen | grep -q 'the end of the file' && fail "$size: end after k: $(screen)"
 	keys g g PPage
 	wait_active "b.c"
 	# the last file: the row after it is the first (wrap)
