@@ -1,0 +1,14 @@
+# The short interaction set: tests of how the screen answers keys in
+# every pane, run by tools/check-fast.sh with every change of src/ui/ or
+# vim/, since behaviour shared across panes can escape a map of the
+# code. C6 widens it.
+tests/ui/tour.sh
+tests/ui/panes.sh
+tests/ui/nav.sh
+tests/ui/space-flow.sh
+tests/ui/question-fit.sh
+tests/ui/undo-hint.sh
+tests/ui/focus-bar.sh
+tests/ui/series-browse.sh
+tests/ui/narrow.sh
+tests/ui/vim-parity.sh

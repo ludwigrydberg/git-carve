@@ -207,6 +207,14 @@ print-check-tests:
 testmap:
 	@sh tools/testmap.sh
 
+# the tests a change can affect, from the map (tools/check-fast.sh): BASE
+# is what the change is against (HEAD, with the work tree), DRY=1 lists
+# the tests and why without running them
+check-fast: check-build
+	@FUZZ_ITERS=$${FUZZ_ITERS:-200} CRASH_ITERS=$${CRASH_ITERS:-8} \
+		CRASH_MODES="$${CRASH_MODES:-before step gone}" \
+		sh tools/check-fast.sh $(if $(DRY),--dry-run) $(BASE)
+
 check-unit: $(UNIT_BINS)
 	@sh tests/run.sh unit $(UNIT_BINS)
 
@@ -358,5 +366,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build testmap print-check-tests torture check-linux torture-linux check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build check-fast testmap print-check-tests torture check-linux torture-linux check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes
