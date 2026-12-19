@@ -23,9 +23,28 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/*
+ * The commits of the series into p (base..HEAD, or the Series pane's range
+ * with base NULL), oldest first, with p->tip. One git.
+ */
+static int squash_list(struct repo *r, const char *base, struct squash_plan *p);
+
+/* The index of the commit id (whole) in p, or -1. */
+static long squash_index(const struct squash_plan *p, const char *id);
+
+/*
+ * Rebase the series from commit first with todo, after the operation has
+ * written its state (op, target, tip and expect-tree for a tree kept).
+ * flags are rebase_start's. The work tree is saved and put back. A stop
+ * says what stopped.
+ * Returns as squash_run.
+ */
+static int todo_rebase(struct repo *r, const char *first,
+		       const struct strbuf *todo, unsigned int flags,
+		       const char *what);
+
 /* The todo line that gives the commit before it a message from a file. */
 #define AMEND_EXEC "exec git commit -q --amend --no-verify --allow-empty -F "
-#define NOT_IN_SERIES "%.7s is not a commit of the series"
 
 /*
  * "fixup! ", "amend! ", "squash! " (repeated too) off a subject; *kind
@@ -146,7 +165,7 @@ static void keep_target_id(const struct squash_plan *p, long t, char **msg)
 	*msg = sb_detach(&out);
 }
 
-static int list_series(struct repo *r, const char *base, struct squash_plan *p)
+static int squash_list(struct repo *r, const char *base, struct squash_plan *p)
 {
 	struct strbuf out = STRBUF_INIT, range = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
@@ -260,7 +279,7 @@ int squash_plan(struct repo *r, const char *base, struct squash_plan *p)
 	long first = -1;
 	int rc = -1;
 
-	if (list_series(r, base, p))
+	if (squash_list(r, base, p))
 		return -1;
 	for (i = 0; i < p->n; i++) {
 		p->c[i].target = p->c[i].kind ? sq_target(p, i) : -1;
@@ -408,11 +427,63 @@ static void give_up(struct repo *r)
 	sb_release(&why);
 }
 
+/*
+ * The rebase of the series from first with the todo given, after the
+ * state of the operation is written: the work tree saved and cleaned, and
+ * put back when the rebase is done. Returns as squash_run.
+ */
+static int todo_rebase(struct repo *r, const char *first,
+		       const struct strbuf *todo, unsigned int flags,
+		       const char *what)
+{
+	struct strbuf seq = STRBUF_INIT;
+	char *path = NULL;
+	int rc = -1;
+
+	if (state_write(r, "squash-todo", todo->buf, todo->len)) {
+		state_remove(r);
+		goto out;
+	}
+	/* the todo is ours and replaces git's list */
+	path = carve_path(r, "squash-todo");
+	sb_adds(&seq, "cp ");
+	sq_quote(&seq, path);
+	sb_adds(&seq, " \"$1\" #");
+	/*
+	 * the work tree as it is, put back after the rebase (a clean one
+	 * stays as it is)
+	 */
+	rc = save_worktree(r);
+	if (rc < 0) {
+		state_remove(r);
+		goto out;
+	}
+	if (!rc && git_quiet(r, "reset", "-q", "--hard", NULL)) {
+		/* the saved files go back, and the snapshot with them */
+		give_up(r);
+		rc = -1;
+		goto out;
+	}
+	rc = rebase_from(r, first, seq.buf, flags);
+	if (rc == 1) {
+		rc = rebase_stopped(r, what);
+	} else if (rc < 0) {
+		series_abort(r);
+		rc = -1;
+	} else {
+		rc = fixup_finish(r);
+	}
+out:
+	free(path);
+	sb_release(&seq);
+	return rc;
+}
+
 int squash_run(struct repo *r, struct squash_plan *p)
 {
 	struct strbuf seq = STRBUF_INIT;
-	char *todo = NULL, *tree = NULL;
 	size_t i, nmsg = 0;
+	char *tree = NULL;
 	int rc = -1;
 
 	if (rebase_in_progress(r))
@@ -428,13 +499,11 @@ int squash_run(struct repo *r, struct squash_plan *p)
 	/* the same content in other commits, and the tree must not change */
 	sb_addf(&seq, "%s^{tree}", p->tip);
 	tree = repo_rev(r, seq.buf);
-	sb_reset(&seq);
 	if (!tree || state_str_set(r, "op", "squash") ||
 	    state_str_set(r, "target", p->c[p->first].id) ||
 	    state_str_set(r, "tip", p->tip) ||
 	    state_str_set(r, "cached", "1") ||
-	    state_str_set(r, "expect-tree", tree) ||
-	    state_write(r, "squash-todo", p->todo.buf, p->todo.len))
+	    state_str_set(r, "expect-tree", tree))
 		goto fail;
 	/* each amend! message under the number the todo has for it */
 	for (i = p->first; i < p->n; i++) {
@@ -456,38 +525,11 @@ int squash_run(struct repo *r, struct squash_plan *p)
 		if (state_write(r, name, p->msg, strlen(p->msg)))
 			goto fail;
 	}
-	/* the todo is ours and replaces git's list */
-	todo = carve_path(r, "squash-todo");
-	sb_adds(&seq, "cp ");
-	sq_quote(&seq, todo);
-	sb_adds(&seq, " \"$1\" #");
-	/*
-	 * the work tree as it is, put back after the rebase (a clean one
-	 * stays as it is)
-	 */
-	rc = save_worktree(r);
-	if (rc < 0)
-		goto fail;
-	if (!rc && git_quiet(r, "reset", "-q", "--hard", NULL)) {
-		/* the saved files go back, and the snapshot with them */
-		give_up(r);
-		rc = -1;
-		goto out;
-	}
-	rc = rebase_from(r, p->c[p->first].id, seq.buf, false);
-	if (rc == 1) {
-		rc = rebase_stopped(r, "the squash");
-	} else if (rc < 0) {
-		series_abort(r);
-		rc = -1;
-	} else {
-		rc = fixup_finish(r);
-	}
+	rc = todo_rebase(r, p->c[p->first].id, &p->todo, 0, "the squash");
 	goto out;
 fail:
 	state_remove(r);
 out:
-	free(todo);
 	free(tree);
 	sb_release(&seq);
 	return rc;
@@ -568,8 +610,7 @@ static void free_ids(char **v, size_t n)
 	free(v);
 }
 
-/* The index of commit id in p, or -1. */
-static long index_of(const struct squash_plan *p, const char *id)
+static long squash_index(const struct squash_plan *p, const char *id)
 {
 	size_t i;
 
@@ -593,18 +634,18 @@ int squash_into_plan(struct repo *r, const char *target, const char *const *ids,
 	v = full_ids(r, target, ids, n);
 	if (!v)
 		return -1;
-	if (list_series(r, NULL, p))
+	if (squash_list(r, NULL, p))
 		goto out;
 	for (i = 0; i < p->n; i++)
 		p->c[i].kind = 0;
-	t = index_of(p, v[0]);
+	t = squash_index(p, v[0]);
 	/* out of the series for being published: say so */
 	if (t < 0 && !publish_refuse_from(r, v[0]))
 		repo_err(r, NOT_IN_SERIES, v[0]);
 	if (t < 0)
 		goto out;
 	for (i = 1; i <= n; i++) {
-		long k = index_of(p, v[i]);
+		long k = squash_index(p, v[i]);
 
 		if (k < 0) {
 			repo_err(r, NOT_IN_SERIES, v[i]);

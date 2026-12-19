@@ -801,7 +801,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 			"{ print \"fixup \" f }' \"$1\" >\"$1.carve\" && "
 			"mv \"$1.carve\" \"$1\" #",
 			full, fix);
-		rc = rebase_from(r, full, seq.buf, false);
+		rc = rebase_from(r, full, seq.buf, 0);
 	} else {
 		if (handoff(r, &seen) || save_worktree(r) < 0)
 			goto fail;
@@ -813,7 +813,7 @@ int fixup_to(struct repo *r, const char *commit, bool was_clean)
 		    state_str_set(r, "fixup-mode", "autosquash") ||
 		    git_quiet(r, "reset", "-q", "--hard", NULL))
 			goto fail;
-		rc = rebase_from(r, full, NULL, true);
+		rc = rebase_from(r, full, NULL, REBASE_AUTOSQUASH);
 	}
 	rc = fixup_ran(r, rc);
 	goto out;
@@ -1036,7 +1036,7 @@ int fixup_trees(struct repo *r, char *const *targets, char *const *trees,
 		"print \"fixup \" x[2] } }' \"$1\" >\"$1.carve\" && "
 		"mv \"$1.carve\" \"$1\" #",
 		pairs.buf);
-	rc = rebase_from(r, full, seq.buf, false);
+	rc = rebase_from(r, full, seq.buf, 0);
 	rc = fixup_ran(r, rc);
 	goto out;
 fail:

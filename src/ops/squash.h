@@ -44,6 +44,7 @@ int squash_run(struct repo *r, struct squash_plan *p);
 
 void squash_plan_release(struct squash_plan *p);
 
+#define NOT_IN_SERIES "%.7s is not a commit of the series"
 /*
  * The plan as lines for people: each fixup and the commit it goes into,
  * and those that stay.

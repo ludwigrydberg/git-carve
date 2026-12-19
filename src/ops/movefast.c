@@ -22,6 +22,18 @@
 #include "shared/rewrite.h"
 #include "shared/treeedit.h"
 
+/*
+ * Land a change made on trees: HEAD moves from head to new_tip, and the
+ * files paths, the only ones that differ between them, are restored from
+ * new_tip into the index and, but for how "out", the work tree. Refused
+ * (1) where your changes touch them. A cut off one is finished or undone
+ * by move_fast_recover. how is "out", "drop" or "edit". Returns as
+ * move_fast.
+ */
+static int move_fast_land(struct repo *r, const char *how, const char *head,
+			  const char *new_tip, const char *const *paths,
+			  size_t npaths);
+
 #define NOT_EXPECTED "the tip would not be what the move should make"
 
 /*
@@ -86,17 +98,12 @@ static int emptied(struct repo *r, const char *new, const char *old, long n)
 	return rc;
 }
 
-/* Whether the move writes its files in the work tree (drop, edit). */
-static bool to_worktree(enum move_how how)
-{
-	return how == MOVE_DROP || how == MOVE_EDIT;
-}
-
 /*
  * Whether the files are as HEAD has them, staged and in the work tree
  * (drop, edit), or staged only (out), one git status.
  */
-static int files_clean(struct repo *r, const struct move_fast *f)
+static int files_clean(struct repo *r, const char *const *paths, size_t npaths,
+		       bool worktree)
 {
 	struct strbuf out = STRBUF_INIT, e = STRBUF_INIT;
 	struct argv a = ARGV_INIT;
@@ -107,14 +114,14 @@ static int files_clean(struct repo *r, const struct move_fast *f)
 	argv_pushl(&a, "--no-optional-locks", "--literal-pathspecs", "status",
 		   "--porcelain=v1", "-z", "--untracked-files=no",
 		   "--no-renames", "--", NULL);
-	for (i = 0; i < f->npaths; i++)
-		argv_push(&a, f->paths[i]);
+	for (i = 0; i < npaths; i++)
+		argv_push(&a, paths[i]);
 	if (run_git(&a, NULL, &out, &e)) {
 		rc = git_fail(r, "status", &e);
 		goto out;
 	}
 	for (p = out.buf, end = out.buf + out.len; p && p < end;) {
-		if (p[0] != ' ' || to_worktree(f->how)) {
+		if (p[0] != ' ' || worktree) {
 			repo_err(r, "your changes touch the files");
 			rc = 1;
 			break;
@@ -178,6 +185,83 @@ static void note_made(struct repo *r, const struct index_copy *pre,
 	index_copy_release(&post);
 }
 
+static int move_fast_land(struct repo *r, const char *how, const char *head,
+			  const char *new_tip, const char *const *paths,
+			  size_t npaths)
+{
+	struct strbuf list = STRBUF_INIT, e = STRBUF_INIT, src = STRBUF_INIT;
+	struct index_copy pre = INDEX_COPY_INIT;
+	bool worktree = strcmp(how, "out") != 0;
+	struct argv a = ARGV_INIT;
+	size_t i;
+	int rc;
+
+	rc = files_clean(r, paths, npaths, worktree);
+	if (rc)
+		goto out;
+	/*
+	 * From here on the state says how to finish or undo it: the files
+	 * are clean, so putting them back as HEAD has them loses nothing.
+	 */
+	for (i = 0; i < npaths; i++) {
+		sb_adds(&list, paths[i]);
+		sb_addch(&list, '\n');
+	}
+	rc = -1;
+	if (state_str_set(r, "op", "move") || state_str_set(r, "tip", head) ||
+	    state_str_set(r, "how", how) ||
+	    state_write(r, "fastpaths", list.buf, list.len) ||
+	    state_str_set(r, "fast", new_tip)) {
+		state_remove(r);
+		goto out;
+	}
+	test_point("move:fast-state");
+	/*
+	 * Only these files differ between the tips, and they are clean:
+	 * restore them from the new tip, staged, and for a drop or an edit
+	 * in the work tree too. A git read-tree of both tips would walk both
+	 * trees whole.
+	 */
+	index_before(r, &pre);
+	sb_addf(&src, "--source=%s", new_tip);
+	argv_pushl(&a, "--literal-pathspecs", "restore", src.buf, "--staged",
+		   NULL);
+	if (worktree)
+		argv_push(&a, "--worktree");
+	argv_push(&a, "--");
+	for (i = 0; i < npaths; i++)
+		argv_push(&a, paths[i]);
+	if (npaths && run_git(&a, NULL, NULL, &e)) {
+		git_fail(r, "restore", &e);
+		goto undo;
+	}
+	test_point("move:fast-index");
+	if (git_quiet(r, "update-ref", "-m", "carve: move", "HEAD", new_tip,
+		      head, NULL))
+		goto undo;
+	test_point("move:fast-ref");
+	state_remove(r);
+	note_made(r, &pre, new_tip);
+	rc = 0;
+	goto out;
+undo: {
+	char *err = xstrdup(sb_str(&r->err));
+	bool done;
+
+	move_fast_recover(r, &done);
+	sb_reset(&r->err);
+	sb_adds(&r->err, err);
+	free(err);
+}
+out:
+	index_copy_release(&pre);
+	argv_clear(&a);
+	sb_release(&list);
+	sb_release(&e);
+	sb_release(&src);
+	return rc;
+}
+
 /*
  * Lines out of the commit, into the work tree or gone with it, or (edit)
  * the commit's lines as you edited them, in the work tree too.
@@ -186,11 +270,8 @@ static int move_out(struct repo *r, const struct move_fast *f,
 		    const char *branch, const struct cmeta *c,
 		    const struct cmeta *tip, struct strbuf *new_tip)
 {
-	struct strbuf nc = STRBUF_INIT, paths = STRBUF_INIT, e = STRBUF_INIT,
-		      src = STRBUF_INIT;
-	struct index_copy pre = INDEX_COPY_INIT;
 	struct tree_job jobs[2] = { 0 };
-	struct argv a = ARGV_INIT;
+	struct strbuf nc = STRBUF_INIT;
 	struct cmeta t = { 0 };
 	size_t i;
 	int rc;
@@ -219,81 +300,16 @@ static int move_out(struct repo *r, const struct move_fast *f,
 		rc = 1;
 	}
 	if (!rc)
-		rc = files_clean(r, f);
-	if (rc)
-		goto out;
-	/*
-	 * From here on the state says how to finish or undo it: the files
-	 * are clean, so putting them back as HEAD has them loses nothing.
-	 */
-	for (i = 0; i < f->npaths; i++) {
-		sb_adds(&paths, f->paths[i]);
-		sb_addch(&paths, '\n');
-	}
-	rc = -1;
-	if (state_str_set(r, "op", "move") ||
-	    state_str_set(r, "tip", f->head) ||
-	    state_str_set(r, "how",
-			  f->how == MOVE_DROP ? "drop" :
-			  f->how == MOVE_EDIT ? "edit" :
-						"out") ||
-	    state_write(r, "fastpaths", paths.buf, paths.len) ||
-	    state_str_set(r, "fast", new_tip->buf)) {
-		state_remove(r);
-		goto out;
-	}
-	test_point("move:fast-state");
-	/*
-	 * Only the files of the move differ between the tips, as the tree
-	 * check made sure, and they are clean: restore them from the new
-	 * tip, staged, and for a drop or an edit in the work tree too. A git
-	 * read-tree
-	 * of both tips would walk both trees whole.
-	 */
-	index_before(r, &pre);
-	sb_addf(&src, "--source=%s", new_tip->buf);
-	argv_pushl(&a, "--literal-pathspecs", "restore", src.buf, "--staged",
-		   NULL);
-	if (to_worktree(f->how))
-		argv_push(&a, "--worktree");
-	argv_push(&a, "--");
-	for (i = 0; i < f->npaths; i++)
-		argv_push(&a, f->paths[i]);
-	if (run_git(&a, NULL, NULL, &e)) {
-		git_fail(r, "restore", &e);
-		goto undo;
-	}
-	test_point("move:fast-index");
-	if (git_quiet(r, "update-ref", "-m", "carve: move", "HEAD",
-		      new_tip->buf, f->head, NULL)) {
-		rc = -1;
-		goto undo;
-	}
-	test_point("move:fast-ref");
-	state_remove(r);
-	note_made(r, &pre, new_tip->buf);
-	rc = 0;
-	goto out;
-undo: {
-	char *err = xstrdup(sb_str(&r->err));
-	bool done;
-
-	if (move_fast_recover(r, &done))
-		rc = -1;
-	sb_reset(&r->err);
-	sb_adds(&r->err, err);
-	free(err);
-}
+		rc = move_fast_land(r,
+				    f->how == MOVE_DROP ? "drop" :
+				    f->how == MOVE_EDIT ? "edit" :
+							  "out",
+				    f->head, new_tip->buf, f->paths, f->npaths);
 out:
 	for (i = 0; i < 2; i++)
 		free(jobs[i].out);
-	index_copy_release(&pre);
 	cmeta_release(&t);
-	argv_clear(&a);
 	sb_release(&nc);
-	sb_release(&paths);
-	sb_release(&e);
-	sb_release(&src);
 	return rc;
 }
 

@@ -704,14 +704,13 @@ int rebase_stopped(struct repo *r, const char *what)
 }
 
 int rebase_from(struct repo *r, const char *target, const char *seq,
-		bool autosquash)
+		unsigned int flags)
 {
 	char *parent = parent_of(r, target);
 	struct strbuf e = STRBUF_INIT;
 	int rc;
 
-	rc = rebase_start(r, parent, seq, autosquash ? REBASE_AUTOSQUASH : 0,
-			  &e);
+	rc = rebase_start(r, parent, seq, flags, &e);
 	if (rebase_in_progress(r))
 		rc = 1;
 	else if (rc)

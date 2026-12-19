@@ -131,10 +131,10 @@ int list_commits(struct repo *r, const char *range, struct strbuf *out);
 int rebase_stopped(struct repo *r, const char *what);
 /*
  * Run "git rebase -i" from the target's parent with the given sequence
- * editor script, or keep the todo for NULL. Returns 0 when done, 1 when
- * stopped, or -1.
+ * editor script, or keep the todo for NULL, and flags (REBASE_*). Returns
+ * 0 when done, 1 when stopped, or -1.
  */
 int rebase_from(struct repo *r, const char *target, const char *seq,
-		bool autosquash);
+		unsigned int flags);
 
 #endif
