@@ -198,6 +198,15 @@ torture-linux:
 check-commits:
 	@sh tests/check-commits.sh $(BASE)
 
+# the tests of make check, for tools/testmap.sh and tools/check-fast.sh
+print-check-tests:
+	@echo $(CHECK_TESTS)
+
+# which tests run which source files, the map of check-fast (as long as
+# make check)
+testmap:
+	@sh tools/testmap.sh
+
 check-unit: $(UNIT_BINS)
 	@sh tests/run.sh unit $(UNIT_BINS)
 
@@ -349,5 +358,5 @@ clean:
 		-exec rm -f {} +
 	rm -rf tests/unit/*.dSYM tests/fuzz/*.dSYM *.dSYM
 
-.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build torture check-linux torture-linux check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
+.PHONY: install-share install-vim uninstall-vim vim-plugin install-serve all check check-build testmap print-check-tests torture check-linux torture-linux check-commits check-unit check-scenario check-fuzz check-ui check-perf kpi kpi-actions kpi-insn kpi-save profile fuzz install install-cli uninstall dist format clean lint analyze \
 	coverage fuzz-long sizes

@@ -17,3 +17,7 @@
 *.d
 /tests/.times
 /.kpi-runs/
+/.testmap
+/testmap.build/
+/testmap.counts/
+/testmap.log

@@ -104,6 +104,16 @@ if [ "$1" = --one ]; then
 	key=$(printf '%s/%s' "$suite" "$name" | tr '/@' '__')
 	log=$logdir/$key.log
 	t0=$(date +%s)
+	# for tools/testmap.sh: the coverage of this test apart, its files
+	# under $CARVE_TESTMAP_DIR/<key> without the leading parts of $top
+	if [ -n "$CARVE_TESTMAP_DIR" ]; then
+		GCOV_PREFIX=$CARVE_TESTMAP_DIR/$key
+		GCOV_PREFIX_STRIP=$(printf '%s' "$top" | tr -cd / | wc -c | tr -d ' ')
+		export GCOV_PREFIX GCOV_PREFIX_STRIP
+		mkdir -p "$GCOV_PREFIX" && echo "$spec" >"$GCOV_PREFIX/.spec"
+		# runs of this runner inside the test count as the test
+		unset CARVE_TESTMAP_DIR
+	fi
 	case $t in
 	*.sh) TEST_SHARD=$shard sh "$t" >"$log" 2>&1 </dev/null & ;;
 	*) TEST_SHARD=$shard "$t" >"$log" 2>&1 </dev/null & ;;

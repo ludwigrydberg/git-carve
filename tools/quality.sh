@@ -310,19 +310,8 @@ analyze() {
 	return $bad
 }
 
-# gcov, or llvm-cov's gcov for a clang build.
-gcov_cmd() {
-	case $($CC --version 2>/dev/null) in
-	*clang*)
-		if have llvm-cov; then
-			echo "llvm-cov gcov"
-		elif have xcrun && xcrun --find llvm-cov >/dev/null 2>&1; then
-			echo "xcrun llvm-cov gcov"
-		fi
-		;;
-	*) have gcov && echo gcov ;;
-	esac
-}
+# shellcheck source=tools/gcov.sh
+. "$top/tools/gcov.sh"
 
 # The lines and branches taken of each file so far, in summary.txt and
 # branches.txt of $dir, and their totals after the stage $1 in stages.txt.
