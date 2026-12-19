@@ -95,7 +95,9 @@ esac
 build() {
 	if [ "$CARVE_DOCKER_CACHE" = gha ]; then
 		_scope=$(echo "$2" | tr ':/' '--')-$(uname -m)${commit:+-git-$commit}
-		docker buildx build -q --load -t "$1" --build-arg BASE="$2" \
+		# the steps on stderr, CACHED for each layer from the cache
+		docker buildx build --progress=plain --load -t "$1" \
+			--build-arg BASE="$2" \
 			--build-arg GIT_COMMIT="$commit" \
 			--cache-from "type=gha,scope=$_scope" \
 			--cache-to "type=gha,mode=max,scope=$_scope" "$dir"
