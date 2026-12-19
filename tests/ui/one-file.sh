@@ -191,4 +191,24 @@ for view in all one; do
 		fail "$view: line lost: $(screen)"
 done
 tui_quit
+
+# Files counts in the cursor's section as the diff does, the files } and
+# { go through
+git checkout -q -- b.c
+echo a2 >>a.c
+echo b2 >>b.c
+git add a.c b.c
+echo a3 >>a.c
+echo b3 >>b.c
+echo c2 >>c.c
+tui_start
+keys 4
+wait_screen "Files: 1/3"
+keys j j
+wait_screen "Files: 3/3"
+wait_screen "Diff (unstaged): c.c  3/3"
+# past the header of the section
+keys k k k k
+wait_screen "Files: 2/2"
+tui_quit
 exit 0

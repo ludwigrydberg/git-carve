@@ -56,21 +56,27 @@ static attr_t sec_attr(enum sec sec)
 					     C_DEL);
 }
 
-/* The Files title, with the filter's pattern and where the cursor is. */
+/*
+ * The Files title, with the filter's pattern and where the cursor is
+ * among the files of its section, which } and { go through as the diff
+ * title counts them.
+ */
 static void files_title(void)
 {
+	bool on = ui.fcur < ui.nitems && !ui.items[ui.fcur].header;
 	size_t m, nth = 0, total = 0;
 	char t[340], pos[48] = "";
 
-	for (m = 0; m < ui.nitems; m++) {
-		if (ui.items[m].header)
+	for (m = 0; on && m < ui.nitems; m++) {
+		if (ui.items[m].header ||
+		    ui.items[m].sec != ui.items[ui.fcur].sec)
 			continue;
 		total++;
 		if (m <= ui.fcur)
 			nth = total;
 	}
 	/* "3/14914" */
-	if (total > 1 && ui.fcur < ui.nitems && !ui.items[ui.fcur].header)
+	if (total > 1)
 		snprintf(pos, sizeof(pos), "%zu/%zu", nth, total);
 	if (ui.filter)
 		snprintf(t, sizeof(t), "/%.280s%s%s", ui.filter,
