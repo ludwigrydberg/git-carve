@@ -114,7 +114,7 @@ static bool take_spot(const struct dpane *dp, struct dspot *s)
 	free(pos);
 	s->row = dp->cur;
 	s->off = (long)(dp->cur - (dp->cur >= dp->top ? dp->top : dp->cur)) +
-		 dp->lead;
+		 dview_above(dp);
 	return true;
 }
 
@@ -179,6 +179,7 @@ static void place(struct dpane *dp, const struct dspot *s)
 	if (dp->cur >= s->above)
 		dp->cur -= s->above;
 	dp->lead = 0;
+	dp->above_hidden = false;
 	if ((long)dp->cur >= s->off) {
 		dp->top = dp->cur - (size_t)s->off;
 	} else {
@@ -273,8 +274,33 @@ void dview_leave(void)
 		dp->shown = NULL;
 		dp->cur = dp->top = 0;
 		dp->lead = 0;
+		dp->above_hidden = false;
 		dp->ranging = false;
 	}
+}
+
+int dview_above(const struct dpane *dp)
+{
+	if (!dp->edges)
+		return dp->lead;
+	return dp->top == 0 && !dp->above_hidden;
+}
+
+size_t dview_vtop(const struct dpane *dp)
+{
+	if (!dp->edges)
+		return dp->top;
+	return dp->top ? dp->top + 1 : dp->above_hidden;
+}
+
+void dview_set_vtop(struct dpane *dp, size_t vtop)
+{
+	if (!dp->edges) {
+		dp->top = vtop;
+		return;
+	}
+	dp->top = vtop > 1 ? vtop - 1 : 0;
+	dp->above_hidden = vtop == 1;
 }
 
 void dview_show_hunk(struct dpane *dp)

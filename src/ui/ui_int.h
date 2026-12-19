@@ -84,6 +84,14 @@ struct dpane {
 	 */
 	int lead;
 	/*
+	 * One file at a time with other files in its section, the rows
+	 * that name the file before and after it (draw_diff). The one
+	 * before scrolls above the first row like a row of the diff, and
+	 * above_hidden tells that it is scrolled away while top is 0.
+	 */
+	bool edges;
+	bool above_hidden;
+	/*
 	 * not loaded, being too big (carve.diffLimit, carve.maxFileSize)
 	 * or skipped (carve.skipDiff), which allows only whole-file
 	 * operations

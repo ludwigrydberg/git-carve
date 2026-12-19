@@ -119,21 +119,24 @@ void scroll_view(int dir)
 	struct dpane *dp = active_dp();
 
 	if (dp) {
-		long h = dp->h > 0 ? dp->h : 1;
-		long t = (long)dp->top + dir;
-		long max;
-
-		max = (long)dp->nrows > h ? (long)dp->nrows - h : 0;
+		long h = dp->h > 0 ? dp->h : 1, b = dp->edges ? 1 : 0;
+		long t = (long)dview_vtop(dp) + dir;
+		long n = (long)dp->nrows + 2 * b, max = n > h ? n - h : 0;
 
 		if (t < 0)
 			t = 0;
 		if (t > max)
 			t = max;
-		dp->top = (size_t)t;
+		dview_set_vtop(dp, (size_t)t);
+		h -= dview_above(dp);
+		if (h < 1)
+			h = 1;
 		if (dp->cur < dp->top)
 			dp->cur = dp->top;
 		if (dp->cur >= dp->top + (size_t)h)
 			dp->cur = dp->top + (size_t)h - 1;
+		if (dp->cur >= dp->nrows && dp->nrows)
+			dp->cur = dp->nrows - 1;
 	} else {
 		long h = ui.lay.files_h > 0 ? ui.lay.files_h : 1;
 		long t = (long)ui.ftop + dir;
@@ -157,23 +160,28 @@ void place_cursor(int where)
 {
 	struct dpane *dp = active_dp();
 	long h = dp ? dp->h : ui.lay.files_h,
-	     cur = dp ? (long)dp->cur : (long)ui.fcur;
+	     cur = dp ? (long)dp->cur + (dp->edges ? 1 : 0) : (long)ui.fcur;
 	long t = cur - (where == 0 ? 0 : where == 1 ? (h - 1) / 2 : h - 1);
 
 	if (t < 0)
 		t = 0;
 	if (dp)
-		dp->top = (size_t)t;
+		dview_set_vtop(dp, (size_t)t);
 	else
 		ui.ftop = (size_t)t;
 }
 
+/*
+ * H, M and L go to the top, middle or bottom row in view, below the rows
+ * above the diff.
+ */
 void screen_cursor(int where)
 {
 	struct dpane *dp = active_dp();
 	long top = dp ? (long)dp->top : (long)ui.ftop;
 	long n = dp ? (long)dp->nrows : (long)ui.nitems;
-	long h = dp ? dp->h : ui.lay.files_h, vis = n - top < h ? n - top : h;
+	long h = dp ? dp->h - dview_above(dp) : ui.lay.files_h;
+	long vis = n - top < h ? n - top : h;
 	long k;
 
 	if (vis <= 0)

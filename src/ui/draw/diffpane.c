@@ -12,6 +12,7 @@
 #include "ui/view/items.h"
 #include "ui/view/focus.h"
 #include "ui/view/dprows.h"
+#include "ui/view/dview.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -292,23 +293,27 @@ static void draw_following(const struct dpane *dp, long k, int used)
 static void follow_cursor(struct dpane *dp, int rows, bool more_below,
 			  size_t after)
 {
+	size_t b = dp->edges ? 1 : 0, top = dview_vtop(dp);
 	bool down = dp->land || dp->cur > dp->drawn_cur;
 	bool up = dp->land || dp->cur < dp->drawn_cur;
+	size_t cur = dp->cur + b, n = dp->nrows + b;
 	size_t h = rows > 0 ? (size_t)rows : 1;
-	size_t most = dp->nrows + after > h ? dp->nrows + after - h : 0;
-	size_t m = h >= 9 ? h / 3 : (h - 1) / 2;
+	size_t most, m;
 
-	if (up && dp->cur < dp->top + m)
-		dp->top = dp->cur > m ? dp->cur - m : 0;
-	if (down && dp->cur + m >= dp->top + h) {
-		dp->top = dp->cur + m + 1 - h;
-		if (!more_below && dp->top > most)
-			dp->top = most;
+	most = n + after > h ? n + after - h : 0;
+	m = h >= 9 ? h / 3 : (h - 1) / 2;
+	if (up && cur < top + m)
+		top = cur > m ? cur - m : 0;
+	if (down && cur + m >= top + h) {
+		top = cur + m + 1 - h;
+		if (!more_below && top > most)
+			top = most;
 	}
-	if (dp->cur < dp->top)
-		dp->top = dp->cur;
-	if (dp->cur >= dp->top + h)
-		dp->top = dp->cur + 1 - h;
+	if (cur < top)
+		top = cur;
+	if (cur >= top + h)
+		top = cur + 1 - h;
+	dview_set_vtop(dp, top);
 	dp->drawn_cur = dp->cur;
 	dp->land = false;
 }
@@ -339,6 +344,7 @@ static void draw_all_files(struct dpane *dp, long k, bool active)
 		if (dp->lead > room)
 			dp->lead = room;
 	}
+	dp->edges = false;
 	rows = dp->h - dp->lead;
 	follow_cursor(dp, rows, next_entry(k, 1) >= 0, 0);
 	if (dp->lead) {
@@ -422,13 +428,14 @@ void draw_diff(struct dpane *dp, bool active)
 		next = far_entry(k, -1);
 		wrap_next = true;
 	}
-	/* the row of the file before while the view is at the top */
-	if (prev >= 0 && h > 2 && dp->top == 0 && dp->cur + 2 < (size_t)h) {
+	/* the row of the file before scrolls above the first row */
+	dp->edges = prev >= 0 && h > 2;
+	/* one file: only the row of the next file follows its end */
+	follow_cursor(dp, h, false, next >= 0 ? 1 : 0);
+	if (dview_above(dp)) {
 		draw_neighbour(y++, dp, prev, -1, wrap_prev);
 		h--;
 	}
-	/* one file: only the row of the next file follows its end */
-	follow_cursor(dp, h, false, next >= 0 ? 1 : 0);
 	used = draw_rows(dp, y, h, active);
 	if (next >= 0 && used < h)
 		draw_neighbour(y + used, dp, next, 1, wrap_next);

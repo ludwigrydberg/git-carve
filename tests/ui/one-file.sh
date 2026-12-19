@@ -57,6 +57,19 @@ for size in 80x24 120x40 60x20; do
 	keys C-d C-d
 	wait_idle
 	screen | grep -q -E '\^ \{|v \}' && fail "$size: a row in the middle: $(screen)"
+	# the row before scrolls like a row of the diff: gg shows it at
+	# once, L stays on a row in view below it, Ctrl-E scrolls it away
+	# and Ctrl-Y back
+	keys g g
+	wait_screen "^ {  1/3  a.c"
+	keys L
+	wait_idle
+	screen | grep -q '^x>' || fail "$size: L out of view: $(screen)"
+	screen | grep -q -F '^ {  1/3  a.c' || fail "$size: L scrolled: $(screen)"
+	keys C-e
+	wait_gone "^ {  1/3  a.c"
+	keys C-y
+	wait_screen "^ {  1/3  a.c"
 	# held j, PgDn and G stay in it, the next row at its bottom
 	onefile_burst j 200
 	wait_active "b.c"

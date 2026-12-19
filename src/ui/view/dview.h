@@ -27,6 +27,18 @@ void dview_leave(void);
  */
 void dview_show_hunk(struct dpane *dp);
 
+/*
+ * The rows above the pane's diff rows: the end of the file before with
+ * all files, the row of the file before one file at a time.
+ */
+int dview_above(const struct dpane *dp);
+/*
+ * The pane's top counted with the row of the file before one file at a
+ * time, which scrolls like a row of the diff, and setting it so.
+ */
+size_t dview_vtop(const struct dpane *dp);
+void dview_set_vtop(struct dpane *dp, size_t vtop);
+
 /* The rows of a pane before an undo, to find what it changed. */
 struct dview_mark {
 	struct dpane *dp;
