@@ -71,13 +71,14 @@ if [ -n "$FAST" ] && [ $bad = 0 ]; then
 		[ "$(uname)" = Darwin ] && [ -n "$flags" ] &&
 			export ASAN_OPTIONS=detect_leaks=0
 		# shellcheck disable=SC2086
-		(cd "$wt/tree" && git clean -q -f -d -x &&
-			make -s -j"$jobs" check $flags) \
-			>"$wt/log" 2>&1 || {
+		if (cd "$wt/tree" && git clean -q -f -d -x &&
+			make -s -j"$jobs" check $flags) >"$wt/log" 2>&1; then
+			echo "ok   the last commit: make check $flags"
+		else
 			echo "FAIL the last commit: make check $flags"
 			tail -n 20 "$wt/log" | sed 's/^/        | /'
 			bad=1
-		}
+		fi
 	done
 fi
 echo "check-commits: $n commits since $base"
