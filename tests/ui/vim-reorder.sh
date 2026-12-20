@@ -102,9 +102,9 @@ keys 2G gp j j j Enter
 wait_screen 'is there already'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "published history rewritten"
 git tag -d pub >/dev/null
-keys F5
 
-# a drop that leaves a later commit empty names it, and it goes too
+# a drop that leaves a later commit empty names it, and it goes too. The
+# commits come before F5, whose status may write the index meanwhile
 edit "l 5" "l 5 E"
 commit_all "E: five"
 edit "l 5 E" "l 5"
