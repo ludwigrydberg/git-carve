@@ -44,6 +44,21 @@ step() {
 	echo "== $2"
 }
 
+# kpi_note: the result of the KPIs on the kernel as a note of HEAD
+# (refs/notes/carve-kpi, local) for tools/release-ready.sh, when the work
+# tree is HEAD
+kpi_note() {
+	if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+		echo "no KPI note: the work tree is not HEAD"
+		return
+	fi
+	case $bad in *kpi*) r=failed ;; *) r=ok ;; esac
+	git notes --ref=carve-kpi add -f -m "commit $(git rev-parse HEAD)
+result $r
+date $(date -u +%Y-%m-%dT%H:%M:%SZ)
+machine $(uname -sm)" HEAD && echo "KPI note: result $r"
+}
+
 if step tests "every test, the long fuzz and every crash"; then
 	FUZZ_ITERS=${FUZZ_ITERS:-5000} CRASH_ITERS=${CRASH_ITERS:-200} \
 		CRASH_MODES="before after step gone" sh tests/run.sh torture "$@" ||
@@ -88,6 +103,7 @@ if step kpi "the KPIs against their baselines"; then
 			bad="$bad kpi-actions"
 		KPI_KERNEL=$kernel KPI_FROM=v7.1 KPI_TO=v7.2 make -s kpi ||
 			bad="$bad kpi-kernel"
+		kpi_note
 	else
 		case " ${CARVE_SKIP_TOOLS:-} " in
 		*" kernel "*) echo "SKIP kernel: the actions on a kernel tree" ;;

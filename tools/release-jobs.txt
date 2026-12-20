@@ -1,0 +1,38 @@
+# The jobs of CI that a release needs, on the release-* branch of the
+# candidate (tools/release-ready.sh), as GitHub names them.
+ubuntu-latest / gcc
+ubuntu-latest / clang
+macos-latest / clang
+ubuntu:24.04 gcc
+ubuntu:24.04 clang
+debian:trixie gcc
+debian:trixie clang
+ubuntu:26.04 gcc
+ubuntu:26.04 clang
+ubuntu:24.04 gcc git v2.26.0
+lint, analyze, coverage
+instructions
+torture ubuntu-latest tests
+torture ubuntu-latest sanitize
+torture ubuntu-latest ui
+torture macos-latest tests
+torture macos-latest sanitize
+torture macos-latest ui
+torture ubuntu:24.04 gcc tests
+torture ubuntu:24.04 gcc sanitize
+torture ubuntu:24.04 gcc ui
+torture ubuntu:24.04 clang tests
+torture ubuntu:24.04 clang sanitize
+torture ubuntu:24.04 clang ui
+torture debian:trixie gcc tests
+torture debian:trixie gcc sanitize
+torture debian:trixie gcc ui
+torture debian:trixie clang tests
+torture debian:trixie clang sanitize
+torture debian:trixie clang ui
+torture ubuntu:26.04 gcc tests
+torture ubuntu:26.04 gcc sanitize
+torture ubuntu:26.04 gcc ui
+torture ubuntu:26.04 clang tests
+torture ubuntu:26.04 clang sanitize
+torture ubuntu:26.04 clang ui

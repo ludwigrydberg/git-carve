@@ -1,0 +1,13 @@
+{
+  "total_count": 1,
+  "workflow_runs": [
+    {
+      "id": 50541964226,
+      "name": "ci",
+      "head_sha": "b9df0944dc7cfd3824a2095c57ad01d766b12980",
+      "status": "completed",
+      "conclusion": "failure",
+      "run_attempt": 1
+    }
+  ]
+}

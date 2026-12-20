@@ -3,7 +3,8 @@
 ## Building and testing
 
 The TUI tests need `tmux` and are skipped without it. The performance
-test needs `perl` for its timing. `make check`
+test needs `perl` for its timing, and the test of the release check
+`jq`. `make check`
 runs the lint and analysis tools too, and fails when one of them is
 missing, so that no check goes away unnoticed. They are `clang-format`
 22, `shellcheck`, `codespell`, `lizard`, `cloc`, `clang-tidy`,
@@ -386,8 +387,15 @@ check`. CI runs it on `release-*` branches and once a week, in three
 parts on runners of their own (`TORTURE_STEPS` names the steps of
 `tests/torture.sh`: the tests and the rest, the sanitizers, the TUI tests
 again), also with clang in the Linux images, and it must pass before a
-release is tagged. Each step gives its time. Never run two full runs at
-once: each starts one test per CPU.
+release is tagged. Each step gives its time. On the Mac with
+`ACTIONS_KERNEL` it records the result of the KPIs on the kernel as a
+local note of the commit (`refs/notes/carve-kpi`), and
+`tools/release-ready.sh <commit>` then says whether the commit may be
+tagged: every job of `tools/release-jobs.txt` passed for that commit in
+its last attempt, and the note says the KPIs passed. It fails on
+anything missing, skipped, pending or cancelled, a failed rerun and a
+result of another commit. Never run two full runs at once: each starts
+one test per CPU.
 
 - `tests/unit/` has the C unit tests, with golden files for the diff
   parser and tables for partial patches.
