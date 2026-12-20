@@ -10,10 +10,10 @@ diff-all 840921
 show 491155
 place 426014
 place-first 468300
-blame 460862
+blame 492445
 message 366275
 template 408455
-help 1284041
+help 1329018
 set-message 367327
 clear-message 365086
 stage 1232892
@@ -34,7 +34,7 @@ squash-into-plan 478418
 squash-into 954276
 signoff 826886
 trailer-menu 402606
-trailer-menu-commit 374592
+trailer-menu-commit 414283
 trailer 835431
 trailer-tidy 817828
 absorb-plan 512880
