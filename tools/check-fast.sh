@@ -80,8 +80,14 @@ pick() {
 }
 # specs <path>: the tests of make check of a test file, its parts too
 specs() { grep -E "^[a-z]+:$1(@|\$)" "$tmp/all"; }
-# ran <file>: the tests of the map that ran it
-ran() { awk -v f="$1" '!/^#/ { for (i = 2; i <= NF; i++) if ($i == f) { print $1; next } }' "$map"; }
+# ran <file>: the tests of the map that ran it, and that make check
+# still has
+ran() {
+	awk -v f="$1" 'NR == FNR { have[$1] = 1; next }
+		!/^#/ && ($1 in have) {
+			for (i = 2; i <= NF; i++) if ($i == f) { print $1; next } }' \
+		"$tmp/all" "$map"
+}
 # includers <header>: the files of src that include it, through headers
 includers() {
 	echo "$1" >"$tmp/inc.todo"
