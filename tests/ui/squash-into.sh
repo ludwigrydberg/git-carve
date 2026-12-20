@@ -6,6 +6,7 @@
 # question keeps the message of that commit, y edits all of them in the
 # editor, Esc gives up. With nothing marked gs takes the commit under the cursor. u
 # undoes it, and the tip keeps its tree.
+# matrix: M38
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

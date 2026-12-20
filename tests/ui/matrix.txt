@@ -1,0 +1,55 @@
+# The UI test matrix: every key that can change the repository, where it
+# is pressed and on what, and the test that runs it. A row is
+#
+#   id | action | focus | object | git state | screen | effect | undo | test
+#
+# action is the name of the key's action (git carve keys), effect the
+# operation it records for undo (git-carve-cli undo --list names it),
+# "refused" for a case refused on purpose or "-" for none. The test
+# names the row in a comment "matrix: <id>". tests/scenario/ui-matrix.sh
+# fails a changing action or operation of src/ui/act_table.c without a
+# row, and a row whose test does not run in make check or does not name
+# it. Unsupported cases that would destroy something are rows with the
+# effect "refused" and their test.
+M1 | stage | Unstaged diff | a line | a changed tracked file | "staged 1 line", the file in Staged | stage | u unstages it (tests/ui/undo.sh) | tests/ui/stage.sh
+M2 | stage | Staged diff | a line | a staged line | the line back in the Unstaged diff | unstage | - | tests/ui/stage.sh
+M3 | stage-file | Files | a file of Unstaged | a changed file | the file in Staged | stage-file | u unstages it | tests/ui/undo-series.sh
+M4 | stage | Series, the work tree row | the file of the Files cursor, partly staged | a file staged in part | the whole file staged | stage-file | u takes it back, a second u the entry before | tests/ui/undo-series.sh
+M5 | stage | Series, the work tree row | the file of the Files cursor in Staged | a staged file | the file unstaged | unstage-file | u stages it again | tests/ui/undo-series.sh
+M6 | stage | Series, a commit | the commit | a work tree file of the commit's file name | refused with its reason | refused | HEAD, index and work tree as at the start | tests/ui/undo-series.sh
+M7 | discard | Unstaged diff | selected lines | changed lines | asks, n keeps them, y discards | discard | u brings them back | tests/ui/discard.sh
+M8 | discard | Files | a file | a changed file | asks, y discards the file | discard-file | u brings it back | tests/ui/discard.sh
+M9 | discard | Series, the work tree row | the file of the Files cursor | a changed file | asks, y discards the file | discard-file | u puts the changes back | tests/ui/undo-series.sh
+M10 | discard | Series, a commit | the commit | a work tree file of the commit's file name | refused with its reason | refused | the work tree as at the start | tests/ui/undo-series.sh
+M11 | remove | Files | a tracked file | a clean file | asks, n keeps it, y runs git rm | remove | u brings it back | tests/ui/remove.sh
+M12 | commit | Files | what is staged | staged changes | the editor, then the new commit | commit | u puts HEAD back and the changes staged (tests/ui/undo.sh) and the message back (tests/ui/undo-message.sh) | tests/ui/commit.sh
+M13 | amend | Files | HEAD | staged changes | the editor, then HEAD amended | commit --amend | - | tests/ui/commit.sh
+M14 | commit | Message pane | the message written with e | a draft and staged changes | c commits with the draft and empties it | commit | - | tests/ui/layout-one.sh
+M15 | split | Series | HEAD | a clean tree | asks, then the SPLIT status line | split | X aborts the split (M17) | tests/ui/split.sh
+M16 | split | any | the split in progress | nothing left to stage | s finishes, the status line goes | continue | - | tests/ui/split.sh
+M17 | abort | any | the split in progress | a split started | asks, y puts the commit back | abort | - | tests/ui/split.sh
+M18 | finish | any | the rebase stopped at a conflict | a fixup-to stopped | ZZ goes on once the conflict is resolved | continue | - | tests/ui/series.sh
+M19 | fixup-to | the Diff pane of the default layout | one line of two | a dirty start, the guard and a comment | the commits of the series only, no published base, a question with its answer keys, n declines | fixup-to | one u gives both ids and both additions back | tests/ui/tour.sh
+M20 | fixup-to | Unstaged diff | a range of lines | lines near a later change | a list of commits, a question, a stop at the conflict | fixup-to | - | tests/ui/series.sh
+M21 | fixup-to | Series, the work tree row | the file of the Files cursor, nothing staged | an older commit | a list of commits, a question, y | fixup-to | u brings all back | tests/ui/undo-series.sh
+M22 | fixup-to | Series, a commit | the commit | a work tree file of the commit's file name | refused with its reason | refused | the work tree as at the start | tests/ui/undo-series.sh
+M23 | fixup-to | the Diff pane | lines | a published commit below the series | the published commits are not offered | refused | - | tests/ui/move-targets.sh
+M24 | stage | the diff of a commit (J) | a range of the commit's lines | a commit of the series | the lines leave the commit for the work tree | move | - | tests/ui/commit-ops.sh
+M25 | fixup-to | the diff of a commit | a range of the commit's lines | a commit of the series | a list of commits, the lines move to the chosen one | move | - | tests/ui/commit-ops.sh
+M26 | discard | the diff of a commit | a range of the commit's lines | a commit of the series | asks, y drops the lines from the commit | drop | - | tests/ui/commit-ops.sh
+M27 | edit | the diff of a commit | a line of the commit | a commit of the series | the editor on the commit's line | edit | - | tests/ui/commit-ops.sh
+M28 | reword | Series, a commit | the commit | a commit of the series | the editor, the new message | reword | - | tests/ui/commit-ops.sh
+M29 | edit | Series, a commit | the commit | a commit of the series | e rewords it | reword | u brings the commit back | tests/ui/undo-series.sh
+M30 | fixup | Unstaged diff | a line | an older commit | a list of commits, a fixup! commit of the line | fixup | - | tests/ui/fixup-commit.sh
+M31 | amend-fixup | Unstaged diff | the commit chosen, a new message | an older commit and unstaged lines | a list of commits, an amend! commit with the message from the editor, the unstaged lines left | fixup | - | tests/ui/fixup-commit.sh
+M32 | squash | Files and Series | the fixup! and amend! commits | fixups in the series | asks, n keeps all, y squashes | squash | u gives the fixups back | tests/ui/fixup-commit.sh
+M33 | absorb | Files | the changes of the work tree | a series with an upstream | the plan, Enter absorbs | absorb | - | tests/ui/absorb.sh
+M34 | take-ours | Files | a conflicted file | a merge conflict | asks, y takes ours for the file | resolve | u brings the conflict back | tests/ui/conflict.sh
+M35 | take-theirs | Unstaged diff | a conflict region | a merge conflict | takes theirs for the region | resolve | - | tests/ui/conflict.sh
+M36 | trailers | Message pane | the commit shown | a commit of the series | the trailer menu, the trailer added | trailer | u takes it off | tests/ui/trailers.sh
+M37 | signoff-series | Series | commits without your sign-off | marked commits | asks about those that get it, n keeps, y signs | signoff | u takes it back | tests/ui/signoff-series.sh
+M38 | squash-into | Series | the marked commits | an older target | a list, n declines, y squashes | squash-into | u gives the commits back | tests/ui/squash-into.sh
+M39 | drop-commit | Series | a commit | a commit of the series | the question with the series as it will be, Escape declines, Enter drops | drop-commit | u brings the commit back | tests/ui/reorder.sh
+M40 | move-commit | Series | a commit | a commit of the series | the Series pane alone with a marker, Enter places, the question | move-commit | u puts it back | tests/ui/reorder.sh
+M41 | ignore | Files | an untracked file | a file too slow to diff | asks, y adds it to info/exclude | - | - | tests/ui/big-files.sh
+M42 | undo | any | the last entry | an entry recorded | says what it took back | - | u again takes the entry before | tests/ui/undo.sh

@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Space stages/unstages lines, v selects ranges, a selects a hunk, Enter
 # stages whole files, and untracked files can be staged line by line.
+# matrix: M1 M2
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

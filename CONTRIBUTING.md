@@ -186,7 +186,9 @@ A new operation:
     undo share. One that changes the work tree saves its files first.
 16. Every TUI action has a function in `action_fn` (*checked*), a CLI
     command, a scenario test through the CLI (*checked* for every
-    operation in `src/shared/optable.c`), a tmux test of its key, a
+    operation in `src/shared/optable.c`), a tmux test of its key and,
+    if it can change the repository, a row of the UI test matrix
+    `tests/ui/matrix.txt` that names that test (*checked*), a
     step in `tests/perf/actions.sh` with its counts in
     `tests/perf/actions.txt` (*checked* for every request of
     git-carve-serve), a budget line in `tests/perf/spawns.sh` for its
@@ -412,7 +414,11 @@ one test per CPU.
   checks, never for a fixed time. To count what keys cause, the TUI
   writes when it is idle to `GIT_CARVE_IDLE`, and `step_keys` in
   `tests/lib-tmux.sh` waits for that, so the counts are the same on
-  every machine.
+  every machine. `tests/ui/matrix.txt` is the UI test matrix: for each
+  key that can change the repository, where it is pressed and on what,
+  the git state, the screen, the operation, its undo and the test, which
+  names the row (`# matrix: M12`). `tests/scenario/ui-matrix.sh` finds
+  the changing keys in `src/ui/act_table.c` and fails one without a row.
 - `tests/perf/` has a generated 50,000-file tree and the process budgets.
 - `tests/scenario/rollback.sh` makes every git process of an operation
   fail in turn. The repository must be as it was, or `abort` must

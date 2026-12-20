@@ -1,6 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # c commits what is staged through git commit (editor), A amends.
+# matrix: M12 M13
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

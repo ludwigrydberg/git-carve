@@ -6,6 +6,7 @@
 # the work tree row act on the file of the Files cursor, e on a commit
 # rewords it. On a commit Space, d and t leave the work tree alone. Each
 # check compares HEAD, the index and the work tree with the start.
+# matrix: M3 M4 M5 M6 M9 M10 M21 M22 M29
 . "$(dirname "$0")/../lib-tmux.sh"
 # the layout and start pane users get (lib.sh)
 CARVE_TEST_LAYOUT=default

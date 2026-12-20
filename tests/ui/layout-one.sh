@@ -7,6 +7,7 @@
 # hides the pane.
 # When narrow, the Message pane is a pane of its own. carve.layout = two
 # shows both diffs. A commit shown in the Series pane shows its message.
+# matrix: M14
 CARVE_TEST_LAYOUT=default
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo

@@ -6,6 +6,7 @@
 # nothing. F makes an amend! commit with the target's message in the
 # editor. S squashes them, after asking, from the Series pane too, and u
 # takes it back.
+# matrix: M30 M31 M32
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

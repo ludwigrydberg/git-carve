@@ -4,6 +4,7 @@
 # Then X aborts a second split, and q asks for confirmation. A third,
 # finished, says how many commits it made. X asks again before it discards
 # changes in the way.
+# matrix: M15 M16 M17
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

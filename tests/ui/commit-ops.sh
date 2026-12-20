@@ -4,6 +4,7 @@
 # lines out into the work tree, f moves them (to a gap, as a new commit
 # there), d drops them, r gives a commit a new message, and s splits an
 # older commit.
+# matrix: M24 M25 M26 M27 M28
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

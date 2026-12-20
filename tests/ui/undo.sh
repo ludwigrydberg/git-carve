@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 # u undoes the last change to the index or HEAD, such as a staged line or a
 # commit. When the index changed behind its back it asks before forcing.
+# matrix: M42
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

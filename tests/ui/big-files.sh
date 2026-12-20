@@ -5,6 +5,7 @@
 # loads one anyway. Any key stops a slow load, and the screen answers
 # meanwhile. gi puts an untracked file into .git/info/exclude. When set,
 # carve.skipDiff replaces the tag files, and an empty value clears it.
+# matrix: M41
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

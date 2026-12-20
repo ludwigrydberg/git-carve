@@ -4,6 +4,7 @@
 # lines into an older commit. A conflict stops with a status line, and s
 # and X continue or abort. A conflict resolved to another tree than the
 # move makes stops at ZZ, and ZZ again asks whether to keep it.
+# matrix: M18 M20
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

@@ -4,6 +4,7 @@
 # above its divider, not the published commits below it. With every
 # commit published a message says so instead of an empty choice. F5
 # reads the published end again.
+# matrix: M23
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo

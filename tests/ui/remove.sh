@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 # R in the Files pane runs git rm on the file after asking, and u brings it
 # back.
+# matrix: M11
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

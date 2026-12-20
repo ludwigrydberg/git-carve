@@ -6,6 +6,7 @@
 # series as it will be, Enter says yes and Esc no. The work tree row and
 # marked commits are refused, u undoes, and a drop that stops on a
 # conflict says so and X gives it up. At 80x24 as at 120x40.
+# matrix: M39 M40
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

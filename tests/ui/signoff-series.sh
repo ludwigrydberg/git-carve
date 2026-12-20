@@ -7,6 +7,7 @@
 # set. gt signs off the commit under the cursor, or the marked ones, never
 # a guess at more, after a question that names it and says how many
 # commits get new ids. Its mark goes, and u takes it back.
+# matrix: M37
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo

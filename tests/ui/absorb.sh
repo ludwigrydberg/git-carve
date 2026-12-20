@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 # ga shows absorb's plan, where each change block goes or why it stays, and
 # Enter does it. The series is @{upstream}..HEAD.
+# matrix: M33
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

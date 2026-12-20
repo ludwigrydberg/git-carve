@@ -3,6 +3,7 @@
 # A conflicted file's Unstaged pane lists its conflict regions. O and T
 # take ours or theirs for the one under the cursor, or in the Files pane
 # after asking for the whole file. A resolved file is staged.
+# matrix: M34 M35
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

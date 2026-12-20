@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: MIT
 # d discards after asking, the selected lines in the Unstaged pane or the
 # whole file in the Files pane, and u brings them back.
+# matrix: M7 M8
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 

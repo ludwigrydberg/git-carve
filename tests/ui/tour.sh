@@ -10,6 +10,7 @@
 # question is open makes the yes do nothing, the move gives the trees
 # built here without git carve and leaves the comment alone unstaged,
 # and one undo restores both commits and both additions.
+# matrix: M19
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo

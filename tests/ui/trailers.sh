@@ -10,6 +10,7 @@
 # do not have the trailer yet.
 # The last entry tidies the block, on commits after showing it. Two
 # Change-Ids in a block are a problem the Series pane shows.
+# matrix: M36
 . "$(dirname "$0")/../lib-tmux.sh"
 CARVE_TEST_LAYOUT=default
 new_repo
