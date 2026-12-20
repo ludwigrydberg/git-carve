@@ -40,12 +40,15 @@ static int ask_for_head(struct strbuf *q, const struct argv *rows)
 bool ask_amend(const char *what)
 {
 	struct strbuf q = STRBUF_INIT;
+	int yes;
 
 	if (!ask_rewrite_head(ui.r, what, &q)) {
 		sb_release(&q);
 		return true;
 	}
-	switch (ask_for_head(&q, NULL)) {
+	yes = ask_for_head(&q, NULL);
+	sb_release(&q);
+	switch (yes) {
 	case 1:
 		return true;
 	case 0:
@@ -188,6 +191,7 @@ bool ask_rewrite_w(const struct rewrite *w)
 	sb_release(&fit);
 	yes = ask_for_head(&q, rows.n ? &rows : NULL);
 	argv_clear(&rows);
+	sb_release(&q);
 	if (!yes)
 		set_msg(false, "nothing rewritten");
 	return yes == 1;
