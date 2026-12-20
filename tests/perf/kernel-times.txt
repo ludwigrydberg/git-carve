@@ -67,3 +67,7 @@ trailer 147.2
 trailer-tidy 103.1
 gc 40.8
 continue-keep 279.2
+blame 52.6
+trailer-menu-commit 91.4
+move-commit 158.1
+drop-commit 317.2
