@@ -17,12 +17,14 @@ sha=$(git rev-parse HEAD)
 other=$(git hash-object --stdin </dev/null)
 mkdir "$tmp/r"
 
-# runs <status> <attempt>: the ci run of the commit
+# runs <status> <attempt>: the ci run of the commit, with its message as
+# GitHub gives it (the body after a \n that echo would expand)
 runs() {
 	jq -n --arg sha "$sha" --arg st "$1" --argjson n "$2" \
 		'{total_count: 2, workflow_runs: [
 		{id: 7, name: "ci", head_sha: $sha, status: $st,
-		 conclusion: null, run_attempt: $n},
+		 conclusion: null, run_attempt: $n,
+		 head_commit: {message: "base: one\n\nAdd a.txt.\n"}},
 		{id: 5, name: "git-upstream", head_sha: $sha,
 		 status: "completed", conclusion: "success", run_attempt: 1}]}' \
 		>"$tmp/r/runs.json"

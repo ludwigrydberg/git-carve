@@ -36,7 +36,9 @@ fail() {
 
 runs=$(answer "actions/runs?head_sha=$sha&per_page=100" runs.json) ||
 	{ echo "release-ready: GitHub gave no runs" >&2; exit 2; }
-run=$(echo "$runs" | jq -r --arg sha "$sha" '[.workflow_runs[] |
+# printf, as the echo of sh and dash turns the \n of a message into a
+# line break that jq refuses
+run=$(printf '%s\n' "$runs" | jq -r --arg sha "$sha" '[.workflow_runs[] |
 	select(.name == "ci" and .head_sha == $sha)] | max_by(.id) //
 	empty | "\(.id) \(.status) \(.run_attempt)"')
 if [ -z "$run" ]; then
@@ -50,7 +52,7 @@ else
 	jobs=$(answer "actions/runs/$id/jobs?filter=latest&per_page=100" \
 		"jobs-$id.json") ||
 		{ echo "release-ready: GitHub gave no jobs" >&2; exit 2; }
-	echo "$jobs" | jq -r '.jobs[] | "\(.name)\t\(.status)\t" +
+	printf '%s\n' "$jobs" | jq -r '.jobs[] | "\(.name)\t\(.status)\t" +
 		"\(.conclusion // "none")\t\(.head_sha)\t\(.run_attempt)"' \
 		>"$tmp/jobs"
 	while IFS="$(printf '\t')" read -r name status concl head attempt; do
