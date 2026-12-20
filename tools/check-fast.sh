@@ -16,8 +16,11 @@
 #   docs/, *.md            the tests that read the documentation
 #   .gitignore             nothing
 #
-# A change of src/ adds the unit tests and the static checks, one of
-# src/ui/ or vim/ the interaction set (tools/interaction-set.txt). In
+# A change of src/ adds the unit tests and the static checks with the UI
+# test matrix, one of src/ui/ or vim/ the interaction set
+# (tools/interaction-set.txt), and one of the shared input, drawing or
+# reloading of state of the TUI (src/ui/base/, src/ui/draw/,
+# src/ui/view/state.c, src/ui/view/focus.c) every UI test. In
 # doubt it runs all of make check: no map, a path it has no rule for
 # (the Makefile, tools/, tests/lib*.sh), a file the map does not know,
 # or nothing chosen. --dry-run lists the paths, the tests and why.
@@ -105,18 +108,27 @@ includers() {
 }
 
 : >"$tmp/chosen"
-src='' ui=''
+# shared_ui <path>: whether a path of the TUI that every pane goes through
+shared_ui() {
+	case $1 in
+	src/ui/base/* | src/ui/draw/* | src/ui/view/state.[ch] | \
+		src/ui/view/focus.[ch]) allui=$1 ;;
+	esac
+}
+src='' ui='' allui=''
 while read -r p; do
 	case $p in
 	src/*.c)
 		src=1
 		case $p in src/ui/*) ui=1 ;; esac
+		shared_ui "$p"
 		t=$(ran "$p")
 		[ -n "$t" ] || full "$p is in no test of the map"
 		pick "$p" $t ;;
 	src/*.h)
 		src=1
 		case $p in src/ui/*) ui=1 ;; esac
+		shared_ui "$p"
 		t=$(includers "$p" | while read -r f; do ran "$f"; done | sort -u)
 		[ -n "$t" ] || full "no test of the map runs a file that includes $p"
 		pick "$p" $t ;;
@@ -132,6 +144,7 @@ while read -r p; do
 		t=$(specs "tests/scenario/${d%%/*}.sh")
 		[ -n "$t" ] || full "$p is the data of no test"
 		pick "$p" $t ;;
+	tests/ui/matrix.txt) pick "$p" scenario:tests/scenario/ui-matrix.sh ;;
 	tests/linux/* | tools/*.allow) ;;
 	tests/scenario/*.sh | tests/ui/*.sh | tests/perf/*.sh)
 		t=$(specs "$p")
@@ -151,12 +164,14 @@ done <"$tmp/paths"
 
 if [ -n "$src" ]; then
 	pick "a change of src" $(grep '^unit:' "$tmp/all") \
-		scenario:tests/scenario/structure.sh scenario:tests/scenario/style.sh
+		scenario:tests/scenario/structure.sh scenario:tests/scenario/style.sh \
+		scenario:tests/scenario/ui-matrix.sh
 fi
 if [ -n "$ui" ]; then
 	pick "the interaction set" $(grep -v '^#' tools/interaction-set.txt |
 		while read -r f; do specs "$f"; done)
 fi
+[ -z "$allui" ] || pick "$allui is shared by every pane" $(grep '^ui:' "$tmp/all")
 [ -s "$tmp/chosen" ] || full "nothing chosen"
 
 awk '{ s = $1; $1 = ""; sub(/^ /, "")

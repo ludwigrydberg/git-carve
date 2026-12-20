@@ -13,6 +13,7 @@ cat >"$tmp/map" <<'EOF'
 scenario:tests/scenario/undo.sh src/ops/undo.c src/base/util.c
 ui:tests/ui/gone.sh src/ops/undo.c
 ui:tests/ui/undo.sh src/ops/undo.c src/ui/actions/act_undo.c
+ui:tests/ui/panes.sh src/ui/draw/frame.c
 EOF
 # choose <path>...: what it chooses for the paths
 choose() {
@@ -34,6 +35,7 @@ chose ui:tests/ui/undo.sh
 not ui:tests/ui/gone.sh
 chose scenario:tests/scenario/structure.sh
 chose unit:tests/unit/test_undo
+chose scenario:tests/scenario/ui-matrix.sh
 not ui:tests/ui/tour.sh
 
 # a header: the tests of the files that include it
@@ -50,6 +52,19 @@ choose vim/autoload/carve/actions.vim
 chose ui:tests/ui/vim-parity.sh
 chose ui:tests/ui/tour.sh
 not unit:tests/unit/test_undo
+
+# the drawing every pane goes through: every UI test
+choose src/ui/draw/frame.c
+chose ui:tests/ui/stage.sh
+chose ui:tests/ui/vim-series.sh
+not scenario:tests/scenario/undo.sh
+choose src/ui/actions/act_undo.c
+not ui:tests/ui/stage.sh
+
+# the UI test matrix: its check
+choose tests/ui/matrix.txt
+chose scenario:tests/scenario/ui-matrix.sh
+not ui:tests/ui/tour.sh
 
 # a test: that test, a helper: the tests that source it
 choose tests/ui/undo.sh
