@@ -5,7 +5,10 @@
 # on its own in a worktree of its own, so that git bisect can stop on any
 # of them. Its message has a subject "subsystem: summary" and no , ' ; or
 # : after that prefix (CONTRIBUTING.md, Commits). UNIT=1 runs the unit tests of each too, and CHECK=1 make check
-# on each, for a short range. usage: tests/check-commits.sh [<base>]
+# on each, for a short range. FAST=1 runs make check-fast on each, the
+# tests its change can affect by the map of the repository (.testmap),
+# and all of make check and make check SANITIZE=1 once on the last.
+# usage: tests/check-commits.sh [<base>]
 top=$(cd "$(dirname "$0")/.." && pwd)
 cd "$top" || exit 1
 base=${1:-${BASE:-$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null)}}
@@ -41,6 +44,13 @@ for c in $(git rev-list --reverse "$base..HEAD"); do
 	fi
 	if [ -n "$CHECK" ]; then
 		(cd "$wt/tree" && make -s -j"$jobs" check) >"$wt/log" 2>&1
+	elif [ -n "$FAST" ] && [ ! -f "$wt/tree/tools/check-fast.sh" ]; then
+		# a commit from before check-fast
+		(cd "$wt/tree" && make -s -j"$jobs" check) >"$wt/log" 2>&1
+	elif [ -n "$FAST" ]; then
+		(cd "$wt/tree" && make -s -j"$jobs" check-build &&
+			CARVE_TESTMAP=$top/.testmap sh tools/check-fast.sh \
+			--commit "$c") >"$wt/log" 2>&1
 	elif [ -n "$UNIT" ]; then
 		(cd "$wt/tree" && make -s -j"$jobs" &&
 			make -s -j"$jobs" check-unit) >"$wt/log" 2>&1
@@ -54,5 +64,21 @@ for c in $(git rev-list --reverse "$base..HEAD"); do
 	}
 	echo "ok   $(git log -1 --format=%h "$c") $subject"
 done
+# the last commit in full, with and without the sanitizers
+if [ -n "$FAST" ] && [ $bad = 0 ]; then
+	for flags in "" "SANITIZE=1"; do
+		# no leak checks on macOS, where ASan has none (CI too)
+		[ "$(uname)" = Darwin ] && [ -n "$flags" ] &&
+			export ASAN_OPTIONS=detect_leaks=0
+		# shellcheck disable=SC2086
+		(cd "$wt/tree" && git clean -q -f -d -x &&
+			make -s -j"$jobs" check $flags) \
+			>"$wt/log" 2>&1 || {
+			echo "FAIL the last commit: make check $flags"
+			tail -n 20 "$wt/log" | sed 's/^/        | /'
+			bad=1
+		}
+	done
+fi
 echo "check-commits: $n commits since $base"
 exit $bad
