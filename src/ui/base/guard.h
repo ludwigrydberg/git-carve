@@ -24,5 +24,7 @@ void guard_arm(void);
  * (ui.guard.refused). A later yes follows the action's own steps.
  */
 bool guard_yes(bool yes);
+/* Forgets what guard_arm read, as the TUI ends. */
+void guard_free(void);
 
 #endif

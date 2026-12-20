@@ -175,6 +175,7 @@ static void cleanup(void)
 	untracked_scan_stop(&ui.uscan);
 	dcache_drop();
 	ccache_drop();
+	guard_free();
 	free(ui.status_stamp);
 	free_status(ui.fs, ui.nfs);
 	free_status(ui.tracked, ui.ntracked);

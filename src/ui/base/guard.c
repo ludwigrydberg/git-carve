@@ -16,7 +16,7 @@ static bool same_or_none(const char *a, const char *b)
 	return a && b ? !strcmp(a, b) : a == b;
 }
 
-static void guard_release(void)
+void guard_free(void)
 {
 	free(ui.guard.oid);
 	free(ui.guard.branch);
@@ -26,7 +26,7 @@ static void guard_release(void)
 
 void guard_arm(void)
 {
-	guard_release();
+	guard_free();
 	ui.guard.armed = true;
 	ui.guard.oid = ui.head_oid ? xstrdup(ui.head_oid) : NULL;
 	/* read as at the yes, from the files, without git */
