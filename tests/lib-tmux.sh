@@ -343,6 +343,19 @@ vim_focus() {
 	keys ":call carve#view#Focus(\"$1\")" Enter
 }
 
+# vim_resize <columns> [rows]: resize the window once Vim waits for a key.
+# Vim drops a resize that comes while it draws the screen, and keeps the
+# old size until the next one. Its echo shows that the keys before were
+# done. The text typed is not the one shown.
+vim_idle=0
+vim_resize() {
+	vim_idle=$((vim_idle + 1))
+	keys ":echo 'carve-idle-' .. $vim_idle" Enter
+	wait_screen "carve-idle-$vim_idle"
+	tmux -L "$TMUX_SOCK" resize-window -t t -x "$1" ${2:+-y "$2"} ||
+		fail "tmux resize-window $1x$2"
+}
+
 # answer_rewrite: the question before a rewrite of commits below HEAD
 # (ask_rewrite_text), in the TUI or Vim, answered yes.
 answer_rewrite() {

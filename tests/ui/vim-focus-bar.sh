@@ -61,7 +61,7 @@ vim_bar series "Series: HEAD" "r: reword  s: split  E: open  U: undo  ?: keys"
 vim_bar diff "Commit HEAD" "Space: take out  t: move  d: drop  U: undo  ?: keys"
 
 # narrow: whole keys go from the end before ?: keys, none cut in a label
-tmux -L "$TMUX_SOCK" resize-window -t t -x 60
+vim_resize 60
 vim_focus series
 wait_screen "Series: HEAD"
 line=$(screen | grep -F -- "Series: HEAD")

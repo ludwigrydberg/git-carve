@@ -108,10 +108,10 @@ vms_until "Ctrl-W lost, not $set" '[ "$(vms_row " Message")" = "$set" ]'
 keys i 'drv: not written yet' Escape
 wait_screen "drv: not written yet"
 vim_focus files
-tmux -L "$TMUX_SOCK" resize-window -t t -x 100 -y 30
+vim_resize 100 30
 wait_screen "drv: not written yet"
 vim_focus message
-tmux -L "$TMUX_SOCK" resize-window -t t -x 120 -y 40
+vim_resize 120 40
 wait_screen "drv: not written yet"
 screen | grep -q "Message.*not saved\|Message  (c commits" ||
 	fail "the draft is gone: $(screen)"
