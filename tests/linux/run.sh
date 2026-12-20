@@ -31,6 +31,12 @@
 set -e
 dir=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$dir/../.." && pwd)
+# The .git of a linked worktree is a file naming a path of this machine,
+# which the container has not, so every git there would fail.
+if [ -f "$top/.git" ]; then
+	echo "linux: $top is a linked worktree, run from the main one" >&2
+	exit 2
+fi
 images=
 ccs=
 ref=
