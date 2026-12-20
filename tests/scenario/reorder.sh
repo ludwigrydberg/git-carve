@@ -79,25 +79,42 @@ carve move-commit HEAD HEAD~2 >/dev/null || fail "above the published"
 git tag -d pub >/dev/null
 
 # --- drop: done, with files of yours elsewhere ----------------------------
+# Without git merge-tree --stdin (git 2.49) a drop takes the rebase,
+# which refuses any change of yours.
 echo mine >>base.c
 git reset -q
 here=$(git rev-parse HEAD)
+if ! git_can merge-tree-stream; then
+	must_fail carve drop-commit HEAD~1
+	grep -q 'takes a rebase, which needs your changes committed' \
+		"$tmp/must_fail.out" || fail "rebase: $(cat "$tmp/must_fail.out")"
+	[ "$(git rev-parse HEAD)" = "$here" ] || fail "refused drop moved HEAD"
+	git checkout -q -- base.c
+fi
+# yours_kept: whether your change is in base.c, kept where there is one
+yours_kept() {
+	if git_can merge-tree-stream; then
+		grep -q mine base.c
+	else
+		! grep -q mine base.c
+	fi
+}
 carve drop-commit HEAD~1 >"$tmp/out" || fail "drop D"
 grep -q '^dropped .* "D"$' "$tmp/out" || fail "drop said: $(cat "$tmp/out")"
 [ "$(order)" = "C B A " ] || fail "drop: $(order)"
 [ -e D.c ] && fail "D.c stays in the work tree"
 git diff --quiet HEAD -- D.c || fail "D.c in the index"
-grep -q mine base.c || fail "your change went"
+yours_kept || fail "your change went"
 carve undo >/dev/null || fail "undo the drop"
 [ "$(git rev-parse HEAD)" = "$here" ] || fail "undo drop: HEAD"
 [ "$(cat D.c)" = D ] || fail "undo drop: D.c"
-grep -q mine base.c || fail "undo drop: your change"
+yours_kept || fail "undo drop: your change"
 git checkout -q -- base.c
 
 # a drop refused where your changes touch its files
 echo more >>D.c
 must_fail carve drop-commit HEAD~1
-grep -q 'your changes touch the files' "$tmp/must_fail.out" ||
+grep -q 'your changes touch the files\|takes a rebase' "$tmp/must_fail.out" ||
 	fail "dirty: $(cat "$tmp/must_fail.out")"
 [ "$(git rev-parse HEAD)" = "$here" ] || fail "refused drop changed HEAD"
 git checkout -q -- D.c
