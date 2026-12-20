@@ -1,14 +1,12 @@
-# The short interaction set: tests of how the screen answers keys in
-# every pane, run by tools/check-fast.sh with every change of src/ui/ or
-# vim/, since behaviour shared across panes can escape a map of the
-# code. C6 widens it.
+# The small default-layout set of the UI test matrix (C6), run by
+# tools/check-fast.sh with every change of src/ui/ or vim/: stage and
+# unstage, move then decline then undo, a file boundary, return from a
+# draft, a published refusal, and the answer keys of a question at 80
+# columns. Behaviour shared across panes can escape a map of the code.
+tests/ui/undo-series.sh
 tests/ui/tour.sh
-tests/ui/panes.sh
-tests/ui/nav.sh
-tests/ui/space-flow.sh
+tests/ui/one-file.sh
+tests/ui/layout-one.sh
+tests/ui/move-targets.sh
 tests/ui/question-fit.sh
-tests/ui/undo-hint.sh
-tests/ui/focus-bar.sh
-tests/ui/series-browse.sh
-tests/ui/narrow.sh
 tests/ui/vim-parity.sh
