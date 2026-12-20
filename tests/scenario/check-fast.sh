@@ -59,6 +59,11 @@ choose tests/lib-ops.sh
 chose scenario:tests/scenario/rollback.sh@1/3
 not ui:tests/ui/undo.sh
 
+# the data of a test: that test
+choose tests/scenario/data/release-ready/jobs-failed.json
+chose scenario:tests/scenario/release-ready.sh
+not scenario:tests/scenario/undo.sh
+
 # in doubt all of it
 choose src/read/diff.c
 falls_back "src/read/diff.c is in no test of the map"

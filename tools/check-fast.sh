@@ -10,6 +10,7 @@
 #   tests/<suite>/<t>      that test; tests/unit and tests/fuzz all of theirs
 #   tests/perf/*.txt       the perf tests
 #   tests/lib*.sh          the tests that source it
+#   tests/scenario/data/<t>/   tests/scenario/<t>.sh
 #   tests/linux/, tools/*.allow, .github/   nothing (lint runs at the tip)
 #   vim/                   the Vim tests
 #   docs/, *.md            the tests that read the documentation
@@ -126,6 +127,11 @@ while read -r p; do
 	tests/lib*.sh)
 		pick "$p" $(grep -l "${p#tests/}" tests/*/*.sh |
 			while read -r f; do specs "$f"; done) ;;
+	tests/scenario/data/*/*)
+		d=${p#tests/scenario/data/}
+		t=$(specs "tests/scenario/${d%%/*}.sh")
+		[ -n "$t" ] || full "$p is the data of no test"
+		pick "$p" $t ;;
 	tests/linux/* | tools/*.allow) ;;
 	tests/scenario/*.sh | tests/ui/*.sh | tests/perf/*.sh)
 		t=$(specs "$p")
