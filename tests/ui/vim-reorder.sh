@@ -83,7 +83,9 @@ wait_screen 'undid drop-commit'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the drop"
 
 # a result wider than the screen is cut to a line, its keys kept: a line
-# that wraps asks for Enter, which took the next key
+# that wraps asks for Enter, which took the next key. Debian loads no
+# defaults.vim, so showcmd is set here as it is by default elsewhere.
+keys ":set showcmd ruler" Enter
 keys ":call carve#state#Say(repeat('x', 200) .. ' moved  u: undo')" Enter
 wait_match '^x*~  u: undo *$'
 [ "$(screen | grep '~  u: undo' | sed 's/ *$//' | awk '{ print length }')" -lt 109 ] ||
