@@ -1096,6 +1096,10 @@ were before it. Undoing a commit is
 .BR "git reset \-\-soft" ,
 and its changes are staged again, and its message is the one being
 written again in the Message pane, unless you write another meanwhile.
+A line of it that starts with the comment character, such as a #define,
+stays message: the draft then takes another comment character, as
+.B core.commentChar=auto
+picks it, and so does the message of a split's first commit.
 The work tree is only touched to undo
 a discard or a side taken in a conflict. The files are saved in the
 entry first, and undo asks before it overwrites a file that changed

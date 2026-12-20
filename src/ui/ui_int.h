@@ -457,6 +457,7 @@ struct ui {
 	} place;
 	/* the commit message being written (CARVE_MESSAGE) */
 	struct strbuf draft;
+	char draft_cc;	  /* its comment character (draft_comment_char) */
 	size_t draft_top; /* the message pane's first line shown */
 	/*
 	 * the message of the commit shown for the message pane, and which

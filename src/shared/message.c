@@ -512,10 +512,29 @@ int draft_read(struct repo *r, struct strbuf *out)
 	return read_file(path, out);
 }
 
+/* The file of the draft's comment character, beside the draft. */
+static char *draft_char_path(struct repo *r)
+{
+	const char *path = repo_git_path(r, DRAFT_FILE);
+	struct strbuf sb = STRBUF_INIT;
+
+	if (!path)
+		return NULL;
+	sb_addf(&sb, "%s" DRAFT_CHAR_SUFFIX, path);
+	return sb_detach(&sb);
+}
+
 int draft_write(struct repo *r, const char *text, size_t len)
 {
 	const char *path = repo_git_path(r, DRAFT_FILE);
+	struct stat st;
+	char *cpath;
 
+	/* a new draft starts with the configured character */
+	if (path && stat(path, &st) && (cpath = draft_char_path(r))) {
+		unlink(cpath);
+		free(cpath);
+	}
 	if (!path || write_file(path, text, len))
 		return repo_err(r, "cannot write the commit message (%s)",
 				path ? path : DRAFT_FILE);
@@ -525,9 +544,74 @@ int draft_write(struct repo *r, const char *text, size_t len)
 void draft_remove(struct repo *r)
 {
 	const char *path = repo_git_path(r, DRAFT_FILE);
+	char *cpath = draft_char_path(r);
 
 	if (path)
 		unlink(path);
+	if (cpath)
+		unlink(cpath);
+	free(cpath);
+}
+
+char draft_comment_char(struct repo *r)
+{
+	char cc = commit_comment_char(r);
+	char *cpath = draft_char_path(r);
+	struct strbuf c = STRBUF_INIT;
+	struct stat st;
+
+	if (cpath && !stat(cpath, &st) && !read_file(cpath, &c) && c.len &&
+	    c.buf[0] != '\n')
+		cc = c.buf[0];
+	free(cpath);
+	sb_release(&c);
+	return cc;
+}
+
+int draft_set_comment_char(struct repo *r, char cc)
+{
+	char *cpath = draft_char_path(r);
+	char buf[2] = { cc, '\n' };
+	int rc = 0;
+
+	if (!cpath)
+		return -1;
+	if (cc == commit_comment_char(r))
+		unlink(cpath);
+	else if (write_file(cpath, buf, sizeof(buf)))
+		rc = repo_err(r, "cannot write %s", cpath);
+	free(cpath);
+	return rc;
+}
+
+/* Whether a line of text starts with c. */
+static bool starts_a_line(const char *text, char c)
+{
+	const char *p = text;
+
+	while (p && *p) {
+		if (*p == c)
+			return true;
+		p = strchr(p, '\n');
+		if (p)
+			p++;
+	}
+	return false;
+}
+
+char message_comment_char(struct repo *r, const char *text)
+{
+	/* the characters core.commentChar=auto chooses from */
+	static const char auto_chars[] = "#;@!$%^&|:";
+	char cc = commit_comment_char(r);
+	const char *k;
+
+	if (!starts_a_line(text, cc))
+		return cc;
+	for (k = auto_chars; *k; k++)
+		if (!starts_a_line(text, *k))
+			return *k;
+	return cc;
 }
 
 void message_cleanup(const char *msg, char cc, struct strbuf *out)
@@ -605,8 +689,9 @@ void draft_keep(struct repo *r, const char *rev)
 	struct strbuf now = STRBUF_INIT, msg = STRBUF_INIT;
 
 	if (!draft_read(r, &now) && !now.len &&
-	    !repo_commit_message(r, rev, &msg) && msg.len)
-		draft_write(r, msg.buf, msg.len);
+	    !repo_commit_message(r, rev, &msg) && msg.len &&
+	    !draft_write(r, msg.buf, msg.len))
+		draft_set_comment_char(r, message_comment_char(r, msg.buf));
 	sb_release(&now);
 	sb_release(&msg);
 }

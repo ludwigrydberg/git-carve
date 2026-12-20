@@ -17,8 +17,10 @@ int carve_commit(struct repo *r, const struct commit_opts *o);
  * What the editor of carve_commit would start with. During a split that is
  * the template of this part, else the subsystem prefix, and with signoff
  * the committer's Signed-off-by. The TUI's message pane starts from it.
+ * cc gets the comment character of the template, one that starts no line
+ * of a split's message (message_comment_char).
  */
-int commit_template(struct repo *r, bool signoff, struct strbuf *out);
+int commit_template(struct repo *r, bool signoff, struct strbuf *out, char *cc);
 /*
  * Commit what is staged with the message being written (DRAFT_FILE in
  * message.h), comments left out, as carve_commit would with -m. The draft

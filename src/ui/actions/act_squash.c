@@ -105,7 +105,8 @@ static int edit_message(const struct squash_plan *p, struct strbuf *out)
 		rc = -1;
 		goto out;
 	}
-	message_strip(sb_str(&text), commit_comment_char(ui.r), out);
+	/* a line of the messages that starts with # is no comment */
+	message_strip(sb_str(&text), message_comment_char(ui.r, all.buf), out);
 	if (!out->len) {
 		set_msg(false, "not squashed: the message is empty");
 		rc = -1;

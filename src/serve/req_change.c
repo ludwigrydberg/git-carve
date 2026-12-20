@@ -155,13 +155,19 @@ int req_substitute(struct repo *r, const struct json_obj *q, struct strbuf *out)
 	return 0;
 }
 
-/* set-message: the message being written is text. */
+/*
+ * set-message: the message being written is text, with comment as its
+ * comment character when given (that of the template it started from).
+ */
 int req_set_message(struct repo *r, const struct json_obj *q,
 		    struct strbuf *out)
 {
 	const char *t = need_str(r, q, "text");
+	const char *c = json_get(q, "comment");
 
-	return t ? draft_write(r, t, strlen(t)) : -1;
+	if (!t || draft_write(r, t, strlen(t)))
+		return -1;
+	return c && strlen(c) == 1 ? draft_set_comment_char(r, c[0]) : 0;
 }
 
 /* clear-message: there is no message being written. */

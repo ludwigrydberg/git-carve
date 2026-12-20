@@ -749,11 +749,16 @@ export def SaveDraft()
   if text == getbufvar(b, 'carve_loaded', [])
     return
   endif
+  # the comment character of the template the draft starts from
+  var cc = getbufvar(b, 'carve_comment', '')
   if empty(text)
     state.Quiet({op: 'clear-message'})
+  elseif cc != ''
+    state.Quiet({op: 'set-message', text: join(text, "\n") .. "\n", comment: cc})
   else
     state.Quiet({op: 'set-message', text: join(text, "\n") .. "\n"})
   endif
+  setbufvar(b, 'carve_comment', '')
   setbufvar(b, 'carve_loaded', text)
   setbufvar(b, '&modified', 0)
 enddef
@@ -765,6 +770,7 @@ export def MessageEnter()
     var t = state.Template()
     if !empty(t)
       setline(1, t)
+      setbufvar(bufnr(), 'carve_comment', st.template_comment)
       setbufvar(bufnr(), 'carve_loaded', t)
       setlocal nomodified
     endif

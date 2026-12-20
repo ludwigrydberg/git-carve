@@ -67,6 +67,22 @@ int draft_read(struct repo *r, struct strbuf *out);
 int draft_write(struct repo *r, const char *text, size_t len);
 void draft_remove(struct repo *r);
 /*
+ * The comment character of the draft. It is core.commentChar's unless
+ * the draft was made from a message with a line starting with that, such
+ * as #define. draft_set_comment_char keeps another one beside the draft
+ * (CARVE_MESSAGE_CHAR). A new draft and draft_remove drop it.
+ */
+#define DRAFT_CHAR_SUFFIX "_CHAR"
+char draft_comment_char(struct repo *r);
+int draft_set_comment_char(struct repo *r, char cc);
+/*
+ * The comment character for text to edit as a message. It is
+ * core.commentChar's, or else the first of those core.commentChar=auto
+ * picks from that starts none of the lines of text. No line of the
+ * message is then taken for a comment.
+ */
+char message_comment_char(struct repo *r, const char *text);
+/*
  * After the commit rev is undone, its message as the one being written,
  * to commit with again, unless another one is being written.
  */

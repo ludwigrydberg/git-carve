@@ -143,7 +143,7 @@ static int add_change_id(struct repo *r, const char *msg, const char *id,
 	return rc ? -1 : 0;
 }
 
-int commit_template(struct repo *r, bool signoff, struct strbuf *out)
+int commit_template(struct repo *r, bool signoff, struct strbuf *out, char *cc)
 {
 	char *orig = orig_commit(r), *line = NULL, *pfx = NULL;
 	struct strbuf msg = STRBUF_INIT, t = STRBUF_INIT;
@@ -151,6 +151,7 @@ int commit_template(struct repo *r, bool signoff, struct strbuf *out)
 	int rc = -1;
 	bool first;
 
+	*cc = commit_comment_char(r);
 	if (signoff && !(line = signoff_line(r)))
 		goto out;
 	if (!orig) {
@@ -170,8 +171,9 @@ int commit_template(struct repo *r, bool signoff, struct strbuf *out)
 	first = commits_made(r) == 0;
 	pol = keep_policy(r);
 	state_read(r, "msg", &msg);
-	split_template(sb_str(&msg), first, pol == KEEP_FIRST && first,
-		       commit_comment_char(r), first ? NULL : line, &t);
+	*cc = message_comment_char(r, sb_str(&msg));
+	split_template(sb_str(&msg), first, pol == KEEP_FIRST && first, *cc,
+		       first ? NULL : line, &t);
 	if (first && line) {
 		if (add_signoff(r, sb_str(&t), out))
 			goto out;
@@ -198,7 +200,7 @@ int commit_draft(struct repo *r, const struct commit_opts *o)
 
 	if (draft_read(r, &d))
 		goto out;
-	message_strip(sb_str(&d), commit_comment_char(r), &m);
+	message_strip(sb_str(&d), draft_comment_char(r), &m);
 	if (!m.len) {
 		repo_err(r, "the commit message is empty; {edit} in the "
 			    "message pane writes it");

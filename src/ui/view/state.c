@@ -562,6 +562,7 @@ void load_draft(void)
 	sb_reset(&ui.draft);
 	if (draft_read(ui.r, &ui.draft))
 		sb_reset(&ui.draft);
+	ui.draft_cc = draft_comment_char(ui.r);
 	ui.draft_top = 0;
 }
 

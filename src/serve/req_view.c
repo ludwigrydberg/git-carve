@@ -511,10 +511,13 @@ int req_message(struct repo *r, const struct json_obj *q, struct strbuf *out)
 int req_template(struct repo *r, const struct json_obj *q, struct strbuf *out)
 {
 	struct strbuf t = STRBUF_INIT;
-	int rc = commit_template(r, config_signoff(r), &t);
+	char cc;
+	int rc = commit_template(r, config_signoff(r), &t, &cc);
 
-	if (!rc)
+	if (!rc) {
 		json_add_field(out, "text", sb_str(&t), t.len);
+		json_add_field(out, "comment", &cc, 1);
+	}
 	sb_release(&t);
 	return rc;
 }

@@ -47,6 +47,7 @@ int cmd_message(struct repo *r, int argc, char **argv)
 		{ NULL, NULL, NULL, NULL },
 	};
 	int np, rc = 0;
+	char cc;
 
 	np = parse_args(r, argc, argv, opts, NULL, 0, u);
 	if (np < 0)
@@ -56,7 +57,7 @@ int cmd_message(struct repo *r, int argc, char **argv)
 	if (clear) {
 		draft_remove(r);
 	} else if (tmpl) {
-		rc = commit_template(r, config_signoff(r), &t);
+		rc = commit_template(r, config_signoff(r), &t, &cc);
 		fputs(sb_str(&t), stdout);
 	} else if (set) {
 		rc = read_file(strcmp(set, "-") ? set : "/dev/stdin", &t) ?

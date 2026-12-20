@@ -26,6 +26,8 @@ export def New(hello: dict<any>): dict<any>
     force: '',
     filter: '',
     opkeys: '',
+    # the comment character of the last template (Template)
+    template_comment: '',
   }
 enddef
 
@@ -351,8 +353,12 @@ export def CommitMessage(commit: string): list<string>
 enddef
 
 # The start of a new message: the subsystem prefix, a split's message.
+# Its comment character, one no line of a split's message starts with,
+# is in S().template_comment.
 export def Template(): list<string>
   var a = Quiet({op: 'template'})
+  var st = S()
+  st.template_comment = a.ok ? get(a, 'comment', '') : ''
   return a.ok ? Lines(a.text) : []
 enddef
 

@@ -606,14 +606,16 @@ void act_message_edit(void)
 	const char *path = repo_git_path(ui.r, DRAFT_FILE);
 	struct strbuf t = STRBUF_INIT, m = STRBUF_INIT;
 	bool fresh = !ui.draft.len;
+	char cc;
 	int rc;
 
 	if (!path) {
 		msg_repo_err();
 		return;
 	}
-	if (fresh && (commit_template(ui.r, ui.signoff, &t) ||
-		      draft_write(ui.r, t.buf, t.len))) {
+	if (fresh && (commit_template(ui.r, ui.signoff, &t, &cc) ||
+		      draft_write(ui.r, t.buf, t.len) ||
+		      draft_set_comment_char(ui.r, cc))) {
 		msg_repo_err();
 		goto out;
 	}
@@ -623,7 +625,7 @@ void act_message_edit(void)
 	if (rc)
 		msg_repo_err();
 	load_draft();
-	message_strip(sb_str(&ui.draft), commit_comment_char(ui.r), &m);
+	message_strip(sb_str(&ui.draft), ui.draft_cc, &m);
 	if (!m.len || (fresh && ui.draft.len == t.len &&
 		       !memcmp(sb_str(&ui.draft), sb_str(&t), t.len))) {
 		draft_remove(ui.r);

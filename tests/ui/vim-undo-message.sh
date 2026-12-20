@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # In the Vim plugin as in the TUI (undo-commit-message.sh): u after c
 # puts the message of the commit back in the Message window, to commit
-# with again.
+# with again, its lines that start with # too.
 CARVE_TEST_LAYOUT=default
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
@@ -40,4 +40,34 @@ keys u
 wait_screen "undid"
 [ "$(git log -1 --format=%s)" = base ] || fail "not undone"
 wait_screen "|drv: from vim"
+
+# a subject and a body line that start with #, back and committed again
+keys :q Enter
+tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+rm -f "$(git rev-parse --git-path CARVE_MESSAGE)"
+echo c >>a.c
+carve stage-file a.c || fail "stage"
+printf '#123 adjust timeout\n\nUse this value\n#define TIMEOUT 20\n' >"$tmp/hash"
+carve commit -F "$tmp/hash" >/dev/null || fail "commit with #"
+want=$(git log -1 --format=%B)
+tree=$(git rev-parse HEAD^{tree})
+tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 120 -y 40 -s t \
+	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
+	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+	-c 'runtime plugin/carve.vim' -c Carve" ||
+	fail "tmux new-session again"
+wait_screen "Series: " 150
+vim_focus files
+keys u
+wait_screen "undid"
+vim_focus series
+keys k
+wait_screen "Series: work tree"
+wait_screen "|#123 adjust timeout"
+vim_focus files
+keys c
+wait_screen "committed"
+[ "$(git log -1 --format=%B)" = "$want" ] ||
+	fail "# lines lost: $(git log -1 --format=%B)"
+[ "$(git rev-parse HEAD^{tree})" = "$tree" ] || fail "another tree"
 exit 0

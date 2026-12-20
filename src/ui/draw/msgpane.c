@@ -18,7 +18,7 @@
  */
 static void draw_title_row(const char *title, const char *p, const char *end)
 {
-	char cc = commit_comment_char(ui.r), buf[300];
+	char cc = ui.ccommit ? 0 : ui.draft_cc, buf[300];
 	const char *l;
 	size_t len;
 
@@ -36,12 +36,12 @@ void draw_message(void)
 	int x = ui.lay.msg_x + 1, w = ui.lay.msg_w - 2, y = ui.lay.msg_y, i;
 	const struct strbuf *m = pane_message();
 	const char *p = sb_str(m), *end = p + m->len, *l;
+	char cc = ui.ccommit ? 0 : ui.draft_cc;
 	static const char *const empty[] = {
 		"No message yet.",
 		"Here {edit} writes it in your editor, {commit} commits with it.",
 		"{message-pane} hides this pane.",
 	};
-	char cc = commit_comment_char(ui.r);
 	char title[48], lab[32];
 	size_t len, k = 0;
 

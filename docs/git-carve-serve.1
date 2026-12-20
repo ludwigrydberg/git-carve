@@ -364,7 +364,12 @@ the message being written for the next commit, which the TUI shows too.
 .B template
 .BR text :
 how a new message starts, such as the original message during a split
-or the subsystem prefix of the staged files.
+or the subsystem prefix of the staged files, and
+.BR comment ,
+its comment character: one that starts none of the lines of the
+original message, as
+.B core.commentChar=auto
+picks it.
 .TP
 .B help
 .BR actions :
@@ -462,7 +467,9 @@ how many lines changed.
 .BR set-message ", " clear-message
 The message being written is
 .BR text ,
-or there is none.
+or there is none. An optional
+.B comment
+is its comment character, that of the template it started from.
 .SS Commits and the series
 .TP
 .B commit
