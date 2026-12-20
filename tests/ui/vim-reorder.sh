@@ -104,6 +104,31 @@ wait_screen 'is there already'
 git tag -d pub >/dev/null
 keys F5
 
+# a drop that leaves a later commit empty names it, and it goes too
+edit "l 5" "l 5 E"
+commit_all "E: five"
+edit "l 5 E" "l 5"
+commit_all "F: six"
+f=$(git rev-parse --short=7 HEAD)
+keys F5
+wait_screen "$f"
+vim_focus series
+keys 3G gR
+if git_can merge-tree-stream; then
+	wait_match 'Drop [0-9a-f]* "E: five"? No commit gets a new id'
+	wait_screen 'is left empty and goes too'
+	screen | grep -q -- "- $f F: six" || fail "the empty one not marked: $(screen)"
+	[ "$(vpreview)" = "C: three|" ] || fail "empty preview: $(vpreview)"
+else
+	# only the rebase can tell
+	wait_match 'Drop [0-9a-f]* "E: five"? 1 commit gets a new id'
+	wait_screen 'may be left empty and go too'
+fi
+keys y
+wait_match 'dropped [0-9a-f]* "E: five"; 1 commit left empty went too'
+[ "$(series_subjects)" = "C: three|B: two|A: one|" ] ||
+	fail "emptied: $(series_subjects)"
+
 # a result wider than the screen is cut to a line, its keys kept: a line
 # that wraps asks for Enter, which took the next key. Debian loads no
 # defaults.vim, so showcmd is set here as it is by default elsewhere.

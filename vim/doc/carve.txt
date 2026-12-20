@@ -254,7 +254,8 @@ squash-into		gs	Series: the marked commits (or the one under
 drop-commit		gR	Series: the commit under the cursor out of
 				the series, its changes out of the work tree
 				too, after a question that shows the series
-				as it will be
+				as it will be and names a later commit left
+				empty, which goes too
 move-commit		gp	Series: a marker in the Series window where
 				the commit goes, j and k move it, <CR> places
 				it and <Esc> gives up; then the question with

@@ -767,7 +767,8 @@ one stops on a conflict: resolve it, stage, then
 to go on or
 .B X
 to give up; that needs a clean work tree. A commit the replay leaves
-empty goes too, and the result says so.
+empty goes too: the question names it and marks it "\-" (with git 2.49
+or newer, else it says that one may), and the result says so.
 .B u
 undoes the drop and puts the files back. The work tree row, commits
 below the series and marked commits are refused: one commit at a time,

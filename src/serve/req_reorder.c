@@ -59,6 +59,7 @@ bool ask_reorder_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 	sb_reset(&r->err);
 	if (rc)
 		return false;
+	reorder_predict(r, &p);
 	reorder_question(&p, a);
 	reorder_release(&p);
 	return true;

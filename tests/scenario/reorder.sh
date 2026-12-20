@@ -220,6 +220,14 @@ printf 'a\n' >g.c
 commit_all Q
 printf 'b\n' >g.c
 commit_all R
+# the plan marks R as gone where merge-tree --stdin can tell
+carve drop-commit --plan HEAD~1 >"$tmp/plan" || fail "plan Q"
+marks=$(cut -c1 "$tmp/plan" | tr -d '\n')
+if git_can merge-tree-stream; then
+	[ "$marks" = "-- " ] || fail "empty plan: $(cat "$tmp/plan")"
+else
+	[ "$marks" = " - " ] || fail "empty plan, old git: $(cat "$tmp/plan")"
+fi
 carve drop-commit HEAD~1 >"$tmp/out" || fail "drop Q"
 grep -q '"Q"; 1 commit left empty went too$' "$tmp/out" ||
 	fail "empty: $(cat "$tmp/out")"

@@ -88,6 +88,7 @@ static void run_reorder(const char *id, const char *onto)
 		msg_repo_err();
 		return;
 	}
+	reorder_predict(ui.r, &p);
 	reorder_question(&p, &q);
 	nl = strchr(q.buf, '\n');
 	for (line = nl ? nl + 1 : NULL; line && *line; line = next) {

@@ -123,7 +123,40 @@ void reorder_release(struct reorder *p)
 {
 	squash_plan_release(&p->s);
 	free(p->order);
+	free(p->gone);
 	memset(p, 0, sizeof(*p));
+}
+
+void reorder_predict(struct repo *r, struct reorder *p)
+{
+	const char **picks;
+	struct cmeta c;
+	size_t i;
+	int n;
+
+	free(p->gone);
+	p->gone = xcalloc(p->norder + 1, sizeof(*p->gone));
+	p->ngone = 0;
+	p->known = !p->norder;
+	if (!p->norder || cmeta_read(r, p->s.c[p->first].id, &c)) {
+		sb_reset(&r->err);
+		return;
+	}
+	picks = xcalloc(p->norder, sizeof(*picks));
+	for (i = 0; i < p->norder; i++)
+		picks[i] = p->s.c[p->order[i]].id;
+	n = c.parent ? tseq_empties(r, c.parent, picks, p->norder, p->gone) :
+		       -1;
+	/* unknown: the question says so, the rewrite tells */
+	sb_reset(&r->err);
+	if (n >= 0) {
+		p->known = true;
+		p->ngone = (size_t)n;
+	} else {
+		memset(p->gone, 0, p->norder * sizeof(*p->gone));
+	}
+	free(picks);
+	cmeta_release(&c);
 }
 
 int commit_paths(struct repo *r, const char *id, struct argv *out)
@@ -366,9 +399,11 @@ void reorder_describe(const struct reorder *p, struct strbuf *out)
 	for (i = p->norder; i > 0; i--) {
 		const struct squash_commit *c = &p->s.c[p->order[i - 1]];
 
-		sb_addf(out, "%c %.7s %s\n",
-			p->order[i - 1] == p->at ? '*' : ' ', c->id,
-			c->subject);
+		char mark = p->order[i - 1] == p->at ? '*' : ' ';
+
+		if (p->gone && p->gone[i - 1])
+			mark = '-';
+		sb_addf(out, "%c %.7s %s\n", mark, c->id, c->subject);
 	}
 	if (p->drop)
 		sb_addf(out, "- %.7s %s\n", p->s.c[p->at].id,
@@ -382,6 +417,7 @@ void reorder_describe(const struct reorder *p, struct strbuf *out)
 void reorder_question(const struct reorder *p, struct strbuf *q)
 {
 	const struct squash_commit *c = &p->s.c[p->at];
+	size_t kept = p->norder - p->ngone, i;
 
 	if (p->drop)
 		sb_addf(q, "Drop %.7s \"%s\"? ", c->id, c->subject);
@@ -394,10 +430,21 @@ void reorder_question(const struct reorder *p, struct strbuf *q)
 			p->s.c[p->onto].subject);
 	if (!p->norder)
 		sb_adds(q, "No other commit changes");
-	else if (p->norder == 1)
+	else if (!kept)
+		sb_adds(q, "No commit gets a new id");
+	else if (kept == 1)
 		sb_adds(q, "1 commit gets a new id");
 	else
-		sb_addf(q, "%zu commits get new ids", p->norder);
+		sb_addf(q, "%zu commits get new ids", kept);
+	for (i = 0; p->ngone == 1 && i < p->norder; i++)
+		if (p->gone[i])
+			sb_addf(q, ", %.7s \"%s\" is left empty and goes too",
+				p->s.c[p->order[i]].id,
+				p->s.c[p->order[i]].subject);
+	if (p->ngone > 1)
+		sb_addf(q, ", %zu commits left empty go too", p->ngone);
+	else if (!p->known && p->drop && p->norder)
+		sb_adds(q, ", a later commit may be left empty and go too");
 	sb_adds(q, ", the series then:\n");
 	reorder_describe(p, q);
 	sb_rtrim(q);

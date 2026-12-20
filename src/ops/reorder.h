@@ -22,6 +22,14 @@ struct reorder {
 	size_t first;  /* the oldest commit rewritten */
 	size_t *order; /* the commits from first as they will be */
 	size_t norder;
+	/*
+	 * after reorder_predict: the commits of order the rewrite leaves
+	 * empty and drops (gone[i] for order[i]), how many, and whether
+	 * that is known
+	 */
+	bool *gone;
+	size_t ngone;
+	bool known;
 };
 
 /*
@@ -44,16 +52,24 @@ int reorder_run(struct repo *r, struct reorder *p, struct strbuf *msg);
 void reorder_release(struct reorder *p);
 
 /*
+ * Which later commits the rewrite leaves empty, for the question. Unknown
+ * where only the rebase can tell (a conflict, git without merge-tree
+ * --stdin). One git merge-tree.
+ */
+void reorder_predict(struct repo *r, struct reorder *p);
+
+/*
  * The series from the plan's first commit as it will be, newest first,
  * a line each: "<short id> <subject>", the moved one marked with "*",
- * the dropped one as "- <short id> <subject>", and last the commit they
- * sit on, which stays.
+ * the dropped one and those left empty (reorder_predict) as "- <short id>
+ * <subject>", and last the commit they sit on, which stays.
  */
 void reorder_describe(const struct reorder *p, struct strbuf *out);
 
 /*
  * The question before the rewrite: what it does, how many commits get new
- * ids, and the series as it will be (reorder_describe), which names them.
+ * ids, which are left empty and go too (after reorder_predict), and the
+ * series as it will be (reorder_describe), which names them.
  */
 void reorder_question(const struct reorder *p, struct strbuf *q);
 

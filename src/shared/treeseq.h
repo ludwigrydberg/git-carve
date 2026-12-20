@@ -35,6 +35,16 @@ struct tseq_step {
 int tseq_run(struct repo *r, const char *onto, const struct tseq_step *s,
 	     size_t n, struct strbuf *new_tip);
 
+/*
+ * The picks of commits on top of commit onto that a rebase would leave
+ * empty and drop, on trees alone: gone[i] for picks[i]. A commit that
+ * starts empty stays. Returns how many, or -1 when only the rebase can
+ * tell (a conflict, git without merge-tree --stdin) and on errors (r->err
+ * says which). One git merge-tree for every merge.
+ */
+int tseq_empties(struct repo *r, const char *onto, const char *const *picks,
+		 size_t n, bool *gone);
+
 /* Where tseq_run writes its commits, until tseq_finish. */
 #define TSEQ_REF "refs/worktree/carve/seq"
 

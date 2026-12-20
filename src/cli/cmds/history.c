@@ -575,6 +575,7 @@ static int reorder_cmd(struct repo *r, const char *id, const char *onto,
 	if (rc)
 		return -1;
 	if (plan) {
+		reorder_predict(r, &p);
 		reorder_describe(&p, &text);
 		fputs(text.buf, stdout);
 	} else {

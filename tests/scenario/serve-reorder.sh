@@ -79,7 +79,7 @@ has 1 'there already'
 drop="{\"op\":\"drop-commit\",\"commit\":\"HEAD~1\""
 one "$drop}"
 has 1 '"ask":"Drop '
-has 1 '1 commit gets a new id, the series then:'
+has 1 '1 commit gets a new id, '
 has 1 '- '
 want=$(asked)
 [ "$want" = "D C " ] || fail "drop preview: $want"
@@ -90,6 +90,23 @@ made "$want" || fail "dropped: $(git log --format=%s v0..HEAD) not $want"
 carve undo >/dev/null || fail undo
 [ "$(git rev-parse HEAD)" = "$here" ] || fail "undo: HEAD"
 [ "$(cat B.c)" = B ] || fail "undo: B.c"
+
+# a drop that leaves a later commit empty names it, and it goes too
+echo e >e.c
+commit_all E
+git rm -q e.c
+git commit -q -m G
+G=$(git rev-parse --short=7 HEAD)
+one "{\"op\":\"drop-commit\",\"commit\":\"HEAD~1\"}"
+if git_can merge-tree-stream; then
+	has 1 "No commit gets a new id, $G \\\"G\\\" is left empty and goes too"
+	has 1 "\\n- $G G"
+else
+	has 1 '1 commit gets a new id, a later commit may be left empty and go too'
+fi
+yes_to "{\"op\":\"drop-commit\",\"commit\":\"HEAD~1\""
+has 1 '; 1 commit left empty went too'
+[ "$(git rev-parse HEAD)" = "$here" ] || fail "emptied: $(git log --format=%s v0..HEAD)"
 
 # a move that stops twice: undo after the continue takes nothing back
 # and names the abort, which takes back all of it

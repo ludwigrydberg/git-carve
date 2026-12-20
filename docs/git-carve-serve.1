@@ -570,7 +570,9 @@ on top of that commit of the series (or the one below its start), as
 git-carve-cli drop-commit and move-commit do. The question says what
 happens, how many commits get new ids and the series as it will be, a
 line each, newest first: the moved commit marked "*", the dropped one
-last after "\-". A move to where the commit is answers so in
+last after "\-". A later commit the drop leaves empty is named and
+marked "\-" too (with git 2.49 or newer, else the question says one
+may be). A move to where the commit is answers so in
 .B msg
 with no question and nothing done. A drop saves the commit's files for
 undo.

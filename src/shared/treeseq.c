@@ -354,6 +354,51 @@ out:
 	return rc;
 }
 
+int tseq_empties(struct repo *r, const char *onto, const char *const *picks,
+		 size_t n, bool *gone)
+{
+	struct strbuf tree = STRBUF_INIT, ptree = STRBUF_INIT,
+		      next = STRBUF_INIT;
+	struct merger m = { .pid = 0, .buf = STRBUF_INIT };
+	int rc, count = 0;
+	size_t i;
+
+	rc = seq_tree_of(r, onto, &tree);
+	for (i = 0; !rc && i < n; i++) {
+		struct cmeta c;
+
+		gone[i] = false;
+		if (cmeta_read(r, picks[i], &c)) {
+			rc = -1;
+			break;
+		}
+		rc = !c.parent ? 1 : seq_tree_of(r, c.parent, &ptree);
+		if (!rc && !strcmp(c.tree, sb_str(&ptree))) {
+			/* empty from the start: it stays */
+		} else if (!rc && !strcmp(sb_str(&ptree), sb_str(&tree))) {
+			sb_reset(&tree);
+			sb_adds(&tree, c.tree);
+		} else if (!rc) {
+			rc = merge_trees(r, &m, sb_str(&ptree), sb_str(&tree),
+					 c.tree, &next);
+			if (!rc && !strcmp(sb_str(&next), sb_str(&tree))) {
+				gone[i] = true;
+				count++;
+			} else if (!rc) {
+				sb_reset(&tree);
+				sb_adds(&tree, sb_str(&next));
+			}
+		}
+		cmeta_release(&c);
+	}
+	merger_stop(&m);
+	sb_release(&m.buf);
+	sb_release(&tree);
+	sb_release(&ptree);
+	sb_release(&next);
+	return rc ? -1 : count;
+}
+
 int tseq_finish(struct repo *r, const char *old, const char *new_tip,
 		const char *why)
 {
