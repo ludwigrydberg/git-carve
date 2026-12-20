@@ -382,9 +382,12 @@ processes and those of its tmux servers listed in its log, and the run
 goes on. It runs 200 fuzz iterations, 8 random crashes, the kills
 before each git and at each test point. `make torture` runs 5,000, 200
 and the kills while a git runs too. Run it whenever a change needs more than `make
-check`. CI runs it on `release-*` branches and once a week, and it must
-pass before a release is tagged. Never run two full runs at once: each
-starts one test per CPU.
+check`. CI runs it on `release-*` branches and once a week, in three
+parts on runners of their own (`TORTURE_STEPS` names the steps of
+`tests/torture.sh`: the tests and the rest, the sanitizers, the TUI tests
+again), also with clang in the Linux images, and it must pass before a
+release is tagged. Each step gives its time. Never run two full runs at
+once: each starts one test per CPU.
 
 - `tests/unit/` has the C unit tests, with golden files for the diff
   parser and tables for partial patches.

@@ -150,8 +150,11 @@ jobs:
 
   # The run before a release: on a release-* branch (pushed before the
   # tag), every week and by hand.
+  # Each in three parts on runners of their own (TORTURE_STEPS of
+  # tests/torture.sh): the tests and the rest, the sanitizers, and the
+  # TUI tests three more times.
   torture:
-    name: torture ${{ matrix.os }}
+    name: torture ${{ matrix.os }} ${{ matrix.part.name }}
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
@@ -162,7 +165,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        part:
+          - { name: tests, steps: tests nocaps kpi commits }
+          - { name: sanitize, steps: sanitize }
+          - { name: ui, steps: ui }
     env:
+      TORTURE_STEPS: ${{ matrix.part.steps }}
       # the quality job runs the tools, and no runner has a kernel checkout
       CARVE_SKIP_TOOLS: >-
         clang-format shellcheck codespell lizard cloc clang-tidy cppcheck
@@ -194,7 +202,7 @@ jobs:
 
   # make torture with the git of each Ubuntu release, as the linux jobs
   torture-git-versions:
-    name: torture ${{ matrix.image }} git
+    name: torture ${{ matrix.image }} ${{ matrix.cc }} ${{ matrix.part.name }}
     if: >-
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch' ||
@@ -205,9 +213,15 @@ jobs:
       fail-fast: false
       matrix:
         image: ['ubuntu:24.04', 'debian:trixie', 'ubuntu:26.04']
+        cc: [gcc, clang]
+        part:
+          - { name: tests, steps: tests nocaps kpi commits }
+          - { name: sanitize, steps: sanitize }
+          - { name: ui, steps: ui }
     env:
       CARVE_DOCKER_MIRROR: mirror.gcr.io
       CARVE_DOCKER_CACHE: gha
+      TORTURE_STEPS: ${{ matrix.part.steps }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -218,4 +232,4 @@ jobs:
       - uses: crazy-max/ghaction-github-runtime@v3
 
       - name: make torture
-        run: sh tests/linux/run.sh -i ${{ matrix.image }} -c gcc torture
+        run: sh tests/linux/run.sh -i ${{ matrix.image }} -c ${{ matrix.cc }} torture

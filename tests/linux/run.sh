@@ -129,7 +129,7 @@ for image in $images; do
 		# no kernel checkout there, and times unlike those of the
 		# baselines
 		if pack | docker run -i --rm -e CC="$cc" \
-			-e CARVE_SKIP_TOOLS=kernel -e KPI_TIMES=0 \
+			-e CARVE_SKIP_TOOLS=kernel -e KPI_TIMES=0 -e TORTURE_STEPS \
 			-e WANT_GIT="$want_git" "$tag" sh -c '
 			mkdir w && cd w &&
 			tar -xf - --warning=no-unknown-keyword &&
