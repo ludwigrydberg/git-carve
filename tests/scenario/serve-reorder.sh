@@ -37,6 +37,17 @@ yes_to() {
 		sed 1d >"$tmp/out" || fail "git-carve-serve: $(cat "$tmp/err")"
 }
 
+# asked: the subjects the question in $tmp/out shows newest first, without
+# the dropped one
+asked() {
+	grep -oE '\\n[ *] [0-9a-f]{7} [A-D]' "$tmp/out" | cut -c13- | tr '\n' ' '
+}
+# made <subjects>: whether the series starts with them now
+made() {
+	_n=$(echo "$1" | wc -w)
+	[ "$(git log --format=%s -n "$_n" | tr '\n' ' ')" = "$1" ]
+}
+
 move="{\"op\":\"move-commit\",\"commit\":\"$B\",\"onto\":\"$C\""
 one "$move}"
 has 1 "\"ask\":\"Move ${B%"${B#???????}"} \\\"B\\\" on top of"
@@ -45,11 +56,14 @@ has 1 '* '
 # the list ends with the commit it all sits on
 has 1 "\\n  ${A%"${A#???????}"} A\""
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "the question moved it"
+want=$(asked)
+[ "$want" = "D B C A " ] || fail "move preview: $want"
 # no: nothing changes
 printf '%s\n%s,"yes":false}\n' "$hello" "$move" | "$SERVE" >/dev/null 2>&1
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "no moved it"
 yes_to "$move"
 has 1 '"msg":"moved '
+made "$want" || fail "moved: $(git log --format=%s v0..HEAD) not $want"
 [ "$(git log --format=%s v0..HEAD | tr '\n' ' ')" = "D B C A " ] ||
 	fail "moved: $(git log --format=%s v0..HEAD)"
 carve undo --list | head -1 | grep -q 'move-commit' || fail "undo entry"
@@ -67,8 +81,11 @@ one "$drop}"
 has 1 '"ask":"Drop '
 has 1 '1 commit gets a new id, the series then:'
 has 1 '- '
+want=$(asked)
+[ "$want" = "D C " ] || fail "drop preview: $want"
 yes_to "$drop"
 has 1 '"msg":"dropped '
+made "$want" || fail "dropped: $(git log --format=%s v0..HEAD) not $want"
 [ -e B.c ] && fail "B.c stays"
 carve undo >/dev/null || fail undo
 [ "$(git rev-parse HEAD)" = "$here" ] || fail "undo: HEAD"

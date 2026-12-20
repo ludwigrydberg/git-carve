@@ -112,4 +112,47 @@ keys y
 wait_screen 'aborted'
 [ "$(git rev-parse HEAD)" = "$top" ] || fail "X: not as before"
 tui_quit
+
+# preview: the subjects the open question shows newest first, without
+# the dropped one
+preview() {
+	screen | awk 'f && /Esc/ { exit } f { print } /series then:/ { f = 1 }' |
+		grep -oE '[ *] [0-9a-f]{7} [A-Z]: [a-z]+' | cut -c11- | tr '\n' '|'
+}
+
+# the question shows the series the yes makes, for a move and a drop
+git reset -q --hard "$tip"
+tui_start
+wait_screen 'Commit HEAD (1)'
+tui_focus 'Series'
+step_keys gg j
+keys gp j j Enter
+wait_match '2 commits get new ids'
+want=$(preview)
+[ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want"
+keys Enter
+wait_match 'moved [0-9a-f]* "C: three"'
+[ "$(series_subjects)" = "$want" ] || fail "moved: $(series_subjects) not $want"
+step_keys gg j j
+keys gR
+wait_match 'Drop [0-9a-f]* "C: three"?'
+want=$(preview)
+[ "$want" = "B: two|A: one|" ] || fail "drop preview: $want"
+keys Enter
+wait_match 'dropped [0-9a-f]* "C: three"'
+[ "$(series_subjects)" = "$want" ] || fail "dropped: $(series_subjects) not $want"
+
+# a published commit is neither dropped nor a place to move to
+git tag pub HEAD~1
+step_keys F5 gg j j j
+keys gR
+wait_screen 'is published (pub): git carve does not rewrite it'
+step_keys Escape
+here=$(git rev-parse HEAD)
+step_keys gg j
+keys gp j j j Enter
+wait_screen 'is there already'
+[ "$(git rev-parse HEAD)" = "$here" ] || fail "published history rewritten"
+git tag -d pub >/dev/null
+tui_quit
 exit 0

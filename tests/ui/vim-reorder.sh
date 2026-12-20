@@ -37,6 +37,13 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 120 -y 40 -s t \
 trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
 wait_screen "Series: HEAD" 150
 
+# vpreview: the subjects the open question shows newest first, without
+# the dropped one
+vpreview() {
+	screen | awk 'f && /\(Y\)es/ { exit } f { print } /series then:/ { f = 1 }' |
+		grep -oE '[ *] [0-9a-f]{7} [A-Z]: [a-z]+' | cut -c11- | tr '\n' '|'
+}
+
 vim_focus series
 # the work tree row and marks are refused
 keys 1G gR
@@ -63,10 +70,11 @@ screen | grep -q 'is here\|here$' && fail "the marker stays: $(screen)"
 # C on top of A, after the question with the series as it will be
 keys 2G gp j j Enter
 wait_match 'on top of [0-9a-f]* "A: one"? 2 commits get new ids'
+want=$(vpreview)
+[ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want"
 keys y
 wait_match 'moved [0-9a-f]* "C: three" on top of'
-[ "$(series_subjects)" = "B: two|C: three|A: one|" ] ||
-	fail "moved: $(series_subjects)"
+[ "$(series_subjects)" = "$want" ] || fail "moved: $(series_subjects)"
 keys u
 wait_screen 'undid move-commit'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the move"
@@ -75,12 +83,26 @@ wait_screen 'undid move-commit'
 vim_focus series
 keys 3G gR
 wait_match 'Drop [0-9a-f]* "B: two"? 1 commit gets a new id'
+want=$(vpreview)
+[ "$want" = "C: three|A: one|" ] || fail "drop preview: $want"
 keys y
 wait_match 'dropped [0-9a-f]* "B: two"'
-[ "$(series_subjects)" = "C: three|A: one|" ] || fail "dropped: $(series_subjects)"
+[ "$(series_subjects)" = "$want" ] || fail "dropped: $(series_subjects)"
 keys u
 wait_screen 'undid drop-commit'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the drop"
+
+# a published commit is neither dropped nor a place to move to
+git tag pub HEAD~1
+keys F5
+vim_focus series
+keys 4G gR
+wait_screen 'is published (pub): git carve does not rewrite it'
+keys 2G gp j j j Enter
+wait_screen 'is there already'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "published history rewritten"
+git tag -d pub >/dev/null
+keys F5
 
 # a result wider than the screen is cut to a line, its keys kept: a line
 # that wraps asks for Enter, which took the next key. Debian loads no
