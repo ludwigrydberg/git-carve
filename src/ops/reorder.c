@@ -110,7 +110,7 @@ int reorder_plan(struct repo *r, const char *id, const char *onto,
 	}
 	rc = 0;
 out:
-	if (rc < 0)
+	if (rc)
 		reorder_release(p);
 	free(full);
 	free(dest);

@@ -28,7 +28,8 @@ struct reorder {
  * The plan to drop commit id (onto NULL) or move it on top of onto, a
  * commit of the series or the one below it. Returns 0, 2 for a move to
  * where it is, on top of itself or of the one below it (r->err says so),
- * and -1 when refused. Two gits and the series' one.
+ * and -1 when refused. Two gits and the series' one. Only a plan of 0
+ * needs reorder_release.
  */
 int reorder_plan(struct repo *r, const char *id, const char *onto,
 		 struct reorder *p);
