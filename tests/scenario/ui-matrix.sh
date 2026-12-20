@@ -86,7 +86,13 @@ while read -r o; do
 	cut -d ' ' -f2- "$tmp/opers" | grep -qxF "$o" || gap "no operation $o"
 done <"$tmp/row-effects"
 
-make -s -C "$top" print-check-tests | tr ' ' '\n' >"$tmp/check"
+# it prints only: the flags of the build stay, also when they differ from
+# those of the run (make check SANITIZE=1 runs the tests outside make), so
+# no make after it rebuilds what the other tests run
+flags=$(cat "$top/.build-flags")
+make -s -C "$top" print-check-tests CC=no-such-cc | tr ' ' '\n' >"$tmp/check"
+[ "$(cat "$top/.build-flags")" = "$flags" ] ||
+	fail "print-check-tests changed the build flags"
 awk -F ' [|] ' '{ print $1, $9 }' "$tmp/rows" >"$tmp/tests"
 while read -r id t; do
 	[ -f "$top/$t" ] || { gap "$id: no test $t"; continue; }
