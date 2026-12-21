@@ -46,11 +46,11 @@ pm_never() {
 }
 # pm_row <row>: the row of the list with the cursor
 pm_row() {
-	screen | grep -q -F "x>$1" || fail "the cursor is not on $1: $(screen)"
+	wait_screen "x>$1"
 }
 # pm_has <row>: a row of the list
 pm_has() {
-	screen | grep -q -F "$1" || fail "no row $1: $(screen)"
+	wait_screen "$1"
 }
 # pm_lacks <key>: no row of the list for it
 pm_lacks() {
