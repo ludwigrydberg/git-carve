@@ -513,12 +513,11 @@ def HelpKey(key: string): bool
     popup_close(help.id)
     win_gotoid(help.from)
     if name != ''
-      # as the key would, in the pane the help was asked in
-      var cmd = 'call ' .. keys.Call(name)
-      if help.pane == 's'
-        cmd = 'call carve#pane#SyncSeries() | ' .. cmd
-      endif
-      timer_start(0, (_) => execute(cmd))
+      # as the key would, in the pane the help was asked in, and refused
+      # while a commit is placed
+      var call = keys.Call(name)
+      var series = help.pane == 's'
+      timer_start(0, (_) => carve#actions#Gated(call, series))
     endif
   elseif key == "\<Esc>" || key == 'q' || key == "\<C-C>"
     popup_close(help.id)

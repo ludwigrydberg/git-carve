@@ -628,7 +628,8 @@ enddef
 # The timer's show, in the tab it was started in only: another tab (the
 # commit of D, or another view) is not this view's.
 def ShowLater(tab: number)
-  if tabpagenr() == tab && exists('t:carve')
+  # a timer from before gp shows no row of the series as it would be
+  if tabpagenr() == tab && exists('t:carve') && empty(state.S().place)
     ShowRow(line('.', Win('series')))
   endif
 enddef
@@ -636,7 +637,7 @@ enddef
 # The commit on the Series cursor row shown now, before a key acts on it:
 # the cursor may have moved since the timer last ran (3Gs).
 export def SyncSeries()
-  if Pane() != 'series'
+  if Pane() != 'series' || !empty(state.S().place)
     return
   endif
   timer_stop(series_timer)

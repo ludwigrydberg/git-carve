@@ -272,7 +272,8 @@ move-commit		gp	Series: the commit moves through the Series
 				window in the order it would have, j and k
 				swap it with its neighbours, gg and G take
 				it to the ends, <CR> asks about the order
-				shown and <Esc> gives up
+				shown and <Esc> gives up; no other key acts
+				meanwhile
 absorb			ga	move every unstaged change block into the
 				commit that last touched its lines, a plan
 				first

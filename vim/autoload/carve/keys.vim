@@ -82,12 +82,15 @@ export def Install(p: string)
     if stridx(panes, p) < 0
       continue
     endif
-    # in Series a key acts on the commit of the cursor row
-    var first = p == 's' ? 'call carve#pane#SyncSeries() \| ' : ''
+    # in Series a key acts on the commit of the cursor row, and while a
+    # commit is placed no key but its own acts (carve#actions#Gated)
+    var series = p == 's' ? 'v:true' : 'v:false'
     for k in KeysOf(name, ks)
-      execute 'nnoremap <buffer> <silent> <nowait> ' .. k .. ' <Cmd>' .. first .. 'call ' .. ncall .. '<CR>'
+      execute 'nnoremap <buffer> <silent> <nowait> ' .. k
+        .. ' <Cmd>call carve#actions#Gated(' .. string(ncall) .. ', ' .. series .. ')<CR>'
       if xcall != ''
-        execute 'xnoremap <buffer> <silent> <nowait> ' .. k .. ' <Cmd>call ' .. xcall .. '<CR>'
+        execute 'xnoremap <buffer> <silent> <nowait> ' .. k
+          .. ' <Cmd>call carve#actions#Gated(' .. string(xcall) .. ', v:false)<CR>'
       endif
     endfor
   endfor

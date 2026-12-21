@@ -86,6 +86,11 @@ for size in 80x24 120x40; do
 		fail "$size: C not four columns in: $(screen | head -n 6)"
 	[ "$(rr_col "A: one")" = "$(rr_col "B: two")" ] ||
 		fail "$size: A and B not in one column"
+	# while placing gR and gp again do nothing, in no other order
+	keys g R g p
+	wait_idle
+	screen | grep -q 'Drop' && fail "$size: gR asked while placing"
+	rr_rows_are "B: two|>C: three|A: one|"
 	# the bottom stops it, and the divider stays below
 	keys j j
 	rr_rows_are "B: two|A: one|>C: three|"

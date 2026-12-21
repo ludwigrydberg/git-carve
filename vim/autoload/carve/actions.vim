@@ -1199,6 +1199,10 @@ enddef
 # The commit on the Series cursor row, '' on another row.
 def SeriesCommit(): string
   var st = state.S()
+  # the rows show the series as it would be while a commit is placed
+  if !empty(st.place)
+    return ''
+  endif
   var ids = model.SeriesIds(st.series)
   var n = line('.')
   var id = n >= 1 && n <= len(ids) ? ids[n - 1] : ''
@@ -1592,6 +1596,29 @@ enddef
 
 const PLACE_KEYS = ['j', 'k', '<Down>', '<Up>', 'gg', 'G', '<CR>', '<Esc>']
 
+# While a commit is placed (gp) only its keys act. Every other carve key
+# is refused here before it reads a row (keys.vim), for the rows show the
+# series as it would be and not as it is. True when it refused.
+export def Placing(): bool
+  if empty(state.S().place)
+    return false
+  endif
+  state.Say('moving a commit: j/k Move   Enter Preview   Esc Cancel')
+  return true
+enddef
+
+# What a carve key calls (keys.vim), unless a commit is placed: in
+# Series on the commit of the cursor row.
+export def Gated(call: string, series: bool)
+  if Placing()
+    return
+  endif
+  if series
+    pane.SyncSeries()
+  endif
+  execute 'call ' .. call
+enddef
+
 # gp: the commit moves through the Series window, each commit once in the
 # order it would have. j and k swap it with its neighbours, gg and G take
 # it to the ends, Enter asks about the order shown and Esc gives up. The
@@ -1599,6 +1626,10 @@ const PLACE_KEYS = ['j', 'k', '<Down>', '<Up>', 'gg', 'G', '<CR>', '<Esc>']
 # pane alone. The mappings of the keys before and the view come back
 # after.
 export def MoveCommit()
+  # never twice, which would keep the keys of the first as the user's
+  if !empty(state.S().place)
+    return
+  endif
   var id = WholeCommit('move-commit')
   if id == ''
     return

@@ -139,6 +139,43 @@ wait_screen 'nothing moved'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "back moved"
 [ "$(carve undo --list 2>&1)" = "$undo" ] || fail "an undo entry for nothing"
 
+# while a commit is placed only its keys act: gR, the list after g and
+# gp again neither drop nor move another commit, and Esc gives back the
+# order, the cursor, a buffer mapping of the user and the repository
+vr_state() { git rev-parse HEAD; git write-tree; git status --porcelain; carve undo --list 2>&1; }
+state=$(vr_state)
+keys ":nnoremap <buffer> G <Cmd>echo 'my G'<CR>" Enter
+vr_map="maparg('G', 'n', 0, 1)->filter({k -> index(['rhs', 'buffer', 'noremap', 'silent', 'nowait', 'expr'], k) >= 0})"
+mine=$(vr_eval "$vr_map")
+keys ":2" Enter gp j
+vr_rows_are "B: two|>C: three|A: one|"
+keys gR
+wait_screen 'moving a commit: j/k Move   Enter Preview   Esc Cancel'
+screen | grep -q 'Drop' && fail "gR asked while placing: $(screen)"
+vr_rows_are "B: two|>C: three|A: one|"
+keys g '?'
+wait_screen 'Keys in the'
+keys R
+wait_screen 'moving a commit'
+screen | grep -q 'Drop' && fail "the list dropped while placing: $(screen)"
+keys gp
+wait_screen 'moving a commit'
+vr_rows_are "B: two|>C: three|A: one|"
+keys Escape
+wait_screen 'nothing moved'
+vr_rows_are "C: three|B: two|A: one|"
+[ "$(vr_state)" = "$state" ] || fail "placing changed the repository"
+[ "$(vr_eval "$vr_map")" = "$mine" ] ||
+	fail "G not the user's again: $(vr_eval "$vr_map") not $mine"
+[ "$(vr_eval "maparg('j', 'n') .. maparg('k', 'n')")" = "''" ] ||
+	fail "a key of placing stays"
+[ "$(vr_eval "line('.')")" = 2 ] || fail "the cursor moved"
+# j moves the cursor again, without an error
+keys j
+wait_screen "Series: ~1"
+screen | grep -q 'E716' && fail "an error after placing: $(screen)"
+keys ":nunmap <buffer> G" Enter
+
 # only y approves: Enter twice declines, sent together and one at a
 # time, as n N and Esc do, and other keys wait on and reach no window
 keys 2G gp j Enter Enter
@@ -255,7 +292,7 @@ tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 120 -y 40 -s t \
 	"LC_ALL=en_US.UTF-8 TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
 	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
 	--cmd 'set ttimeout ttimeoutlen=50 encoding=utf-8' \
-	--cmd 'let g:carve_keys = {\"move-commit\": \"gP\"}' \
+	--cmd 'let g:carve_keys = {\"move-commit\": \"gP\", \"drop-commit\": \"gX\"}' \
 	-c 'runtime plugin/carve.vim' -c Carve" ||
 	fail "tmux new-session"
 wait_screen "Series: HEAD" 150
@@ -263,6 +300,11 @@ vim_focus series
 keys 2G gP j
 vr_rows_are "B: two|>C: three|A: one|"
 wait_screen "Series — Move commit  2/3"
+# the rebound drop is refused too
+keys gX
+wait_screen 'moving a commit'
+screen | grep -q 'Drop' && fail "gX asked while placing: $(screen)"
+vr_rows_are "B: two|>C: three|A: one|"
 screen | grep -q '^ ─────────▶ [0-9a-f]\{7\} C: three' ||
 	fail "no arrow of lines: $(screen | head -n 6)"
 keys Enter

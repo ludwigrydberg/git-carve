@@ -48,17 +48,21 @@ tui_quit
 
 command -v vim >/dev/null 2>&1 || exit 0
 vim -Nu NONE -es -c 'if !has("vim9script") | cquit | endif' -c qa || exit 0
-stopped
 plugin=$(cd "$TESTS_DIR/../vim" && pwd)
-tmux_sock
-tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 160 -y 40 -s t \
-	"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
-	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
-	-c 'runtime plugin/carve.vim' -c Carve" ||
-	fail "tmux new-session"
-trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
-wait_screen 'MOVE' 150
-vim_focus series
+vim_moving() {
+	tmux_sock
+	tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 160 -y 40 -s t \
+		"LC_ALL=C TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
+		--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+		-c 'runtime plugin/carve.vim' -c Carve" ||
+		fail "tmux new-session"
+	trap 'tmux -L "$TMUX_SOCK" kill-server 2>/dev/null; cleanup_tmp' EXIT
+	wait_screen 'MOVE' 150
+	vim_focus series
+}
+
+stopped
+vim_moving
 keys Z Z
 wait_screen 'ZZ then y keeps it'
 keys Z Z
@@ -66,3 +70,20 @@ wait_screen 'keep HEAD as you resolved it'
 keys y
 wait_screen 'fewer commits'
 wait_screen 'u takes the move back'
+
+# Finish chosen in the help list says the same after its question
+tmux -L "$TMUX_SOCK" kill-server 2>/dev/null
+stopped
+vim_moving
+keys Z Z
+wait_screen 'ZZ then y keeps it'
+keys '?'
+wait_screen 'Keys in the'
+keys / finish
+wait_screen '/finish_'
+keys Enter
+wait_screen 'keep HEAD as you resolved it'
+keys y
+wait_screen 'fewer commits'
+wait_screen 'u takes the move back'
+exit 0
