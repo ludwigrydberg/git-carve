@@ -26,7 +26,7 @@ discard-file 1785604
 ignore 816950
 remove 1677881
 commit 1123999
-commit-amend 608255
+commit-amend 627605
 fixup 1148604
 squash-plan 449952
 squash 944605
@@ -57,7 +57,7 @@ conflicts 396632
 resolve 1556269
 continue 1725426
 resolve-2 1557846
-continue-2 1237566
+continue-2 1275421
 continue-keep 986878
 fixup-to-conflict2 2373668
 abort 1158971
