@@ -16,7 +16,7 @@ tui_start
 wait_screen "M f.c"
 tui_focus "Unstaged:"
 keys : n3 Enter d
-wait_screen "Discard 1 changed line from the work tree? (u undoes it) [y/N]"
+wait_screen "Discard 1 changed line from the work tree? (u undoes it)"
 keys n
 wait_screen "not discarded"
 [ "$(git hash-object f.c)" = "$orig" ] || fail "n discarded"

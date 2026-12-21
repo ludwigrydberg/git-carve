@@ -162,8 +162,8 @@ keys t
 wait_screen "Move all changes of f.c into which commit?"
 keys j Enter
 wait_screen 'new id'
-screen | tail -n 1 | grep -q '^Move all changes of f.c into [0-9a-f]*' ||
-	fail "question: $(screen | tail -n 1)"
+dialog_text | grep -q '^Move all changes of f.c into [0-9a-f]*' ||
+	fail "question: $(dialog_text)"
 keys y
 wait_screen 'moved all changes of f.c into "C1: base"'
 [ "$(git show HEAD~1:f.c)" = "$(printf 'f1 x\nf2')" ] ||

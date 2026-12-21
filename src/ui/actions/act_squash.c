@@ -4,6 +4,7 @@
  * cursor, squashed into an older commit picked from a list (gs).
  */
 #include "ui/actions/act_squash.h"
+#include "ui/actions/confirm.h"
 #include "ops/trailer.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
@@ -23,6 +24,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+/* The message of a squash, chosen after its yes. Enter gives it up. */
+#define SQUASH_CHOICE "Which message does the squashed commit get?"
+#define SQUASH_CHOICE_KEYS                                     \
+	"e Edit combined message    k Keep target message    " \
+	"Esc Cancel squash"
+#define SQUASH_CHOICE_SHORT "e edit   k keep   Esc cancel"
 
 /* The commit of the Series pane's cursor row, NULL on the work tree. */
 static const char *cursor_commit(void)
@@ -194,13 +202,15 @@ void act_squash_into(void)
 		msg_repo_err();
 		goto out;
 	}
-	yes = confirm_or_cancel(ASK_SQUASH_MESSAGE " [y/N, Esc gives up] ");
-	if (yes < 0) {
+	/* a choice after the yes, which goes on with either message */
+	yes = ask_choice(SQUASH_CHOICE, "ekEK", SQUASH_CHOICE_KEYS,
+			 SQUASH_CHOICE_SHORT);
+	if (!yes) {
 		set_msg(false, "not squashed");
 		squash_plan_release(&p);
 		goto out;
 	}
-	if (yes) {
+	if (yes == 'e' || yes == 'E') {
 		if (edit_message(&p, &msg)) {
 			squash_plan_release(&p);
 			goto out;

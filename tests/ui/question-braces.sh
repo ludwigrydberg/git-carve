@@ -30,7 +30,7 @@ for size in 80x24 120x40; do
 	keys 4
 	wait_screen "M {undo}.c"
 	keys d
-	wait_screen "Discard all unstaged changes of {undo}.c? (u undoes it) [y/N]"
+	wait_screen "Discard all unstaged changes of {undo}.c? (u undoes it)"
 	keys n
 	wait_screen "not discarded"
 	tui_quit

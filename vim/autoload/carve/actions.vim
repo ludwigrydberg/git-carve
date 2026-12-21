@@ -101,13 +101,14 @@ enddef
 def Answered(req: dict<any>): dict<any>
   var a = state.Quiet(req)
   while !a.ok && has_key(a, 'ask')
-    var yes = edit.Ask(Question(a.ask))
     if has_key(a, 'again')
-      if !yes
-        return {ok: false, said: get(a, 'declined', '')}
+      # a question before the request: the dialog, only y says yes
+      var yes = edit.Confirm(OpTitle(req.op), Question(a.ask))
+      if yes <= 0
+        return {ok: false, said: yes < 0 ? edit.SMALL : get(a, 'declined', '')}
       endif
       a = state.Quiet(extend(copy(req), a.again))
-    elseif yes
+    elseif edit.Ask(Question(a.ask))
       return {ok: false, said: get(a, 'kept', '')}
     else
       var n = state.Quiet(get(a, 'no', {}))
@@ -115,6 +116,12 @@ def Answered(req: dict<any>): dict<any>
     endif
   endwhile
   return a
+enddef
+
+# The title of the dialog of a request: its op as words.
+def OpTitle(op: string): string
+  var t = substitute(op, '-', ' ', 'g')
+  return toupper(t[0]) .. t[1 :]
 enddef
 
 def Pane(): string
@@ -1254,11 +1261,11 @@ export def SquashInto()
   edit.Pick(title, rows, 1, (k) => SquashIntoTarget(older[k - 1].id, ids))
 enddef
 
-# The question comes with the plan from git-carve-serve, as the TUI asks
-# it. No squashes too, with the target's message, so it is not one of
-# the questions Answered asks. Esc gives up. Yes puts all the messages in
-# the Message pane, with the commit squashed into shown, where :w
-# squashes and Esc gives up.
+# The rewrite question first, as the TUI asks it, then the choice of the
+# message, which is not one of the questions Answered asks. k squashes
+# with the target's message. e puts all the messages in the Message
+# pane, with the commit squashed into shown, where :w squashes and Esc
+# gives up. Esc or Enter at the choice gives up.
 def SquashIntoTarget(target: string, ids: list<string>)
   var st = state.S()
   if !MessageFree()
@@ -1269,12 +1276,36 @@ def SquashIntoTarget(target: string, ids: list<string>)
   if !plan.ok
     return
   endif
-  var yes = edit.Choose(plan.question)
-  if yes < 0
-    state.Say('not squashed')
+  # the yes the server asks for, sent again with either message
+  var a = state.Quiet(req)
+  while !a.ok && has_key(a, 'ask') && has_key(a, 'again')
+    var yes = edit.Confirm('Squash into', Question(a.ask))
+    if yes <= 0
+      state.Say(yes < 0 ? edit.SMALL : get(a, 'declined', 'nothing rewritten'))
+      return
+    endif
+    req = extend(copy(req), a.again)
+    a = {ok: false, approved: true}
+  endwhile
+  if a.ok || !get(a, 'approved', false)
+    # done without a question, or refused: what the server said
+    pane.Refresh()
+    redraw
+    if a.ok
+      state.Say(get(a, 'msg', ''))
+    else
+      Err(get(a, 'err', 'failed'))
+    endif
     return
   endif
-  if yes == 0
+  var choice = edit.Choice('Squash into', 'Which message does the squashed commit get?',
+    ['e', 'k', 'E', 'K'], 'e Edit combined message    k Keep target message    Esc Cancel squash',
+    'e edit   k keep   Esc cancel')
+  if choice == '' || choice == 'small'
+    state.Say(choice == 'small' ? edit.SMALL : 'not squashed')
+    return
+  endif
+  if choice ==? 'k'
     if Run([req])
       st.smarks = {}
       pane.DrawSeries()
@@ -1369,8 +1400,14 @@ export def Absorb()
   endif
   if plan.moves == 0
     state.Say(trim(plan.plan) != '' ? trim(plan.plan) : 'nothing to absorb')
-  elseif edit.Ask(trim(plan.plan) .. "\n\nMove them? (u undoes it)")
-    Run([{op: 'absorb'}])
+  else
+    var yes = edit.Confirm('Absorb', Question('Move them? ({undo} undoes it)')
+      .. "\n\n" .. trim(plan.plan))
+    if yes > 0
+      Run([{op: 'absorb'}])
+    else
+      state.Say(yes < 0 ? edit.SMALL : 'not absorbed')
+    endif
   endif
 enddef
 

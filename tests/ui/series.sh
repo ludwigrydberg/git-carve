@@ -75,8 +75,8 @@ keys Enter
 wait_screen 'new ids'
 # the commit is past the rows loaded in the Series pane: git says its
 # subject and how many commits get new ids
-screen | tail -n 1 | grep -q '^Move 2 lines of a.c into [0-9a-f]* "C2: add a and b"? 4 commits get new ids \[y/N\]' ||
-	fail "question: $(screen | tail -n 1)"
+dialog_text | grep -q '^Move 2 lines of a.c into [0-9a-f]* "C2: add a and b"? 4 commits get new ids$' ||
+	fail "question: $(dialog_text)"
 keys y
 wait_screen 'moved 2 lines of a.c into "C2: add a and b"'
 git show HEAD~3:a.c | grep -q '^return;$' || fail "fix not in C2a"

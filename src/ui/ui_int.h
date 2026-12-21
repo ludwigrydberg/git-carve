@@ -367,6 +367,8 @@ struct ui {
 	 * have changed the repository while it was open
 	 */
 	bool declined;
+	/* a question given up as the screen could not hold it (confirm.h) */
+	bool dialog_small;
 	/* the screen's repository for the action's question (guard.h) */
 	struct {
 		bool armed, refused, branch_known;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The Series pane, showing its commits and changing them. */
 #include "ui/actions/act_series.h"
+#include "ui/actions/confirm.h"
 #include "ops/ask.h"
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"
@@ -196,7 +197,7 @@ static void run_move(const struct move_req *req, bool editor, struct dpane *dp)
 	if (rc == 1) {
 		reload();
 		draw();
-		if (confirm(ASK_MOVE_CONFLICT " [y/N] ")) {
+		if (ask_line(ASK_MOVE_CONFLICT " [y/N] ")) {
 			set_msg(true, MOVE_CONFLICT_KEPT);
 		} else if (move_abort(ui.r)) {
 			msg_repo_err();

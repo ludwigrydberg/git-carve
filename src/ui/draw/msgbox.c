@@ -10,11 +10,6 @@
 #include <string.h>
 #include <wchar.h>
 
-struct wrapped {
-	char **v;
-	size_t n, alloc;
-};
-
 static void wrap_push(struct wrapped *w, const char *s, size_t len)
 {
 	ALLOC_GROW(w->v, w->n + 1, w->alloc);
@@ -61,7 +56,6 @@ static void wrap_para(struct wrapped *w, const char *s, size_t len, int cols)
 static void wrap_msg(struct wrapped *w, const char *msg, int cols)
 {
 	const char *semi = strstr(msg, "; ");
-	const char *p = msg;
 
 	if (semi && !strchr(msg, '\n')) {
 		wrap_para(w, msg, (size_t)(semi - msg), cols);
@@ -69,17 +63,22 @@ static void wrap_msg(struct wrapped *w, const char *msg, int cols)
 		wrap_para(w, semi + 2, strlen(semi + 2), cols);
 		return;
 	}
-	while (*p) {
-		size_t len = strcspn(p, "\n");
+	wrap_text(w, msg, cols);
+}
 
-		wrap_para(w, p, len, cols);
-		p += len;
-		if (*p)
-			p++;
+void wrap_text(struct wrapped *w, const char *s, int cols)
+{
+	while (*s) {
+		size_t len = strcspn(s, "\n");
+
+		wrap_para(w, s, len, cols);
+		s += len;
+		if (*s)
+			s++;
 	}
 }
 
-static void wrapped_free(struct wrapped *w)
+void wrapped_free(struct wrapped *w)
 {
 	size_t i;
 

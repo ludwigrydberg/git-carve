@@ -118,7 +118,12 @@ none.
 
 The TUI's prompts are Vim's own here: a commit to move lines into is a
 menu, the lines of a commit to edit are a buffer that :w applies, every
-message is written in the Message pane, and questions are |confirm()|. The
+message is written in the Message pane, and a question before a
+rewrite or a loss of work opens in a framed popup as in the TUI: only y
+or Y says yes, n, N, <Esc> and <CR> say no, j, k and the page keys
+scroll its preview and other keys wait on. <CR> no longer approves a
+preview, as it did before 1.6. The question after a move that conflicts
+is |confirm()|. The
 lines of a commit are edited one file at a time, in a buffer. The
 server asks what the TUI asks, with its words (before a split, gi, Enter
 on more than 100 files, O and T on a whole file, t during a split, u when
@@ -254,9 +259,10 @@ trailers		gT	a trailer from a menu for the commit shown,
 				block in the order of carve.trailerOrder
 squash-into		gs	Series: the marked commits (or the one under
 				the cursor) into an older commit chosen in a
-				menu, its message kept or all of them edited
-				in the Message pane, where :w squashes and
-				<Esc> gives up
+				menu, after the yes to the rewrite k keeps
+				its message and e edits all of them in the
+				Message pane, where :w squashes and <Esc>
+				gives up
 drop-commit		gR	Series: the commit under the cursor out of
 				the series, its changes out of the work tree
 				too, after a question that shows the series

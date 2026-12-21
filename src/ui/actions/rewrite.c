@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The question before a rewrite of commits, with what it rewrites. */
 #include "ui/actions/rewrite.h"
+#include "ui/actions/confirm.h"
 #include "base/carvelock.h"
 #include "base/catfile.h"
 #include "ui/ui_int.h"
@@ -27,11 +28,11 @@ static long commit_index(const char *id)
  * The answer to q, asked about the series on the screen: 1 yes, 0 no,
  * -1 a yes refused with the message, as HEAD, its branch or the index
  * changed while q was open (guard.h). With rows, q heads a list of them
- * that can be scrolled, and Enter says yes.
+ * that can be scrolled.
  */
 static int ask_for_head(struct strbuf *q, const struct argv *rows)
 {
-	bool yes = rows ? confirm_list(q->buf, rows->v, rows->n, "yes", NULL) :
+	bool yes = rows ? confirm_list(q->buf, rows->v, rows->n, NULL) :
 			  ask_yes(q);
 
 	return yes ? 1 : ui.guard.refused ? -1 : 0;
@@ -149,9 +150,9 @@ static void split_rows(struct strbuf *q, struct argv *rows)
 
 bool ask_rewrite_w(const struct rewrite *w)
 {
-	struct strbuf q = STRBUF_INIT, fit = STRBUF_INIT, t = STRBUF_INIT;
 	const char *subjs[REWRITE_NAMED] = { NULL };
 	long count = sv_rewritten(w), k;
+	struct strbuf q = STRBUF_INIT;
 	struct argv rows = ARGV_INIT;
 	size_t i;
 	int yes;
@@ -174,21 +175,13 @@ bool ask_rewrite_w(const struct rewrite *w)
 		/* git's rows of the commits, under the question */
 		split_rows(&q, &rows);
 	}
-	/*
-	 * too many to name, or subjects that leave the answer keys no
-	 * room: the count, over a list of the commits where they are loaded
-	 */
-	sb_addf(&t, "%s [y/N] ", q.buf);
-	if (!rows.n && w->n > 1 &&
-	    (w->n > REWRITE_NAMED ||
-	     !fit_question(t.buf, COLS, QUESTION_LINES, &fit))) {
+	/* too many to name: the count, over a list of the commits */
+	if (!rows.n && w->n > REWRITE_NAMED) {
 		sb_reset(&q);
 		ask_rewrite_text(w->what, w->ids, NULL, w->n, count, &q);
 		if (count > 0)
 			rewrite_rows(w, count, &rows);
 	}
-	sb_release(&t);
-	sb_release(&fit);
 	yes = ask_for_head(&q, rows.n ? &rows : NULL);
 	argv_clear(&rows);
 	sb_release(&q);

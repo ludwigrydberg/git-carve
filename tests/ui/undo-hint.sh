@@ -61,7 +61,7 @@ keys Escape
 wait_gone "key: close"
 screen | grep -q 'U: undo' && fail "stopped: $(screen | tail -n 2)"
 keys X
-wait_screen "[y/N]"
+wait_screen "y Confirm"
 keys y
 wait_gone "X: abort"
 tui_quit

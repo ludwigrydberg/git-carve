@@ -24,7 +24,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum ov_mode { OV_PICK, OV_VIEW, OV_CONFIRM };
+enum ov_mode { OV_PICK, OV_VIEW };
 
 /* Read a line at the bottom of the screen. Returns false on Esc. */
 bool prompt(const char *question, char *buf, size_t sz)
@@ -115,8 +115,8 @@ struct ov_hook {
 };
 
 static long list_overlay(const char *title, char *const *lines, size_t n,
-			 size_t cur, enum ov_mode mode, const char *verb,
-			 line_paint_fn paint, const struct ov_hook *hook);
+			 size_t cur, enum ov_mode mode, line_paint_fn paint,
+			 const struct ov_hook *hook);
 
 /* A hook of key, with foot in the footer, that runs fn. */
 static struct ov_hook hook_of(int key, const char *foot,
@@ -138,8 +138,7 @@ static long picked(long k)
 long pick_list(const char *title, char *const *lines, size_t n, size_t cur,
 	       line_paint_fn paint)
 {
-	return picked(
-		list_overlay(title, lines, n, cur, OV_PICK, NULL, paint, NULL));
+	return picked(list_overlay(title, lines, n, cur, OV_PICK, paint, NULL));
 }
 
 long pick_keyed(const char *title, const char *foot, char *const *lines,
@@ -149,7 +148,7 @@ long pick_keyed(const char *title, const char *foot, char *const *lines,
 	struct ov_hook hook = hook_of(INT_MIN, foot, NULL);
 
 	hook.row_keys = keys;
-	return list_overlay(title, lines, n, 0, OV_PICK, NULL, NULL, &hook);
+	return list_overlay(title, lines, n, 0, OV_PICK, NULL, &hook);
 }
 
 /*
@@ -233,8 +232,7 @@ long pick_filtered(const char *title, char *const *lines, size_t n,
 		sb_adds(&t, title);
 		if (*filter)
 			sb_addf(&t, " (filter: %s)", filter);
-		k = list_overlay(t.buf, shown, m, 0, OV_PICK, NULL, NULL,
-				 &hook);
+		k = list_overlay(t.buf, shown, m, 0, OV_PICK, NULL, &hook);
 	} while (k == OV_AGAIN);
 	k = picked(k >= 0 && (size_t)k < m ? (long)at[k] : -1);
 	free(shown);
@@ -250,18 +248,7 @@ long pick_filtered(const char *title, char *const *lines, size_t n,
 void view_lines_paint(const char *title, char *const *lines, size_t n,
 		      line_paint_fn paint)
 {
-	list_overlay(title, lines, n, 0, OV_VIEW, NULL, paint, NULL);
-}
-
-/*
- * A question over lines to read. Enter answers yes, as the footer says
- * with "Enter: verb", and Esc no. The movement keys scroll.
- */
-bool confirm_list(const char *title, char *const *lines, size_t n,
-		  const char *verb, line_paint_fn paint)
-{
-	return guard_yes(list_overlay(title, lines, n, 0, OV_CONFIRM, verb,
-				      paint, NULL) == 0);
+	list_overlay(title, lines, n, 0, OV_VIEW, paint, NULL);
 }
 
 /*
@@ -349,20 +336,14 @@ static void open_note(const struct ov_hook *hook, char *note, size_t sz)
  * do. shown is "lines 3-20 of 40" when not all lines fit, else "".
  */
 static void list_foot(char *foot, size_t sz, enum ov_mode mode,
-		      const char *verb, const char *shown, const char *note,
+		      const char *shown, const char *note,
 		      const struct ov_hook *hook)
 {
 	const char *zoom = ui.lay.ov_zoom ? "smaller" : "full screen";
 	char zoom_key[32];
 
 	zoom_key_name(zoom_key, sizeof(zoom_key));
-	if (mode == OV_CONFIRM && *shown)
-		snprintf(foot, sz,
-			 "Enter: %s  Esc: cancel  up/down: scroll (%s)", verb,
-			 shown);
-	else if (mode == OV_CONFIRM)
-		snprintf(foot, sz, "Enter: %s  Esc: cancel", verb);
-	else if (mode == OV_VIEW && *shown)
+	if (mode == OV_VIEW && *shown)
 		snprintf(foot, sz,
 			 "PgUp/PgDn: scroll (%s)  %s: %s  other keys: close",
 			 shown, zoom_key, zoom);
@@ -379,8 +360,8 @@ static void list_foot(char *foot, size_t sz, enum ov_mode mode,
 }
 
 static long list_overlay(const char *title, char *const *lines, size_t n,
-			 size_t cur, enum ov_mode mode, const char *verb,
-			 line_paint_fn paint, const struct ov_hook *hook)
+			 size_t cur, enum ov_mode mode, line_paint_fn paint,
+			 const struct ov_hook *hook)
 {
 	bool viewer = mode != OV_PICK; /* without a cursor the lines scroll */
 	char foot[200], note[160] = "", shown[64];
@@ -450,7 +431,7 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 				 top + 1, top + (size_t)rows, n);
 		else
 			*shown = '\0';
-		list_foot(foot, sizeof(foot), mode, verb, shown, note, hook);
+		list_foot(foot, sizeof(foot), mode, shown, note, hook);
 		puts_at(y0 + h - 2, x0 + 2, w - 4, foot);
 		draw_frame(y0, x0, h, w);
 		attroff(A_BOLD);
@@ -486,7 +467,7 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 			if (run_hook(hook, &cur, n, note, sizeof(note)))
 				return OV_AGAIN;
 		} else if (c == '\n' || c == '\r' || c == KEY_ENTER) {
-			return mode == OV_CONFIRM ? 0 : (long)cur;
+			return (long)cur;
 		}
 	}
 }
@@ -620,7 +601,7 @@ static char *pick_listed(const char *title, char *const *ids,
 	/* on the commit the lines come from, where blame names one */
 	if (blame && !sel && blame_start(&bp, &k, first, sizeof(first)))
 		hook.note = first;
-	k = picked(list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL, NULL,
+	k = picked(list_overlay(title, lines, n, (size_t)k, OV_PICK, NULL,
 				blame ? &hook : NULL));
 	return k >= 0 && (size_t)k < n ? xstrdup(ids[k]) : NULL;
 }

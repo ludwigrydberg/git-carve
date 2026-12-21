@@ -59,7 +59,7 @@ close_box
 keys k k
 wait_screen "Commit ~1"
 keys gt
-wait_screen 'drv: not signed"? 2 commits get new ids [y/N]'
+wait_screen 'drv: not signed"? 2 commits get new ids'
 keys n
 wait_screen "nothing rewritten"
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "n rewrote"
@@ -102,7 +102,7 @@ screen | grep -q -E '^x.!HEAD +[0-9a-f]+ drv: plain' ||
 # gt on HEAD asks too, as it is not an amend
 plain=$(git rev-parse HEAD)
 keys gt
-wait_screen 'drv: plain"? 1 commit gets a new id [y/N]'
+wait_screen 'drv: plain"? 1 commit gets a new id'
 keys n
 wait_screen "nothing rewritten"
 [ "$(git rev-parse HEAD)" = "$plain" ] || fail "gt on HEAD without a yes"

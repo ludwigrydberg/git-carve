@@ -5,6 +5,7 @@
  * question with the series as it will be, and the rewrite.
  */
 #include "ui/actions/act_reorder.h"
+#include "ui/actions/confirm.h"
 #include "ops/ask.h"
 #include "ops/reorder.h"
 #include "ops/series.h"
@@ -96,7 +97,7 @@ static void run_reorder(const char *id, const char *onto)
 	}
 	if (nl)
 		*nl = '\0';
-	if (!confirm_list(q.buf, rows.v, rows.n, "yes", NULL)) {
+	if (!confirm_list(q.buf, rows.v, rows.n, NULL)) {
 		if (!ui.guard.refused)
 			set_msg(false,
 				p.drop ? "not dropped" : "nothing moved");

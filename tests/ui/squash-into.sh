@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: MIT
 # Squash into from the Series pane. m marks commits (+ on the row), Esc
 # clears the marks, and gs squashes the marked commits into an older one
-# chosen from a list that starts on the commit below them. n to the
-# question keeps the message of that commit, y edits all of them in the
-# editor, Esc gives up. With nothing marked gs takes the commit under the cursor. u
-# undoes it, and the tip keeps its tree.
+# chosen from a list that starts on the commit below them. After the yes
+# a choice of the message: k keeps the message of that commit, e edits
+# all of them in the editor, Esc and Enter give up, and no other key
+# answers it. With nothing marked gs takes the commit under the cursor.
+# u undoes it, and the tip keeps its tree.
 # matrix: M38
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
@@ -55,8 +56,12 @@ screen | grep -q -E 'x {9}x>  ~3 +[0-9a-f]+ A: one' || fail "A: $(screen)"
 screen | grep -q -E 'x {9}x.  ~1 ' && fail "C listed: $(screen)"
 keys Enter
 answer_rewrite
-wait_screen 'Edit all the messages together?'
-keys n
+wait_screen 'e Edit combined message    k Keep target message    Esc Cancel squash'
+# not a yes or a no here: it waits on
+keys n y
+wait_idle
+screen | grep -q 'k Keep target message' || fail "n or y answered the choice"
+keys k
 wait_screen 'squashed 2 commits into'
 [ "$(series_subjects)" = "C: three|A: one|" ] || fail "into A: $(series_subjects)"
 [ "$(tree_of HEAD)" = "$tree" ] || fail "into A: the tip changed"
@@ -72,10 +77,33 @@ keys gs
 wait_screen 'Squash 1 commit into which commit?'
 keys Enter
 answer_rewrite
-wait_screen 'Edit all the messages together?'
+wait_screen 'e Edit combined message    k Keep target message    Esc Cancel squash'
 keys Escape
 wait_screen 'not squashed'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc squashed: $(series_subjects)"
+# Enter gives it up too
+tui_focus 'Series'
+step_keys gg j
+keys gs
+wait_screen 'Squash 1 commit into which commit?'
+keys Enter
+answer_rewrite
+wait_screen 'k Keep target message'
+keys Enter
+wait_gone 'k Keep target message'
+wait_screen 'not squashed'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "Enter squashed: $(series_subjects)"
+# a no to the rewrite asks nothing more
+tui_focus 'Series'
+step_keys gg j
+keys gs
+wait_screen 'Squash 1 commit into which commit?'
+keys Enter
+wait_screen 'new id'
+keys n
+wait_screen 'nothing rewritten'
+screen | grep -q 'Keep target message' && fail "a choice after a no"
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "n squashed: $(series_subjects)"
 
 # nothing marked: the cursor's D, into C below it, both messages edited
 tui_focus 'Series'
@@ -84,8 +112,8 @@ keys gs
 wait_screen 'Squash 1 commit into which commit?'
 keys Enter
 answer_rewrite
-wait_screen 'Edit all the messages together?'
-keys y
+wait_screen 'e Edit combined message    k Keep target message    Esc Cancel squash'
+keys e
 wait_screen 'squashed 1 commit into'
 [ "$(series_subjects)" = "C and D|B: two|A: one|" ] || fail "into C: $(series_subjects)"
 [ "$(tree_of HEAD)" = "$tree" ] || fail "into C: the tip changed"

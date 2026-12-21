@@ -46,7 +46,7 @@ for setup in default skiphash; do
 	keys 3 t
 	wait_screen "which commit?"
 	keys Enter
-	wait_screen "y/N"
+	wait_screen "y Confirm"
 	echo unrelated >unrelated
 	git add unrelated
 	staged=$(git write-tree)
@@ -67,7 +67,7 @@ for setup in default skiphash; do
 	git add unrelated
 	staged=$(git write-tree)
 	keys Enter
-	wait_screen "y/N"
+	wait_screen "y Confirm"
 	keys y
 	wait_screen "the index changed while the question was open"
 	[ "$(git write-tree)" = "$staged" ] || fail "move $setup after the list: the index"
@@ -86,7 +86,7 @@ wait_screen "Staged (1)"
 keys G t
 wait_screen "Move what is staged into which commit?"
 keys Enter
-wait_screen "y/N"
+wait_screen "y Confirm"
 echo more >more.c
 git add more.c
 staged=$(git write-tree)
@@ -107,7 +107,7 @@ wait_screen "Series: work tree"
 keys 3 t
 wait_screen "which commit?"
 keys Enter
-wait_screen "y/N"
+wait_screen "y Confirm"
 git switch -q -c other
 tips=$(guard_tips)
 keys y
@@ -123,7 +123,7 @@ git restore sensor.c
 tui_start
 wait_screen "Series: HEAD"
 keys s
-wait_screen 'Split HEAD 0119864 "docs: describe temperature units"? [y/N]'
+wait_screen 'Split HEAD 0119864 "docs: describe temperature units"?'
 echo new >new
 git add new
 git commit -q -m "new: add a file"

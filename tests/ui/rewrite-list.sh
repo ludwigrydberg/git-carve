@@ -41,7 +41,7 @@ for size in 80x24 120x40; do
 	list_row " " HEAD~2 "drv: commit 3" "  (only a new id)"
 	list_row "*" HEAD~3 "drv: commit 2"
 	list_row "*" HEAD~4 "drv: commit 1"
-	wait_screen "Enter: yes  Esc: cancel"
+	wait_screen "y Confirm    n / Esc / Enter Cancel"
 	keys Escape
 	wait_screen "nothing rewritten"
 	assert_eq "$(git rev-parse HEAD)" "$tip"
@@ -56,11 +56,12 @@ tui_resize 80 12
 wait_idle
 keys m m j m m g t
 wait_screen "5 commits get new ids"
-wait_screen "up/down: scroll"
+wait_screen "y Confirm"
+wait_match ' [0-9]+-[0-9]+ of [0-9]+ '
 screen | grep -q -F "drv: commit 1" && fail "all rows at 80x12: $(screen)"
 keys j j j j j
 wait_screen "drv: commit 1"
-keys Enter
+keys y
 wait_screen "signed off 4 commits"
 for c in HEAD HEAD~1 HEAD~3 HEAD~4; do
 	git log -1 --format=%B "$c" | grep -q '^Signed-off-by: T <t@t>$' ||

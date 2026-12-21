@@ -13,14 +13,14 @@ mkdir -p .git/carve
 printf 'x\n' >.git/carve/target
 
 tui_start
-wait_screen "An interrupted operation left files behind. Clean them up? [y/N]"
+wait_screen "An interrupted operation left files behind. Clean them up?"
 keys n
 wait_gone "Clean them up?"
 [ -f .git/carve/target ] || fail "n removed the state"
 tui_quit
 
 tui_start
-wait_screen "Clean them up? [y/N]"
+wait_screen "Clean them up?"
 keys y
 wait_screen "cleaned up"
 [ -e .git/carve/target ] && fail "y kept the state"

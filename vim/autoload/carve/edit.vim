@@ -113,16 +113,137 @@ def SmartMatch(s: string, pat: string): bool
   return stridx(tolower(s), pat) >= 0
 enddef
 
-# Whether the answer to question is yes.
+# Whether the answer to question is yes: a decision after an operation
+# stopped (a move's conflict). The questions before one are Confirm.
 export def Ask(question: string): bool
   return confirm(question, "&Yes\n&No", 2) == 1
 enddef
 
-# A question with two answers that both act: 1 for yes, 0 for no, -1 for
-# Esc, which gives up.
-export def Choose(question: string): number
-  var c = confirm(question, "&Yes\n&No", 2)
-  return c == 1 ? 1 : c == 2 ? 0 : -1
+
+# The answer keys of a confirmation, and where they do not fit.
+const CONFIRM_FOOT = 'y Confirm    n / Esc / Enter Cancel'
+const CONFIRM_SHORT = 'y yes   n/Esc/Enter no'
+# In place of a question the window cannot hold.
+export const SMALL = 'the question does not fit: nothing was done; make the window larger and try again'
+
+# The question before a rewrite of history or a loss of work, framed as
+# the TUI frames it: only y or Y says yes, n, N, Esc and Enter say no,
+# the movement keys scroll and other keys wait on. The lines of question
+# up to its first blank line, else its first line, are the question,
+# wrapped, and the rest rows to read. Returns 1 for yes, 0 for no, -1 where the
+# window cannot hold it (nothing asked, SMALL says why).
+export def Confirm(title: string, question: string): number
+  var k = Dialog(title, question, ['y', 'Y'], true, CONFIRM_FOOT, CONFIRM_SHORT)
+  return k == 'small' ? -1 : k != '' ? 1 : 0
+enddef
+
+# A choice in the same dialog: the key of answers pressed, '' for Esc or
+# Enter, 'small' where the window cannot hold it.
+export def Choice(title: string, question: string, answers: list<string>,
+    foot: string, short: string): string
+  return Dialog(title, question, answers, false, foot, short)
+enddef
+
+# s in lines of at most w columns, broken at spaces.
+def Wrap(s: string, w: number): list<string>
+  var out: list<string> = []
+  var line = ''
+  for word in split(s, ' ', true)
+    if line != '' && strdisplaywidth(line .. ' ' .. word) > w
+      add(out, line)
+      line = word
+    else
+      line = line == '' ? word : line .. ' ' .. word
+    endif
+  endfor
+  return add(out, line)
+enddef
+
+# The lines of the dialog for a window of the size it has now, from line
+# top of the part that scrolls, or [] where it does not fit. d keeps the
+# most top can be and the lines a page shows.
+def DialogText(d: dict<any>, top: number): list<string>
+  var tw = min([96, &columns - 6])
+  var foot = strdisplaywidth(d.foot) <= tw ? d.foot : d.short
+  var avail = &lines - 8
+  if tw < 16 || strdisplaywidth(foot) > tw || avail < 1
+    return []
+  endif
+  var head: list<string> = []
+  for l in d.head
+    head += Wrap(l, tw)
+  endfor
+  var pinned = !empty(d.rows) && len(head) + 2 <= avail
+  var body = pinned ? copy(d.rows) : head + (empty(d.rows) ? [] : [''] + d.rows)
+  var fixed = pinned ? head + [''] : []
+  d.page = min([len(body), avail - len(fixed)])
+  d.last = len(body) - d.page
+  d.top = max([0, min([top, d.last])])
+  d.where = d.last > 0 ? printf('  %d-%d of %d', d.top + 1, d.top + d.page, len(body)) : ''
+  return fixed + body[d.top : d.top + d.page - 1] + ['', foot]
+enddef
+
+def Dialog(title: string, question: string, answers: list<string>,
+    no_keys: bool, foot: string, short: string): string
+  # the question up to a blank line, else its first line, the rest rows
+  var lines = split(question, "\n", true)
+  var blank = index(lines, '')
+  var cut = blank < 0 ? 1 : blank
+  var d: dict<any> = {foot: foot, short: short, top: 0, page: 1, last: 0, where: '',
+    head: lines[: cut - 1], rows: lines[cut :]}
+  # the dialog has a blank line of its own above the rows
+  while !empty(d.rows) && d.rows[0] == ''
+    remove(d.rows, 0)
+  endwhile
+  var text = DialogText(d, 0)
+  if empty(text)
+    return 'small'
+  endif
+  var id = popup_create(text, extend(TextPopup(), {
+    title: ' ' .. title .. d.where .. ' ', pos: 'center', wrap: false,
+    zindex: 300, mapping: false}))
+  var answer = ''
+  try
+    while true
+      redraw
+      var k = getcharstr()
+      if index(answers, k) >= 0
+        answer = k
+        break
+      elseif k == "\<Esc>" || k == "\r" || (no_keys && (k ==# 'n' || k ==# 'N'))
+        break
+      endif
+      var top = d.top
+      if k == 'j' || k == "\<Down>"
+        top += 1
+      elseif k == 'k' || k == "\<Up>"
+        top -= 1
+      elseif k == "\<PageDown>" || k == "\<C-F>"
+        top += d.page
+      elseif k == "\<PageUp>" || k == "\<C-B>"
+        top -= d.page
+      elseif k == "\<C-D>"
+        top += max([d.page / 2, 1])
+      elseif k == "\<C-U>"
+        top -= max([d.page / 2, 1])
+      endif
+      # drawn again for the size the window has now
+      text = DialogText(d, top)
+      if empty(text)
+        answer = 'small'
+        break
+      endif
+      popup_settext(id, text)
+      popup_setoptions(id, {title: ' ' .. title .. d.where .. ' '})
+    endwhile
+  catch
+    # an interrupt or an error is never a yes
+    answer = ''
+  finally
+    popup_close(id)
+    redraw
+  endtry
+  return answer
 enddef
 
 # The look of a popup of text to read: the colours of the text in a frame

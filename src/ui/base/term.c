@@ -3,29 +3,10 @@
 #include "ui/base/term.h"
 #include <fcntl.h>
 #include <poll.h>
-#include "ops/ask.h"
 #include "ops/undo.h"
 #include "ui/base/text.h"
-#include "ui/base/guard.h"
 #include "ui/base/msg.h"
 #include "ui/base/input.h"
-
-bool ask_yes(struct strbuf *q)
-{
-	size_t n = strlen(ASK_UNDOES);
-	bool yes;
-
-	/* the key in its end only (ask.h), never in a path or a subject */
-	if (q->len >= n && !strcmp(q->buf + q->len - n, ASK_UNDOES)) {
-		q->len -= n;
-		q->buf[q->len] = '\0';
-		keys_subst(&ui.keys, ASK_UNDOES, q, false);
-	}
-	sb_adds(q, " [y/N] ");
-	yes = guard_yes(confirm(q->buf));
-	sb_release(q);
-	return yes;
-}
 
 /* In place of a question that does not fit. */
 #define QUESTION_NARROW_MSG "a question, too narrow: make it wider or Esc"
@@ -91,23 +72,11 @@ static int ask_key(const char *question)
 	return c;
 }
 
-bool confirm(const char *question)
+bool ask_line(const char *question)
 {
 	int c = ask_key(question);
 
 	return c == 'y' || c == 'Y';
-}
-
-int confirm_or_cancel(const char *question)
-{
-	int c = ask_key(question);
-
-	if (c == 'y' || c == 'Y')
-		return 1;
-	return c == 'n' || c == 'N' || c == '\n' || c == '\r' ||
-			       c == KEY_ENTER ?
-		       0 :
-		       -1;
 }
 
 /* Show the first pending warning (e.g. "already pushed"). */

@@ -126,9 +126,10 @@ const struct help_action help_actions[] = {
 	  NULL, HELP_SERIES },
 	{ SEC_COMMITTING, "move-commit", "move the commit in the series",
 	  "move the commit under the cursor to another place in the series: "
-	  "a marker shows where, moved with the movement keys, Enter places "
-	  "it and Esc gives up; a question then shows the series as it will "
-	  "be (a conflict stops for {finish} or {abort}; {undo} undoes it)",
+	  "the movement keys move it through the series as it would be, "
+	  "Enter asks about the order shown and Esc gives up; the question "
+	  "shows the series as it will be and y moves it (a conflict "
+	  "stops for {finish} or {abort}; {undo} undoes it)",
 	  NULL, HELP_SERIES },
 	{ SEC_COMMITTING, "signoff-series",
 	  "your Signed-off-by on a commit or the marked ones",

@@ -106,14 +106,14 @@ echo mine >>README
 keys C-l X
 wait_screen "Abort the split"
 keys y
-wait_screen "discard them? [y/N]"
+wait_screen "discard them?"
 keys n
 wait_screen "SPLIT "
 grep -q '^mine$' README || fail "your change lost on no"
 keys X
 wait_screen "Abort the split"
 keys y
-wait_screen "discard them? [y/N]"
+wait_screen "discard them?"
 keys y
 wait_screen "split aborted"
 grep -q '^mine$' README && fail "the change in the way kept"

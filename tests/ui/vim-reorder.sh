@@ -44,7 +44,8 @@ wait_screen "Series: HEAD" 150
 # vpreview: the subjects the open question shows newest first, without
 # the dropped one
 vpreview() {
-	screen | awk 'f && /\(Y\)es/ { exit } f { print } /series then:/ { f = 1 }' |
+	wait_screen 'y Confirm'
+	screen | awk 'f && /y Confirm/ { exit } f { print } /series then:/ { f = 1 }' |
 		grep -oE '[ *] [0-9a-f]{7} [A-Z]: [a-z]+' | cut -c11- | tr '\n' '|'
 }
 
@@ -138,11 +139,44 @@ wait_screen 'nothing moved'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "back moved"
 [ "$(carve undo --list 2>&1)" = "$undo" ] || fail "an undo entry for nothing"
 
+# only y approves: Enter twice declines, sent together and one at a
+# time, as n N and Esc do, and other keys wait on and reach no window
+keys 2G gp j Enter Enter
+wait_screen 'nothing moved'
+keys 2G gp j Enter
+wait_screen 'y Confirm    n / Esc / Enter Cancel'
+keys x j k G
+keys Enter
+wait_gone 'y Confirm'
+wait_screen 'nothing moved'
+for vr_no in n N Escape; do
+	keys 2G gp j Enter
+	wait_screen 'y Confirm'
+	keys "$vr_no"
+	wait_gone 'y Confirm'
+	wait_screen 'nothing moved'
+done
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "a no moved"
+[ "$(carve undo --list 2>&1)" = "$undo" ] || fail "an undo entry for a no"
+[ "$(vr_eval "line('.') .. win_getid()")" = "$(vr_eval "2 .. win_getid()")" ] ||
+	fail "a key moved the cursor"
+# Y moves, with one undo entry
+keys 2G gp j Enter
+wait_screen 'y Confirm'
+keys Y
+wait_match 'moved [0-9a-f]* "C: three" on top of'
+[ "$(carve undo --list 2>&1 | grep -c move-commit)" = $(($(printf '%s\n' "$undo" | grep -c move-commit) + 1)) ] ||
+	fail "undo entries: $(carve undo --list 2>&1)"
+keys u
+wait_screen 'undid move-commit'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "undo the Y move"
+vim_focus series
+
 # C on top of A, after the question with the series as it will be
 keys 2G gp j Enter
 wait_match 'on top of [0-9a-f]* "A: one"? 2 commits get new ids'
 want=$(vpreview)
-[ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want"
+[ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want $(screen)"
 keys y
 wait_match 'moved [0-9a-f]* "C: three" on top of'
 [ "$(series_subjects)" = "$want" ] || fail "moved: $(series_subjects)"

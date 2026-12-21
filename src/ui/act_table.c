@@ -4,6 +4,7 @@
  * are a few lines that call the others, and the file stays one table.
  */
 #include "ui/act_table.h"
+#include "ui/actions/confirm.h"
 #include "base/statemark.h"
 #include "base/testpoint.h"
 #include "base/carvelock.h"
@@ -802,7 +803,7 @@ bool handle_action(enum action act, int c)
 	}
 	if (act == ACT_QUIT) {
 		quit = !((ui.split.active || ui.series.op != OP_NONE) &&
-			 !confirm(ASK_QUIT_IN_PROGRESS " [y/N] "));
+			 !confirm(ASK_QUIT_IN_PROGRESS));
 	} else if (act < NACTIONS && action_fn[act]) {
 		size_t was = 0, is = 0;
 		char *mark = !op && may_change(act) && test_flag("check-undo") ?

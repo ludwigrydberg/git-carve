@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* The main loop, reading keys and starting up. */
 #include "ui/ui.h"
+#include "ui/actions/confirm.h"
 #include "ui/ui_int.h"
 #include "ui/view/dcache.h"
 #include "ui/view/ccache.h"
@@ -412,7 +413,7 @@ static void offer_cleanup(void)
 
 	if (gc_leftovers(ui.r)) {
 		draw();
-		if (confirm(ASK_CLEAN_LEFTOVERS " [y/N] ")) {
+		if (confirm(ASK_CLEAN_LEFTOVERS)) {
 			if (carve_gc(ui.r, true, &out))
 				msg_repo_err();
 			else
@@ -585,7 +586,9 @@ int ui_main(struct repo *r, const char *range)
 				msg_clear();
 			continue;
 		}
-		msg_clear();
+		/* a box stays over a resize, to be read at the new size */
+		if (!ui.msg.box)
+			msg_clear();
 		/* while too small, only quitting and resizing make sense */
 		if (too_small() && key_action(&ui.keys, c) != ACT_QUIT)
 			continue;
@@ -593,6 +596,10 @@ int ui_main(struct repo *r, const char *range)
 		guard_arm();
 		if (!handle_key(c))
 			break;
+		/* over the action's own "not done" message */
+		if (ui.dialog_small)
+			set_msg(true, DIALOG_SMALL_MSG);
+		ui.dialog_small = false;
 		ui.cur_act = ACT_NONE;
 		ui.declined = false;
 	}

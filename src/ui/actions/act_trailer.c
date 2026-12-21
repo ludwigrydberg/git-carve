@@ -5,6 +5,7 @@
  * written, the commit shown, or in the Series pane the marked commits.
  */
 #include "ui/actions/act_trailer.h"
+#include "ui/actions/confirm.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
 #include "ui/view/sview.h"
@@ -168,7 +169,7 @@ static void tidy(const struct argv *ids)
 	sb_reset(&done);
 	/* the question is the title, the blocks the lines */
 	if (!lines.n || !lines.v ||
-	    !confirm_list(lines.v[0], lines.v + 1, lines.n - 1, "tidy", NULL)) {
+	    !confirm_list(lines.v[0], lines.v + 1, lines.n - 1, NULL)) {
 		sb_adds(&done, "not tidied");
 		goto out;
 	}

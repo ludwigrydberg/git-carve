@@ -86,7 +86,7 @@ close_box
 h=$(git hash-object a.c)
 tui_focus 'Files'
 keys d
-wait_screen 'y/N'
+wait_screen 'y Confirm'
 keys n
 wait_screen 'not discarded'
 [ "$(git hash-object a.c)" = "$h" ] || fail "discarded"

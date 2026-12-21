@@ -53,12 +53,12 @@ keys g g k
 wait_active "Files"
 wait_fcur 'Unstaged (122)' || fail "on the row: $(fcur)"
 keys Enter
-wait_screen "Stage 122 files? [y/N]"
+wait_screen "Stage 122 files?"
 keys n
 wait_screen "nothing staged"
 [ -z "$(git diff --cached --name-only)" ] || fail "n staged"
 keys Enter
-wait_screen "Stage 122 files? [y/N]"
+wait_screen "Stage 122 files?"
 keys y
 wait_screen "staged 122 files"
 [ "$(git diff --cached --name-only | wc -l | tr -d ' ')" = 122 ] ||

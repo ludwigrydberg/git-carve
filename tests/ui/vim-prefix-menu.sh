@@ -200,13 +200,13 @@ keys g '?'
 wait_screen "Keys in the Series pane after g"
 vp_row "gR  drop the commit from the series"
 keys R
-wait_screen "[N]o"
+wait_screen "y Confirm"
 keys n
-wait_gone "[N]o"
+wait_gone "y Confirm"
 keys g R
-wait_screen "[N]o"
+wait_screen "y Confirm"
 keys n
-wait_gone "[N]o"
+wait_gone "y Confirm"
 [ "$(git rev-parse HEAD; git write-tree; git diff)" = "$state" ] ||
 	fail "a no to gR changed the repository"
 

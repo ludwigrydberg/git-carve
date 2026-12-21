@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* Commits, splits, fixups, squash, absorb and undo, and the message. */
 #include "ui/view/dview.h"
+#include "ui/actions/confirm.h"
 #include "ui/actions/act_commit.h"
 #include "ui/ui_int.h"
 #include "shared/treecheck.h"
@@ -457,7 +458,7 @@ static void act_series_continue(void)
 
 void act_series_abort(void)
 {
-	if (!confirm(ASK_SERIES_ABORT " [y/N] "))
+	if (!confirm(ASK_SERIES_ABORT))
 		return;
 	if (op_abort(ui.r))
 		msg_repo_err();
@@ -562,7 +563,7 @@ void act_absorb(void)
 		lines[nl++] = xstrndup(l, len);
 	snprintf(title, sizeof(title), "Absorb %zu of %zu change blocks?",
 		 targets, n);
-	k = confirm_list(title, lines, nl, "absorb", paint_absorb) ? 0 : -1;
+	k = confirm_list(title, lines, nl, paint_absorb) ? 0 : -1;
 	for (i = 0; i < nl; i++)
 		free(lines[i]);
 	free(lines);

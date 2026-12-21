@@ -41,8 +41,10 @@ keys m m m m m
 wait_screen "5 commits marked"
 keys gt
 wait_screen "Add your Signed-off-by to 4 commits? 4 commits get new ids"
-screen | grep -q -F "$(git rev-parse --short=7 HEAD~4)" &&
-	fail "the signed one named: $(screen | tail -n 12)"
+wait_screen "y Confirm"
+screen | awk '/ Signoff series/ { f = 1 } f { print } /y Confirm/ { exit }' |
+	grep -q -F "$(git rev-parse --short=7 HEAD~4)" &&
+	fail "the signed one named: $(screen)"
 keys y
 wait_screen "signed off 4 commits"
 [ "$(git rev-parse HEAD~4)" = "$oldest" ] || fail "the oldest rewritten"

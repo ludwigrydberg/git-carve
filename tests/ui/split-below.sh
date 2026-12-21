@@ -18,7 +18,7 @@ wait_screen "SPLIT"
 tui_focus "Unstaged:"
 wait_screen "+l 5 P2 fixed"
 keys / "P2 fixed" Enter k v j t
-wait_screen "the commit below the split? [y/N]"
+wait_screen "the commit below the split?"
 keys y
 wait_screen 'moved 2 lines of a.c into "P2"'
 git show HEAD | grep -q '^+l 5 P2 fixed$' || fail "not in P2"

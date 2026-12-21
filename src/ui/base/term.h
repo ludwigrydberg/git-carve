@@ -7,15 +7,12 @@
 /* The most lines of the screen's bottom a question takes. */
 #define QUESTION_LINES 3
 
-/* A question at the bottom line. Only y says yes. */
-bool confirm(const char *question);
 /*
- * A question with two answers that both act: 1 for y, 0 for n or Enter,
- * -1 for any other key (Esc), which gives up.
+ * A question at the bottom line, for a decision after an operation
+ * stopped (the questions before one are in actions/confirm.h). Only y
+ * says yes.
  */
-int confirm_or_cancel(const char *question);
-/* confirm with a question of ops/ask.h, which it releases. */
-bool ask_yes(struct strbuf *q);
+bool ask_line(const char *question);
 void show_warnings(void);
 /* Ctrl-Z handled by us (leaving curses first), or by the default. */
 void set_tstp(bool ours);

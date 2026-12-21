@@ -127,12 +127,51 @@ for size in 80x24 120x40; do
 	[ "$(carve undo --list 2>&1)" = "$undo" ] ||
 		fail "$size: an undo entry for nothing"
 
+	# only y approves: Enter twice declines, sent together and one at a
+	# time, as n N and Esc do, and other keys wait on and reach no pane
+	step_keys gg j
+	title=$(screen | sed -n 2p)
+	keys gp j Enter Enter
+	wait_screen 'nothing moved'
+	wait_idle
+	keys gp j Enter
+	wait_match 'on top of [0-9a-f]* "A: one"?'
+	wait_screen 'y Confirm    n / Esc / Enter Cancel'
+	step_keys x j k G
+	screen | grep -q 'y Confirm' || fail "$size: closed by another key"
+	keys Enter
+	wait_gone 'y Confirm'
+	wait_screen 'nothing moved'
+	for rr_no in n N Escape; do
+		keys gp j Enter
+		wait_screen 'y Confirm'
+		keys "$rr_no"
+		wait_gone 'y Confirm'
+		wait_screen 'nothing moved'
+	done
+	wait_idle
+	[ "$(screen | sed -n 2p)" = "$title" ] ||
+		fail "$size: a key reached the pane: $(screen | sed -n 2p)"
+	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$size: a no moved"
+	[ "$(carve undo --list 2>&1)" = "$undo" ] ||
+		fail "$size: an undo entry for a no"
+	# Y moves, with one undo entry
+	keys gp j Enter
+	wait_screen 'y Confirm'
+	keys Y
+	wait_match 'moved [0-9a-f]* "C: three" on top of'
+	[ "$(carve undo --list 2>&1 | grep -c move-commit)" = $(($(printf '%s\n' "$undo" | grep -c move-commit) + 1)) ] ||
+		fail "$size: undo entries: $(carve undo --list 2>&1)"
+	step_keys u
+	wait_screen 'undid move-commit'
+	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$size: undo the Y move"
+
 	# C on top of A: the question shows the series as it will be
 	step_keys gg j
 	keys gp j Enter
 	wait_match 'on top of [0-9a-f]* "A: one"? 2 commits get new ids'
 	screen | grep -q -E '\* [0-9a-f]+ C: three' || fail "$size: preview: $(screen)"
-	keys Enter
+	keys y
 	wait_match 'moved [0-9a-f]* "C: three" on top of'
 	[ "$(series_subjects)" = "B: two|C: three|A: one|" ] ||
 		fail "$size: moved: $(series_subjects)"
@@ -149,7 +188,7 @@ for size in 80x24 120x40; do
 	wait_screen 'not dropped'
 	keys gR
 	wait_match 'Drop [0-9a-f]* "B: two"?'
-	keys Enter
+	keys y
 	wait_match 'dropped [0-9a-f]* "B: two"'
 	[ "$(series_subjects)" = "C: three|A: one|" ] ||
 		fail "$size: dropped: $(series_subjects)"
@@ -171,7 +210,7 @@ tui_focus 'Series'
 step_keys gg j j j
 keys gR
 wait_match 'Drop [0-9a-f]* "B: two"?'
-keys Enter
+keys y
 wait_screen 'the drop stopped with 1 conflicted file'
 wait_match 'DROP [0-9a-f]* "B: two"'
 # the box with the stop closes first
@@ -186,6 +225,7 @@ tui_quit
 # preview: the subjects the open question shows newest first, without
 # the dropped one
 preview() {
+	wait_screen 'y Confirm'
 	screen | awk 'f && /Esc/ { exit } f { print } /series then:/ { f = 1 }' |
 		grep -oE '[ *] [0-9a-f]{7} [A-Z]: [a-z]+' | cut -c11- | tr '\n' '|'
 }
@@ -199,8 +239,8 @@ step_keys gg j
 keys gp j Enter
 wait_match '2 commits get new ids'
 want=$(preview)
-[ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want"
-keys Enter
+[ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want $(screen)"
+keys y
 wait_match 'moved [0-9a-f]* "C: three"'
 [ "$(series_subjects)" = "$want" ] || fail "moved: $(series_subjects) not $want"
 step_keys gg j j
@@ -208,7 +248,7 @@ keys gR
 wait_match 'Drop [0-9a-f]* "C: three"?'
 want=$(preview)
 [ "$want" = "B: two|A: one|" ] || fail "drop preview: $want"
-keys Enter
+keys y
 wait_match 'dropped [0-9a-f]* "C: three"'
 [ "$(series_subjects)" = "$want" ] || fail "dropped: $(series_subjects) not $want"
 
@@ -252,7 +292,7 @@ else
 	wait_match 'Drop [0-9a-f]* "E: five"? 1 commit gets a new id'
 	wait_screen 'may be left empty and go too'
 fi
-keys Enter
+keys y
 wait_match 'dropped [0-9a-f]* "E: five"; 1 commit left empty went too'
 [ "$(series_subjects)" = "B: two|A: one|" ] || fail "emptied: $(series_subjects)"
 tui_quit
@@ -277,7 +317,7 @@ keys P
 rr_rows_are ">C: three|B: two|A: one|"
 keys j Enter
 wait_match 'on top of [0-9a-f]* "A: one"'
-keys Enter
+keys y
 wait_match 'moved [0-9a-f]* "C: three" on top of'
 [ "$(series_subjects)" = "B: two|C: three|A: one|" ] ||
 	fail "rebound: $(series_subjects)"

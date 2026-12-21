@@ -73,10 +73,10 @@ tour() {
 
 	# the question alone, with its answer keys and why two ids change
 	keys Enter
-	wait_screen "y/N"
-	# the whole question on one line or wrapped over two
-	screen | tail -n 2 | tr -s ' \n' '  ' | grep -q -F \
-		"Move 1 line of sensor.c into b8e7d03 \"sensor: read temperature\"? 2 commits get new ids [y/N]" ||
+	wait_screen "y Confirm"
+	# the whole question in the dialog
+	dialog_text | grep -q -F \
+		"Move 1 line of sensor.c into b8e7d03 \"sensor: read temperature\"? 2 commits get new ids" ||
 		fail "the question: $(screen | tail -n 3)"
 	screen | grep -q "which commit?" && fail "list under the question: $(screen)"
 	# no: nothing changed, the cursor where it was
@@ -106,7 +106,7 @@ tour() {
 	keys t
 	wait_screen "which commit?"
 	keys Enter
-	wait_screen "y/N"
+	wait_screen "y Confirm"
 	echo other >other.c
 	git add other.c
 	staged=$(git write-tree)
@@ -127,7 +127,7 @@ tour() {
 	keys t
 	wait_screen "which commit?"
 	keys Enter
-	wait_screen "y/N"
+	wait_screen "y Confirm"
 	keys y
 	wait_screen 'moved 1 line of sensor.c into "sensor: read temperature"  u: undo'
 	[ "$(git rev-parse HEAD~1^{tree})" = "$want1" ] ||

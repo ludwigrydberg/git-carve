@@ -8,4 +8,3 @@ src/read/status.c:status_splice 8
 src/shared/cdiff.c:commit_patch 8
 src/shared/cdiff.c:patches 8
 src/shared/message.c:vote 8
-src/ui/actions/overlay.c:list_overlay 8

@@ -45,12 +45,12 @@ assert_index_text f.c 'a\nB\nc\nd\n'
 # the index changed outside, it asks, n keeps it and y forces
 git reset -q
 keys u
-wait_screen "Undo anyway? [y/N]"
+wait_screen "Undo anyway?"
 keys n
 wait_screen "not undone"
 assert_index_text f.c 'a\nb\nc\n'
 keys u
-wait_screen "Undo anyway? [y/N]"
+wait_screen "Undo anyway?"
 keys y
 wait_screen "undid stage-file f.c"
 assert_index_text f.c 'a\nb\nc\n'

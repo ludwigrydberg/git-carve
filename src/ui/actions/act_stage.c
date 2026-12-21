@@ -3,6 +3,7 @@
 #include "change/txn.h"
 #include "ops/ask.h"
 #include "ui/actions/act_stage.h"
+#include "ui/actions/confirm.h"
 #include "ui/actions/act_squash.h"
 #include "ui/ui_int.h"
 #include "ui/draw/draw.h"

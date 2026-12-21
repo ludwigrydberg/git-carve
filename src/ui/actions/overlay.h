@@ -43,8 +43,6 @@ long pick_filtered(const char *title, char *const *lines, size_t n,
  */
 long pick_keyed(const char *title, const char *foot, char *const *lines,
 		size_t n, const int *keys);
-bool confirm_list(const char *title, char *const *lines, size_t n,
-		  const char *verb, line_paint_fn paint);
 /* The action of key c in an overlay. A prefix (g of gg) reads its sequence. */
 enum action overlay_action(int c);
 

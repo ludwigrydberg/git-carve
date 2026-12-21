@@ -63,7 +63,7 @@ picked "drv: add c"
 wait_screen "b: git blame names this commit"
 keys Enter
 # the list closed under the question (W1.5)
-wait_screen "y/N"
+wait_screen "y Confirm"
 screen | grep -q "which commit?" && fail "the list under the question: $(screen)"
 answer_rewrite
 wait_screen 'moved all changes of c.c into "drv: add c"'

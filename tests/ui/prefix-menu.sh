@@ -219,16 +219,16 @@ for size in 80x24 120x40; do
 	pm_has "gR  drop the commit from the series"
 	pm_lacks gm
 	keys R
-	wait_screen "Enter: yes  Esc: cancel"
+	wait_screen "y Confirm    n / Esc / Enter Cancel"
 	keys Escape
-	wait_gone "Enter: yes"
+	wait_gone "y Confirm"
 	wait_idle
 	[ "$(pm_state)" = "$state" ] || fail "a no to gR changed: $(pm_state)"
 	# the same as typed
 	keys g R
-	wait_screen "Enter: yes  Esc: cancel"
+	wait_screen "y Confirm    n / Esc / Enter Cancel"
 	keys Escape
-	wait_gone "Enter: yes"
+	wait_gone "y Confirm"
 	wait_idle
 	[ "$(pm_state)" = "$state" ] || fail "a no to gR changed: $(pm_state)"
 	tui_quit

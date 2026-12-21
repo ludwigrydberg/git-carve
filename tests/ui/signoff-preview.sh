@@ -44,7 +44,7 @@ tui_start
 wait_screen "Series: HEAD"
 keys m m m m m g t
 wait_screen "4 commits get new ids"
-keys Enter
+keys y
 wait_screen "signed off 4 commits"
 assert_eq "$(git rev-parse HEAD~4)" "$oldest"
 for c in HEAD HEAD~1 HEAD~2 HEAD~3 HEAD~4; do
@@ -60,7 +60,7 @@ tui_start
 wait_screen "Series: HEAD"
 keys m m m g t
 wait_screen "they are signed off"
-screen | grep -q -F "Enter: yes" && fail "asked: $(screen)"
+screen | grep -q -F "y Confirm" && fail "asked: $(screen)"
 tui_quit
 assert_eq "$(git rev-parse HEAD)" "$tip"
 assert_eq "$(carve undo --list 2>&1)" "$undo"

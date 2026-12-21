@@ -356,6 +356,22 @@ vim_resize() {
 		fail "tmux resize-window $1x$2"
 }
 
+# dialog_text: the lines of the open question dialog inside its frame,
+# without its answer keys, as one line (ASCII lines)
+dialog_text() {
+	screen | awk '{ l[NR] = $0 }
+		!f && (c = index($0, "x y Confirm") + index($0, "x y yes")) { f = NR }
+		END {
+			if (!f)
+				exit
+			r = index(substr(l[f + 1], c), "j") + c - 1
+			for (t = f - 1; t > 1 && substr(l[t], c, 1) == "x"; t--)
+				;
+			for (i = t + 1; i < f; i++)
+				printf "%s ", substr(l[i], c + 2, r - c - 2)
+		}' | tr -s ' ' ' ' | sed 's/^ //; s/ $//'
+}
+
 # answer_rewrite: the question before a rewrite of commits below HEAD
 # (ask_rewrite_text), in the TUI or Vim, answered yes.
 answer_rewrite() {

@@ -117,12 +117,12 @@ wait_screen "nothing rewritten"
 keys Escape
 wait_screen "marks cleared"
 
-# tidy HEAD from the menu's last entry: its new block first, Enter tidies
+# tidy HEAD from the menu's last entry: its new block first, y tidies
 keys g g j T
 wait_screen "Tidy the trailers: in order"
 keys G Enter
 wait_screen "Tidy the trailers of 1 commit as below?"
-keys Enter
+keys y
 wait_screen "tidied the trailers of 1 commit"
 [ "$(git log -1 --format=%B)" = "drv: d
 

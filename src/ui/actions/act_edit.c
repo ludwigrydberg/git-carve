@@ -3,6 +3,7 @@
 #include "base/carvelock.h"
 #include "ops/ask.h"
 #include "ui/actions/act_edit.h"
+#include "ui/actions/confirm.h"
 #include "ui/ui_int.h"
 #include "ui/view/state.h"
 #include "ui/base/term.h"
