@@ -139,11 +139,17 @@ line of the window in focus ends with the keys that act there, as the
 TUI's bottom line has them, the keys as |g:carve_keys| binds them.
 Where the window is narrow whole keys go from the end, ?: keys the last.
 
-g and no second key within 'timeoutlen' opens a menu of the keys that
-follow g in the window in focus and what each does, as the TUI's. The
-next key runs: a key of the plugin, or Vim's own such as gg or gj with
-its count. Esc closes it. g with its second key typed on at once shows
-no menu.
+A prefix of the plugin's keys, such as g, with no second key within
+'timeoutlen' waits for it with a hint on the command line, with no time
+limit. The next key runs: a key of the plugin, or Vim's own such as gg
+or gj with its count. Esc gives up the sequence and nothing else.
+g? lists the keys that follow g in the window in focus and what each
+does, as the TUI's. j, k and the arrows move, Enter or a key's last
+character runs it, Esc and q close it. In the carve windows g? thus
+takes the place of Vim's rot13 operator, unless you map g? yourself.
+Keys moved under another prefix with |g:carve_keys| get the same, >
+	let g:carve_keys = {'absorb': ',a', 'squash-into': ',s', 'trailers': ',t'}
+<then ,? lists them. A prefix you map yourself gets no hint.
 
 The view reads git carve's configuration as the TUI does, and <F5> reads
 it again:

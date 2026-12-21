@@ -255,9 +255,16 @@ static bool handle_key(int c)
 
 		snprintf(first, sizeof(first), "%s", key_label(c));
 		c2 = prefix_key(c);
+		/* Esc ends the sequence only, the marks stay */
 		if (c2 == 27)
 			return true;
 		act = key_seq_action(&ui.keys, c, c2);
+		/* ? not bound after it: the list of what follows it here */
+		if (act == ACT_NONE && c2 == '?') {
+			act = prefix_menu(c);
+			if (act == ACT_NONE)
+				return true;
+		}
 		ui.cur_act = act;
 		if (act == ACT_NONE) {
 			set_miss("no key %s%s", first, key_label(c2));

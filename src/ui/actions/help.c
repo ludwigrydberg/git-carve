@@ -172,6 +172,11 @@ static void help_build(struct help_list *l, bool all, const char *filter)
 			xstrdup("Bind keys with git config carve.keys.<action>; "
 				"git carve keys lists them."),
 			ACT_NONE, false);
+	if (all)
+		help_add(l,
+			 xstrdup("After a prefix such as g, ? lists the keys "
+				 "that follow it and Esc gives it up."),
+			 ACT_NONE, false);
 	for (i = 0; i < help_nactions; i++) {
 		const struct help_action *h = &help_actions[i];
 		enum action a = action_by_name(h->name, strlen(h->name));
@@ -213,7 +218,7 @@ const char *help_brief_here(enum action a)
 		const struct help_action *h = &help_actions[i];
 
 		if (action_by_name(h->name, strlen(h->name)) == a &&
-		    help_here(h->where))
+		    (!h->where || help_here(h->where)))
 			return h->brief;
 	}
 	return NULL;

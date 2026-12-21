@@ -428,22 +428,6 @@ void keymap_apply(struct keymap *km, const char *config, struct strbuf *warn)
 	}
 }
 
-void keymap_seq_hint(const struct keymap *km, int first, struct strbuf *out)
-{
-	int k;
-
-	sb_adds(out, key_label(first));
-	sb_adds(out, ":");
-	if (first <= 0 || first >= KEYSEQ_SIZE)
-		return;
-	for (k = 1; k < KEYSEQ_SIZE; k++) {
-		enum action a = (enum action)km->seq[first][k];
-
-		if (a != ACT_NONE)
-			sb_addf(out, "  %s %s", key_label(k), actions[a].name);
-	}
-}
-
 void keymap_describe(const struct keymap *km, enum action a, struct strbuf *out)
 {
 	bool seen_enter = false, seen_bs = false;

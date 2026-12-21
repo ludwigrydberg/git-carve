@@ -148,12 +148,6 @@ void keymap_apply(struct keymap *km, const char *config, struct strbuf *warn);
 void keymap_describe(const struct keymap *km, enum action a,
 		     struct strbuf *out);
 
-/*
- * What can follow the prefix key first, as "g: a absorb  c message-pane
- * ...", for the status line while the second key is awaited.
- */
-void keymap_seq_hint(const struct keymap *km, int first, struct strbuf *out);
-
 /* Lowest key code bound to an action (its "main" key), -1 if none. */
 int keymap_first(const struct keymap *km, enum action a);
 /*

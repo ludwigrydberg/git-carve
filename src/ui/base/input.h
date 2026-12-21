@@ -19,6 +19,8 @@ void note_wait(int wait);
  * it waits
  */
 int user_key(void);
+/* The key already waiting, or ERR without blocking. */
+int key_waiting(void);
 /* Whether key c moves the cursor of a list or a diff (j, k, PgDn, G...). */
 bool is_move_key(int c);
 /*

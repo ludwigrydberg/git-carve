@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: MIT
 /*
- * The menu after a prefix key such as g: the keys that follow it in the
- * pane in focus and what each does, over the held screen. A key it does
- * not list still runs its action.
+ * A prefix key such as g: its second key, with a hint on the message line
+ * while it is awaited, and after ? a list of the keys that follow it in
+ * the pane in focus to choose from.
  */
 #include "ui/actions/prefix.h"
 #include "ui/actions/help.h"
+#include "ui/actions/overlay.h"
 #include "ui/base/input.h"
 #include "ui/base/msg.h"
 #include "ui/base/text.h"
 #include "ui/draw/draw.h"
-#include "ui/draw/frame.h"
 #include "ui/ui_int.h"
 
 #include <ctype.h>
@@ -27,12 +27,18 @@ static int menu_order(int a, int b)
 	return b - a;
 }
 
-/* "gt", then what it does, for each key after first used in this pane. */
-static void menu_rows(int first, struct argv *keys, struct argv *what)
+/*
+ * The keys after first that do something in this pane, in order: a row
+ * "gt  what it does" for each in rows and its second key in codes.
+ * Returns how many.
+ */
+static size_t menu_rows(int first, struct argv *rows, int *codes)
 {
-	int order[KEYSEQ_SIZE], n = 0, i, j;
+	int order[KEYSEQ_SIZE], n = 0, i, j, keyw = 0;
+	struct strbuf row = STRBUF_INIT;
+	struct argv what = ARGV_INIT;
+	size_t m = 0;
 	char seq[32];
-	size_t len;
 
 	for (i = 1; i < KEYSEQ_SIZE; i++) {
 		for (j = n; j > 0 && menu_order(order[j - 1], i) > 0; j--)
@@ -40,90 +46,97 @@ static void menu_rows(int first, struct argv *keys, struct argv *what)
 		order[j] = i;
 		n++;
 	}
-	/* key_label gives one buffer for every call */
-	len = (size_t)snprintf(seq, sizeof(seq), "%s", key_label(first));
-	for (i = 0; i < n && len < sizeof(seq); i++) {
-		int k = order[i];
-		enum action a = key_seq_action(&ui.keys, first, k);
+	for (i = 0; i < n; i++) {
+		enum action a = key_seq_action(&ui.keys, first, order[i]);
 		const char *brief = a ? help_brief_here(a) : NULL;
 
-		if (!brief)
-			continue;
-		snprintf(seq + len, sizeof(seq) - len, "%s", key_label(k));
-		argv_push(keys, seq);
-		argv_push(what, brief);
+		if (brief) {
+			codes[m++] = order[i];
+			argv_push(&what, brief);
+		}
 	}
+	/* key_label gives one buffer for every call */
+	snprintf(seq, sizeof(seq), "%s", key_label(first));
+	keyw = (int)strlen(seq) + 1;
+	for (i = 0; i < (int)m; i++) {
+		sb_reset(&row);
+		sb_addf(&row, "%s%-*s  %s", seq, keyw - (int)strlen(seq),
+			key_label(codes[i]), what.v[i]);
+		argv_push(rows, row.buf);
+	}
+	sb_release(&row);
+	argv_clear(&what);
+	return m;
 }
 
-/* The menu in the bottom left corner, false where it does not fit. */
-static bool draw_menu(int first, const char *title)
+/* Whether ? after first opens the list here: no action of its own, rows. */
+static bool menu_offered(int first)
 {
-	struct argv keys = ARGV_INIT, what = ARGV_INIT;
-	const char *foot = "Esc: close";
-	int w, h, y0, keyw = 0, i;
-	bool fits;
+	struct argv rows = ARGV_INIT;
+	int codes[KEYSEQ_SIZE];
+	size_t n;
 
-	menu_rows(first, &keys, &what);
-	w = (int)text_cols(title) + 4;
-	for (i = 0; i < (int)keys.n; i++)
-		if ((int)text_cols(keys.v[i]) > keyw)
-			keyw = (int)text_cols(keys.v[i]);
-	for (i = 0; i < (int)keys.n; i++)
-		if (keyw + 2 + (int)text_cols(what.v[i]) + 4 > w)
-			w = keyw + 2 + (int)text_cols(what.v[i]) + 4;
-	if (w > COLS)
-		w = COLS;
-	/* frame, title, the rows, the footer, frame */
-	h = (int)keys.n + 4;
-	y0 = LINES - 2 - h;
-	fits = keys.n && y0 >= 0 && w >= keyw + 16;
-	for (i = 0; fits && i < h; i++)
-		fill_line(y0 + i, 0, w);
-	if (fits) {
-		attron(A_BOLD);
-		puts_at(y0 + 1, 2, w - 4, title);
-		puts_at(y0 + h - 2, 2, w - 4, foot);
-		attroff(A_BOLD);
-	}
-	for (i = 0; fits && i < (int)keys.n; i++) {
-		attron(A_BOLD);
-		puts_at(y0 + 2 + i, 2, keyw, keys.v[i]);
-		attroff(A_BOLD);
-		puts_at(y0 + 2 + i, 2 + keyw + 2, w - keyw - 6, what.v[i]);
-	}
-	if (fits) {
-		attron(A_BOLD);
-		draw_frame(y0, 0, h, w);
-		attroff(A_BOLD);
-	}
-	argv_clear(&keys);
-	argv_clear(&what);
-	return fits;
+	if (key_seq_action(&ui.keys, first, '?') != ACT_NONE)
+		return false;
+	n = menu_rows(first, &rows, codes);
+	argv_clear(&rows);
+	return n > 0;
+}
+
+/* The message line while the key after first is awaited. */
+static void hint(int first, struct strbuf *out)
+{
+	const char *ell = ui.cfg.utf8 ? "\xe2\x80\xa6" : "...";
+	bool menu = menu_offered(first);
+	char pre[16];
+
+	snprintf(pre, sizeof(pre), "%s%s", key_label(first), ell);
+	sb_addf(out, "%s  Choose an action   %sEsc Cancel", pre,
+		menu ? "? Show commands   " : "");
+	if ((int)text_cols(out->buf) < COLS)
+		return;
+	sb_reset(out);
+	sb_addf(out, "%s  %sEsc cancel", pre, menu ? "? commands   " : "");
 }
 
 int prefix_key(int first)
 {
-	struct strbuf hint = STRBUF_INIT;
-	char title[96];
-	int c;
+	struct strbuf h = STRBUF_INIT;
+	int c = key_waiting();
 
-	snprintf(title, sizeof(title), "%s after %s", help_pane_name(),
-		 key_label(first));
-	keymap_seq_hint(&ui.keys, first, &hint);
-	for (;;) {
-		/* the line where the menu does not fit, under it */
-		set_msg(false, "%s", hint.buf);
+	/* typed on at once, as ga in one write: no hint drawn */
+	if (c != ERR && c != KEY_RESIZE)
+		return c;
+	do {
+		sb_reset(&h);
+		hint(first, &h);
+		set_msg(false, "%s", h.buf);
 		draw_under();
-		if (draw_menu(first, title)) {
-			move(LINES - 1, 0);
-			clrtoeol();
-		}
 		refresh();
 		c = user_key();
-		if (c != KEY_RESIZE)
-			break;
-	}
+	} while (c == KEY_RESIZE);
 	set_msg(false, "%s", "");
-	sb_release(&hint);
+	sb_release(&h);
 	return c;
+}
+
+enum action prefix_menu(int first)
+{
+	struct argv rows = ARGV_INIT;
+	char title[96], foot[32];
+	enum action a = ACT_NONE;
+	int codes[KEYSEQ_SIZE];
+	size_t n;
+	long k;
+
+	n = menu_rows(first, &rows, codes);
+	snprintf(title, sizeof(title), "%s after %s", help_pane_name(),
+		 key_label(first));
+	snprintf(foot, sizeof(foot), "key after %s: run it", key_label(first));
+	if (!n)
+		set_miss("nothing follows %s here", key_label(first));
+	else if ((k = pick_keyed(title, foot, rows.v, n, codes)) >= 0)
+		a = key_seq_action(&ui.keys, first, codes[k]);
+	argv_clear(&rows);
+	return a;
 }

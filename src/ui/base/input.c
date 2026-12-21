@@ -47,6 +47,17 @@ int user_key(void)
 	return c;
 }
 
+int key_waiting(void)
+{
+	int c;
+
+	timeout(0);
+	c = getch();
+	/* outside the wait for a key, getch() blocks */
+	timeout(-1);
+	return c;
+}
+
 bool is_move_key(int c)
 {
 	switch (key_action(&ui.keys, c)) {

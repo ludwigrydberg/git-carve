@@ -171,7 +171,9 @@ with the appropriate ref.
 
 `?` lists the keys of the pane you are in, and `?` again every key. `/`
 in the help searches them, and Enter runs the one under the cursor.
-After `g` a menu shows what can follow it there.
+After `g` the bottom line waits for the next key with no time limit.
+`g?` lists what can follow `g` there, to run with Enter or its last
+key, and `Esc` gives up the sequence. `z` and `Z` work the same.
 `D` shows the whole commit, its message, stat and diff. The most useful
 keys beyond the quick start:
 
@@ -217,6 +219,15 @@ names.
 [carve "keys"]
 	stage = y Space
 	quit = Ctrl-Q
+```
+
+Two characters make a sequence, and its first one a prefix with its own
+`?` list. This moves three commands under a comma, listed by `,?`:
+
+```sh
+git config carve.keys.absorb ',a'
+git config carve.keys.squash-into ',s'
+git config carve.keys.trailers ',t'
 ```
 
 ## In Vim

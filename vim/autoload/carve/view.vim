@@ -319,40 +319,100 @@ const PANE_LETTER = {files: 'f', diff: 'd', series: 's', message: 'm'}
 const PANE_TITLE = {f: 'Keys in the Files pane', d: 'Keys in the diff',
   s: 'Keys in the Series pane', m: 'Keys in the message pane'}
 
-# After the prefix key pre in pane p (f, d or s) and no second key within
-# 'timeoutlen': a menu of the keys that follow it here. The key typed then
-# runs, the plugin's or Vim's own (gg, gj, with the count).
+# After the prefix key pre in pane p (f, d or s), with no second key
+# within 'timeoutlen' or one Vim does not map: that key. One typed on
+# already comes at once. Else a hint on the command line says what can
+# follow while it waits, with no time limit. Esc ends the sequence and
+# nothing else, ? opens the list of what follows pre here.
 export def Prefix(pre: string, p: string)
   var count = v:count > 0 ? string(v:count) : ''
-  var conflicts = !empty(filter(copy(state.S().rows), (_, r) => get(r, 'kind', '') == 'conflict'))
-  var rows = keys.PrefixRows(state.Help(), pre, p, state.InProgress(), conflicts)
-  # typed on already, or nothing to list: no menu
-  if getchar(1) != 0 || empty(rows)
-    var key = getcharstr()
-    if key != "\<Esc>"
-      PrefixGo(pre, p, count, key)
-    endif
+  var menu = MenuOffered(pre, p)
+  if getchar(1) == 0
+    echo Hint(pre, menu)
+  endif
+  var key = getcharstr()
+  # the hint goes, without a second line to press Enter after
+  redraw
+  echo ''
+  if key == "\<Esc>"
     return
   endif
-  popup_create(rows, extend(edit.TextPopup(), {
-    title: ' ' .. PANE_TITLE[p] .. ' after ' .. pre .. '   Esc: close ',
-    line: &lines - 2, col: 1, pos: 'botleft', mapping: false,
-    filter: (id, key) => PrefixKey(id, pre, p, count, key)}))
+  if key == '?' && menu
+    PrefixMenu(pre, p)
+    return
+  endif
+  PrefixGo(pre, p, count, key)
 enddef
 
-def PrefixKey(id: number, pre: string, p: string, count: string, key: string): bool
-  popup_close(id)
-  if key != "\<Esc>"
-    PrefixGo(pre, p, count, key)
+# The rows of the list after pre in pane p, "gt  what it does".
+def MenuRows(pre: string, p: string): list<string>
+  var conflicts = !empty(filter(copy(state.S().rows), (_, r) => get(r, 'kind', '') == 'conflict'))
+  return keys.PrefixRows(state.Help(), pre, p, state.InProgress(), conflicts)
+enddef
+
+# Whether ? after pre opens the list here: pre? is the plugin's list
+# (keys.Install) and something follows pre in pane p.
+def MenuOffered(pre: string, p: string): bool
+  return index(get(b:, 'carve_menus', []), pre) >= 0 && !empty(MenuRows(pre, p))
+enddef
+
+# The command line while the key after pre is awaited, short where the
+# long one does not fit.
+def Hint(pre: string, menu: bool): string
+  var head = pre .. (&encoding == 'utf-8' ? "\u2026" : '...')
+  var long = head .. '  Choose an action   ' .. (menu ? '? Show commands   ' : '') .. 'Esc Cancel'
+  if strdisplaywidth(long) < &columns - 1
+    return long
+  endif
+  return head .. '  ' .. (menu ? '? commands   ' : '') .. 'Esc cancel'
+enddef
+
+# pre then ?: the keys that follow pre in pane p in a list as the trailer
+# picker's. j k and the arrows move, Enter or a row's last key runs it,
+# Esc and q close it and other keys do nothing.
+export def PrefixMenu(pre: string, p: string)
+  var rows = MenuRows(pre, p)
+  if empty(rows)
+    echo 'carve: nothing follows ' .. pre .. ' here'
+    return
+  endif
+  var last = mapnew(copy(rows), (_, r) => strcharpart(r, 1, 1))
+  popup_menu(rows, {
+    title: ' ' .. PANE_TITLE[p] .. ' after ' .. pre .. ' ',
+    callback: (_, n) => n > 0 ? feedkeys(pre .. last[n - 1], 'mi') : 0,
+    filter: (id, key) => MenuKey(id, key, last),
+    mapping: false, maxheight: 20, minwidth: 40, padding: [0, 1, 0, 1],
+  })
+enddef
+
+# A key in the list after a prefix: moving and closing first, then the
+# last key of a row, which runs it.
+def MenuKey(id: number, key: string, last: list<string>): bool
+  if index(['j', 'k', "\<Down>", "\<Up>", "\<CR>"], key) >= 0
+    return popup_filter_menu(id, key)
+  endif
+  if key == "\<Esc>" || key == 'q'
+    popup_close(id, -1)
+    return true
+  endif
+  var i = index(last, key)
+  if i >= 0
+    popup_close(id, i + 1)
   endif
   return true
 enddef
 
-# pre then key as typed: the plugin's mapping, else Vim's own command,
-# before the keys typed after them (i)
+# pre then key as typed: the plugin's mapping or the user's own, else
+# Vim's own command, before the keys typed after them (i)
 def PrefixGo(pre: string, p: string, count: string, key: string)
   var mine = index(mapnew(keys.PrefixKeys(pre, p), (_, e) => e[0]), pre .. key) >= 0
-  feedkeys(mine ? pre .. key : count .. pre .. key, mine ? 'mi' : 'ni')
+  if mine
+    feedkeys(pre .. key, 'mi')
+  elseif !empty(maparg(pre .. key, 'n'))
+    feedkeys(count .. pre .. key, 'mi')
+  else
+    feedkeys(count .. pre .. key, 'ni')
+  endif
 enddef
 
 export def Help()

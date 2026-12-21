@@ -117,21 +117,17 @@ static void test_distinct(void)
 	CHECK(n > 50);
 }
 
-/* After a prefix key the status line lists what can follow it. */
-static void test_seq_hint(void)
+/* The default sequences under g and Z. */
+static void test_seq_defaults(void)
 {
-	struct strbuf sb = STRBUF_INIT;
 	struct keymap km;
 
 	keymap_defaults(&km);
-	keymap_seq_hint(&km, 'g', &sb);
-	CHECK(!strncmp(sb_str(&sb), "g:", 2));
-	CHECK(strstr(sb_str(&sb), "  g top") != NULL);
-	CHECK(strstr(sb_str(&sb), "  c message-pane") != NULL);
-	sb_reset(&sb);
-	keymap_seq_hint(&km, 'Z', &sb);
-	CHECK(strstr(sb_str(&sb), "  Z finish") != NULL);
-	sb_release(&sb);
+	CHECK(key_action(&km, 'g') == ACT_PREFIX);
+	CHECK(key_seq_action(&km, 'g', 'g') == ACT_TOP);
+	CHECK(key_seq_action(&km, 'g', 'c') == ACT_MESSAGE_PANE);
+	CHECK(key_seq_action(&km, 'Z', 'Z') == ACT_FINISH);
+	CHECK(key_seq_action(&km, 'g', '?') == ACT_NONE);
 }
 
 static void test_apply(void)
@@ -219,7 +215,7 @@ int main(void)
 	RUN(test_names);
 	RUN(test_defaults);
 	RUN(test_distinct);
-	RUN(test_seq_hint);
+	RUN(test_seq_defaults);
 	RUN(test_apply);
 	RUN(test_subst);
 	return unit_done("keys");

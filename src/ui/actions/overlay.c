@@ -19,6 +19,7 @@
 #include "ui/base/input.h"
 #include "ui/view/focus.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -110,11 +111,21 @@ struct ov_hook {
 	long (*fn)(void *ctx, size_t cur, char *note, size_t sz);
 	void *ctx;
 	const char *note; /* the footer's note when the list opens, or NULL */
+	const int *row_keys; /* a key for each line, which chooses it */
 };
 
 static long list_overlay(const char *title, char *const *lines, size_t n,
 			 size_t cur, enum ov_mode mode, const char *verb,
 			 line_paint_fn paint, const struct ov_hook *hook);
+
+/* A hook of key, with foot in the footer, that runs fn. */
+static struct ov_hook hook_of(int key, const char *foot,
+			      long (*fn)(void *, size_t, char *, size_t))
+{
+	struct ov_hook h = { .key = key, .foot = foot, .fn = fn };
+
+	return h;
+}
 
 /* A choice cancelled declines the action, as a no does (guard.h). */
 static long picked(long k)
@@ -131,6 +142,57 @@ long pick_list(const char *title, char *const *lines, size_t n, size_t cur,
 		list_overlay(title, lines, n, cur, OV_PICK, NULL, paint, NULL));
 }
 
+long pick_keyed(const char *title, const char *foot, char *const *lines,
+		size_t n, const int *keys)
+{
+	/* a key getch() never gives: no hook of its own */
+	struct ov_hook hook = hook_of(INT_MIN, foot, NULL);
+
+	hook.row_keys = keys;
+	return list_overlay(title, lines, n, 0, OV_PICK, NULL, NULL, &hook);
+}
+
+/*
+ * A key of a keyed list (pick_keyed) other than its own movement and
+ * cancel keys: the line it chooses, or -1 for one it ignores.
+ */
+static long keyed_row(const struct ov_hook *hook, size_t n, int c)
+{
+	enum action a = key_action(&ui.keys, c);
+	size_t i;
+
+	if (c == 'j' || c == 'k' || c == 'q' || c == 27 || c == KEY_DOWN ||
+	    c == KEY_UP || a == ACT_DOWN || a == ACT_UP || a == ACT_QUIT)
+		return -1;
+	for (i = 0; i < n; i++)
+		if (hook->row_keys[i] == c)
+			return (long)i;
+	return -1;
+}
+
+/*
+ * The action of key c in a list, with in *pick the line a keyed list's
+ * key chooses or -1. A keyed list takes j, k and q as moving and closing
+ * and no other action, since its own keys may be bound to one.
+ */
+static enum action list_key(const struct ov_hook *hook, size_t n, int c,
+			    long *pick)
+{
+	enum action a = key_action(&ui.keys, c);
+
+	*pick = -1;
+	if (!hook || !hook->row_keys)
+		return overlay_action(c);
+	*pick = keyed_row(hook, n, c);
+	if (c == 'j' || a == ACT_DOWN)
+		return ACT_DOWN;
+	if (c == 'k' || a == ACT_UP)
+		return ACT_UP;
+	if (c == 'q')
+		return ACT_QUIT;
+	return a == ACT_QUIT ? ACT_QUIT : ACT_NONE;
+}
+
 /* / in pick_filtered: the filter typed, the list built again. */
 static long filter_typed(void *ctx, size_t cur, char *note, size_t sz)
 {
@@ -144,7 +206,7 @@ static long filter_typed(void *ctx, size_t cur, char *note, size_t sz)
 long pick_filtered(const char *title, char *const *lines, size_t n,
 		   bool keep_last)
 {
-	struct ov_hook hook = { '/', "/: filter", filter_typed, NULL, NULL };
+	struct ov_hook hook = hook_of('/', "/: filter", filter_typed);
 	char **shown = xcalloc(n + 1, sizeof(*shown));
 	size_t *at = xcalloc(n + 1, sizeof(*at));
 	char filter[256] = "", was[256] = "";
@@ -282,18 +344,52 @@ static void open_note(const struct ov_hook *hook, char *note, size_t sz)
 	snprintf(note, sz, "%s", hook && hook->note ? hook->note : "");
 }
 
+/*
+ * The footer of a list by its mode, else the note, else what its keys
+ * do. shown is "lines 3-20 of 40" when not all lines fit, else "".
+ */
+static void list_foot(char *foot, size_t sz, enum ov_mode mode,
+		      const char *verb, const char *shown, const char *note,
+		      const struct ov_hook *hook)
+{
+	const char *zoom = ui.lay.ov_zoom ? "smaller" : "full screen";
+	char zoom_key[32];
+
+	zoom_key_name(zoom_key, sizeof(zoom_key));
+	if (mode == OV_CONFIRM && *shown)
+		snprintf(foot, sz,
+			 "Enter: %s  Esc: cancel  up/down: scroll (%s)", verb,
+			 shown);
+	else if (mode == OV_CONFIRM)
+		snprintf(foot, sz, "Enter: %s  Esc: cancel", verb);
+	else if (mode == OV_VIEW && *shown)
+		snprintf(foot, sz,
+			 "PgUp/PgDn: scroll (%s)  %s: %s  other keys: close",
+			 shown, zoom_key, zoom);
+	else if (mode == OV_VIEW)
+		snprintf(foot, sz, "%s: %s  any other key: close", zoom_key,
+			 zoom);
+	else if (*note)
+		snprintf(foot, sz, "%s", note);
+	else
+		snprintf(foot, sz,
+			 "move: up/down keys  Enter: "
+			 "choose  %s%sEsc: cancel",
+			 hook ? hook->foot : "", hook ? "  " : "");
+}
+
 static long list_overlay(const char *title, char *const *lines, size_t n,
 			 size_t cur, enum ov_mode mode, const char *verb,
 			 line_paint_fn paint, const struct ov_hook *hook)
 {
 	bool viewer = mode != OV_PICK; /* without a cursor the lines scroll */
-	char foot[200], note[160] = "", zoom_key[32];
+	char foot[200], note[160] = "", shown[64];
 	int h, w, y0, x0, c, tn;
 	size_t top = 0, i;
+	long pick;
 
 	if (!n)
 		return -1;
-	zoom_key_name(zoom_key, sizeof(zoom_key));
 	if (cur >= n)
 		cur = n - 1;
 	open_note(hook, note, sizeof(note));
@@ -349,31 +445,12 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 			attroff(A_REVERSE);
 		}
 		attron(A_BOLD);
-		if (mode == OV_CONFIRM && n > (size_t)rows)
-			snprintf(foot, sizeof(foot),
-				 "Enter: %s  Esc: cancel  "
-				 "up/down: scroll (lines %zu-%zu of %zu)",
-				 verb, top + 1, top + (size_t)rows, n);
-		else if (mode == OV_CONFIRM)
-			snprintf(foot, sizeof(foot), "Enter: %s  Esc: cancel",
-				 verb);
-		else if (mode == OV_VIEW && n > (size_t)rows)
-			snprintf(foot, sizeof(foot),
-				 "PgUp/PgDn: scroll (lines "
-				 "%zu-%zu of %zu)  %s: %s  other keys: close",
-				 top + 1, top + (size_t)rows, n, zoom_key,
-				 ui.lay.ov_zoom ? "smaller" : "full screen");
-		else if (mode == OV_VIEW)
-			snprintf(foot, sizeof(foot),
-				 "%s: %s  any other key: close", zoom_key,
-				 ui.lay.ov_zoom ? "smaller" : "full screen");
-		else if (*note)
-			snprintf(foot, sizeof(foot), "%s", note);
+		if (n > (size_t)rows)
+			snprintf(shown, sizeof(shown), "lines %zu-%zu of %zu",
+				 top + 1, top + (size_t)rows, n);
 		else
-			snprintf(foot, sizeof(foot),
-				 "move: up/down keys  Enter: "
-				 "choose  %s%sEsc: cancel",
-				 hook ? hook->foot : "", hook ? "  " : "");
+			*shown = '\0';
+		list_foot(foot, sizeof(foot), mode, verb, shown, note, hook);
 		puts_at(y0 + h - 2, x0 + 2, w - 4, foot);
 		draw_frame(y0, x0, h, w);
 		attroff(A_BOLD);
@@ -381,7 +458,9 @@ static long list_overlay(const char *title, char *const *lines, size_t n,
 		c = user_key();
 		if (c == KEY_RESIZE)
 			continue;
-		act = overlay_action(c);
+		act = list_key(hook, n, c, &pick);
+		if (pick >= 0)
+			return pick;
 		*note = '\0';
 		if (act == ACT_ZOOM) {
 			ui.lay.ov_zoom = !ui.lay.ov_zoom;
@@ -528,7 +607,7 @@ static char *pick_listed(const char *title, char *const *ids,
 			 char *const *lines, size_t n, const char *sel,
 			 bool blame)
 {
-	struct ov_hook hook = { 'b', "b: blame", blame_key, NULL, NULL };
+	struct ov_hook hook = hook_of('b', "b: blame", blame_key);
 	struct blame_pick bp = { (char **)ids, n };
 	char first[96] = "";
 	long k = 0;

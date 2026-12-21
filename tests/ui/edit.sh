@@ -3,7 +3,7 @@
 # e opens the file in the editor at the cursor's line, from the Unstaged
 # and the Staged pane, and leaves the index alone. A deleted file is
 # refused. In the Series pane e rewrites a commit's message. After a
-# prefix key the status line lists what can follow it.
+# prefix key the status line has a hint, and ? lists what can follow it.
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
 
@@ -88,8 +88,11 @@ done
 grep -q 'COMMIT_EDITMSG\|carve' "$tmp/args" ||
 	fail "series e: $(cat "$tmp/args")"
 
-# after a prefix key a menu lists what can follow it (prefix-menu.sh)
+# after a prefix key a hint, and ? lists what can follow it
+# (prefix-menu.sh)
 keys g
+wait_screen "Choose an action"
+keys '?'
 wait_screen "after g"
 wait_screen "gs  squash commits into an older one"
 keys Escape

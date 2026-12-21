@@ -91,11 +91,60 @@ export def Install(p: string)
       endif
     endfor
   endfor
-  # g alone, after 'timeoutlen' without a second key: the menu of what
-  # follows it here
-  if !empty(PrefixKeys('g', p))
-    execute 'nnoremap <buffer> <silent> g <Cmd>call carve#view#Prefix("g", "' .. p .. '")<CR>'
-  endif
+  InstallPrefixes(p)
+enddef
+
+# The first key of each key of pane p of two characters (g of gs), once
+# each.
+def Prefixes(p: string): list<string>
+  var out: list<string> = []
+  for [name, ks, panes, _, _] in TABLE
+    if stridx(panes, p) >= 0
+      for k in KeysOf(name, ks)
+        if strchars(k) == 2 && index(out, k[0]) < 0
+          add(out, k[0])
+        endif
+      endfor
+    endif
+  endfor
+  return out
+enddef
+
+# Whether the mapping of lhs in normal mode is the user's: one there is
+# that the plugin did not make.
+def UsersMapping(lhs: string): bool
+  var m = maparg(lhs, 'n', false, true)
+  return !empty(m) && (!m.buffer || m.rhs !~ 'carve#view#Prefix')
+enddef
+
+# A prefix alone, with no second key within 'timeoutlen' or one Vim does
+# not map, waits for it with a hint (carve#view#Prefix), unless the user
+# maps the prefix alone. Prefix then ? is the list of what follows it,
+# unless it is a key of the plugin's or the user's own. Vim's own g?
+# gives way to it in these buffers. b:carve_menus has the prefixes with
+# the list.
+def InstallPrefixes(p: string)
+  var mine = mapnew(PrefixKeysAll(p), (_, e) => e[0])
+  b:carve_menus = []
+  for pre in Prefixes(p)
+    var args = string(pre) .. ', ' .. string(p)
+    if !UsersMapping(pre)
+      execute 'nnoremap <buffer> <silent> ' .. pre .. ' <Cmd>call carve#view#Prefix(' .. args .. ')<CR>'
+    endif
+    if index(mine, pre .. '?') < 0 && !UsersMapping(pre .. '?')
+      execute 'nnoremap <buffer> <silent> ' .. pre .. '? <Cmd>call carve#view#PrefixMenu(' .. args .. ')<CR>'
+      add(b:carve_menus, pre)
+    endif
+  endfor
+enddef
+
+# Every key of pane p of two characters, [[key, name]].
+def PrefixKeysAll(p: string): list<list<string>>
+  var out: list<list<string>> = []
+  for pre in Prefixes(p)
+    out += PrefixKeys(pre, p)
+  endfor
+  return out
 enddef
 
 # The keys of pane p of two characters that start with pre, with their
@@ -105,7 +154,7 @@ export def PrefixKeys(pre: string, p: string): list<list<string>>
   for [name, ks, panes, _, _] in TABLE
     if stridx(panes, p) >= 0
       for k in KeysOf(name, ks)
-        if strchars(k) == 2 && k[0] == pre
+        if strchars(k) == 2 && k[0] ==# pre
           add(out, [k, name])
         endif
       endfor
