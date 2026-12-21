@@ -190,12 +190,18 @@ void act_squash_into(void)
 	if (t < 0)
 		goto out;
 	{
+		/* the commits squashed named, as the target is */
 		const char *target = ui.sv.ids[t];
-		char what[64];
+		struct rewrite w = { "Squash",
+				     &target,
+				     1,
+				     NULL,
+				     false,
+				     false,
+				     (const char *const *)ids,
+				     n };
 
-		snprintf(what, sizeof(what), "Squash %zu commit%s into", n,
-			 n == 1 ? "" : "s");
-		if (!ask_rewrite(what, &target, 1))
+		if (!ask_rewrite_w(&w))
 			goto out;
 	}
 	if (squash_into_plan(ui.r, ui.sv.ids[t], ids, n, NULL, &p)) {

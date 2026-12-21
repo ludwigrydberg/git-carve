@@ -61,6 +61,10 @@ keys gs
 wait_screen 'Squash 2 commits into which commit?'
 screen | grep -q -E '~3 +[0-9a-f]+ A: one' || fail "A not listed: $(screen)"
 keys Enter
+# the question names the commits squashed, a row for each of the two
+wait_screen 'The 2 commits squashed:'
+screen | grep -q -E '[0-9a-f]{7} D: four' && screen | grep -q -E '  [0-9a-f]{7} B: two' ||
+	fail "the commits squashed not named: $(screen)"
 answer_rewrite
 wait_screen 'e Edit combined message    k Keep target message    Esc Cancel squash'
 # not a yes or a no here: it waits on, and k after them keeps A's message
@@ -78,6 +82,8 @@ vim_focus series
 keys 2G gs
 wait_screen 'Squash 1 commit into which commit?'
 keys Enter
+# one commit squashed: named by its id and subject
+wait_match 'Squash [0-9a-f]* "D: four" into [0-9a-f]* "C: three"?'
 answer_rewrite
 wait_screen 'k Keep target message'
 keys Escape

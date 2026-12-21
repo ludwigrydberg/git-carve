@@ -63,14 +63,14 @@ bool ask_amend(const char *what)
 
 bool ask_rewrite(const char *what, const char *const *ids, size_t n)
 {
-	struct rewrite w = { what, ids, n, NULL, false, false };
+	struct rewrite w = { what, ids, n, NULL, false, false, NULL, 0 };
 
 	return ask_rewrite_w(&w);
 }
 
 bool ask_rewrite_messages(const char *what, const char *const *ids, size_t n)
 {
-	struct rewrite w = { what, ids, n, NULL, false, true };
+	struct rewrite w = { what, ids, n, NULL, false, true, NULL, 0 };
 
 	return ask_rewrite_w(&w);
 }
@@ -148,6 +148,37 @@ static void split_rows(struct strbuf *q, struct argv *rows)
 	*nl = '\0';
 }
 
+/* The subject of id from the line of the pane, or NULL. */
+static const char *subject_of(const char *id)
+{
+	long k = commit_index(id);
+	const char *s = k >= 0 ? strchr(ui.sv.lines[k], ' ') : NULL;
+
+	return s ? s + 1 : NULL;
+}
+
+/* ask_rewrite_text for w, a squash with the commits it squashes. */
+static void ask_with_from(const struct rewrite *w, const char *const *subjs,
+			  long count, struct strbuf *q)
+{
+	struct strbuf what = STRBUF_INIT;
+	const char **fs;
+	size_t i;
+
+	if (!w->nfrom) {
+		ask_rewrite_text(w->what, w->ids, subjs, w->n, count, q);
+		return;
+	}
+	fs = xcalloc(w->nfrom, sizeof(*fs));
+	for (i = 0; i < w->nfrom; i++)
+		fs[i] = subject_of(w->from[i]);
+	ask_squash_what(w->from, fs, w->nfrom, &what);
+	ask_rewrite_text(what.buf, w->ids, subjs, w->n, count, q);
+	ask_squash_rows(w->from, fs, w->nfrom, q);
+	sb_release(&what);
+	free(fs);
+}
+
 bool ask_rewrite_w(const struct rewrite *w)
 {
 	const char *subjs[REWRITE_NAMED] = { NULL };
@@ -170,8 +201,9 @@ bool ask_rewrite_w(const struct rewrite *w)
 			subjs[i] = k >= 0 ? strchr(ui.sv.lines[k], ' ') : NULL;
 			subjs[i] = subjs[i] ? subjs[i] + 1 : NULL;
 		}
-		ask_rewrite_text(w->what, w->ids, subjs, w->n, count, &q);
-	} else if (strchr(q.buf, '\n')) {
+		ask_with_from(w, subjs, count, &q);
+	}
+	if (strchr(q.buf, '\n')) {
 		/* git's rows of the commits, under the question */
 		split_rows(&q, &rows);
 	}

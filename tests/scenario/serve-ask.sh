@@ -226,4 +226,12 @@ serve_asking "{\"op\":\"trailer\",\"kind\":\"Acked-by\",\"value\":\"A <a@a>\",\"
 has 1 "\"ask\":\"Add the trailer to $(short_id HEAD~2) \\\"drv: s3\\\"? 3 commits get new ids\""
 has 2 '"ok":true'
 [ "$(git rev-parse HEAD)" = "$acked" ] || fail "an acked commit rewritten"
+
+# squash into: the commit squashed named as the target is, more of them
+# counted with a row each under the question
+serve_asking "{\"op\":\"squash-into\",\"target\":\"$(full_id HEAD~2)\",\"commits\":[\"$(full_id HEAD)\"]}" \
+	"{\"op\":\"squash-into\",\"target\":\"$(full_id HEAD~2)\",\"commits\":[\"$(full_id HEAD)\",\"$(full_id HEAD~1)\"]}"
+has 1 "\"ask\":\"Squash $(short_id HEAD) \\\"$(git log -1 --format=%s HEAD)\\\" into $(short_id HEAD~2) \\\"drv: s3\\\"? 3 commits get new ids\""
+has 2 "\"ask\":\"Squash 2 commits into $(short_id HEAD~2) \\\"drv: s3\\\"? 3 commits get new ids\\nThe 2 commits squashed:\\n  $(short_id HEAD) $(git log -1 --format=%s HEAD)\\n  $(short_id HEAD~1) $(git log -1 --format=%s HEAD~1)\""
+[ "$(git rev-parse HEAD)" = "$acked" ] || fail "squashed before the answer"
 exit 0

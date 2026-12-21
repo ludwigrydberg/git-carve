@@ -276,6 +276,29 @@ void ask_rewrite_text(const char *what, const char *const *ids,
 		sb_adds(q, "It and the commits above get new ids");
 }
 
+void ask_squash_what(const char *const *ids, const char *const *subjs, size_t n,
+		     struct strbuf *what)
+{
+	if (n == 1 && subjs[0])
+		sb_addf(what, "Squash %.7s \"%s\" into", ids[0], subjs[0]);
+	else if (n == 1)
+		sb_addf(what, "Squash %.7s into", ids[0]);
+	else
+		sb_addf(what, "Squash %zu commits into", n);
+}
+
+void ask_squash_rows(const char *const *ids, const char *const *subjs, size_t n,
+		     struct strbuf *q)
+{
+	size_t i;
+
+	if (n < 2)
+		return;
+	sb_addf(q, "\nThe %zu commits squashed:", n);
+	for (i = 0; i < n; i++)
+		sb_addf(q, "\n  %.7s %s", ids[i], subjs[i] ? subjs[i] : "");
+}
+
 /* Whether id is a commit id, which the log can show. */
 static bool is_oid(const char *id)
 {
@@ -378,7 +401,26 @@ bool ask_rewrite_commits(struct repo *r, const struct rewrite *w,
 		subjs[i] = line ? line + 1 : NULL;
 		ids[i] = k >= 0 ? l.v[k] : w->ids[i];
 	}
-	ask_rewrite_text(w->what, ids, subjs, w->n, count, q);
+	if (w->nfrom) {
+		/* a squash: the commits squashed by their subjects, from l */
+		const char **fs = xcalloc(w->nfrom, sizeof(*fs));
+		struct strbuf what = STRBUF_INIT;
+
+		for (i = 0; i < w->nfrom; i++) {
+			k = line_of(r, &l, w->from[i]);
+			if (k < 0 || (size_t)k >= l.n)
+				continue;
+			line = strchr(l.v[k], ' ');
+			fs[i] = line ? line + 1 : NULL;
+		}
+		ask_squash_what(w->from, fs, w->nfrom, &what);
+		ask_rewrite_text(what.buf, ids, subjs, w->n, count, q);
+		ask_squash_rows(w->from, fs, w->nfrom, q);
+		sb_release(&what);
+		free(fs);
+	} else {
+		ask_rewrite_text(w->what, ids, subjs, w->n, count, q);
+	}
 	/* more than it names: every commit that gets a new id below it */
 	for (k = 0; w->n > REWRITE_NAMED && k < count && (size_t)k < l.n; k++) {
 		bool chosen = false;

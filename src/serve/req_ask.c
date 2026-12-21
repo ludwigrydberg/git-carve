@@ -112,7 +112,7 @@ bool ask_abort_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 static bool ask_one(struct repo *r, const char *what, const char *commit,
 		    struct strbuf *a)
 {
-	struct rewrite w = { what, &commit, 1, NULL, false, false };
+	struct rewrite w = { what, &commit, 1, NULL, false, false, NULL, 0 };
 
 	return commit && ask_rewrite_commits(r, &w, a);
 }
@@ -150,7 +150,9 @@ bool ask_move_req(struct repo *r, const struct json_obj *q, struct strbuf *a)
 			     1,
 			     out ? NULL : json_get(q, "dest"),
 			     how && !strcmp(how, "new-after"),
-			     false };
+			     false,
+			     NULL,
+			     0 };
 
 	/* lines into an older commit, or a new one: the rewrite starts there */
 	return c && ask_rewrite_commits(r, &w, a);
@@ -178,14 +180,15 @@ bool ask_squash_into_req(struct repo *r, const struct json_obj *q,
 			 struct strbuf *a)
 {
 	const struct argv *ids = json_get_list(q, "commits");
-	struct strbuf w = STRBUF_INIT;
-	bool ask;
+	const char *target = json_get(q, "target");
+	struct rewrite w = { "Squash", &target, 1, NULL, false, false, NULL, 0 };
 
-	sb_addf(&w, "Squash %zu commit%s into", ids ? ids->n : 0,
-		ids && ids->n == 1 ? "" : "s");
-	ask = ask_one(r, w.buf, json_get(q, "target"), a);
-	sb_release(&w);
-	return ask;
+	if (!target || !ids || !ids->n)
+		return false;
+	/* the commits squashed named too, from the same log */
+	w.from = (const char *const *)ids->v;
+	w.nfrom = ids->n;
+	return ask_rewrite_commits(r, &w, a);
 }
 
 /*
@@ -197,7 +200,7 @@ static bool ask_commits(struct repo *r, const char *what,
 			const struct argv *lines, const struct json_obj *q,
 			struct strbuf *a)
 {
-	struct rewrite w = { what, NULL, 0, NULL, false, true };
+	struct rewrite w = { what, NULL, 0, NULL, false, true, NULL, 0 };
 	const struct argv *ids = json_get_list(q, "commits");
 	struct argv want = ARGV_INIT;
 	bool ask = false;

@@ -152,7 +152,21 @@ struct rewrite {
 	bool kept;
 	/* asks for HEAD alone too, unlike an amend (sign-off, trailer) */
 	bool head_asks;
+	/* the commits squashed into ids[0], named by the question */
+	const char *const *from;
+	size_t nfrom;
 };
+
+/*
+ * The start of the question of squashing the n commits ids (subjects
+ * subjs, a NULL unknown) into another: the one by its id and subject,
+ * more by their count.
+ */
+void ask_squash_what(const char *const *ids, const char *const *subjs, size_t n,
+		     struct strbuf *what);
+/* After it, where n is more than one: a row for each commit squashed. */
+void ask_squash_rows(const char *const *ids, const char *const *subjs, size_t n,
+		     struct strbuf *q);
 
 /*
  * ask_rewrite_text for w, with one git log. False, and no question,
