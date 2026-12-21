@@ -7,8 +7,8 @@
 /* drop-commit: the commit at the Series pane's cursor out of the series. */
 void act_drop_commit(void);
 /*
- * move-commit: the commit at the cursor to where a marker, moved with
- * the movement keys, shows it.
+ * move-commit: the commit at the cursor moved through the series shown
+ * with the movement keys, to where Enter leaves it.
  */
 void act_move_commit(void);
 

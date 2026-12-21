@@ -1,10 +1,14 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
-# In the Vim plugin as in the TUI (reorder.sh): gp shows a marker in the
-# Series window where the commit goes, j and k move it, Enter places it
-# and Esc gives up; the question shows the series as it will be. gR drops
-# the commit under the cursor, marks and the work tree row are refused,
-# and u undoes.
+# In the Vim plugin as in the TUI (reorder.sh): gp moves the commit
+# through the Series window, each commit once in the order it would have,
+# its row with an arrow to its id four columns to the right of the
+# others. j and k swap it, gg and G take it to the ends, it stops at both,
+# Enter asks about the order shown, back where it was it says nothing
+# moved, and Esc gives up with the mappings and the view as before. The
+# question shows the series as it will be. gR drops the commit under the
+# cursor, marks and the work tree row are refused, and u undoes. Then in
+# UTF-8 with gp rebound.
 CARVE_TEST_LAYOUT=default
 . "$(dirname "$0")/../lib-tmux.sh"
 command -v vim >/dev/null 2>&1 || skip "vim not installed"
@@ -44,6 +48,42 @@ vpreview() {
 		grep -oE '[ *] [0-9a-f]{7} [A-Z]: [a-z]+' | cut -c11- | tr '\n' '|'
 }
 
+# vr_rows: the subjects of the Series window top down, > before the one
+# moved
+vr_rows() {
+	screen | sed -n -E 's/^ -+> [0-9a-f]{7} ([A-Z]: [a-z]+).*/>\1/p
+		s/^ (─)+▶ [0-9a-f]{7} ([A-Z]: [a-z]+).*/>\2/p
+		s/^[ *][ !+](HEAD|~[0-9]+)? *[0-9a-f]{7} ([A-Z]: [a-z]+).*/\2/p' |
+		tr '\n' '|'
+}
+# vr_rows_are <rows>: until the window shows them
+vr_rows_are() {
+	n=0
+	while [ "$(vr_rows)" != "$1" ]; do
+		[ $n -lt 50 ] || fail "rows $(vr_rows), not $1: $(screen)"
+		sleep 0.1
+		n=$((n + 1))
+	done
+}
+# vr_col <subject>: the column of the id of the commit with that subject
+vr_col() {
+	screen | cut -d '|' -f 1 | awk -v s="$1" 'NR > 1 && index($0, s) {
+		match($0, /[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] /)
+		print RSTART; exit }'
+}
+# vr_eval <expr>: its value in the window in focus
+vr_eval() {
+	rm -f "$tmp/eval"
+	keys ":call writefile([string($1)], '$tmp/eval')" Enter
+	n=0
+	while [ ! -s "$tmp/eval" ]; do
+		[ $n -lt 50 ] || fail "no value of $1"
+		sleep 0.1
+		n=$((n + 1))
+	done
+	cat "$tmp/eval"
+}
+
 vim_focus series
 # the work tree row and marks are refused
 keys 1G gR
@@ -53,22 +93,53 @@ wait_screen '1 commit marked: drop-commit takes one commit'
 keys Escape
 wait_screen 'marks cleared'
 
-# gp: the marker where C is, then above A, Esc gives up
+# gp on C: it stays, its row with the arrow, then one j gives B C A
 keys 2G gp
-wait_match '^>  *-* [0-9a-f]* is here'
-keys j j
-wait_match '^>  *-* Move [0-9a-f]* here'
-# the cursor on the marker shows no commit, whose echo asked for Enter
+vr_rows_are ">C: three|B: two|A: one|"
+wait_screen "Series - Move commit  HEAD  1/3"
+wait_screen "j/k Move   Enter Preview   Esc Cancel"
+keys j
+vr_rows_are "B: two|>C: three|A: one|"
+wait_screen "Move commit  2/3"
+[ "$(vr_col "C: three")" = $(($(vr_col "B: two") + 4)) ] ||
+	fail "C not four columns in: $(screen | head -n 6)"
+# the cursor on it shows no commit, whose echo asked for Enter
 screen | grep -q 'Press ENTER' && fail "a prompt while placing: $(screen)"
-screen | grep -A1 'Move [0-9a-f]* here' | tail -n 1 | grep -q 'A: one' ||
-	fail "marker not above A: $(screen)"
+# the bottom stops it
+keys j j
+vr_rows_are "B: two|A: one|>C: three|"
 keys Escape
 wait_screen 'nothing moved'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "Esc moved"
-screen | grep -q 'is here\|here$' && fail "the marker stays: $(screen)"
+vr_rows_are "C: three|B: two|A: one|"
+[ "$(vr_col "C: three")" = 9 ] || fail "C stays indented: $(screen | head -n 6)"
+[ "$(vr_eval "maparg('j', 'n') .. maparg('G', 'n') .. maparg('gg', 'n')")" = "''" ] ||
+	fail "a mapping of placing stays"
+
+# from B: up, down past where it was, the ends, and back where it was
+# Enter moves nothing and leaves no undo entry
+undo=$(carve undo --list 2>&1)
+keys 3G gp
+vr_rows_are "C: three|>B: two|A: one|"
+keys k
+vr_rows_are ">B: two|C: three|A: one|"
+keys k
+vr_rows_are ">B: two|C: three|A: one|"
+keys j j
+vr_rows_are "C: three|A: one|>B: two|"
+keys gg
+vr_rows_are ">B: two|C: three|A: one|"
+keys G
+vr_rows_are "C: three|A: one|>B: two|"
+keys Up
+vr_rows_are "C: three|>B: two|A: one|"
+keys Enter
+wait_screen 'nothing moved'
+[ "$(git rev-parse HEAD)" = "$tip" ] || fail "back moved"
+[ "$(carve undo --list 2>&1)" = "$undo" ] || fail "an undo entry for nothing"
 
 # C on top of A, after the question with the series as it will be
-keys 2G gp j j Enter
+keys 2G gp j Enter
 wait_match 'on top of [0-9a-f]* "A: one"? 2 commits get new ids'
 want=$(vpreview)
 [ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want"
@@ -98,8 +169,11 @@ keys F5
 vim_focus series
 keys 4G gR
 wait_screen 'is published (pub): git carve does not rewrite it'
-keys 2G gp j j j Enter
-wait_screen 'is there already'
+# the only commit it can move among: j stays, Enter moves nothing
+keys 2G gp
+wait_screen "Move commit  HEAD  1/1"
+keys j Enter
+wait_screen 'nothing moved'
 [ "$(git rev-parse HEAD)" = "$tip" ] || fail "published history rewritten"
 git tag -d pub >/dev/null
 
@@ -138,4 +212,29 @@ wait_match '^x*~  u: undo *$'
 [ "$(screen | grep '~  u: undo' | sed 's/ *$//' | awk '{ print length }')" -lt 109 ] ||
 	fail "into the columns of showcmd: $(screen | tail -n 2)"
 screen | grep -q 'Press ENTER' && fail "a long message asked for Enter: $(screen | tail -n 4)"
+
+# UTF-8, the arrow of lines, and gp rebound
+tmux -L "$TMUX_SOCK" kill-server
+git reset -q --hard "$tip"
+tmux_sock
+tmux -L "$TMUX_SOCK" -f /dev/null new-session -d -x 120 -y 40 -s t \
+	"LC_ALL=en_US.UTF-8 TERM=screen vim -Nu NONE --cmd 'set rtp^=$plugin' \
+	--cmd 'let g:carve_serve = \"$SERVE\"' --cmd 'filetype plugin on' \
+	--cmd 'set ttimeout ttimeoutlen=50 encoding=utf-8' \
+	--cmd 'let g:carve_keys = {\"move-commit\": \"gP\"}' \
+	-c 'runtime plugin/carve.vim' -c Carve" ||
+	fail "tmux new-session"
+wait_screen "Series: HEAD" 150
+vim_focus series
+keys 2G gP j
+vr_rows_are "B: two|>C: three|A: one|"
+wait_screen "Series — Move commit  2/3"
+screen | grep -q '^ ─────────▶ [0-9a-f]\{7\} C: three' ||
+	fail "no arrow of lines: $(screen | head -n 6)"
+keys Enter
+wait_match 'on top of [0-9a-f]* "A: one"'
+keys y
+wait_match 'moved [0-9a-f]* "C: three" on top of'
+[ "$(series_subjects)" = "B: two|C: three|A: one|" ] ||
+	fail "rebound: $(series_subjects)"
 exit 0

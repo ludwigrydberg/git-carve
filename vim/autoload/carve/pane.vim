@@ -184,12 +184,15 @@ def BarOf(name: string, widest: bool): string
   return empty(out) ? '' : join(out, '  ') .. ' '
 enddef
 
-# The keys of that bar one by one, ?: keys the last.
+# The keys of that bar one by one, ?: keys the last. While a commit is
+# placed the command line has its keys.
 def BarKeys(name: string, widest: bool): list<string>
   var st = state.S()
   var head = st.cur.path == ''
   var keys: list<list<string>>
-  if name == 'series'
+  if name == 'series' && !empty(get(st, 'place', {}))
+    return []
+  elseif name == 'series'
     keys = st.commit != ''
       ? [['reword', 'reword'], ['split', 'split'], ['open-file', 'open'], ['undo', 'undo']]
       : [['commit', 'commit'], ['undo', 'undo']]
@@ -564,28 +567,56 @@ enddef
 
 export def DrawSeries()
   var st = state.S()
-  var rows = model.SeriesRows(st.series, st.commit, st.smarks)
-  var n = max([index(model.SeriesIds(st.series), st.commit) + 1, 1])
-  # placing a commit: the marker above row gap of the series, the cursor
+  # placing a commit: the series as it would be, the commit moved with an
+  # arrow at row at, which has the cursor
   var place = get(st, 'place', {})
+  var series = st.series
   if !empty(place)
-    var c = st.series.commits[place.row]
-    var here = place.gap == place.row || place.gap == place.row + 1
-    insert(rows, '>       ------- ' .. (here ? c.short .. ' is here'
-      : 'Move ' .. c.short .. ' here'), place.gap + 1)
-    n = place.gap + 2
+    var order = copy(series.commits)
+    insert(order, remove(order, place.row), place.at)
+    series = extend(copy(series), {commits: mapnew(order,
+      (i, c) => extend(copy(c), {label: series.commits[i].label}))})
+  endif
+  var rows = model.SeriesRows(series, empty(place) ? st.commit : '-', st.smarks)
+  var n = max([index(model.SeriesIds(st.series), st.commit) + 1, 1])
+  var win = Win('series')
+  if get(st, 'moving_match', 0) > 0
+    silent! matchdelete(st.moving_match, win)
+    st.moving_match = 0
+  endif
+  if !empty(place)
+    n = place.at + 2
+    rows[n - 1] = ArrowRow(series.commits[place.at], winwidth(win))
   endif
   SetLines(Buf('series'), rows)
+  if !empty(place)
+    highlight default carveMoving term=bold,reverse cterm=bold,reverse gui=bold,reverse
+    st.moving_match = matchaddpos('carveMoving', [n], 10, -1, {window: win})
+  endif
   following = true
   InWin('series', 'call cursor(' .. n .. ', 1)')
   following = false
+enddef
+
+# The row of the commit c moved, in a window width columns wide: a line to
+# an arrow at its id, which goes four columns to the right of the others,
+# then the subject, all of the row filled for its highlight. The ! of its
+# trailers stays on the line. ASCII without UTF-8 or where the arrow takes
+# two columns, and a shorter line where the row would not fit.
+def ArrowRow(c: dict<any>, width: number): string
+  var fancy = &encoding == 'utf-8' && strdisplaywidth("\u25b6") == 1
+  var stroke = fancy ? "\u2500" : '-'
+  var shaft = max([1, min([9, width - 10])])
+  var line = has_key(c, 'trailers') ? '!' .. repeat(stroke, shaft - 1) : repeat(stroke, shaft)
+  var row = ' ' .. line .. (fancy ? "\u25b6" : '>') .. ' ' .. c.short .. ' ' .. c.subject
+  return row .. repeat(' ', max([0, width - strdisplaywidth(row)]))
 enddef
 
 var series_timer = 0
 
 # The Series cursor moved: its commit is shown, once the cursor rests.
 export def SeriesMoved()
-  # while placing a commit (gp) the cursor is the marker, no commit
+  # while placing a commit (gp) the cursor moves with it and shows nothing
   if following || !empty(state.S().place)
     return
   endif
@@ -793,6 +824,14 @@ def Esc(s: string): string
   return substitute(s, '%', '%%', 'g')
 enddef
 
+# The title of the Series window while a commit is placed: where it is
+# among the commits of the series, and HEAD where it would be the tip.
+def PlaceTitle(): string
+  var st = state.S()
+  return ' Series ' .. (&encoding == 'utf-8' ? "\u2014" : '-') .. ' Move commit  '
+    .. (st.place.at == 0 ? 'HEAD  ' : '') .. (st.place.at + 1) .. '/' .. len(st.series.commits)
+enddef
+
 export def StatusLines()
   var st = state.S()
   # what is in progress also here: the tab line is not always shown
@@ -836,7 +875,8 @@ export def StatusLines()
   var titles = {
     files: ' Files' .. (st.filter != '' ? ' /' .. st.filter : '') .. op,
     diff: '',
-    series: ' Series: ' .. where .. (empty(bad) ? '' : '  ! ' .. bad[0].trailers),
+    series: !empty(get(st, 'place', {})) ? PlaceTitle()
+      : ' Series: ' .. where .. (empty(bad) ? '' : '  ! ' .. bad[0].trailers),
     message: !empty(PendingOf()) ? ' ' .. PendingOf().title
       : getbufvar(Buf('message'), '&modified') && getbufvar(Buf('message'), 'carve_shown', '') != st.commit
       ? ' Message of ' .. getbufvar(Buf('message'), 'carve_shown', '')[: 6] .. ', not saved  (:w tries again)'

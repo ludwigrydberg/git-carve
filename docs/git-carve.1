@@ -784,10 +784,16 @@ Esc clears the marks.
 .TP
 .B gp
 In the Series pane, move the commit under the cursor to another place in
-the series. The Series pane fills the screen and a marker shows where the
-commit goes, "\fIid\fR is here" at its own place and "Move \fIid\fR here"
-elsewhere; the movement keys move it and Enter places it there, on top
-of the commit right below it, or Esc gives up. A question then shows the
+the series. The Series pane fills the screen and shows the series in the
+order it would have, each commit once. The commit moved has an arrow to
+its id and the title says where it is, with HEAD where it would be the
+tip. The movement keys swap it with its neighbours,
+.B gg
+and
+.B G
+take it to the ends, and it stops at both. Enter asks about the order
+shown, the commit on top of the one below it, and Esc gives up. Back at
+its own place Enter says nothing moved. A question then shows the
 series as it will be, the moved commit marked "*", and how many commits
 get new ids. The series ends in the same tree as before, else nothing is
 changed. Staged and unstaged changes stay. A conflict stops as for

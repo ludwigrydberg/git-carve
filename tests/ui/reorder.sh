@@ -1,11 +1,15 @@
 #!/bin/sh
 # SPDX-License-Identifier: MIT
 # A whole commit dropped (gR) or moved (gp) from the Series pane. gp shows
-# the Series pane alone with a marker where the commit goes, moved with
-# j and k, Enter places it and Esc gives up. The question then shows the
-# series as it will be, Enter says yes and Esc no. The work tree row and
-# marked commits are refused, u undoes, and a drop that stops on a
-# conflict says so and X gives it up. At 80x24 as at 120x40.
+# the Series pane alone with the commit moving through the series as it
+# would be, each commit once: j and k swap it with its neighbours, gg and
+# G take it to the ends, it stops at both, and the title says where it is.
+# Its row has an arrow to its id, four columns to the right of the
+# others. Enter asks about the order shown, back where it was it says
+# nothing moved, and Esc gives up. The question then shows the series as
+# it will be, Enter says yes and Esc no. The work tree row and marked
+# commits are refused, u undoes, and a drop that stops on a conflict says
+# so and X gives it up. At 80x24 as at 120x40, in UTF-8 too.
 # matrix: M39 M40
 . "$(dirname "$0")/../lib-tmux.sh"
 new_repo
@@ -22,6 +26,30 @@ commit_all "B: two"
 edit "l 30" "l 30 C"
 commit_all "C: three"
 tip=$(git rev-parse HEAD)
+
+# rr_rows: the subjects of the Series pane top down, with > before the one
+# moved
+rr_rows() {
+	inner | sed -n -E 's/^ -+> [0-9a-f]{7} ([A-Z]: [a-z]+).*/>\1/p
+		s/^ (─)+▶ [0-9a-f]{7} ([A-Z]: [a-z]+).*/>\2/p
+		s/^[ >*][ !+M](HEAD|~[0-9]+)? *[0-9a-f]{7} ([A-Z]: [a-z]+).*/\2/p' |
+		tr '\n' '|'
+}
+# rr_col <subject>: the column of the id of the commit with that subject
+rr_col() {
+	inner | awk -v s="$1" 'NR > 2 && index($0, s) {
+		match($0, /[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f] /)
+		print RSTART; exit }'
+}
+# rr_rows_are <rows>: until the pane shows them
+rr_rows_are() {
+	n=0
+	while [ "$(rr_rows)" != "$1" ]; do
+		[ $n -lt 50 ] || fail "rows $(rr_rows), not $1: $(screen)"
+		sleep 0.1
+		n=$((n + 1))
+	done
+}
 
 for size in 80x24 120x40; do
 	git reset -q --hard "$tip"
@@ -43,23 +71,65 @@ for size in 80x24 120x40; do
 	step_keys Escape Escape
 	wait_screen 'marks cleared'
 
-	# gp: the marker where the commit is, then lower, Esc gives up
+	# gp on C: it stays where it is, its row with the arrow
 	step_keys gg j
 	keys gp
-	wait_screen "is here"
-	wait_screen 'Enter: place  Esc: cancel'
-	inner | grep -q -E '^\* HEAD +[0-9a-f]+ C: three' ||
-		fail "$size: the moved commit not marked: $(screen | head -n 9)"
+	wait_screen "Move commit  HEAD  1/3"
+	wait_screen 'j/k Move   Enter Preview   Esc Cancel'
+	wait_screen 'Enter: preview  Esc: cancel'
+	rr_rows_are ">C: three|B: two|A: one|"
+	# one j: B C A at once, the id of C four columns to the right
+	keys j
+	rr_rows_are "B: two|>C: three|A: one|"
+	wait_screen "Move commit  2/3"
+	[ "$(rr_col "C: three")" = $(($(rr_col "B: two") + 4)) ] ||
+		fail "$size: C not four columns in: $(screen | head -n 6)"
+	[ "$(rr_col "A: one")" = "$(rr_col "B: two")" ] ||
+		fail "$size: A and B not in one column"
+	# the bottom stops it, and the divider stays below
 	keys j j
-	wait_match 'Move [0-9a-f]* here'
-	inner | grep -E -A1 '^> .*Move [0-9a-f]+ here' | tail -n 1 |
-		grep -q 'A: one' || fail "$size: marker not above A: $(screen)"
+	rr_rows_are "B: two|A: one|>C: three|"
+	wait_screen "Move commit  3/3"
+	inner | grep -A1 'C: three' | tail -n 1 | grep -q -- '-- up --' ||
+		fail "$size: the divider moved: $(screen | head -n 8)"
 	keys Escape
 	wait_screen 'nothing moved'
 	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$size: Esc moved"
+	# the layout as before, C without the arrow, its id in column 9
+	[ "$(rr_col "C: three")" = 9 ] ||
+		fail "$size: C stays indented after Esc: $(screen | head -n 6)"
+	inner | grep -q -- '--->' && fail "$size: the arrow stays after Esc"
+
+	# from B: up, down past where it was, the ends, the arrow keys, and
+	# back where it was Enter moves nothing and leaves no undo entry
+	step_keys gg j j
+	undo=$(carve undo --list 2>&1)
+	keys gp
+	rr_rows_are "C: three|>B: two|A: one|"
+	keys k
+	rr_rows_are ">B: two|C: three|A: one|"
+	wait_screen "Move commit  HEAD  1/3"
+	keys k
+	rr_rows_are ">B: two|C: three|A: one|"
+	keys j j
+	rr_rows_are "C: three|A: one|>B: two|"
+	keys g g
+	rr_rows_are ">B: two|C: three|A: one|"
+	keys G
+	rr_rows_are "C: three|A: one|>B: two|"
+	keys Up
+	rr_rows_are "C: three|>B: two|A: one|"
+	keys Down Up
+	rr_rows_are "C: three|>B: two|A: one|"
+	keys Enter
+	wait_screen 'nothing moved'
+	[ "$(git rev-parse HEAD)" = "$tip" ] || fail "$size: back moved"
+	[ "$(carve undo --list 2>&1)" = "$undo" ] ||
+		fail "$size: an undo entry for nothing"
 
 	# C on top of A: the question shows the series as it will be
-	keys gp j j Enter
+	step_keys gg j
+	keys gp j Enter
 	wait_match 'on top of [0-9a-f]* "A: one"? 2 commits get new ids'
 	screen | grep -q -E '\* [0-9a-f]+ C: three' || fail "$size: preview: $(screen)"
 	keys Enter
@@ -126,7 +196,7 @@ tui_start
 wait_screen 'Commit HEAD (1)'
 tui_focus 'Series'
 step_keys gg j
-keys gp j j Enter
+keys gp j Enter
 wait_match '2 commits get new ids'
 want=$(preview)
 [ "$want" = "B: two|C: three|A: one|" ] || fail "move preview: $want"
@@ -150,8 +220,11 @@ wait_screen 'is published (pub): git carve does not rewrite it'
 step_keys Escape
 here=$(git rev-parse HEAD)
 step_keys gg j
-keys gp j j j Enter
-wait_screen 'is there already'
+# the only commit it can move among: j stays, Enter moves nothing
+keys gp
+wait_screen "Move commit  HEAD  1/1"
+keys j Enter
+wait_screen 'nothing moved'
 [ "$(git rev-parse HEAD)" = "$here" ] || fail "published history rewritten"
 git tag -d pub >/dev/null
 tui_quit
@@ -182,5 +255,31 @@ fi
 keys Enter
 wait_match 'dropped [0-9a-f]* "E: five"; 1 commit left empty went too'
 [ "$(series_subjects)" = "B: two|A: one|" ] || fail "emptied: $(series_subjects)"
+tui_quit
+
+# UTF-8: the arrow of lines, and gp rebound, also from the list after g
+git reset -q --hard "$tip"
+git config carve.keys.move-commit gP
+TUI_LOCALE=en_US.UTF-8 tui_start
+wait_screen 'Commit HEAD (1)'
+tui_focus 'Series'
+step_keys gg j
+keys gP j
+rr_rows_are "B: two|>C: three|A: one|"
+wait_screen "Series — Move commit  2/3"
+inner | grep -q '^ ─────────▶ [0-9a-f]\{7\} C: three' ||
+	fail "no arrow of lines: $(screen | head -n 6)"
+keys Escape
+wait_screen 'nothing moved'
+keys g '?'
+wait_screen "after g"
+keys P
+rr_rows_are ">C: three|B: two|A: one|"
+keys j Enter
+wait_match 'on top of [0-9a-f]* "A: one"'
+keys Enter
+wait_match 'moved [0-9a-f]* "C: three" on top of'
+[ "$(series_subjects)" = "B: two|C: three|A: one|" ] ||
+	fail "rebound: $(series_subjects)"
 tui_quit
 exit 0

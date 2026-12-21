@@ -1555,9 +1555,12 @@ enddef
 
 const PLACE_KEYS = ['j', 'k', '<Down>', '<Up>', 'gg', 'G', '<CR>', '<Esc>']
 
-# gp: a marker in the Series window where the commit goes, moved with j and
-# k, Enter places it and Esc gives up. The window shows the whole series
-# meanwhile, as the TUI shows the Series pane alone.
+# gp: the commit moves through the Series window, each commit once in the
+# order it would have. j and k swap it with its neighbours, gg and G take
+# it to the ends, Enter asks about the order shown and Esc gives up. The
+# window shows the whole series meanwhile, as the TUI shows the Series
+# pane alone. The mappings of the keys before and the view come back
+# after.
 export def MoveCommit()
   var id = WholeCommit('move-commit')
   if id == ''
@@ -1565,7 +1568,8 @@ export def MoveCommit()
   endif
   var st = state.S()
   var row = index(mapnew(copy(st.series.commits), (_, c) => c.id), id)
-  st.place = {row: row, gap: row, height: winheight(0)}
+  st.place = {row: row, at: row, height: winheight(0), view: winsaveview(),
+    maps: mapnew(copy(PLACE_KEYS), (_, k) => maparg(k, 'n', false, true))}
   for k in PLACE_KEYS
     execute 'nnoremap <buffer> <silent> <nowait> ' .. k
       .. ' <Cmd>call carve#actions#PlaceKey("' .. substitute(k, '<', '<lt>', '') .. '")<CR>'
@@ -1575,38 +1579,36 @@ export def MoveCommit()
 enddef
 
 def PlaceDraw()
-  var st = state.S()
   pane.DrawSeries()
-  var c = st.series.commits[st.place.row]
-  if st.place.gap == st.place.row || st.place.gap == st.place.row + 1
-    state.Say(c.short .. ' is here: move the marker where it goes  Enter: place  Esc: cancel')
-  else
-    state.Say('Enter moves ' .. c.short .. ' to the marker  Esc: cancel')
-  endif
+  pane.StatusLines()
+  state.Say('j/k Move   Enter Preview   Esc Cancel')
 enddef
 
 # A key while placing.
 export def PlaceKey(k: string)
   var st = state.S()
-  var last = len(st.series.commits)
+  var commits = st.series.commits
+  var last = len(commits)
   if k == 'j' || k == '<Down>'
-    st.place.gap = min([st.place.gap + 1, last])
+    st.place.at = min([st.place.at + 1, last - 1])
   elseif k == 'k' || k == '<Up>'
-    st.place.gap = max([st.place.gap - 1, 0])
+    st.place.at = max([st.place.at - 1, 0])
   elseif k == 'gg'
-    st.place.gap = 0
+    st.place.at = 0
   elseif k == 'G'
-    st.place.gap = last
+    st.place.at = last - 1
   else
-    var place = st.place
+    var place = copy(st.place)
     PlaceEnd()
-    if k == '<Esc>'
+    if k == '<Esc>' || place.at == place.row
       state.Say('nothing moved')
       return
     endif
-    var commits = st.series.commits
-    # on top of the commit below the marker, below the last its parent
-    var onto = place.gap < last ? commits[place.gap].id : commits[last - 1].id .. '^'
+    # on top of the commit below it in the order shown, at the bottom on
+    # the parent of the series
+    var order = copy(commits)
+    insert(order, remove(order, place.row), place.at)
+    var onto = place.at + 1 < last ? order[place.at + 1].id : commits[last - 1].id .. '^'
     Run([{op: 'move-commit', commit: commits[place.row].id, onto: onto}])
     return
   endif
@@ -1615,12 +1617,16 @@ enddef
 
 def PlaceEnd()
   var st = state.S()
-  var height = st.place.height
+  var place = st.place
   st.place = {}
-  for k in PLACE_KEYS
-    execute 'silent! nunmap <buffer> ' .. k
+  for i in range(len(PLACE_KEYS))
+    execute 'silent! nunmap <buffer> ' .. PLACE_KEYS[i]
+    if !empty(place.maps[i]) && place.maps[i].buffer
+      mapset('n', false, place.maps[i])
+    endif
   endfor
-  keymap.Install('s')
-  execute 'resize ' .. height
+  execute 'resize ' .. place.height
   pane.DrawSeries()
+  pane.StatusLines()
+  winrestview(place.view)
 enddef

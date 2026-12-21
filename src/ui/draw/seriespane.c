@@ -72,66 +72,99 @@ static int draw_branches(int y, int x, int w, const char *refs)
 }
 
 /*
- * The marker of where a commit goes (move-commit), at line y: a line,
- * then what Enter does there.
+ * The start of the row of the commit moved (move-commit) at line y: a
+ * line to an arrow at its id, in place of the mark and the label. ind is
+ * its mark of a merge or trailers, kept on the line. Returns the column
+ * of the id, four to the right of the others where it fits.
  */
-static void draw_place(int y, int x0, int w)
+static int draw_arrow(int y, int x0, int w, char ind)
 {
-	size_t gap = ui.place.gap, row = ui.place.row;
-	const char *id = ui.sv.ids[row];
-	bool here = gap == row || gap == row + 1;
-	char t[96];
+	bool fancy = ui.cfg.utf8 && !ui.cfg.ascii_lines && wcwidth(0x25b6) == 1;
+	int shaft = w - 10, i;
 
-	if (here)
-		snprintf(t, sizeof(t), "%.7s is here", id);
-	else
-		snprintf(t, sizeof(t), "Move %.7s here", id);
-	attron(A_REVERSE | A_BOLD);
-	fill_line(y, x0, w);
-	puts_at(y, x0, w, ">");
-	if (w > 16)
-		mvhline(y, x0 + 8, line_ch(ACS_HLINE, '-'), 7);
-	if (w > 17)
-		puts_at(y, x0 + 17, w - 17, t);
-	attroff(A_REVERSE | A_BOLD);
+	/* the id after the arrow, the shaft shorter where it would not fit */
+	if (shaft > 9)
+		shaft = 9;
+	if (shaft < 1)
+		shaft = 1;
+	for (i = 0; i < shaft; i++) {
+		if (i == 0 && ind != ' ')
+			mvaddch(y, x0 + 1, (chtype)(unsigned char)ind);
+		else
+			put_text(y, x0 + 1 + i, 1, fancy ? "\xe2\x94\x80" : "-",
+				 fancy ? 3 : 1);
+	}
+	put_text(y, x0 + 1 + shaft, 1, fancy ? "\xe2\x96\xb6" : ">",
+		 fancy ? 3 : 1);
+	return 1 + shaft + 2;
 }
 
 /*
  * The top row of the Series pane of height h, so that the cursor shows,
- * or while placing the marker, with the divider div between them.
+ * with the divider div between them. While a commit is placed the cursor
+ * is the row it moves with.
  */
-static void series_scroll(size_t off, size_t div, int h)
+static void series_scroll(size_t div, int h)
 {
-	/* the marker of a placing is the cursor, a line of its own */
-	if (ui.place.on) {
-		size_t at = ui.place.gap + off;
-
-		if (at < ui.stop)
-			ui.stop = at;
-		while (at + 1 + (div > ui.stop && div < at ? 1 : 0) >
-		       ui.stop + (size_t)h - 1)
-			ui.stop++;
-	}
 	if (ui.scur < ui.stop)
 		ui.stop = ui.scur;
 	/* the divider takes a line when it is between the top and the cursor */
-	while (!ui.place.on &&
-	       ui.scur + (div > ui.stop && div <= ui.scur ? 1 : 0) >=
-		       ui.stop + (size_t)h)
+	while (ui.scur + (div > ui.stop && div <= ui.scur ? 1 : 0) >=
+	       ui.stop + (size_t)h)
 		ui.stop++;
 }
 
 /*
  * The mark of row k: > the cursor in the pane and * the row shown, also
- * without colours, and while placing * the commit placed.
+ * without colours. While placing the arrow marks the commit moved.
  */
-static char row_mark(size_t k, size_t off)
+static char row_mark(size_t k)
 {
-	if (ui.place.on)
-		return k == ui.place.row + off ? '*' : ' ';
-	if (k != ui.scur)
+	if (ui.place.on || k != ui.scur)
 		return ' ';
 	return ui.active == P_SERIES ? '>' : '*';
+}
+
+/*
+ * Row k of the pane at line y, the commit idx of ids at row p of the
+ * series (another one while a commit is placed). The commit moved has an
+ * arrow, and its subject goes before its branches where both do not fit.
+ * Returns how far l can scroll its subject.
+ */
+static int draw_commit(int y, int x0, int w, size_t k, size_t p, size_t idx)
+{
+	const char *line = ui.sv.lines[idx], *refs = ui.sv.refs[idx];
+	int scroll = k == ui.scur && !ui.place.on ? ui.shscroll : 0;
+	bool moving = ui.place.on && p == ui.place.at;
+	const struct sview *s = &ui.sv;
+	size_t idlen = strcspn(line, " ");
+	char buf[64], l[32], ind;
+	int x = 8;
+
+	/* + a commit marked, as a marked line */
+	ind = smark_has(s->ids[idx]) ? '+' :
+	      s->merge[idx]	     ? 'M' :
+	      sv_trailers(idx)	     ? '!' :
+				       ' ';
+	if (moving) {
+		x = draw_arrow(y, x0, w, ind);
+		if (refs && (int)(text_cols(line) + strlen(refs) + 4) > w - x)
+			refs = NULL;
+	} else {
+		/* the subject from l's column on, marks where cut */
+		sv_label(p, l, sizeof(l));
+		snprintf(buf, sizeof(buf), "%c%c%-5s ", row_mark(k), ind, l);
+		puts_at(y, x0, w, buf);
+	}
+	if (x >= w)
+		return 0;
+	/* the branches at it after the id, as git log shows them */
+	if (refs && !scroll) {
+		x += put_text(y, x0 + x, w - x, line, idlen);
+		x += draw_branches(y, x0 + x, w - x, refs);
+		line += idlen;
+	}
+	return puts_window(y, x0 + x, w - x, line, scroll);
 }
 
 static void draw_browse_series(int y0, int h, int w)
@@ -146,22 +179,15 @@ static void draw_browse_series(int y0, int h, int w)
 
 	int smax = 0; /* how far l can scroll the cursor's subject */
 
-	ui.scur = s->sel;
+	/* while placing, the cursor is the commit moved where it goes */
+	ui.scur = ui.place.on ? ui.place.at + off : s->sel;
 	/* l scrolls the subject under the cursor only */
 	if (ui.shscroll_row != ui.scur) {
 		ui.shscroll_row = ui.scur;
 		ui.shscroll = 0;
 	}
-	series_scroll(off, div, h);
+	series_scroll(div, h);
 	for (i = 0, k = ui.stop; i < h && k < n; i++, k++) {
-		char buf[512], l[32];
-
-		if (ui.place.on && k == ui.place.gap + off) {
-			draw_place(y0 + i, x0, w);
-			if (++i >= h)
-				break;
-		}
-
 		if (k == div && i + 1 < h) {
 			char d[256];
 
@@ -173,52 +199,27 @@ static void draw_browse_series(int y0, int h, int w)
 			attroff(A_DIM);
 			i++;
 		}
-		char mark = row_mark(k, off);
-
-		if (k == ui.scur && !ui.place.on)
-			attron((ui.active == P_SERIES ? A_REVERSE :
-							A_UNDERLINE) |
+		if (k == ui.scur)
+			attron((ui.place.on || ui.active == P_SERIES ?
+					A_REVERSE :
+					A_UNDERLINE) |
 			       A_BOLD);
 		fill_line(y0 + i, x0, w);
 		if (s->own && !k) {
-			snprintf(buf, sizeof(buf), "%c  work tree", mark);
+			char buf[32];
+
+			snprintf(buf, sizeof(buf), "%c  work tree",
+				 row_mark(k));
 			puts_at(y0 + i, x0, w, buf);
 		} else {
-			int need;
+			int need = draw_commit(y0 + i, x0, w, k, k - off,
+					       sv_place_index(k - off));
 
-			int x = 8;
-			const char *line = s->lines[k - off];
-			size_t idlen = strcspn(line, " ");
-
-			/* the subject from l's column on, marks where cut */
-			sv_label(k - off, l, sizeof(l));
-			/* + a commit marked, as a marked line */
-			snprintf(buf, sizeof(buf), "%c%c%-5s ", mark,
-				 smark_has(s->ids[k - off]) ? '+' :
-				 s->merge[k - off]	    ? 'M' :
-				 sv_trailers(k - off)	    ? '!' :
-							      ' ',
-				 l);
-			puts_at(y0 + i, x0, w, buf);
-			/* the branches at it after the id, as git log shows them */
-			if (s->refs[k - off] &&
-			    !(k == ui.scur && ui.shscroll)) {
-				x += put_text(y0 + i, x0 + x, w - x, line,
-					      idlen);
-				x += draw_branches(y0 + i, x0 + x, w - x,
-						   s->refs[k - off]);
-				line += idlen;
-			}
-			need = puts_window(y0 + i, x0 + x, w - x, line,
-					   k == ui.scur ? ui.shscroll : 0);
 			if (k == ui.scur)
 				smax = need;
 		}
 		attroff(A_REVERSE | A_UNDERLINE | A_BOLD);
 	}
-	/* below the last row: the start of the series */
-	if (ui.place.on && k == n && ui.place.gap + off == n && i < h)
-		draw_place(y0 + i++, x0, w);
 	ui.shscroll_max = smax;
 	if (ui.shscroll > smax)
 		ui.shscroll = smax;
@@ -241,12 +242,32 @@ static void draw_browse_series(int y0, int h, int w)
 	}
 }
 
+/*
+ * The title while a commit is placed: where it is among the commits it
+ * can move among, and HEAD when it would be the tip. The words go first
+ * where it does not fit.
+ */
+static void place_title(void)
+{
+	size_t last = ui.sv.bounded ? ui.sv.inrange : ui.sv.n;
+	char t[96];
+	const char *tp = t;
+
+	snprintf(t, sizeof(t), "Series %s Move commit\t  %s%zu/%zu",
+		 ui.cfg.utf8 ? "\xe2\x80\x94" : "-",
+		 ui.place.at ? "" : "HEAD  ", ui.place.at + 1, last);
+	draw_pane_frame_fit(P_SERIES, &tp, 1);
+}
+
 void draw_series(void)
 {
 	int y0 = 2, h = ui.lay.series_h - 1, w = ui.lay.files_w;
 
 	if (!ui.lay.series_h)
 		return;
-	draw_pane_frame(P_SERIES, "Series", shown_label());
+	if (ui.place.on)
+		place_title();
+	else
+		draw_pane_frame(P_SERIES, "Series", shown_label());
 	draw_browse_series(y0, h, w);
 }

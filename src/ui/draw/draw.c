@@ -208,13 +208,14 @@ void draw(void)
 				  "narrower/wider  {down}/{up}: move the "
 				  "divider  {next-pane}: another pane  =: "
 				  "default  Enter: done");
-	} else if (ui.st.head[0]) {
+	} else if (ui.st.head[0] && !ui.place.on) {
+		/* placing names no commit: HEAD is where it would go */
 		struct strbuf sb = STRBUF_INIT;
 
 		status_text(COLS - 2, &sb);
 		puts_at(LINES - 2, 1, COLS - 2, sb.buf);
 		sb_release(&sb);
-	} else if (!worktree_items()) {
+	} else if (!worktree_items() && !ui.place.on) {
 		char hint[64], line[96];
 
 		snprintf(line, sizeof(line), "Nothing to stage%s%s",

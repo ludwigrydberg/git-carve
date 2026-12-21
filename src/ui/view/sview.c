@@ -366,6 +366,21 @@ void sv_label(size_t k, char *buf, size_t len)
 		snprintf(buf, len, "~%zu", k);
 }
 
+size_t sv_place_index(size_t p)
+{
+	size_t r = ui.place.row, at = ui.place.at;
+
+	if (!ui.place.on)
+		return p;
+	if (p == at)
+		return r;
+	if (at > r && p >= r && p < at)
+		return p + 1;
+	if (at < r && p > at && p <= r)
+		return p - 1;
+	return p;
+}
+
 bool head_shown(void)
 {
 	return ui.sv.own && ui.sv.n && ui.ccommit &&

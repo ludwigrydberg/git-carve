@@ -23,6 +23,11 @@ void sv_grow(size_t row);
 void sv_load_range(void);
 void sv_label(size_t k, char *buf, size_t len);
 /*
+ * The row of ids shown at row p of the series while a commit is placed:
+ * the commit moved taken out and put in at ui.place.at.
+ */
+size_t sv_place_index(size_t p);
+/*
  * What ! marks on row k of the commits, as TR_*: for a commit of the range
  * that is no merge, a missing Signed-off-by where the series signs off.
  */

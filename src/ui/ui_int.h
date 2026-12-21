@@ -447,13 +447,12 @@ struct ui {
 	char **smarks;
 	size_t nsmarks, asmarks;
 	/*
-	 * placing a commit (move-commit): the marker in the Series pane
-	 * above row gap of ids (gap n: below the last), and the row of the
-	 * commit it moves
+	 * placing a commit (move-commit): row of ids is the commit moved,
+	 * shown at row at of the series as it would be (sv_place_index)
 	 */
 	struct {
 		bool on;
-		size_t gap, row;
+		size_t at, row;
 	} place;
 	/* the commit message being written (CARVE_MESSAGE) */
 	struct strbuf draft;

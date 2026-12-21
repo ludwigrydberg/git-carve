@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 /*
  * A whole commit of the Series pane dropped or moved (ops/reorder.h): the
- * marker that shows where it goes, the question with the series as it
- * will be, and the rewrite.
+ * commit moved through the series shown until it is where it goes, the
+ * question with the series as it will be, and the rewrite.
  */
 #include "ui/actions/act_reorder.h"
 #include "ops/ask.h"
@@ -19,9 +19,6 @@
 #include "base/catfile.h"
 
 #include <string.h>
-
-/* What the marker says while it is where the commit is. */
-#define PLACE_HERE "%.7s is here: move the marker where it goes"
 
 /*
  * The row of the commit at the cursor among ui.sv.ids, or -1 with the
@@ -129,14 +126,17 @@ void act_drop_commit(void)
 }
 
 /*
- * The marker of where the commit goes, moved with the movement keys until
- * Enter places it or Esc gives up. Returns the gap, or -1.
+ * The commit at row moved through the series shown with the movement keys,
+ * swapping places with its neighbours, until Enter asks about the order
+ * shown or Esc gives up. last is the number of commits it can move among.
+ * Returns the row it would go to, or -1.
  */
-static long place_marker(size_t row)
+static long place_commit(size_t row, size_t last)
 {
-	size_t last = ui.sv.bounded ? ui.sv.inrange : ui.sv.n;
+	size_t stop = ui.stop, sel = ui.sv.sel;
+	struct strbuf hint = STRBUF_INIT;
 	bool zoomed = ui.lay.zoom;
-	long gap = -1;
+	long at = -1;
 
 	/* the Series pane alone from its top, for the commits around it */
 	ui.lay.zoom = true;
@@ -144,36 +144,35 @@ static long place_marker(size_t row)
 	layout();
 	ui.place.on = true;
 	ui.place.row = row;
-	ui.place.gap = row;
+	ui.place.at = row;
+	keys_subst(&ui.keys, "{down}/{up} Move   Enter Preview   Esc Cancel",
+		   &hint, false);
 	for (;;) {
 		enum action act;
 		int c;
 
-		if (ui.place.gap == row || ui.place.gap == row + 1)
-			set_msg(false, PLACE_HERE, ui.sv.ids[row]);
-		else
-			set_msg(false, "Enter moves %.7s to the marker",
-				ui.sv.ids[row]);
+		set_msg(false, "%s", hint.buf);
 		draw();
 		c = user_key();
 		if (c == KEY_RESIZE) {
 			layout();
 			continue;
 		}
+		/* a prefix reads its sequence, and Esc after it gives up that */
 		act = overlay_action(c);
 		if (act == ACT_DOWN || c == KEY_DOWN) {
-			if (ui.place.gap < last)
-				ui.place.gap++;
+			if (ui.place.at + 1 < last)
+				ui.place.at++;
 		} else if (act == ACT_UP || c == KEY_UP) {
-			if (ui.place.gap)
-				ui.place.gap--;
+			if (ui.place.at)
+				ui.place.at--;
 		} else if (act == ACT_TOP) {
-			ui.place.gap = 0;
+			ui.place.at = 0;
 		} else if (act == ACT_BOTTOM) {
-			ui.place.gap = last;
+			ui.place.at = last - 1;
 		} else if (act == ACT_STAGE_FILE || c == '\n' || c == '\r' ||
 			   c == KEY_ENTER) {
-			gap = (long)ui.place.gap;
+			at = (long)ui.place.at;
 			break;
 		} else if (c == 27 || act == ACT_CLEAR || act == ACT_QUIT) {
 			break;
@@ -181,39 +180,61 @@ static long place_marker(size_t row)
 	}
 	ui.place.on = false;
 	ui.lay.zoom = zoomed;
+	ui.sv.sel = sel;
+	ui.stop = stop;
 	layout();
 	msg_clear();
-	return gap;
+	sb_release(&hint);
+	return at;
+}
+
+/*
+ * The commit the one moved goes on top of when it is at row at: the one
+ * below it in the series shown, below the last the parent of the series.
+ * NULL with a message when there is none.
+ */
+static char *place_onto(size_t at, size_t last)
+{
+	size_t below = at + 1 < last ? sv_place_index(at + 1) : last;
+	struct strbuf spec = STRBUF_INIT;
+	char *onto;
+
+	if (below < ui.sv.n)
+		return xstrdup(ui.sv.ids[below]);
+	sb_addf(&spec, "%s^", ui.sv.ids[ui.sv.n - 1]);
+	onto = repo_rev(ui.r, spec.buf);
+	sb_release(&spec);
+	if (!onto)
+		set_msg(true, "no commit below the series");
+	return onto;
 }
 
 void act_move_commit(void)
 {
-	long row = commit_row("move-commit"), gap;
+	long row = commit_row("move-commit"), at;
 	char *id, *onto = NULL;
+	size_t last;
 
 	if (row < 0)
 		return;
-	/* all of the series, for the marker to reach its start */
+	/* all of the series, for the commit to reach its start */
 	sv_load_range();
+	last = ui.sv.bounded ? ui.sv.inrange : ui.sv.n;
 	id = xstrdup(ui.sv.ids[row]);
-	gap = place_marker((size_t)row);
-	if (gap < 0) {
+	at = place_commit((size_t)row, last);
+	if (at < 0 || at == row) {
+		/* back where it was: nothing to ask */
 		ui.declined = true;
 		set_msg(false, "nothing moved");
-	} else if ((size_t)gap < ui.sv.n) {
-		/* on top of the commit below the marker */
-		run_reorder(id, ui.sv.ids[gap]);
 	} else {
-		/* below the last: the start of the series */
-		struct strbuf spec = STRBUF_INIT;
-
-		sb_addf(&spec, "%s^", ui.sv.ids[ui.sv.n - 1]);
-		onto = repo_rev(ui.r, spec.buf);
-		sb_release(&spec);
+		/* the order shown while placing, for the commit below it */
+		ui.place.row = (size_t)row;
+		ui.place.at = (size_t)at;
+		ui.place.on = true;
+		onto = place_onto((size_t)at, last);
+		ui.place.on = false;
 		if (onto)
 			run_reorder(id, onto);
-		else
-			set_msg(true, "no commit below the series");
 	}
 	free(onto);
 	free(id);
