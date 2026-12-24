@@ -676,7 +676,7 @@ goes back to the series before the split.
 .TP
 .B ga
 Absorb. Show where each unstaged change block would go, the commit of
-the series that last touched its lines, or why it stays. Enter does it.
+the series that last touched its lines, or why it stays. Only y does it.
 With neither an upstream nor a remote-tracking branch the series is the
 newest 200 commits.
 .TP
@@ -773,7 +773,7 @@ In the Series pane, drop the commit under the cursor from the series:
 its changes leave the work tree too, and the commits above it are
 replayed. A question first says how many commits get new ids and shows
 the series as it will be, newest first, with the dropped commit last
-after a "\-". Enter or y drops, Esc or n keeps it. Changes of yours to
+after a "\-". Only y drops it. Changes of yours to
 the commit's files are refused. A later commit that needs the dropped
 one stops on a conflict: resolve it, stage, then
 .B ZZ
